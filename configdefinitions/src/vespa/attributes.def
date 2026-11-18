@@ -11,6 +11,8 @@ attribute[].removeifzero        bool default=false
 attribute[].createifnonexistent bool default=false
 attribute[].fastsearch          bool default=false
 attribute[].paged               bool default=false
+# Keep a dictionary of tensor labels with a posting list per label.
+attribute[].labelpostings       bool default=false
 # An attribute marked mutable can be updated by a query.
 attribute[].ismutable           bool default=false
 attribute[].sortascending       bool default=true
