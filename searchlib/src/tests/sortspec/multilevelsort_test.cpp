@@ -4,10 +4,13 @@
 #include <vespa/searchcommon/attribute/config.h>
 #include <vespa/searchcommon/attribute/i_sort_blob_writer.h>
 #include <vespa/searchlib/attribute/attribute.h>
+#include <vespa/searchlib/attribute/attribute_read_guard.h>
 #include <vespa/searchlib/attribute/attributecontext.h>
 #include <vespa/searchlib/attribute/attributefactory.h>
 #include <vespa/searchlib/attribute/attributeguard.h>
 #include <vespa/searchlib/attribute/attributemanager.h>
+#include <vespa/searchlib/attribute/enummodifier.h>
+#include <vespa/searchlib/attribute/iattributemanager.h>
 #include <vespa/searchlib/attribute/make_sort_blob_writer.h>
 #include <vespa/searchlib/attribute/string_to_number.h>
 #include <vespa/searchlib/common/sortresults.h>
@@ -15,7 +18,9 @@
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/exceptions.h>
 
+#include <chrono>
 #include <cinttypes>
+#include <future>
 #include <map>
 #include <type_traits>
 
@@ -843,6 +848,39 @@ public:
     void asyncForAttribute(std::string_view, std::unique_ptr<search::attribute::IAttributeFunctor>) const override {}
 };
 
+// Hands out read guards that take no lock, also when a stable enum guard is asked for.
+class LocklessAttributeManager : public IAttributeManager {
+    std::map<std::string, AttributeVector::SP, std::less<>> _attributes;
+
+    class LocklessReadGuard : public search::attribute::AttributeReadGuard {
+    public:
+        explicit LocklessReadGuard(const search::attribute::IAttributeVector* attr)
+            : search::attribute::AttributeReadGuard(attr) {}
+    };
+
+    AttributeVector::SP find(std::string_view name) const {
+        auto found = _attributes.find(name);
+        return (found == _attributes.end()) ? AttributeVector::SP() : found->second;
+    }
+
+public:
+    void add(const AttributeVector::SP& attr) { _attributes[attr->getName()] = attr; }
+    AttributeGuard::UP getAttribute(std::string_view) const override { return std::make_unique<AttributeGuard>(); }
+    void asyncForAttribute(std::string_view, std::unique_ptr<search::attribute::IAttributeFunctor>) const override {}
+    std::unique_ptr<search::attribute::AttributeReadGuard> getAttributeReadGuard(std::string_view name,
+                                                                                 bool) const override {
+        return std::make_unique<LocklessReadGuard>(find(name).get());
+    }
+    void getAttributeList(std::vector<AttributeGuard>&) const override {}
+    search::attribute::IAttributeContext::UP createContext() const override {
+        return std::make_unique<AttributeContext>(*this);
+    }
+    std::shared_ptr<search::attribute::ReadableAttributeVector>
+    readable_attribute_vector(std::string_view name) const override {
+        return find(name);
+    }
+};
+
 } // namespace
 
 TEST(SortTest, prefetch_enum_guards_looks_up_map_key_stable_enum_and_map_value) {
@@ -850,6 +888,50 @@ TEST(SortTest, prefetch_enum_guards_looks_up_map_key_stable_enum_and_map_value) 
     FastS_SortSpec::prefetch_enum_guards(ctx, ParsedSortSpec("+m{\"k\"} -other"));
     std::vector<std::pair<std::string, bool>> expected{{"m.key", true}, {"m.value", false}};
     EXPECT_EQ(expected, ctx.lookups);
+}
+
+/*
+ * Enum store compaction takes the enum lock exclusively. A stable enum guard is a shared lock
+ * on it, so it should only ever come from the attribute context, which takes one per attribute
+ * and query and shares it with grouping and ranking. The enum lock prefers readers, so a
+ * second shared lock on m.key taken by the sort code itself would not deadlock against a
+ * waiting compaction, but every extra overlapping guard adds to writer starvation. If we see
+ * too much of that, we may need to let a waiting writer block new readers, and then a second
+ * shared lock taken while the context holds one would deadlock. The sort code must not rely
+ * on reader preference, so it takes no enum lock of its own.
+ *
+ * The lockless manager hands out guards that take no lock, so with compaction holding the
+ * lock here, any shared lock the sort code takes on m.key itself blocks, whatever the lock
+ * prefers. The sort uses two levels on the same map, which must not stack two locks either.
+ */
+TEST(SortTest, map_sort_takes_no_enum_lock_of_its_own_while_compaction_is_pending) {
+    using namespace std::chrono_literals;
+    search::uca::UcaConverterFactory ucaFactory;
+    MapSortFixture                   f;
+    LocklessAttributeManager         mgr;
+    mgr.add(f.keys);
+    mgr.add(f.values);
+    const std::string        sort_spec = "+m{\"k1\"} -m{\"k0\"}";
+    search::AttributeContext ctx(mgr);
+    ctx.enableMultiThreadSafe();
+    FastS_SortSpec::prefetch_enum_guards(ctx, ParsedSortSpec(sort_spec));
+
+    std::future<std::vector<uint32_t>> sorting;
+    bool                               finished = false;
+    {
+        auto compaction = f.keys->getEnumModifier();
+        sorting = std::async(std::launch::async, [&] {
+            FastS_SortSpec sorter("no-metastore", 7, vespalib::Doom::never(), ucaFactory);
+            if (!sorter.Init(sort_spec, ctx)) {
+                return std::vector<uint32_t>{};
+            }
+            return sorted_docids(sorter);
+        });
+        finished = (sorting.wait_for(30s) == std::future_status::ready);
+    } // compaction done: lets a blocked sort finish, so the test fails rather than hangs
+    EXPECT_TRUE(finished) << "map sort blocked on the m.key enum lock held by compaction";
+    // Missing k1 first ascending, then 20, 30, 50.
+    EXPECT_EQ((std::vector<uint32_t>{3, 2, 1, 4}), sorting.get());
 }
 
 GTEST_MAIN_RUN_ALL_TESTS()
