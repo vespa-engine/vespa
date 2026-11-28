@@ -3,6 +3,7 @@
 #pragma once
 
 #include "i_enum_store.h"
+#include "i_posting_list_refs.h"
 
 #include <vespa/searchcommon/attribute/iattributevector.h>
 #include <vespa/vespalib/datastore/entry_comparator_wrapper.h>
@@ -25,7 +26,7 @@ using EnumPostingTree = vespalib::btree::BTree<vespalib::datastore::AtomicEntryR
 /**
  * Interface for the dictionary used by an enum store.
  */
-class IEnumStoreDictionary : public vespalib::datastore::IUniqueStoreDictionary {
+class IEnumStoreDictionary : public vespalib::datastore::IUniqueStoreDictionary, public IPostingListRefs {
 public:
     using AtomicEntryRef = vespalib::datastore::AtomicEntryRef;
     using EntryRef = vespalib::datastore::EntryRef;
@@ -59,21 +60,7 @@ public:
      * the dictionary. Only used by unit tests.
      */
     virtual bool normalize_posting_lists(std::function<EntryRef(EntryRef)> normalize) = 0;
-    /*
-     * Scan dictionary and call normalize function for batches of values
-     * that pass the filter. Write back modified values to the dictionary.
-     * Used by compaction of posting lists when moving short arrays,
-     * bitvectors or btree roots.
-     */
-    virtual bool normalize_posting_lists(std::function<void(std::vector<EntryRef>&)> normalize,
-                                         const EntryRefFilter&                       filter) = 0;
-    /*
-     * Scan dictionary and call callback function for batches of values
-     * that pass the filter. Used by compaction of posting lists when
-     * moving btree nodes.
-     */
-    virtual void foreach_posting_list(std::function<void(const std::vector<EntryRef>&)> callback,
-                                      const EntryRefFilter&                             filter) = 0;
+    using IPostingListRefs::normalize_posting_lists;
     virtual const EnumPostingTree& get_posting_dictionary() const = 0;
 };
 
