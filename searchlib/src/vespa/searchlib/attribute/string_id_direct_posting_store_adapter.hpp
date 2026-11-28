@@ -31,16 +31,21 @@ template <typename ParentType, typename PostingStoreType>
 typename StringIdDirectPostingStoreAdapter<ParentType, PostingStoreType>::LookupResult
 StringIdDirectPostingStoreAdapter<ParentType, PostingStoreType>::lookup(const LookupKey& key,
                                                                         vespalib::datastore::EntryRef) const {
-    // The handle keeps the string id alive during the lookup. A string not
-    // used as key cannot get the id of a string that is used as key.
-    vespalib::SharedStringRepo::Handle handle(key.asString());
-    auto                               pidx = _dict.find(handle.id());
+    // A string not present in the repo cannot be a key in the dictionary,
+    // which owns a reference to each key. Looking it up without adding it
+    // avoids interning query terms that have no posting list. The handle
+    // keeps the string id alive during the lookup.
+    auto handle = vespalib::SharedStringRepo::Handle::find(key.asString());
+    if (!handle.has_value()) {
+        return LookupResult();
+    }
+    auto pidx = _dict.find(handle->id());
     if (!pidx.valid()) {
         return LookupResult();
     }
     // The enum handle is the string id, which is also what the attribute
     // vector returns from getEnum().
-    EnumHandle enum_handle = handle.id().value();
+    EnumHandle enum_handle = handle->id().value();
     // LookupResult only carries int32_t min/max weights
     if constexpr (std::is_same_v<typename PostingStoreType::AggrCalcType, vespalib::btree::MinMaxAggrCalc>) {
         auto minmax = this->_posting_store.getAggregated(pidx);
