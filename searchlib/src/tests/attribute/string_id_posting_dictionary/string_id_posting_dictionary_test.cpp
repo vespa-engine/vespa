@@ -2,6 +2,7 @@
 
 #include <vespa/searchcommon/attribute/config.h>
 #include <vespa/searchcommon/attribute/status.h>
+#include <vespa/searchlib/attribute/i_docid_with_weight_posting_store.h>
 #include <vespa/searchlib/attribute/postingstore.h>
 #include <vespa/searchlib/attribute/string_id_posting_dictionary.h>
 #include <vespa/vespalib/gtest/gtest.h>
@@ -9,6 +10,7 @@
 #include <vespa/vespalib/util/shared_string_repo.h>
 
 #include <vespa/searchlib/attribute/postingstore.hpp>
+#include <vespa/searchlib/attribute/string_id_direct_posting_store_adapter.hpp>
 #include <vespa/vespalib/btree/btreenode.hpp>
 #include <vespa/vespalib/btree/btreerootbase.hpp>
 #include <vespa/vespalib/datastore/buffer_type.hpp>
@@ -25,6 +27,7 @@ using vespalib::datastore::EntryRef;
 namespace search::attribute {
 
 using MyPostingStore = PostingStore<int32_t>;
+using MyAdapter = StringIdDirectPostingStoreAdapter<IDocidWithWeightPostingStore, MyPostingStore>;
 using Handle = SharedStringRepo::Handle;
 
 namespace {
@@ -334,6 +337,62 @@ TEST_F(StringIdPostingDictionaryTest, dictionary_is_compacted) {
             EXPECT_FALSE(_dict.find(labels[i].id()).valid());
         }
     }
+}
+
+TEST_F(StringIdPostingDictionaryTest, adapter_looks_up_posting_lists) {
+    Handle                              foo("foo");
+    Handle                              big("big");
+    MyAdapter                           adapter(_store, _dict, _config.getIsFilter());
+    const IDocidWithWeightPostingStore& store = adapter;
+    add(foo, 1, 4, 7);
+    add(foo, 4, 5, -3);
+    add(big, 1, 1 + huge_sequence_length);
+    inc_generation();
+    auto snapshot = adapter.get_dictionary_snapshot();
+    EXPECT_FALSE(snapshot.valid());
+    EXPECT_TRUE(adapter.has_always_btree_iterator());
+
+    auto result = store.lookup("foo", snapshot);
+    EXPECT_TRUE(result.posting_idx.valid());
+    EXPECT_EQ(4u, result.posting_size);
+    EXPECT_EQ(-3, result.min_weight);
+    EXPECT_EQ(7, result.max_weight);
+    EXPECT_EQ(foo.id().value(), result.enum_handle);
+    EXPECT_FALSE(adapter.has_bitvector(result.posting_idx));
+    EXPECT_TRUE(adapter.has_btree_iterator(result.posting_idx));
+    std::vector<std::pair<uint32_t, int32_t>> postings;
+    for (auto itr = adapter.create(result.posting_idx); itr.valid(); ++itr) {
+        postings.emplace_back(itr.getKey(), itr.getData());
+    }
+    std::vector<std::pair<uint32_t, int32_t>> exp_postings{{1, 7}, {2, 7}, {3, 7}, {4, -3}};
+    EXPECT_EQ(exp_postings, postings);
+    using EnumHandle = IDirectPostingStore::EnumHandle;
+    std::vector<EnumHandle> folded;
+    adapter.collect_folded(result.enum_handle, snapshot,
+                           [&folded](EnumHandle handle) { folded.emplace_back(handle); });
+    EXPECT_EQ(std::vector<EnumHandle>(1, result.enum_handle), folded);
+
+    auto big_result = store.lookup("big", snapshot);
+    EXPECT_EQ(huge_sequence_length, big_result.posting_size);
+    EXPECT_TRUE(adapter.has_bitvector(big_result.posting_idx));
+
+    EXPECT_FALSE(store.lookup("missing", snapshot).posting_idx.valid());
+    EXPECT_FALSE(store.lookup("Foo", snapshot).posting_idx.valid());
+}
+
+TEST_F(StringIdPostingDictionaryTest, adapter_looks_up_empty_string) {
+    Handle                              empty("");
+    MyAdapter                           adapter(_store, _dict, _config.getIsFilter());
+    const IDocidWithWeightPostingStore& store = adapter;
+    auto                                snapshot = adapter.get_dictionary_snapshot();
+    EXPECT_FALSE(store.lookup("", snapshot).posting_idx.valid());
+    add(empty, 2, 3, 5);
+    inc_generation();
+    auto result = store.lookup("", snapshot);
+    EXPECT_TRUE(result.posting_idx.valid());
+    EXPECT_EQ(1u, result.posting_size);
+    // The string id of the empty string is 0, which is a valid enum handle.
+    EXPECT_EQ(0u, result.enum_handle);
 }
 
 } // namespace search::attribute
