@@ -484,6 +484,41 @@ TEST(SharedStringRepoTest, require_that_numeric_label_resolving_works_as_expecte
     GTEST_DO(verify_same_enum(999999999999, "999999999999"););
 }
 
+TEST(SharedStringRepoTest, require_that_find_does_not_add_strings) {
+    size_t before = active_enums();
+    EXPECT_FALSE(Handle::find("not present").has_value());
+    EXPECT_EQ(active_enums(), before);
+    Handle a("present");
+    EXPECT_EQ(active_enums(), before + 1);
+    auto found = Handle::find("present");
+    ASSERT_TRUE(found.has_value());
+    EXPECT_TRUE(found.value() == a);
+    EXPECT_EQ(found.value().as_string(), std::string("present"));
+    EXPECT_EQ(active_enums(), before + 1);
+    a = Handle();
+    // The found handle keeps the string alive
+    EXPECT_EQ(active_enums(), before + 1);
+    EXPECT_EQ(found.value().as_string(), std::string("present"));
+    if (SharedStringRepo::will_reclaim()) {
+        found.reset();
+        EXPECT_EQ(active_enums(), before);
+        EXPECT_FALSE(Handle::find("present").has_value());
+    }
+}
+
+TEST(SharedStringRepoTest, require_that_find_handles_direct_ids) {
+    size_t before = active_enums();
+    auto   empty = Handle::find("");
+    ASSERT_TRUE(empty.has_value());
+    EXPECT_TRUE(empty.value().id() == string_id());
+    auto number = Handle::find("123");
+    ASSERT_TRUE(number.has_value());
+    EXPECT_EQ(number.value().id().value(), 124u);
+    EXPECT_EQ(number.value().as_string(), std::string("123"));
+    EXPECT_FALSE(Handle::find("0123").has_value());
+    EXPECT_EQ(active_enums(), before);
+}
+
 //-----------------------------------------------------------------------------
 
 struct SharedStringRepoBenchmarkTest : ::testing::TestWithParam<size_t> {};
