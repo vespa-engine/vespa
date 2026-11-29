@@ -10,6 +10,7 @@
 #include <vespa/searchlib/attribute/attributefactory.h>
 #include <vespa/searchlib/attribute/i_docid_with_float_weight_posting_store.h>
 #include <vespa/searchlib/tensor/direct_tensor_posting_attribute.h>
+#include <vespa/searchlib/tensor/serialized_tensor_posting_attribute.h>
 #include <vespa/vespalib/datastore/compaction_strategy.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/exceptions.h>
@@ -26,6 +27,9 @@ using search::attribute::BasicType;
 using search::attribute::CollectionType;
 using search::attribute::Config;
 using search::tensor::DirectTensorPostingAttribute;
+using search::tensor::ITensorPostingAttribute;
+using search::tensor::SerializedTensorPostingAttribute;
+using search::tensor::TensorAttribute;
 using vespalib::SharedStringRepo;
 using vespalib::eval::FastValueBuilderFactory;
 using vespalib::eval::TensorSpec;
@@ -36,8 +40,8 @@ namespace {
 
 const std::string test_dir = "test_data";
 
-Config make_config(const std::string& type_spec) {
-    Config cfg(BasicType::TENSOR, CollectionType::SINGLE, true);
+Config make_config(const std::string& type_spec, bool fast_search = true) {
+    Config cfg(BasicType::TENSOR, CollectionType::SINGLE, fast_search);
     cfg.setTensorType(ValueType::from_spec(type_spec));
     cfg.set_tensor_label_postings(true);
     return cfg;
@@ -57,23 +61,33 @@ TensorSpec sparse(std::vector<std::pair<std::string, double>> cells) {
 
 } // namespace
 
-class DirectTensorPostingAttributeTest : public ::testing::Test {
+// The parameter is whether the attribute has fast-search, which selects between
+// DirectTensorPostingAttribute (true) and SerializedTensorPostingAttribute (false).
+class TensorPostingAttributeTest : public ::testing::TestWithParam<bool> {
 protected:
-    std::string                                   _type_spec;
-    std::shared_ptr<AttributeVector>              _attr;
-    std::shared_ptr<DirectTensorPostingAttribute> _tensor_attr;
+    std::string                      _type_spec;
+    std::shared_ptr<AttributeVector> _attr;
+    std::shared_ptr<TensorAttribute> _tensor_attr;
+    const ITensorPostingAttribute*   _posting_attr;
 
-    DirectTensorPostingAttributeTest() : _type_spec("tensor(x{})") {
+    TensorPostingAttributeTest() : _type_spec("tensor(x{})"), _posting_attr(nullptr) {
         std::filesystem::create_directories(test_dir);
         setup(_type_spec);
     }
-    ~DirectTensorPostingAttributeTest() override { std::filesystem::remove_all(test_dir); }
+    ~TensorPostingAttributeTest() override { std::filesystem::remove_all(test_dir); }
 
     void create(const std::string& type_spec) {
         _type_spec = type_spec;
-        _attr = AttributeFactory::createAttribute(test_dir + "/my_attr", make_config(type_spec));
-        _tensor_attr = std::dynamic_pointer_cast<DirectTensorPostingAttribute>(_attr);
+        _attr = AttributeFactory::createAttribute(test_dir + "/my_attr", make_config(type_spec, GetParam()));
+        _tensor_attr = std::dynamic_pointer_cast<TensorAttribute>(_attr);
         ASSERT_TRUE(_tensor_attr);
+        _posting_attr = dynamic_cast<const ITensorPostingAttribute*>(_attr.get());
+        ASSERT_TRUE(_posting_attr != nullptr);
+        if (GetParam()) {
+            ASSERT_TRUE(std::dynamic_pointer_cast<DirectTensorPostingAttribute>(_attr));
+        } else {
+            ASSERT_TRUE(std::dynamic_pointer_cast<SerializedTensorPostingAttribute>(_attr));
+        }
     }
 
     void setup(const std::string& type_spec) {
@@ -140,12 +154,12 @@ protected:
         return result;
     }
 
-    uint32_t num_labels() const { return _tensor_attr->get_label_dictionary().size(); }
-    uint64_t total_subspaces() const { return _tensor_attr->get_total_subspaces(); }
+    uint32_t num_labels() const { return _posting_attr->get_label_dictionary().size(); }
+    uint64_t total_subspaces() const { return _posting_attr->get_total_subspaces(); }
 
     static size_t active_strings() { return SharedStringRepo::stats().active_entries; }
 
-    TensorSpec stored(uint32_t docid) const { return TensorSpec::from_value(_tensor_attr->get_tensor_ref(docid)); }
+    TensorSpec stored(uint32_t docid) const { return TensorSpec::from_value(*_tensor_attr->getTensor(docid)); }
 
     void save_and_load() {
         ASSERT_TRUE(_attr->save());
@@ -157,14 +171,14 @@ protected:
 using Docids = std::vector<uint32_t>;
 using WeightedDocids = std::vector<std::pair<uint32_t, float>>;
 
-TEST_F(DirectTensorPostingAttributeTest, empty_attribute_has_no_labels) {
+TEST_P(TensorPostingAttributeTest, empty_attribute_has_no_labels) {
     EXPECT_EQ(0u, num_labels());
     EXPECT_EQ(0u, total_subspaces());
     EXPECT_EQ(Docids(), postings("a"));
     EXPECT_EQ(Docids(), postings(""));
 }
 
-TEST_F(DirectTensorPostingAttributeTest, set_tensor_adds_postings_for_labels) {
+TEST_P(TensorPostingAttributeTest, set_tensor_adds_postings_for_labels) {
     set_tensor(1, sparse({{"a", 1}, {"b", 2}}));
     set_tensor(2, sparse({{"b", 3}, {"c", 4}}));
     set_tensor(3, sparse({{"a", 5}}));
@@ -177,7 +191,7 @@ TEST_F(DirectTensorPostingAttributeTest, set_tensor_adds_postings_for_labels) {
     EXPECT_EQ(sparse({{"a", 1}, {"b", 2}}), stored(1));
 }
 
-TEST_F(DirectTensorPostingAttributeTest, labels_are_matched_cased) {
+TEST_P(TensorPostingAttributeTest, labels_are_matched_cased) {
     set_tensor(1, sparse({{"Foo", 1}}));
     set_tensor(2, sparse({{"foo", 1}}));
     EXPECT_EQ(Docids({1}), postings("Foo"));
@@ -185,7 +199,7 @@ TEST_F(DirectTensorPostingAttributeTest, labels_are_matched_cased) {
     EXPECT_EQ(Docids(), postings("FOO"));
 }
 
-TEST_F(DirectTensorPostingAttributeTest, replacing_tensor_updates_postings_and_dictionary) {
+TEST_P(TensorPostingAttributeTest, replacing_tensor_updates_postings_and_dictionary) {
     set_tensor(1, sparse({{"a", 1}, {"b", 2}}));
     set_tensor(2, sparse({{"b", 3}}));
     set_tensor(1, sparse({{"b", 7}, {"c", 8}}));
@@ -197,7 +211,7 @@ TEST_F(DirectTensorPostingAttributeTest, replacing_tensor_updates_postings_and_d
     EXPECT_EQ(sparse({{"b", 7}, {"c", 8}}), stored(1));
 }
 
-TEST_F(DirectTensorPostingAttributeTest, two_phase_set_tensor_updates_postings) {
+TEST_P(TensorPostingAttributeTest, two_phase_set_tensor_updates_postings) {
     two_phase_set_tensor(1, sparse({{"a", 1}}));
     two_phase_set_tensor(1, sparse({{"b", 1}}));
     EXPECT_EQ(Docids(), postings("a"));
@@ -205,7 +219,7 @@ TEST_F(DirectTensorPostingAttributeTest, two_phase_set_tensor_updates_postings) 
     EXPECT_EQ(1u, num_labels());
 }
 
-TEST_F(DirectTensorPostingAttributeTest, clear_doc_removes_postings) {
+TEST_P(TensorPostingAttributeTest, clear_doc_removes_postings) {
     set_tensor(1, sparse({{"a", 1}, {"b", 2}}));
     set_tensor(2, sparse({{"b", 3}}));
     clear_doc(1);
@@ -218,7 +232,7 @@ TEST_F(DirectTensorPostingAttributeTest, clear_doc_removes_postings) {
     EXPECT_EQ(0u, total_subspaces());
 }
 
-TEST_F(DirectTensorPostingAttributeTest, empty_label_is_handled) {
+TEST_P(TensorPostingAttributeTest, empty_label_is_handled) {
     set_tensor(1, sparse({{"", 1}}));
     EXPECT_EQ(Docids({1}), postings(""));
     clear_doc(1);
@@ -226,7 +240,7 @@ TEST_F(DirectTensorPostingAttributeTest, empty_label_is_handled) {
     EXPECT_EQ(0u, num_labels());
 }
 
-TEST_F(DirectTensorPostingAttributeTest, labels_with_nul_get_postings) {
+TEST_P(TensorPostingAttributeTest, labels_with_nul_get_postings) {
     const std::string ax("a\0x", 3);
     const std::string ay("a\0y", 3);
     set_tensor(1, sparse({{ax, 1}, {ay, 2}, {"b", 3}}));
@@ -255,7 +269,7 @@ TEST_F(DirectTensorPostingAttributeTest, labels_with_nul_get_postings) {
     EXPECT_EQ(sparse({{ax, 1}}), stored(1));
 }
 
-TEST_F(DirectTensorPostingAttributeTest, label_can_be_removed_and_added_again) {
+TEST_P(TensorPostingAttributeTest, label_can_be_removed_and_added_again) {
     // Label not used by other tests, so a leaked string id from those does not hide a leak here
     const std::string a("removed_and_added_a");
     auto              strings_before = active_strings();
@@ -282,7 +296,7 @@ TEST_F(DirectTensorPostingAttributeTest, label_can_be_removed_and_added_again) {
     EXPECT_EQ(strings_before, active_strings());
 }
 
-TEST_F(DirectTensorPostingAttributeTest, string_ids_are_released_when_attribute_is_destroyed) {
+TEST_P(TensorPostingAttributeTest, string_ids_are_released_when_attribute_is_destroyed) {
     // Labels not used by other tests, so leaked string ids from those do not hide leaks here
     const std::string a("destroyed_a");
     const std::string b("destroyed_b");
@@ -300,12 +314,13 @@ TEST_F(DirectTensorPostingAttributeTest, string_ids_are_released_when_attribute_
         EXPECT_EQ(2u, num_labels());
     }
     EXPECT_LT(strings_before, active_strings());
+    _posting_attr = nullptr;
     _tensor_attr.reset();
     _attr.reset();
     EXPECT_EQ(strings_before, active_strings());
 }
 
-TEST_F(DirectTensorPostingAttributeTest, label_dictionary_is_compacted) {
+TEST_P(TensorPostingAttributeTest, label_dictionary_is_compacted) {
     // Enough removed labels to pass the dead bytes slack of the compaction strategy
     constexpr uint32_t num_docs = 20000;
     for (uint32_t docid = 1; docid < num_docs; ++docid) {
@@ -323,13 +338,13 @@ TEST_F(DirectTensorPostingAttributeTest, label_dictionary_is_compacted) {
             }
         }
         _attr->commit();
-        EXPECT_LT(0u, _tensor_attr->get_label_dictionary().get_memory_usage().allocatedBytesOnHold());
+        EXPECT_LT(0u, _posting_attr->get_label_dictionary().get_memory_usage().allocatedBytesOnHold());
         EXPECT_EQ(Docids({10}), postings("label10"));
     }
     for (uint32_t i = 0; i < 5; ++i) {
         _attr->commit(search::CommitParam::UpdateStats::FORCE);
     }
-    auto usage = _tensor_attr->get_label_dictionary().get_memory_usage();
+    auto usage = _posting_attr->get_label_dictionary().get_memory_usage();
     EXPECT_GT(vespalib::datastore::CompactionStrategy::DEAD_BYTES_SLACK, usage.deadBytes());
     EXPECT_EQ(1u + (num_docs - 1) / 10, num_labels());
     for (uint32_t docid = 1; docid < num_docs; ++docid) {
@@ -339,7 +354,7 @@ TEST_F(DirectTensorPostingAttributeTest, label_dictionary_is_compacted) {
     EXPECT_EQ((num_docs - 1) / 10, postings("common").size());
 }
 
-TEST_F(DirectTensorPostingAttributeTest, compact_lid_space_and_shrink_removes_postings) {
+TEST_P(TensorPostingAttributeTest, compact_lid_space_and_shrink_removes_postings) {
     set_tensor(1, sparse({{"a", 1}}));
     set_tensor(2, sparse({{"a", 1}, {"b", 1}}));
     set_tensor(3, sparse({{"b", 1}}));
@@ -352,7 +367,7 @@ TEST_F(DirectTensorPostingAttributeTest, compact_lid_space_and_shrink_removes_po
     EXPECT_EQ(Docids({1}), postings("a"));
 }
 
-TEST_F(DirectTensorPostingAttributeTest, many_documents_per_label) {
+TEST_P(TensorPostingAttributeTest, many_documents_per_label) {
     constexpr uint32_t num_docs = 5000;
     for (uint32_t docid = 1; docid < num_docs; ++docid) {
         ensure_space(docid);
@@ -373,7 +388,7 @@ TEST_F(DirectTensorPostingAttributeTest, many_documents_per_label) {
     EXPECT_TRUE(std::none_of(all.begin(), all.end(), [](uint32_t docid) { return docid % 3 == 0; }));
 }
 
-TEST_F(DirectTensorPostingAttributeTest, weight_range_is_maintained_for_large_posting_lists) {
+TEST_P(TensorPostingAttributeTest, weight_range_is_maintained_for_large_posting_lists) {
     // large enough for the posting list to be a btree with a bitvector
     constexpr uint32_t num_docs = 5000;
     auto               weight = [](uint32_t docid) { return double(docid % 100) - 50.0; };
@@ -415,7 +430,7 @@ TEST_F(DirectTensorPostingAttributeTest, weight_range_is_maintained_for_large_po
     EXPECT_EQ(std::make_pair(-49.0f, 1000.0f), range_of());
 }
 
-TEST_F(DirectTensorPostingAttributeTest, save_and_load_rebuilds_postings) {
+TEST_P(TensorPostingAttributeTest, save_and_load_rebuilds_postings) {
     set_tensor(1, sparse({{"a", 1}, {"b", 2}}));
     set_tensor(2, sparse({{"b", 3}, {"c", 4}}));
     set_tensor(4, sparse({{"a", 5}}));
@@ -436,13 +451,13 @@ TEST_F(DirectTensorPostingAttributeTest, save_and_load_rebuilds_postings) {
     EXPECT_EQ(3u, total_subspaces());
 }
 
-TEST_F(DirectTensorPostingAttributeTest, address_space_usage_has_no_enum_store) {
+TEST_P(TensorPostingAttributeTest, address_space_usage_has_no_enum_store) {
     auto usage = _attr->getAddressSpaceUsage();
     EXPECT_EQ(0u, usage.get_all().count(AddressSpaceComponents::enum_store));
     EXPECT_EQ(1u, usage.get_all().count(AddressSpaceComponents::tensor_store));
 }
 
-TEST_F(DirectTensorPostingAttributeTest, posting_lists_have_cell_values_as_weights) {
+TEST_P(TensorPostingAttributeTest, posting_lists_have_cell_values_as_weights) {
     set_tensor(1, sparse({{"a", 1.5}, {"b", -2}}));
     set_tensor(2, sparse({{"a", 0.25}}));
     EXPECT_EQ(WeightedDocids({{1, 1.5f}, {2, 0.25f}}), weighted_postings("a"));
@@ -457,13 +472,13 @@ TEST_F(DirectTensorPostingAttributeTest, posting_lists_have_cell_values_as_weigh
     EXPECT_EQ(2u, num_labels());
 }
 
-TEST_F(DirectTensorPostingAttributeTest, nan_cell_value_gives_zero_weight) {
+TEST_P(TensorPostingAttributeTest, nan_cell_value_gives_zero_weight) {
     set_tensor(1, sparse({{"a", std::numeric_limits<double>::quiet_NaN()}, {"b", 2}}));
     EXPECT_EQ(WeightedDocids({{1, 0.0f}}), weighted_postings("a"));
     EXPECT_EQ(WeightedDocids({{1, 2.0f}}), weighted_postings("b"));
 }
 
-TEST_F(DirectTensorPostingAttributeTest, double_cell_values_are_converted_to_finite_float_weights) {
+TEST_P(TensorPostingAttributeTest, double_cell_values_are_converted_to_finite_float_weights) {
     constexpr double inf = std::numeric_limits<double>::infinity();
     constexpr float  max = std::numeric_limits<float>::max();
     set_tensor(1, sparse({{"a", 1.00000001},
@@ -484,7 +499,7 @@ TEST_F(DirectTensorPostingAttributeTest, double_cell_values_are_converted_to_fin
     EXPECT_EQ(WeightedDocids({{1, -max}}), weighted_postings("h"));
 }
 
-TEST_F(DirectTensorPostingAttributeTest, infinite_float_cell_values_are_capped) {
+TEST_P(TensorPostingAttributeTest, infinite_float_cell_values_are_capped) {
     setup("tensor<float>(x{})");
     constexpr float inf = std::numeric_limits<float>::infinity();
     constexpr float max = std::numeric_limits<float>::max();
@@ -493,14 +508,14 @@ TEST_F(DirectTensorPostingAttributeTest, infinite_float_cell_values_are_capped) 
     EXPECT_EQ(WeightedDocids({{1, -max}}), weighted_postings("b"));
 }
 
-TEST_F(DirectTensorPostingAttributeTest, weights_are_converted_from_other_cell_types) {
+TEST_P(TensorPostingAttributeTest, weights_are_converted_from_other_cell_types) {
     setup("tensor<int8>(x{})");
     set_tensor(1, TensorSpec("tensor<int8>(x{})").add({{"x", "a"}}, -5).add({{"x", "b"}}, 3));
     EXPECT_EQ(WeightedDocids({{1, -5.0f}}), weighted_postings("a"));
     EXPECT_EQ(WeightedDocids({{1, 3.0f}}), weighted_postings("b"));
 }
 
-TEST_F(DirectTensorPostingAttributeTest, weights_survive_save_and_load) {
+TEST_P(TensorPostingAttributeTest, weights_survive_save_and_load) {
     set_tensor(1, sparse({{"a", 1.5}, {"b", -2}}));
     set_tensor(3, sparse({{"a", 0.25}}));
     save_and_load();
@@ -508,26 +523,33 @@ TEST_F(DirectTensorPostingAttributeTest, weights_survive_save_and_load) {
     EXPECT_EQ(WeightedDocids({{1, -2.0f}}), weighted_postings("b"));
 }
 
-TEST_F(DirectTensorPostingAttributeTest, unsupported_tensor_types_are_rejected) {
-    EXPECT_THROW(DirectTensorPostingAttribute("a", make_config("tensor(x{},y{})")),
-                 vespalib::IllegalArgumentException);
-    EXPECT_THROW(DirectTensorPostingAttribute("a", make_config("tensor(x{},y[2])")),
-                 vespalib::IllegalArgumentException);
-    EXPECT_THROW(DirectTensorPostingAttribute("a", make_config("tensor(x[2])")), vespalib::IllegalArgumentException);
+TEST(TensorPostingAttributeFactoryTest, unsupported_tensor_types_are_rejected) {
+    for (const auto* type_spec : {"tensor(x{},y{})", "tensor(x{},y[2])", "tensor(x[2])"}) {
+        SCOPED_TRACE(type_spec);
+        EXPECT_THROW(DirectTensorPostingAttribute("a", make_config(type_spec)), vespalib::IllegalArgumentException);
+        EXPECT_THROW(SerializedTensorPostingAttribute("a", make_config(type_spec, false)),
+                     vespalib::IllegalArgumentException);
+        for (bool fast_search : {true, false}) {
+            EXPECT_THROW(AttributeFactory::createAttribute("b", make_config(type_spec, fast_search)),
+                         vespalib::IllegalArgumentException);
+        }
+    }
 }
 
-TEST_F(DirectTensorPostingAttributeTest, factory_rejects_flag_without_fast_search) {
-    auto cfg = make_config("tensor(x{})");
-    cfg.setFastSearch(false);
+TEST(TensorPostingAttributeFactoryTest, attribute_class_depends_on_fast_search) {
+    auto direct = AttributeFactory::createAttribute("b", make_config("tensor(x{})", true));
+    EXPECT_TRUE(std::dynamic_pointer_cast<DirectTensorPostingAttribute>(direct));
+    auto serialized = AttributeFactory::createAttribute("b", make_config("tensor(x{})", false));
+    EXPECT_TRUE(std::dynamic_pointer_cast<SerializedTensorPostingAttribute>(serialized));
+}
+
+TEST(TensorPostingAttributeFactoryTest, factory_rejects_flag_for_non_tensor) {
+    Config cfg(BasicType::INT32, CollectionType::SINGLE, true);
+    cfg.set_tensor_label_postings(true);
     EXPECT_THROW(AttributeFactory::createAttribute("b", cfg), vespalib::IllegalArgumentException);
 }
 
-TEST_F(DirectTensorPostingAttributeTest, factory_rejects_flag_for_dense_tensor) {
-    EXPECT_THROW(AttributeFactory::createAttribute("b", make_config("tensor(x[2])")),
-                 vespalib::IllegalArgumentException);
-}
-
-TEST_F(DirectTensorPostingAttributeTest, estimated_save_size_after_load_includes_postings) {
+TEST_P(TensorPostingAttributeTest, estimated_save_size_after_load_includes_postings) {
     // Long labels make the size on disk factor big enough to not be clamped
     const std::string long_prefix(100, 'x');
     for (uint32_t docid = 1; docid < 2000; ++docid) {
@@ -540,5 +562,8 @@ TEST_F(DirectTensorPostingAttributeTest, estimated_save_size_after_load_includes
     double estimate = _attr->getEstimatedSaveByteSize();
     EXPECT_NEAR(size_on_disk, estimate, size_on_disk * 0.01);
 }
+
+INSTANTIATE_TEST_SUITE_P(FastSearch, TensorPostingAttributeTest, ::testing::Bool(),
+                         [](const auto& param_info) { return param_info.param ? "direct" : "serialized"; });
 
 GTEST_MAIN_RUN_ALL_TESTS()
