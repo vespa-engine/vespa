@@ -10,8 +10,10 @@
 #include <vespa/searchlib/attribute/attributefactory.h>
 #include <vespa/searchlib/attribute/i_docid_with_float_weight_posting_store.h>
 #include <vespa/searchlib/tensor/direct_tensor_posting_attribute.h>
+#include <vespa/vespalib/datastore/compaction_strategy.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/exceptions.h>
+#include <vespa/vespalib/util/shared_string_repo.h>
 
 #include <cmath>
 #include <filesystem>
@@ -24,6 +26,7 @@ using search::attribute::BasicType;
 using search::attribute::CollectionType;
 using search::attribute::Config;
 using search::tensor::DirectTensorPostingAttribute;
+using vespalib::SharedStringRepo;
 using vespalib::eval::FastValueBuilderFactory;
 using vespalib::eval::TensorSpec;
 using vespalib::eval::Value;
@@ -137,8 +140,10 @@ protected:
         return result;
     }
 
-    uint32_t num_labels() const { return _tensor_attr->get_label_store().get_num_uniques(); }
+    uint32_t num_labels() const { return _tensor_attr->get_label_dictionary().size(); }
     uint64_t total_subspaces() const { return _tensor_attr->get_total_subspaces(); }
+
+    static size_t active_strings() { return SharedStringRepo::stats().active_entries; }
 
     TensorSpec stored(uint32_t docid) const { return TensorSpec::from_value(_tensor_attr->get_tensor_ref(docid)); }
 
@@ -221,28 +226,117 @@ TEST_F(DirectTensorPostingAttributeTest, empty_label_is_handled) {
     EXPECT_EQ(0u, num_labels());
 }
 
-TEST_F(DirectTensorPostingAttributeTest, labels_with_nul_get_no_postings) {
+TEST_F(DirectTensorPostingAttributeTest, labels_with_nul_get_postings) {
     const std::string ax("a\0x", 3);
     const std::string ay("a\0y", 3);
     set_tensor(1, sparse({{ax, 1}, {ay, 2}, {"b", 3}}));
     set_tensor(2, sparse({{ay, 4}, {"b", 5}}));
-    EXPECT_EQ(1u, num_labels());
+    EXPECT_EQ(3u, num_labels());
     EXPECT_EQ(5u, total_subspaces());
     EXPECT_EQ(Docids(), postings("a"));
+    EXPECT_EQ(WeightedDocids({{1, 1.0f}}), weighted_postings(ax));
+    EXPECT_EQ(WeightedDocids({{1, 2.0f}, {2, 4.0f}}), weighted_postings(ay));
     EXPECT_EQ(Docids({1, 2}), postings("b"));
     EXPECT_EQ(sparse({{ay, 4}, {"b", 5}}), stored(2));
-    // changing the weight of a label with NUL is ignored
     set_tensor(1, sparse({{ax, 1}, {ay, 7}, {"b", 3}}));
+    EXPECT_EQ(WeightedDocids({{1, 7.0f}, {2, 4.0f}}), weighted_postings(ay));
     save_and_load();
-    EXPECT_EQ(1u, num_labels());
+    EXPECT_EQ(3u, num_labels());
     EXPECT_EQ(5u, total_subspaces());
-    EXPECT_EQ(Docids(), postings("a"));
+    EXPECT_EQ(WeightedDocids({{1, 1.0f}}), weighted_postings(ax));
+    EXPECT_EQ(WeightedDocids({{1, 7.0f}, {2, 4.0f}}), weighted_postings(ay));
     EXPECT_EQ(Docids({1, 2}), postings("b"));
     set_tensor(1, sparse({{ax, 1}}));
     clear_doc(2);
-    EXPECT_EQ(0u, num_labels());
+    EXPECT_EQ(1u, num_labels());
     EXPECT_EQ(1u, total_subspaces());
+    EXPECT_EQ(Docids({1}), postings(ax));
+    EXPECT_EQ(Docids(), postings(ay));
     EXPECT_EQ(sparse({{ax, 1}}), stored(1));
+}
+
+TEST_F(DirectTensorPostingAttributeTest, label_can_be_removed_and_added_again) {
+    // Label not used by other tests, so a leaked string id from those does not hide a leak here
+    const std::string a("removed_and_added_a");
+    auto              strings_before = active_strings();
+    set_tensor(1, sparse({{a, 1}}));
+    clear_doc(1);
+    EXPECT_EQ(0u, num_labels());
+    EXPECT_EQ(Docids(), postings(a));
+    set_tensor(2, sparse({{a, 2}}));
+    EXPECT_EQ(1u, num_labels());
+    EXPECT_EQ(WeightedDocids({{2, 2.0f}}), weighted_postings(a));
+    // Remove and add again within the same generation, while a reader is present
+    ensure_space(3);
+    {
+        auto guard = _attr->takeGenerationGuard();
+        _attr->clearDoc(2);
+        _tensor_attr->setTensor(3, *make_value(sparse({{a, 3}})));
+        _attr->commit();
+        EXPECT_EQ(WeightedDocids({{3, 3.0f}}), weighted_postings(a));
+    }
+    // All references to the string id of the label are released
+    clear_doc(3);
+    _attr->commit();
+    EXPECT_EQ(0u, num_labels());
+    EXPECT_EQ(strings_before, active_strings());
+}
+
+TEST_F(DirectTensorPostingAttributeTest, string_ids_are_released_when_attribute_is_destroyed) {
+    // Labels not used by other tests, so leaked string ids from those do not hide leaks here
+    const std::string a("destroyed_a");
+    const std::string b("destroyed_b");
+    const std::string c("destroyed_c");
+    auto              strings_before = active_strings();
+    set_tensor(1, sparse({{a, 1}, {b, 2}}));
+    set_tensor(2, sparse({{b, 3}, {c, 4}}));
+    // Load rebuilds postings, and destroys the old attribute
+    save_and_load();
+    EXPECT_EQ(3u, num_labels());
+    {
+        // Removed entries are held while a reader is present
+        auto guard = _attr->takeGenerationGuard();
+        clear_doc(1);
+        EXPECT_EQ(2u, num_labels());
+    }
+    EXPECT_LT(strings_before, active_strings());
+    _tensor_attr.reset();
+    _attr.reset();
+    EXPECT_EQ(strings_before, active_strings());
+}
+
+TEST_F(DirectTensorPostingAttributeTest, label_dictionary_is_compacted) {
+    // Enough removed labels to pass the dead bytes slack of the compaction strategy
+    constexpr uint32_t num_docs = 20000;
+    for (uint32_t docid = 1; docid < num_docs; ++docid) {
+        ensure_space(docid);
+        _tensor_attr->setTensor(docid, *make_value(sparse({{"common", 1}, {"label" + std::to_string(docid), 2}})));
+    }
+    _attr->commit();
+    EXPECT_EQ(num_docs, num_labels());
+    {
+        // Removed entries are held while a reader is present
+        auto guard = _attr->takeGenerationGuard();
+        for (uint32_t docid = 1; docid < num_docs; ++docid) {
+            if ((docid % 10) != 0) {
+                _attr->clearDoc(docid);
+            }
+        }
+        _attr->commit();
+        EXPECT_LT(0u, _tensor_attr->get_label_dictionary().get_memory_usage().allocatedBytesOnHold());
+        EXPECT_EQ(Docids({10}), postings("label10"));
+    }
+    for (uint32_t i = 0; i < 5; ++i) {
+        _attr->commit(search::CommitParam::UpdateStats::FORCE);
+    }
+    auto usage = _tensor_attr->get_label_dictionary().get_memory_usage();
+    EXPECT_GT(vespalib::datastore::CompactionStrategy::DEAD_BYTES_SLACK, usage.deadBytes());
+    EXPECT_EQ(1u + (num_docs - 1) / 10, num_labels());
+    for (uint32_t docid = 1; docid < num_docs; ++docid) {
+        auto label = "label" + std::to_string(docid);
+        ASSERT_EQ(((docid % 10) == 0) ? Docids({docid}) : Docids(), postings(label)) << label;
+    }
+    EXPECT_EQ((num_docs - 1) / 10, postings("common").size());
 }
 
 TEST_F(DirectTensorPostingAttributeTest, compact_lid_space_and_shrink_removes_postings) {
@@ -342,14 +436,10 @@ TEST_F(DirectTensorPostingAttributeTest, save_and_load_rebuilds_postings) {
     EXPECT_EQ(3u, total_subspaces());
 }
 
-TEST_F(DirectTensorPostingAttributeTest, address_space_usage_includes_label_store) {
-    auto before = _attr->getAddressSpaceUsage();
-    EXPECT_EQ(1u, before.get_all().count(AddressSpaceComponents::enum_store));
-    EXPECT_EQ(1u, before.get_all().count(AddressSpaceComponents::tensor_store));
-    set_tensor(1, sparse({{"a", 1}, {"b", 2}}));
-    set_tensor(2, sparse({{"c", 3}}));
-    auto after = _attr->getAddressSpaceUsage();
-    EXPECT_LT(before.enum_store_usage().used(), after.enum_store_usage().used());
+TEST_F(DirectTensorPostingAttributeTest, address_space_usage_has_no_enum_store) {
+    auto usage = _attr->getAddressSpaceUsage();
+    EXPECT_EQ(0u, usage.get_all().count(AddressSpaceComponents::enum_store));
+    EXPECT_EQ(1u, usage.get_all().count(AddressSpaceComponents::tensor_store));
 }
 
 TEST_F(DirectTensorPostingAttributeTest, posting_lists_have_cell_values_as_weights) {
