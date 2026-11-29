@@ -88,3 +88,12 @@ TEST_F(IntHoldListTest, reclaim_all_calls_callback_for_all_elements) {
     assert_reclaim_all({3, 5});
     assert_reclaim_all({});
 }
+
+TEST_F(IntHoldListTest, reclaim_all_includes_elements_not_yet_assigned_a_generation) {
+    h.insert(3);
+    h.assign_generation(Generation(2));
+    h.insert(5);
+    h.insert(7);
+    assert_reclaim_all({3, 5, 7});
+    assert_reclaim_all({});
+}

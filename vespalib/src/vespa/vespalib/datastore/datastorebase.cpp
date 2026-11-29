@@ -222,7 +222,6 @@ void DataStoreBase::reclaim_memory(Generation oldest_used_gen) {
 }
 
 void DataStoreBase::reclaim_all_memory() {
-    _entry_ref_hold_list.assign_generation(Generation(0));
     reclaim_all_entry_refs();
     _genHolder.reclaim_all();
 }

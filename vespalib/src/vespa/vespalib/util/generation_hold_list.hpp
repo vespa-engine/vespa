@@ -69,6 +69,9 @@ void GenerationHoldList<T, track_bytes_held, use_deque>::reclaim_all(Func func) 
     for (const auto& elem_with_gen : _phase_2_list) {
         func(elem_with_gen.elem);
     }
+    for (const auto& elem : _phase_1_list) {
+        func(elem);
+    }
     reclaim_all();
 }
 

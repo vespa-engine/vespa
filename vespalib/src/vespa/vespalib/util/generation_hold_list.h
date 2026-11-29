@@ -84,8 +84,9 @@ public:
     void reclaim_all();
 
     /**
-     * Reclaim all data elements from this hold list.
-     * The callback function is called for all data elements reclaimed.
+     * Reclaim all data elements from this hold list, including those not yet
+     * assigned a generation. The callback function is called for all data
+     * elements reclaimed, in the order they were inserted.
      */
     template <typename Func> void reclaim_all(Func callback);
 
