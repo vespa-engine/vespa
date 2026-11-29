@@ -15,6 +15,7 @@
 #include <vespa/searchcommon/attribute/config.h>
 #include <vespa/searchlib/tensor/dense_tensor_attribute.h>
 #include <vespa/searchlib/tensor/serialized_fast_value_attribute.h>
+#include <vespa/searchlib/tensor/serialized_tensor_posting_attribute.h>
 
 #include <type_traits>
 
@@ -48,6 +49,10 @@ AttributeVector::SP AttributeFactory::createSingleStd(std::string name, const Co
     case BasicType::PREDICATE:
         return std::make_shared<PredicateAttribute>(name, info);
     case BasicType::TENSOR:
+        if (info.tensor_label_postings()) {
+            // Throws if the tensor type is not supported
+            return std::make_shared<tensor::SerializedTensorPostingAttribute>(name, info);
+        }
         if (info.tensorType().is_dense()) {
             return std::make_shared<tensor::DenseTensorAttribute>(name, info);
         } else {

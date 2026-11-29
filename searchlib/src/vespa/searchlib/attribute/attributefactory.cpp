@@ -19,11 +19,11 @@ using vespalib::IllegalArgumentException;
 AttributeVector::SP AttributeFactory::createAttribute(string_view name_view, const Config& cfg) {
     std::string         name(name_view);
     AttributeVector::SP ret;
-    if (cfg.tensor_label_postings() && (cfg.basicType().type() != BasicType::TENSOR ||
-                                        cfg.collectionType().type() != CollectionType::SINGLE || !cfg.fastSearch()))
+    if (cfg.tensor_label_postings() &&
+        (cfg.basicType().type() != BasicType::TENSOR || cfg.collectionType().type() != CollectionType::SINGLE))
     {
         throw IllegalArgumentException("Tensor label postings for attribute " + name +
-                                       " require a single value tensor attribute with fast-search");
+                                       " require a single value tensor attribute");
     }
     if (cfg.collectionType().type() == CollectionType::ARRAY) {
         if (cfg.fastSearch()) {
