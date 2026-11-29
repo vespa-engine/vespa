@@ -7,11 +7,11 @@
 #include <vespa/searchlib/attribute/attributevector.h>
 #include <vespa/searchlib/attribute/loadedenumvalue.h>
 #include <vespa/searchlib/attribute/loadedvalue.h>
-#include <vespa/searchlib/tensor/direct_tensor_posting_attribute.h>
+#include <vespa/searchlib/tensor/tensor_posting_attribute.h>
 
 using proton::initializer::LoadMemoryUsage;
 using search::attribute::BasicType;
-using search::tensor::DirectTensorPostingAttribute;
+using search::tensor::ITensorPostingAttribute;
 
 namespace proton {
 
@@ -25,7 +25,7 @@ size_t get_transient_memory_usage(bool old_enumerated, bool new_fast_search, con
                                   uint64_t total_value_count) noexcept {
     if (has_tensor_label_postings(config)) {
         // Postings are rebuilt from the stored tensors on every load
-        return DirectTensorPostingAttribute::rebuild_transient_memory(total_value_count);
+        return ITensorPostingAttribute::rebuild_transient_memory(total_value_count);
     }
     if (new_fast_search) {
         if (old_enumerated) {
@@ -58,7 +58,7 @@ AttributeLoadMemoryCalculator::operator()(const search::AttributeVector& attribu
     uint64_t total_value_count = attribute_vector.getStatus().getNumValues();
     if (has_tensor_label_postings(attribute_vector.getConfig())) {
         // Rebuilding postings on load uses one temporary entry per subspace
-        const auto* posting_attribute = dynamic_cast<const DirectTensorPostingAttribute*>(&attribute_vector);
+        const auto* posting_attribute = dynamic_cast<const ITensorPostingAttribute*>(&attribute_vector);
         total_value_count = (posting_attribute != nullptr) ? posting_attribute->get_total_subspaces() : 0;
     }
     bool        old_enumerated = attribute_vector.getEnumeratedSave();
