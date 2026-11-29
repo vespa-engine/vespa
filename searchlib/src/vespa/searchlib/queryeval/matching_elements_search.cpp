@@ -17,6 +17,7 @@ using search::attribute::AttributeContent;
 using search::attribute::BasicType;
 using search::attribute::IAttributeVector;
 using vespalib::datastore::EntryRef;
+using EnumHandle = search::IDirectPostingStore::EnumHandle;
 
 namespace search::queryeval {
 
@@ -27,24 +28,24 @@ MatchingElementsSearch::~MatchingElementsSearch() = default;
 
 inline namespace matchingelements {
 
-int8_t get_from_enum(const IntegerAttributeTemplate<int8_t>& attr, EntryRef enum_idx) {
-    return attr.getFromEnum(enum_idx.ref());
+int8_t get_from_enum(const IntegerAttributeTemplate<int8_t>& attr, EnumHandle enum_handle) {
+    return attr.getFromEnum(enum_handle);
 }
 
-int16_t get_from_enum(const IntegerAttributeTemplate<int16_t>& attr, EntryRef enum_idx) {
-    return attr.getFromEnum(enum_idx.ref());
+int16_t get_from_enum(const IntegerAttributeTemplate<int16_t>& attr, EnumHandle enum_handle) {
+    return attr.getFromEnum(enum_handle);
 }
 
-int32_t get_from_enum(const IntegerAttributeTemplate<int32_t>& attr, EntryRef enum_idx) {
-    return attr.getFromEnum(enum_idx.ref());
+int32_t get_from_enum(const IntegerAttributeTemplate<int32_t>& attr, EnumHandle enum_handle) {
+    return attr.getFromEnum(enum_handle);
 }
 
-int64_t get_from_enum(const IntegerAttributeTemplate<int64_t>& attr, EntryRef enum_idx) {
-    return attr.getFromEnum(enum_idx.ref());
+int64_t get_from_enum(const IntegerAttributeTemplate<int64_t>& attr, EnumHandle enum_handle) {
+    return attr.getFromEnum(enum_handle);
 }
 
-const char* get_from_enum(const StringAttribute& attr, EntryRef enum_idx) {
-    return attr.getFromEnum(enum_idx.ref());
+const char* get_from_enum(const StringAttribute& attr, EnumHandle enum_handle) {
+    return attr.getFromEnum(enum_handle);
 }
 
 struct EqualCStringValue {
@@ -76,10 +77,10 @@ FilterMatchingElementsSearch<BufferType, AttributeType>::FilterMatchingElementsS
     : _attr(dynamic_cast<const AttributeType&>(attr)), _field_name(field_name), _content(), _matches() {
     auto dwa = attr.as_docid_with_weight_posting_store();
     CHECK(dwa != nullptr);
-    auto callback = [this](EntryRef folded) { _matches.insert(get_from_enum(_attr, folded)); };
+    auto callback = [this](EnumHandle folded) { _matches.insert(get_from_enum(_attr, folded)); };
     for (auto& entry : dict_entries) {
-        if (entry.enum_idx.valid()) {
-            dwa->collect_folded(entry.enum_idx, dictionary_snapshot, callback);
+        if (entry.posting_idx.valid()) {
+            dwa->collect_folded(entry.enum_handle, dictionary_snapshot, callback);
         }
     }
 }

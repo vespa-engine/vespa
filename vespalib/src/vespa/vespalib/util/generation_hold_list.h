@@ -3,6 +3,7 @@
 #pragma once
 
 #include "generation.h"
+#include "memoryusage.h"
 
 #include <atomic>
 #include <deque>
@@ -84,12 +85,19 @@ public:
     void reclaim_all();
 
     /**
-     * Reclaim all data elements from this hold list.
-     * The callback function is called for all data elements reclaimed.
+     * Reclaim all data elements from this hold list, including those not yet
+     * assigned a generation. The callback function is called for all data
+     * elements reclaimed, in the order they were inserted.
      */
     template <typename Func> void reclaim_all(Func callback);
 
     size_t get_held_bytes() const noexcept { return _held_bytes.load(std::memory_order_relaxed); }
+
+    /**
+     * Returns the memory used by the lists of held data elements. This
+     * does not include memory owned by the data elements themselves.
+     */
+    MemoryUsage get_memory_usage() const noexcept;
 
     // Static size of _phase_2_list might depend on std::deque implementation
     static constexpr size_t sizeof_phase_2_list = sizeof(ElemWithGenList);

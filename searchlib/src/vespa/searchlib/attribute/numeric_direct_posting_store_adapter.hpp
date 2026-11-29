@@ -30,9 +30,9 @@ NumericDirectPostingStoreAdapter<ParentType, PostingStoreType, EnumStoreType>::l
             if constexpr (PostingStoreType::AggrCalcType::hasAggregated()) {
                 auto minmax = this->_posting_store.getAggregated(pidx);
                 return LookupResult(pidx, this->_posting_store.frozenSize(pidx), minmax.getMin(), minmax.getMax(),
-                                    find_result.first);
+                                    find_result.first.ref());
             } else {
-                return LookupResult(pidx, this->_posting_store.frozenSize(pidx), 1, 1, find_result.first);
+                return LookupResult(pidx, this->_posting_store.frozenSize(pidx), 1, 1, find_result.first.ref());
             }
         }
     }
@@ -41,16 +41,16 @@ NumericDirectPostingStoreAdapter<ParentType, PostingStoreType, EnumStoreType>::l
 
 template <typename ParentType, typename PostingStoreType, typename EnumStoreType>
 void NumericDirectPostingStoreAdapter<ParentType, PostingStoreType, EnumStoreType>::collect_folded(
-    vespalib::datastore::EntryRef enum_idx, vespalib::datastore::EntryRef dictionary_snapshot,
-    const std::function<void(vespalib::datastore::EntryRef)>& callback) const {
+    EnumHandle enum_handle, vespalib::datastore::EntryRef dictionary_snapshot,
+    const std::function<void(EnumHandle)>& callback) const {
     (void)dictionary_snapshot;
-    callback(enum_idx);
+    callback(enum_handle);
 }
 
 template <typename ParentType, typename PostingStoreType, typename EnumStoreType>
 int64_t NumericDirectPostingStoreAdapter<ParentType, PostingStoreType, EnumStoreType>::get_integer_value(
-    vespalib::datastore::EntryRef enum_idx) const noexcept {
-    return this->_enum_store.get_value(enum_idx);
+    EnumHandle enum_handle) const noexcept {
+    return this->_enum_store.get_value(vespalib::datastore::EntryRef(enum_handle));
 }
 
 } // namespace search::attribute

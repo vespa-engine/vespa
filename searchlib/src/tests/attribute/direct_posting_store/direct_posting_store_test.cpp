@@ -235,28 +235,28 @@ TEST_P(DirectPostingStoreTest, collect_folded_works) {
         attr->commit();
         set_doc(sa, 3, "FOO", 30);
         attr->commit();
-        auto                                               snapshot = api->get_dictionary_snapshot();
-        auto                                               lookup = api->lookup(GetParam().valid_term, snapshot);
-        std::vector<std::string>                           folded;
-        std::function<void(vespalib::datastore::EntryRef)> save_folded =
-            [&folded, sa](vespalib::datastore::EntryRef enum_idx) {
-                folded.emplace_back(sa->getFromEnum(enum_idx.ref()));
+        auto                                                 snapshot = api->get_dictionary_snapshot();
+        auto                                                 lookup = api->lookup(GetParam().valid_term, snapshot);
+        std::vector<std::string>                             folded;
+        std::function<void(IDirectPostingStore::EnumHandle)> save_folded =
+            [&folded, sa](IDirectPostingStore::EnumHandle enum_handle) {
+                folded.emplace_back(sa->getFromEnum(enum_handle));
             };
-        api->collect_folded(lookup.enum_idx, snapshot, save_folded);
+        api->collect_folded(lookup.enum_handle, snapshot, save_folded);
         std::vector<std::string> expected_folded{"FOO", "foo"};
         EXPECT_EQ(expected_folded, folded);
     } else {
         auto* ia = dynamic_cast<IntegerAttributeTemplate<int64_t>*>(attr.get());
         set_doc(ia, 2, int64_t(112), 30);
         attr->commit();
-        auto                                               snapshot = api->get_dictionary_snapshot();
-        auto                                               lookup = api->lookup(GetParam().valid_term, snapshot);
-        std::vector<int64_t>                               folded;
-        std::function<void(vespalib::datastore::EntryRef)> save_folded =
-            [&folded, ia](vespalib::datastore::EntryRef enum_idx) {
-                folded.emplace_back(ia->getFromEnum(enum_idx.ref()));
+        auto                                                 snapshot = api->get_dictionary_snapshot();
+        auto                                                 lookup = api->lookup(GetParam().valid_term, snapshot);
+        std::vector<int64_t>                                 folded;
+        std::function<void(IDirectPostingStore::EnumHandle)> save_folded =
+            [&folded, ia](IDirectPostingStore::EnumHandle enum_handle) {
+                folded.emplace_back(ia->getFromEnum(enum_handle));
             };
-        api->collect_folded(lookup.enum_idx, snapshot, save_folded);
+        api->collect_folded(lookup.enum_handle, snapshot, save_folded);
         std::vector<int64_t> expected_folded{int64_t(111)};
         EXPECT_EQ(expected_folded, folded);
     }

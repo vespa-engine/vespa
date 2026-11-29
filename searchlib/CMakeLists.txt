@@ -105,6 +105,7 @@ vespa_define_module(
     src/tests/attribute/search_iterator_element_ids
     src/tests/attribute/sort_blob_writers
     src/tests/attribute/sourceselector
+    src/tests/attribute/string_id_posting_dictionary
     src/tests/attribute/stringattribute
     src/tests/attribute/tensorattribute
     src/tests/attribute/typify_basic_type
