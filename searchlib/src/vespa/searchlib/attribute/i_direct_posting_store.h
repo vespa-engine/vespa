@@ -40,20 +40,30 @@ public:
         virtual bool asInteger(int64_t& value) const;
     };
 
+    /*
+     * Handle for a dictionary value, comparable to the values returned by
+     * IAttributeVector::getEnum() and accepted by getFromEnum() for the
+     * attribute vector owning this posting store. All values are valid.
+     */
+    using EnumHandle = uint32_t;
+
+    /*
+     * Result of a dictionary lookup. The term was found if posting_idx is valid.
+     */
     struct LookupResult {
         const vespalib::datastore::EntryRef posting_idx;
         const uint32_t                      posting_size;
         const int32_t                       min_weight;
         const int32_t                       max_weight;
-        const vespalib::datastore::EntryRef enum_idx;
-        LookupResult() : posting_idx(), posting_size(0), min_weight(0), max_weight(0), enum_idx() {}
+        const EnumHandle                    enum_handle;
+        LookupResult() : posting_idx(), posting_size(0), min_weight(0), max_weight(0), enum_handle(0) {}
         LookupResult(vespalib::datastore::EntryRef posting_idx_in, uint32_t posting_size_in, int32_t min_weight_in,
-                     int32_t max_weight_in, vespalib::datastore::EntryRef enum_idx_in)
+                     int32_t max_weight_in, EnumHandle enum_handle_in)
             : posting_idx(posting_idx_in),
               posting_size(posting_size_in),
               min_weight(min_weight_in),
               max_weight(max_weight_in),
-              enum_idx(enum_idx_in) {}
+              enum_handle(enum_handle_in) {}
     };
     virtual vespalib::datastore::EntryRef get_dictionary_snapshot() const = 0;
     virtual LookupResult lookup(const LookupKey& key, vespalib::datastore::EntryRef dictionary_snapshot) const = 0;
@@ -61,18 +71,17 @@ public:
     // Convenience only use by various tests.
     LookupResult lookup(std::string_view term, vespalib::datastore::EntryRef dictionary_snapshot) const;
     /*
-     * Collect enum indexes (via callback) where folded
-     * (e.g. lowercased) value equals the folded value for enum_idx.
+     * Collect enum handles (via callback) where folded
+     * (e.g. lowercased) value equals the folded value for enum_handle.
      */
-    virtual void collect_folded(vespalib::datastore::EntryRef                             enum_idx,
-                                vespalib::datastore::EntryRef                             dictionary_snapshot,
-                                const std::function<void(vespalib::datastore::EntryRef)>& callback) const = 0;
+    virtual void collect_folded(EnumHandle enum_handle, vespalib::datastore::EntryRef dictionary_snapshot,
+                                const std::function<void(EnumHandle)>& callback) const = 0;
     virtual bool has_btree_iterator(vespalib::datastore::EntryRef posting_idx) const noexcept = 0;
     virtual std::unique_ptr<queryeval::SearchIterator>
     make_bitvector_iterator(vespalib::datastore::EntryRef posting_idx, uint32_t doc_id_limit,
                             fef::TermFieldMatchData& match_data, bool strict) const = 0;
     virtual bool has_bitvector(vespalib::datastore::EntryRef posting_idx) const noexcept = 0;
-    virtual int64_t get_integer_value(vespalib::datastore::EntryRef enum_idx) const noexcept = 0;
+    virtual int64_t get_integer_value(EnumHandle enum_handle) const noexcept = 0;
 
     /**
      * Returns true when btree posting list iterators are present for all terms.

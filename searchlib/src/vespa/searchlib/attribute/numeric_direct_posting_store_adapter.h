@@ -23,9 +23,10 @@ public:
                                      bool attr_is_filter);
 
     LookupResult lookup(const LookupKey& key, vespalib::datastore::EntryRef dictionary_snapshot) const override;
-    void collect_folded(vespalib::datastore::EntryRef enum_idx, vespalib::datastore::EntryRef dictionary_snapshot,
-                        const std::function<void(vespalib::datastore::EntryRef)>& callback) const override;
-    int64_t get_integer_value(vespalib::datastore::EntryRef enum_idx) const noexcept override;
+    using EnumHandle = typename ParentType::EnumHandle;
+    void collect_folded(EnumHandle enum_handle, vespalib::datastore::EntryRef dictionary_snapshot,
+                        const std::function<void(EnumHandle)>& callback) const override;
+    int64_t get_integer_value(EnumHandle enum_handle) const noexcept override;
 };
 
 } // namespace search::attribute
