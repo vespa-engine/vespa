@@ -15,6 +15,7 @@
 #include <vespa/vespalib/btree/btreerootbase.hpp>
 #include <vespa/vespalib/datastore/buffer_type.hpp>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -169,12 +170,12 @@ TEST_F(StringIdPostingDictionaryTest, dictionary_keeps_string_ids_alive_until_re
     if (!SharedStringRepo::will_reclaim()) {
         GTEST_SKIP() << "string ids are never reclaimed";
     }
-    auto  baseline = active_string_ids();
-    auto* handle = new Handle("a label only used by this test");
-    auto  id = handle->id();
+    auto baseline = active_string_ids();
+    auto handle = std::make_unique<Handle>("a label only used by this test");
+    auto id = handle->id();
     EXPECT_EQ(baseline + 1, active_string_ids());
     add(*handle, 1, 3);
-    delete handle;
+    handle.reset();
     inc_generation();
     // Still referenced by the dictionary
     EXPECT_EQ(baseline + 1, active_string_ids());

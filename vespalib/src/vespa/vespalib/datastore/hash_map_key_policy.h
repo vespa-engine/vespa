@@ -61,6 +61,12 @@ private:
 
 /*
  * Key policy for hash maps with plain uint32_t keys. All key values are valid.
+ *
+ * The key is written before a node is published to readers, a removed
+ * node is only reused after its generation has been reclaimed, and unlike
+ * EntryRef keys it is never moved on compaction. The key thus never changes
+ * while visible to readers, so the atomic wrapper is likely unnecessary and
+ * could be replaced by a plain uint32_t.
  */
 struct U32HashKeyPolicy {
     using Key = uint32_t;
