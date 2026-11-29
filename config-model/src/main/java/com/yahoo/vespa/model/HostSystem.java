@@ -113,8 +113,17 @@ public class HostSystem extends TreeConfigProducer<Host> {
         }
     }
 
+    /**
+     * Returns the given cluster as it is passed to the host provisioner, both in earlyPrepare() and in prepare().
+     * All clusters passed to the host provisioner must be normalized by this, so that the two get equal clusters.
+     */
+    public static ClusterSpec normalizeForProvisioning(ClusterSpec cluster) {
+        // The sidecars depend on the built cluster and are unknown during early provisioning
+        return cluster.withSidecarsBeingUnknown();
+    }
+
     public Map<HostResource, ClusterMembership> allocateHosts(ClusterSpec cluster, DeployState deployState) {
-        List<HostSpec> allocatedHosts = provisioner.prepare(cluster, deployState.provisionContext());
+        List<HostSpec> allocatedHosts = provisioner.prepare(normalizeForProvisioning(cluster), deployState.provisionContext());
         deployState.provisioned().add(cluster);
 
         // TODO: Even if HostResource owns a set of memberships, we need to return a map because the caller needs the current membership.

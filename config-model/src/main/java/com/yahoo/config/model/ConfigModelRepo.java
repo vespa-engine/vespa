@@ -12,6 +12,7 @@ import com.yahoo.config.model.graph.ModelNode;
 import com.yahoo.config.model.provision.HostsXmlProvisioner;
 import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.text.XML;
+import com.yahoo.vespa.model.HostSystem;
 import com.yahoo.vespa.model.VespaModel;
 import com.yahoo.vespa.model.builder.VespaModelBuilder;
 import com.yahoo.vespa.model.content.Content;
@@ -169,13 +170,14 @@ public class ConfigModelRepo implements ConfigModelRepoAdder, Iterable<ConfigMod
         if (!deployState.getProperties().earlyProvisioning()) return;
 
         var allocationRequests = new ArrayList<ClusterSpec>();
-        for (ModelNode node : modelNodesInOrder) {
+        for (ModelNode<?> node : modelNodesInOrder) {
             List<Element> elements = model2Element.get(node.builder);
             for (Element servicesElement : elements) {
                 ConfigModelContext context = serviceContextFactory.apply(servicesElement);
-                // TODO: Override collectAllocationRequests() in ConfigModelBuilder subclasses that
-                //  implement method for various builders
-                allocationRequests.addAll(node.builder.collectAllocationRequests(servicesElement, context));
+                node.builder.collectAllocationRequests(servicesElement, context)
+                            .stream()
+                            .map(HostSystem::normalizeForProvisioning)
+                            .forEach(allocationRequests::add);
             }
         }
 

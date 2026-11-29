@@ -321,20 +321,24 @@ public class NodesSpecification {
         return makeClusterSpec(clusterType, clusterId, ZoneEndpoint.defaultEndpoint, stateful, clusterInfo, List.of());
     }
 
-    /** Returns the cluster to allocate hosts to for this specification. */
+    /**
+     * Returns the cluster to allocate hosts to for this specification.
+     *
+     * @param sidecarsOrNull the sidecars of the cluster, or null if unknown, as when collecting allocation requests
+     */
     public ClusterSpec makeClusterSpec(ClusterSpec.Type clusterType,
                                        ClusterSpec.Id clusterId,
                                        ZoneEndpoint zoneEndpoint,
                                        boolean stateful,
                                        ClusterInfo clusterInfo,
-                                       List<SidecarSpec> sidecars) {
+                                       List<SidecarSpec> sidecarsOrNull) {
         var capacity = Capacity.from(min, max, groupSize, maxCostFactor, required, canFail, cloudAccount, cloudResourceTags, clusterInfo);
         return ClusterSpec.builder(clusterType, clusterId, capacity, version)
                           .exclusive(exclusive)
                           .dockerImageRepository(dockerImageRepo)
                           .loadBalancerSettings(zoneEndpoint)
                           .stateful(stateful)
-                          .sidecars(sidecars)
+                          .sidecars(sidecarsOrNull)
                           .availabilityZones(availabilityZones)
                           .profile(profile)
                           .build();

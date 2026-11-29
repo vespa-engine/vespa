@@ -30,6 +30,7 @@ import com.yahoo.config.provision.ClusterMembership;
 import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.config.provision.DataplaneToken;
 import com.yahoo.config.provision.HostName;
+import com.yahoo.config.provision.NodeResources;
 import com.yahoo.config.provision.NodeType;
 import com.yahoo.config.provision.SidecarSpec;
 import com.yahoo.config.provision.Zone;
@@ -57,7 +58,6 @@ import com.yahoo.text.XML;
 import com.yahoo.vespa.defaults.Defaults;
 import com.yahoo.vespa.model.AbstractService;
 import com.yahoo.vespa.model.HostResource;
-import com.yahoo.vespa.model.HostSystem;
 import com.yahoo.vespa.model.builder.xml.dom.BinaryUnit;
 import com.yahoo.vespa.model.builder.xml.dom.DomComponentBuilder;
 import com.yahoo.vespa.model.builder.xml.dom.DomHandlerBuilder;
@@ -159,12 +159,14 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
 
     public enum Networking { disable, enable }
 
-    private ApplicationPackage app;
     private final boolean standaloneBuilder;
     private final Networking networking;
     private final boolean rpcServerEnabled;
     private final boolean httpServerEnabled;
-    protected DeployLogger deployLogger;
+
+    // These are set in doBuild()
+    private ApplicationPackage app = null;
+    private DeployLogger deployLogger = null;
 
     public static final List<ConfigModelId> configModelIds = List.of(ConfigModelId.fromName(CONTAINER_TAG));
 
@@ -183,6 +185,11 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
     @Override
     public List<ConfigModelId> handlesElements() {
         return configModelIds;
+    }
+
+    @Override
+    public List<ClusterSpec> collectAllocationRequests(Element element, ConfigModelContext context) {
+        return standaloneBuilder ? List.of() : allocationRequest(element, context).stream().toList();
     }
 
     @Override
@@ -304,7 +311,7 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         return false;
     }
 
-    private List<SidecarSpec> getSidecars(ApplicationContainerCluster cluster, DeployState deployState, NodesSpecification nodesSpecification) {
+    private List<SidecarSpec> getSidecars(ApplicationContainerCluster cluster, DeployState deployState, NodeResources minNodeResources) {
         if (deployState.getSidecarProvider().isEmpty()) return List.of();
 
         var capabilities = new HashSet<String>();
@@ -317,7 +324,7 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
                 .getSidecars(deployState.getProperties().applicationId(),
                              deployState.getVespaVersion(),
                              cluster.id(),
-                             nodesSpecification.minResources().nodeResources(),
+                             minNodeResources,
                              sidecarNamesWithCapabilities);
         if (sidecars.stream().map(SidecarSpec::id).distinct().count() < sidecars.size()
                 || sidecars.stream().map(SidecarSpec::name).distinct().count() < sidecars.size())
@@ -1195,14 +1202,19 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
      * simultaneously for all active config models.
      */
     private void addNodesFromXml(ApplicationContainerCluster cluster, Element containerElement, ConfigModelContext context) {
+        Optional<ClusterSpec> allocationRequest = allocationRequest(containerElement, context);
         Element nodesElement = XML.getChild(containerElement, "nodes");
         if (nodesElement == null) {
-            var nodes = allocateWithoutNodesTag(cluster, context);
+            allocationRequest.ifPresent(request -> context.getDeployState().getDeployLogger().logApplicationPackage(
+                    Level.INFO, "Using " + request.capacity().minResources().nodes() + " nodes in " + cluster));
+            var nodes = allocationRequest.map(request -> allocateNodes(cluster, request, context))
+                                         .orElseGet(() -> singleHostContainerCluster(cluster, cluster.hostSystem().getHost(Container.SINGLENODE_CONTAINER_SERVICESPEC), context));
             cluster.addContainers(nodes);
             cluster.setJvmGCOptions(buildJvmGCOptions(context, cluster, null));
             applyPerContainerGCOptions(nodes, context, cluster, null);
         } else {
-            List<ApplicationContainer> nodes = createNodes(cluster, containerElement, nodesElement, context);
+            List<ApplicationContainer> nodes = allocationRequest.map(request -> allocateNodes(cluster, request, context))
+                                                                .orElseGet(() -> createNodesFromNodeList(context.getDeployState(), cluster, nodesElement));
             var xmlGcOptions = extractJvmOptions(nodes, cluster, nodesElement, context);
             applyDefaultPreload(nodes, nodesElement, context.getDeployState().getDeployLogger());
             var envVars = getEnvironmentVariables(XML.getChild(nodesElement, ENVIRONMENT_VARIABLES_ELEMENT)).entrySet();
@@ -1215,6 +1227,60 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
                 AbstractService.distributeCpuSocketAffinity(nodes);
             cluster.addContainers(nodes);
             applyPerContainerGCOptions(nodes, context, cluster, xmlGcOptions);
+        }
+    }
+
+    /**
+     * Returns the cluster to request hosts for from the host provisioner for the given container element,
+     * or empty if its nodes are not allocated by the host provisioner. The sidecars of the cluster are unknown,
+     * as they depend on the built cluster.
+     *
+     * <p>This alone decides what is requested, both when collecting allocation requests and when building,
+     * and must therefore be without side effects.</p>
+     */
+    private Optional<ClusterSpec> allocationRequest(Element containerElement, ConfigModelContext context) {
+        ClusterSpec.Id clusterId = ClusterSpec.Id.from(context.getProducerId());
+        try {
+            boolean hosted = context.getDeployState().isHosted();
+            Element nodesElement = XML.getChild(containerElement, "nodes");
+            if (nodesElement == null) {
+                if ( ! hosted) return Optional.empty(); // a single host
+                int nodeCount = context.getDeployState().zone().environment().isProduction() ? 2 : 1;
+                var nodeSpecification = NodesSpecification.dedicated(nodeCount, context);
+                return Optional.of(makeClusterSpec(nodeSpecification, clusterId, false, context));
+            }
+            if (nodesElement.hasAttribute("type")) // internal use for hosted system infrastructure nodes
+                return Optional.of(makeNodeTypeClusterSpec(clusterId, nodesElement, context));
+            if (nodesElement.hasAttribute("count") || hosted) {// regular, hosted node spec: default to 1 if node count is not specified
+                var nodesSpecification = NodesSpecification.from(new ModelElement(nodesElement), context);
+                requireFixedSizeSingularNodeIfTester(context, nodesSpecification);
+                boolean stateful = getZooKeeper(containerElement) != null;
+                return Optional.of(makeClusterSpec(nodesSpecification, clusterId, stateful, context));
+            }
+            return Optional.empty(); // the non-hosted option: a list of nodes
+        }
+        catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("In container cluster '" + clusterId.value() + "'", e);
+        }
+    }
+
+    /**
+     * Allocates the hosts of the given request, and returns the nodes of the given cluster on those.
+     *
+     * @param request the cluster to allocate hosts to, from {@link #allocationRequest}
+     */
+    private List<ApplicationContainer> allocateNodes(ApplicationContainerCluster cluster, ClusterSpec request, ConfigModelContext context) {
+        DeployState deployState = context.getDeployState();
+        try {
+            List<SidecarSpec> sidecars = request.capacity().type() == NodeType.tenant
+                    ? getSidecars(cluster, deployState, request.capacity().minResources().nodeResources())
+                    : List.of();
+            ClusterSpec clusterSpec = request.withSidecars(sidecars);
+            Map<HostResource, ClusterMembership> hosts = cluster.hostSystem().allocateHosts(clusterSpec, deployState);
+            return createNodesFromHosts(hosts, clusterSpec, cluster, deployState);
+        }
+        catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("In " + cluster, e);
         }
     }
 
@@ -1239,18 +1305,6 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         return map;
     }
 
-    private List<ApplicationContainer> createNodes(ApplicationContainerCluster cluster, Element containerElement,
-                                                   Element nodesElement, ConfigModelContext context) {
-        if (nodesElement.hasAttribute("type")) // internal use for hosted system infrastructure nodes
-            return createNodesFromNodeType(cluster, nodesElement, context);
-        else if (nodesElement.hasAttribute("count")) // regular, hosted node spec
-            return createNodesFromNodeCount(cluster, containerElement, nodesElement, context);
-        else if (cluster.isHostedVespa()) // default to 1 if node count is not specified
-            return createNodesFromNodeCount(cluster, containerElement, nodesElement, context);
-        else // the non-hosted option
-            return createNodesFromNodeList(context.getDeployState(), cluster, nodesElement);
-    }
-
     private static boolean applyMemoryPercentage(ApplicationContainerCluster cluster, String memoryPercentage) {
         try {
             if (memoryPercentage == null || memoryPercentage.isEmpty()) return false;
@@ -1264,31 +1318,6 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         catch (NumberFormatException e) {
             throw new IllegalArgumentException("The memory percentage given for nodes in " + cluster +
                                                " must be given as an integer followe by '%'", e);
-        }
-    }
-
-    /** Allocate a container cluster without a nodes tag */
-    private List<ApplicationContainer> allocateWithoutNodesTag(ApplicationContainerCluster cluster, ConfigModelContext context) {
-        DeployState deployState = context.getDeployState();
-        HostSystem hostSystem = cluster.hostSystem();
-        if (deployState.isHosted()) {
-            // request just enough nodes to satisfy environment capacity requirement
-            int nodeCount = deployState.zone().environment().isProduction() ? 2 : 1;
-            deployState.getDeployLogger().logApplicationPackage(Level.INFO, "Using " + nodeCount + " nodes in " + cluster);
-            var nodesSpec = NodesSpecification.dedicated(nodeCount, context);
-            ClusterSpec.Id clusterId = ClusterSpec.Id.from(cluster.getName());
-            var sidecars = getSidecars(cluster, deployState, nodesSpec);
-            ClusterSpec clusterSpec = nodesSpec.makeClusterSpec(ClusterSpec.Type.container,
-                                                                clusterId,
-                                                                zoneEndpoint(context, clusterId),
-                                                                false,
-                                                                context.clusterInfo().build(),
-                                                                sidecars);
-            Map<HostResource, ClusterMembership> hosts = hostSystem.allocateHosts(clusterSpec, deployState);
-            return createNodesFromHosts(hosts, clusterSpec, cluster, context.getDeployState());
-        }
-        else {
-            return singleHostContainerCluster(cluster, hostSystem.getHost(Container.SINGLENODE_CONTAINER_SERVICESPEC), context);
         }
     }
 
@@ -1311,42 +1340,28 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
             throw new IllegalArgumentException("tester cannot run on more than 1 node, but " + nodes.maxResources().nodes() + " nodes were specified");
     }
 
-    private List<ApplicationContainer> createNodesFromNodeCount(ApplicationContainerCluster cluster, Element containerElement, Element nodesElement, ConfigModelContext context) {
-        try {
-            var nodesSpecification = NodesSpecification.from(new ModelElement(nodesElement), context);
-            requireFixedSizeSingularNodeIfTester(context, nodesSpecification);
-            var clusterId = ClusterSpec.Id.from(cluster.name());
-            var sidecars = getSidecars(cluster, context.getDeployState(), nodesSpecification);
-            ClusterSpec clusterSpec = nodesSpecification.makeClusterSpec(ClusterSpec.Type.container,
-                                                                         clusterId,
-                                                                         zoneEndpoint(context, clusterId),
-                                                                         getZooKeeper(containerElement) != null,
-                                                                         context.clusterInfo().build(),
-                                                                         sidecars);
-            Map<HostResource, ClusterMembership> hosts =
-                    cluster.getRoot().hostSystem().allocateHosts(clusterSpec, context.getDeployState());
-            return createNodesFromHosts(hosts, clusterSpec, cluster, context.getDeployState());
-        }
-        catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("In " + cluster, e);
-        }
+    /** Returns the cluster to allocate hosts to for the given nodes, with unknown sidecars. */
+    private ClusterSpec makeClusterSpec(NodesSpecification nodesSpecification, ClusterSpec.Id clusterId, boolean stateful,
+                                        ConfigModelContext context) {
+        return nodesSpecification.makeClusterSpec(ClusterSpec.Type.container,
+                                                  clusterId,
+                                                  zoneEndpoint(context, clusterId),
+                                                  stateful,
+                                                  context.clusterInfo().build(),
+                                                  null);
     }
 
-    private List<ApplicationContainer> createNodesFromNodeType(ApplicationContainerCluster cluster,
-                                                               Element nodesElement,
-                                                               ConfigModelContext context) {
+    /** Returns the cluster to allocate hosts to, for a nodes tag with a node type. */
+    private static ClusterSpec makeNodeTypeClusterSpec(ClusterSpec.Id clusterId, Element nodesElement, ConfigModelContext context) {
         NodeType type = NodeType.valueOf(nodesElement.getAttribute("type"));
-        ClusterSpec clusterSpec = ClusterSpec.builder(ClusterSpec.Type.container,
-                                                      ClusterSpec.Id.from(cluster.getName()),
-                                                      Capacity.fromRequiredNodeType(type),
-                                                      context.getDeployState().getWantedNodeVespaVersion())
-                .vespaVersion(context.getDeployState().getWantedNodeVespaVersion())
-                .dockerImageRepository(context.getDeployState().getWantedDockerImageRepo())
-                .availabilityZones(context.availabilityZones())
-                .build();
-        Map<HostResource, ClusterMembership> hosts =
-                cluster.getRoot().hostSystem().allocateHosts(clusterSpec, context.getDeployState());
-        return createNodesFromHosts(hosts, clusterSpec, cluster, context.getDeployState());
+        return ClusterSpec.builder(ClusterSpec.Type.container,
+                                   clusterId,
+                                   Capacity.fromRequiredNodeType(type),
+                                   context.getDeployState().getWantedNodeVespaVersion())
+                          .vespaVersion(context.getDeployState().getWantedNodeVespaVersion())
+                          .dockerImageRepository(context.getDeployState().getWantedDockerImageRepo())
+                          .availabilityZones(context.availabilityZones())
+                          .build();
     }
 
     private List<ApplicationContainer> createNodesFromHosts(Map<HostResource, ClusterMembership> hosts,
