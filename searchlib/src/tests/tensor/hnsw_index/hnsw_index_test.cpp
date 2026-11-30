@@ -716,7 +716,7 @@ TYPED_TEST(HnswIndexTest, 2d_vectors_inserted_in_hierarchic_graph_with_heuristic
         ASSERT_TRUE(explorer);
         explorer->get_state(inserter, true);
         const auto& root = actualSlime.get();
-        EXPECT_EQ(0, root["memory_usage"]["onHold"].asLong());
+        EXPECT_EQ(0, root["memory_usage"]["all"]["onHold"].asLong());
         EXPECT_EQ(8, root["nodeid_limit"].asLong());
         EXPECT_EQ(7, root["nodes"].asLong());
         EXPECT_EQ(7, root["valid_nodes"].asLong());
@@ -734,6 +734,22 @@ TYPED_TEST(HnswIndexTest, 2d_vectors_inserted_in_hierarchic_graph_with_heuristic
         EXPECT_EQ(0, reachability["nodes_not_found_count"].asLong());
         EXPECT_DOUBLE_EQ(0.0, reachability["nodes_not_found_pct"].asDouble());
         EXPECT_EQ(1000, reachability["timeout_ms"].asLong());
+    }
+    // Check that short report from explorer removes expensive-to-compute information
+    {
+        Slime         actual_slime;
+        SlimeInserter inserter(actual_slime);
+        auto          explorer = this->index->make_state_explorer();
+        ASSERT_TRUE(explorer);
+        explorer->get_state(inserter, false);
+        const auto& root = actual_slime.get();
+        EXPECT_TRUE(root["memory_usage"]["all"]["onHold"].valid());
+        EXPECT_TRUE(root["nodeid_limit"].valid());
+        EXPECT_TRUE(root["nodes"].valid());
+        EXPECT_FALSE(root["valid_nodes"].valid());
+        EXPECT_FALSE(root["level_histogram"].valid());
+        EXPECT_FALSE(root["level_0_links_histogram"].valid());
+        EXPECT_FALSE(root["reachability_analysis"].valid());
     }
 
     // removing 1, its neighbors {2,3} and {3,4} will link together
