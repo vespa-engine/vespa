@@ -90,6 +90,44 @@ template class HnswIndexExplorer<HnswIndexType::SINGLE>;
 template class HnswIndexExplorer<HnswIndexType::MULTI>;
 
 template <HnswIndexType type>
+HnswHistogramExplorer<type>::HnswHistogramExplorer(const HnswIndex<type>& index) : _index(index) {
+}
+
+template <HnswIndexType type> HnswHistogramExplorer<type>::~HnswHistogramExplorer() = default;
+
+template <HnswIndexType type>
+void HnswHistogramExplorer<type>::get_state(const vespalib::slime::Inserter& inserter, bool full) const {
+    (void)full;
+    auto&    object = inserter.insertObject();
+    auto&    graph = _index.get_graph();
+    auto&    histogram_array = object.setArray("level_histogram");
+    auto&    links_hst_array = object.setArray("level_0_links_histogram");
+    auto     histograms = graph.histograms();
+    uint32_t valid_nodes = 0;
+    for (uint32_t hist_val : histograms.level_histogram) {
+        histogram_array.addLong(hist_val);
+        valid_nodes += hist_val;
+    }
+    object.setLong("valid_nodes", valid_nodes);
+    for (uint32_t hist_val : histograms.links_histogram) {
+        links_hst_array.addLong(hist_val);
+    }
+}
+
+template <HnswIndexType type> std::vector<std::string> HnswHistogramExplorer<type>::get_children_names() const {
+    return {};
+}
+
+template <HnswIndexType type>
+std::unique_ptr<vespalib::StateExplorer> HnswHistogramExplorer<type>::get_child(std::string_view name) const {
+    (void)name;
+    return {};
+}
+
+template class HnswHistogramExplorer<HnswIndexType::SINGLE>;
+template class HnswHistogramExplorer<HnswIndexType::MULTI>;
+
+template <HnswIndexType type>
 HnswReachabilityExplorer<type>::HnswReachabilityExplorer(const HnswIndex<type>& index) : _index(index) {
 }
 

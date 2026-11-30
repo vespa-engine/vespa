@@ -27,6 +27,24 @@ public:
 };
 
 /**
+ * Class used to outsource the histograms from the actual HnswHistogramExplorer.
+ * Histogram computation is expensive. Outsourcing it allows to request basic tensor information
+ * without having to perform it.
+ */
+template <HnswIndexType type> class HnswHistogramExplorer : public vespalib::StateExplorer {
+    const HnswIndex<type>& _index;
+
+public:
+    HnswHistogramExplorer(const HnswIndex<type>& index);
+    ~HnswHistogramExplorer() override;
+
+    // Implements vespalib::StateExplorer
+    void get_state(const vespalib::slime::Inserter& inserter, bool full) const override;
+    std::vector<std::string> get_children_names() const override;
+    std::unique_ptr<StateExplorer> get_child(std::string_view name) const override;
+};
+
+/**
  * Class used to outsource the reachability analysis from the actual HnswReachabilityExplorer.
  * Reachability analysis is expensive. Outsourcing it allows to request basic tensor information
  * without having to perform the reachability analysis.
