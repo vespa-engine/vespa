@@ -212,6 +212,8 @@ class QueryMultimodalEmbeddingTest {
         assertEmbeddingFails(message, "embed(textAndImage, 'hello', @image)", Map.of("image", image), single);
         assertEmbeddingFails(message, "embed(@image, 'hello')", Map.of("image", image), single);
         assertEmbeddingFails(message, "embed(textAndImage, @image, 'hello')", Map.of("image", image));
+        assertEmbeddingFails(message, "embed(textAndImage, 'hello', @image)", Map.of("image", image));
+        assertEmbeddingFails(message, "embed(textAndImage, \"hello\", @image)", Map.of("image", image));
 
         // A quoted text is one text, whatever it holds
         String text = "say 'hello', @image";
@@ -237,12 +239,17 @@ class QueryMultimodalEmbeddingTest {
     void testTextOnlyEmbedderKeepsItsArgumentAsOneText() {
         // Only the outer quotes are removed, so the text is: a', 'bcde
         assertEmbedding("[9, 0, 0]", "embed(textOnly, 'a', 'bcde')", Map.of());
+        assertEmbeddingFails("Multiple embedders are provided but no embedder id is given. Usage: embed(embedder-id, 'text'). " +
+                             "Available embedder ids are 'imageOnly', 'textAndImage', 'textOnly', 'textOrImage'.",
+                             "embed(textOnly, 'a', @b)", Map.of());
         assertEmbeddingFails("Could not resolve query parameter reference 'text, @image' used in an embed() argument",
                              "embed(textOnly, @text, @image)", Map.of("text", "hello", "image", image));
         Map<String, Embedder> singleTextOnly = Map.of("textOnly", new TextOnlyEmbedder());
         assertEmbedding("[12, 0, 0]", "embed(hello, world)", Map.of(), singleTextOnly);
         assertEmbedding("[20, 0, 0]", "embed(thanks a lot, @alice)", Map.of(), singleTextOnly);
         assertEmbedding("[15, 0, 0]", "embed('hello', @image)", Map.of("image", image), singleTextOnly);
+        // The text is the whole argument: textOnly, 'a', @b
+        assertEmbedding("[17, 0, 0]", "embed(textOnly, 'a', @b)", Map.of(), singleTextOnly);
         // A data URL and base64 of an image have no meaning to an embedder which only accepts text
         assertEmbedding("[" + image.length() + ", 0, 0]", "embed(textOnly, @image)", Map.of("image", image));
         assertEmbedding("[4, 0, 0]", "embed(textOnly, @image)", Map.of("image", "/9j/"));

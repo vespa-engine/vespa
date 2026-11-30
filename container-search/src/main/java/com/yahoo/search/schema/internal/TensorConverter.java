@@ -33,10 +33,20 @@ public class TensorConverter {
 
     private static final Logger log = Logger.getLogger(TensorConverter.class.getName());
 
-    private static final Pattern embedderArgumentAndQuotedTextRegexp = Pattern.compile("^([A-Za-z0-9_\\-.][A-Za-z0-9_@\\-.]*),\\s*([\"'].*[\"'])");
-    private static final Pattern embedderArgumentAndReferenceRegexp = Pattern.compile("^([A-Za-z0-9_\\-.][A-Za-z0-9_@\\-.]*),\\s*(@.*)");
+    // Example: e, 'red shoes'
+    private static final Pattern embedderArgumentAndQuotedTextRegexp = Pattern.compile("^([A-Za-z0-9_@\\-.]+),\\s*([\"'].*[\"'])");
+    // Examples:
+    //   e, @text
+    //   e, @text, @image
+    private static final Pattern embedderArgumentAndReferenceRegexp = Pattern.compile("^([A-Za-z0-9_@\\-.]+),\\s*(@.*)");
+    // Example: e, 'red shoes', @image
+    private static final Pattern embedderArgumentAndQuotedTextNextToReferenceRegexp =
+            Pattern.compile("^([A-Za-z0-9_@\\-.]+),\\s*([\"'].*[\"']\\s*,\\s*@[^,\\s\"']+)$");
+    // Example, after the embedder id: @text, @image
     private static final Pattern twoReferencesRegexp = Pattern.compile("^(@[^,]+),\\s*(@[^,]+)$");
-    // A quoted text next to a reference, in either order: 'text', @image or @image, 'text'
+    // Examples, after the embedder id:
+    //   'red shoes', @image
+    //   @image, 'red shoes'
     private static final Pattern quotedTextNextToReferenceRegexp =
             Pattern.compile("^(.*[\"']\\s*,\\s*@[^,\\s\"']+|@[^,\\s\"']+\\s*,\\s*[\"'].*)$", Pattern.DOTALL);
     // The media type of a data URL may have parameters, and a data URL has no whitespace before its data.
@@ -85,16 +95,24 @@ public class TensorConverter {
         Embedder embedder;
         String embedderId;
 
+        // An argument which starts with '@' references a query parameter, as in embed(@text, @image)
+        boolean mayStartWithEmbedderId = ! argument.startsWith("@");
         // Check if arguments specifies an embedder with the format embed(embedder, "text to encode")
         Matcher matcher;
-        if (( matcher = embedderArgumentAndQuotedTextRegexp.matcher(argument)).matches()) {
+        if (mayStartWithEmbedderId && ( matcher = embedderArgumentAndQuotedTextRegexp.matcher(argument)).matches()) {
             embedderId = matcher.group(1);
             embedder = requireEmbedder(embedderId);
             argument = matcher.group(2);
-        } else if (( matcher = embedderArgumentAndReferenceRegexp.matcher(argument)).matches()) {
+        } else if (mayStartWithEmbedderId && ( matcher = embedderArgumentAndReferenceRegexp.matcher(argument)).matches()) {
                 embedderId = matcher.group(1);
                 embedder = requireEmbedder(embedderId);
                 argument = matcher.group(2);
+        } else if (mayStartWithEmbedderId && ( matcher = embedderArgumentAndQuotedTextNextToReferenceRegexp.matcher(argument)).matches()
+                   && embedders.containsKey(matcher.group(1)) && acceptsImage(embedders.get(matcher.group(1)))) {
+            // The check below rejects a quoted text next to a reference for an embedder which accepts images
+            embedderId = matcher.group(1);
+            embedder = embedders.get(embedderId);
+            argument = matcher.group(2);
         } else if (embedders.isEmpty()) {
             throw new IllegalArgumentException("No embedders provided");  // should never happen
         } else if (embedders.size() > 1) {
@@ -109,8 +127,7 @@ public class TensorConverter {
             embedder = entry.getValue();
         }
 
-        boolean acceptsImage = embedder.supportedModalities().stream()
-                                       .anyMatch(modalities -> modalities.contains(IMAGE));
+        boolean acceptsImage = acceptsImage(embedder);
         if (acceptsImage && quotedTextNextToReferenceRegexp.matcher(argument).matches())
             throw new IllegalArgumentException("embed() takes a text with an image as two references, as in " +
                                                "embed(embedder-id, @text, @image), " +
@@ -152,6 +169,10 @@ public class TensorConverter {
             throw new IllegalArgumentException("Embedder '" + embedderId + "' " + rejection.get());
 
         return embedder.embed(input, embedderContext.copy().setEmbedderId(embedderId), type);
+    }
+
+    private static boolean acceptsImage(Embedder embedder) {
+        return embedder.supportedModalities().stream().anyMatch(modalities -> modalities.contains(IMAGE));
     }
 
     /**
