@@ -15,7 +15,8 @@ import static java.lang.Long.max;
 /**
  * Tuning of proton config for a search node based on the resources on the node.
  *
- * @author geirst
+ * @author Geir Storli
+ * @author hmusum
  */
 public class NodeResourcesTuning implements ProtonConfig.Producer {
 
@@ -60,7 +61,7 @@ public class NodeResourcesTuning implements ProtonConfig.Producer {
      * E.g. with 64 GiB usable memory and 4 document types, each document type gets 64 GiB * 0.04 / 4 = 0.64 GiB.
      */
     private void tuneSummaryCache(ProtonConfig.Summary.Cache.Builder builder) {
-        long memoryLimitBytes = (long) ((usableMemoryGb() * SUMMARY_CACHE_SIZE_AS_FRACTION_OF_MEMORY) * GiB);
+        long memoryLimitBytes = (long) ((usableMemoryGiB() * SUMMARY_CACHE_SIZE_AS_FRACTION_OF_MEMORY) * GiB);
         long memoryLimitBytesPerDocumentType = (long) Math.ceil((double) memoryLimitBytes / documentTypesSharingSummaryCache);
         builder.maxbytes(memoryLimitBytesPerDocumentType);
     }
@@ -68,7 +69,7 @@ public class NodeResourcesTuning implements ProtonConfig.Producer {
     private void setHwInfo(ProtonConfig.Builder builder) {
         builder.hwinfo.disk.shared(true);
         builder.hwinfo.cpu.cores((int)resources.vcpu());
-        builder.hwinfo.memory.size((long)(usableMemoryGb() * GiB)); // TODO Gb vs GiB?!
+        builder.hwinfo.memory.size((long)(usableMemoryGiB() * GiB));
         builder.hwinfo.disk.size((long)(resources.diskGb() * GB));
     }
 
@@ -79,22 +80,22 @@ public class NodeResourcesTuning implements ProtonConfig.Producer {
     }
 
     private void tuneDocumentStoreMaxFileSize(ProtonConfig.Summary.Log.Builder builder) {
-        long fileSizeBytes = (long) Math.max(256* MiB, usableMemoryGb()* GiB *SUMMARY_FILE_SIZE_AS_FRACTION_OF_MEMORY);
+        long fileSizeBytes = (long) Math.max(256* MiB, usableMemoryGiB()* GiB *SUMMARY_FILE_SIZE_AS_FRACTION_OF_MEMORY);
         builder.maxfilesize(fileSizeBytes);
     }
 
     private void tuneFlushStrategyMemoryLimits(ProtonConfig.Flush.Memory.Builder builder) {
-        long memoryLimitBytes = (long) ((usableMemoryGb() * MEMORY_GAIN_AS_FRACTION_OF_MEMORY) * GiB);
+        long memoryLimitBytes = (long) ((usableMemoryGiB() * MEMORY_GAIN_AS_FRACTION_OF_MEMORY) * GiB);
         builder.maxmemory(memoryLimitBytes);
         builder.each.maxmemory(memoryLimitBytes);
     }
 
     private void tuneFlushConcurrentThreads(ProtonConfig.Flush.Builder builder) {
         int max_concurrent = 2; // TODO bring slowly up towards 4
-        if (usableMemoryGb() < MIN_MEMORY_PER_FLUSH_THREAD_GB) {
+        if (usableMemoryGiB() < MIN_MEMORY_PER_FLUSH_THREAD_GB) {
             max_concurrent = 1;
         }
-        double min_concurrent_mem = usableMemoryGb() / MIN_MEMORY_PER_FLUSH_THREAD_GB;
+        double min_concurrent_mem = usableMemoryGiB() / MIN_MEMORY_PER_FLUSH_THREAD_GB;
         builder.maxconcurrent(Math.min(max_concurrent, (int)Math.ceil(min_concurrent_mem)));
     }
 
@@ -118,8 +119,8 @@ public class NodeResourcesTuning implements ProtonConfig.Producer {
     }
 
     /** Returns the memory we can expect will be available for the content node processes */
-    private double usableMemoryGb() {
-        return ResourceUtils.usableMemoryGb(resources);
+    private double usableMemoryGiB() {
+        return ResourceUtils.usableMemoryGiB(resources);
     }
 
 }

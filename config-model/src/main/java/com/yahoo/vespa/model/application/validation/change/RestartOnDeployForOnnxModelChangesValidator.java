@@ -3,7 +3,6 @@ package com.yahoo.vespa.model.application.validation.change;
 
 import com.yahoo.config.application.api.DeployLogger;
 import com.yahoo.config.model.api.ConfigChangeAction;
-import com.yahoo.config.model.api.ConfigChangeRestartAction;
 import com.yahoo.config.model.api.OnnxModelCost;
 import com.yahoo.text.Text;
 import com.yahoo.vespa.model.Host;
@@ -111,7 +110,7 @@ public class RestartOnDeployForOnnxModelChangesValidator implements ChangeValida
 
         double totalMemory = containers.stream().mapToDouble(c -> c.getHostResource().realResources().memoryGiB()).min().orElseThrow();
         double memoryUsedByModels = currentModelCostInGb + nextModelCostInGb;
-        double availableMemory = Math.max(0, totalMemory - Host.memoryOverheadGb - memoryUsedByModels);
+        double availableMemory = Math.max(0, totalMemory - Host.memoryOverheadGiB - memoryUsedByModels);
 
         var availableMemoryPercentage = cluster.heapSizePercentageOfAvailable();
         int memoryPercentage = (int) (availableMemory / totalMemory * availableMemoryPercentage);
