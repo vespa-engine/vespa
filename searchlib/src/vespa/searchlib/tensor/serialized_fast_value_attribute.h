@@ -18,7 +18,9 @@ namespace search::tensor {
  *
  */
 class SerializedFastValueAttribute : public TensorAttribute {
+protected:
     TensorBufferStore _tensorBufferStore; // data store for serialized tensors
+
 public:
     SerializedFastValueAttribute(
         std::string_view baseFileName, const Config& cfg,

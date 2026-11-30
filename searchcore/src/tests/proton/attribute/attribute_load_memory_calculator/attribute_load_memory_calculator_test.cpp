@@ -13,6 +13,7 @@
 #include <vespa/searchlib/attribute/attributevector.h>
 #include <vespa/searchlib/attribute/integerbase.h>
 #include <vespa/searchlib/tensor/direct_tensor_posting_attribute.h>
+#include <vespa/searchlib/tensor/serialized_tensor_posting_attribute.h>
 #include <vespa/vespalib/gtest/gtest.h>
 
 #include <string>
@@ -25,6 +26,9 @@ using search::attribute::CollectionType;
 using search::attribute::Config;
 using search::attribute::PersistentPredicateParams;
 using search::tensor::DirectTensorPostingAttribute;
+using search::tensor::ITensorPostingAttribute;
+using search::tensor::SerializedTensorPostingAttribute;
+using search::tensor::TensorAttribute;
 using vespa::config::search::AttributesConfig;
 using vespa::config::search::AttributesConfigBuilder;
 using vespalib::eval::FastValueBuilderFactory;
@@ -72,11 +76,15 @@ std::shared_ptr<AttributeVector> build_attribute_vector(const std::string&      
 
 const std::string sparse_type_spec("tensor(x{})");
 
-Config make_tensor_config(bool label_postings) {
-    Config cfg(BasicType::TENSOR, CollectionType::SINGLE, label_postings);
+Config make_tensor_config(bool label_postings, bool fast_search) {
+    Config cfg(BasicType::TENSOR, CollectionType::SINGLE, fast_search);
     cfg.setTensorType(ValueType::from_spec(sparse_type_spec));
     cfg.set_tensor_label_postings(label_postings);
     return cfg;
+}
+
+Config make_tensor_config(bool label_postings) {
+    return make_tensor_config(label_postings, label_postings);
 }
 
 AttributeHeader make_tensor_header(std::optional<uint64_t> total_subspaces) {
@@ -116,9 +124,16 @@ TEST(AttributeLoadMemoryCalculator,
     EXPECT_EQ(40u, sample_transient_usage(false, true));
 }
 
-TEST(AttributeLoadMemoryCalculator, tensor_label_postings_require_transient_memory_for_load) {
-    auto  attribute_vector = search::AttributeFactory::createAttribute("my_attr", make_tensor_config(true));
-    auto& posting_attribute = dynamic_cast<DirectTensorPostingAttribute&>(*attribute_vector);
+size_t sample_tensor_label_postings_transient_usage(bool fast_search) {
+    auto attribute_vector =
+        search::AttributeFactory::createAttribute("my_attr", make_tensor_config(true, fast_search));
+    if (fast_search) {
+        EXPECT_NE(nullptr, dynamic_cast<DirectTensorPostingAttribute*>(attribute_vector.get()));
+    } else {
+        EXPECT_NE(nullptr, dynamic_cast<SerializedTensorPostingAttribute*>(attribute_vector.get()));
+    }
+    EXPECT_NE(nullptr, dynamic_cast<ITensorPostingAttribute*>(attribute_vector.get()));
+    auto& tensor_attribute = dynamic_cast<TensorAttribute&>(*attribute_vector);
     attribute_vector->addReservedDoc();
     for (uint32_t wanted_doc_id = 1; wanted_doc_id <= 2; ++wanted_doc_id) {
         uint32_t doc_id = 0;
@@ -127,11 +142,19 @@ TEST(AttributeLoadMemoryCalculator, tensor_label_postings_require_transient_memo
     }
     auto spec1 = TensorSpec(sparse_type_spec).add({{"x", "a"}}, 1.0).add({{"x", "b"}}, 2.0);
     auto spec2 = TensorSpec(sparse_type_spec).add({{"x", "b"}}, 3.0);
-    posting_attribute.setTensor(1, *vespalib::eval::value_from_spec(spec1, FastValueBuilderFactory::get()));
-    posting_attribute.setTensor(2, *vespalib::eval::value_from_spec(spec2, FastValueBuilderFactory::get()));
+    tensor_attribute.setTensor(1, *vespalib::eval::value_from_spec(spec1, FastValueBuilderFactory::get()));
+    tensor_attribute.setTensor(2, *vespalib::eval::value_from_spec(spec2, FastValueBuilderFactory::get()));
     attribute_vector->commit(CommitParam::UpdateStats::FORCE);
     AttributeLoadMemoryCalculator calc;
-    EXPECT_EQ(3 * 12u, calc(*attribute_vector).transient());
+    return calc(*attribute_vector).transient();
+}
+
+TEST(AttributeLoadMemoryCalculator, tensor_label_postings_require_transient_memory_for_load) {
+    EXPECT_EQ(3 * 12u, sample_tensor_label_postings_transient_usage(true));
+}
+
+TEST(AttributeLoadMemoryCalculator, tensor_label_postings_without_fast_search_require_transient_memory_for_load) {
+    EXPECT_EQ(3 * 12u, sample_tensor_label_postings_transient_usage(false));
 }
 
 TEST(AttributeLoadMemoryCalculator, tensor_label_postings_transient_memory_from_header) {
@@ -140,6 +163,11 @@ TEST(AttributeLoadMemoryCalculator, tensor_label_postings_transient_memory_from_
               calc(make_tensor_header(1000), make_tensor_config(true)).transient());
     EXPECT_EQ(12000u, calc(make_tensor_header(1000), make_tensor_config(true)).transient());
     EXPECT_EQ(4096u, calc(make_tensor_header(1000), make_tensor_config(true)).permanent());
+}
+
+TEST(AttributeLoadMemoryCalculator, tensor_label_postings_without_fast_search_transient_memory_from_header) {
+    AttributeLoadMemoryCalculator calc;
+    EXPECT_EQ(12000u, calc(make_tensor_header(1000), make_tensor_config(true, false)).transient());
 }
 
 TEST(AttributeLoadMemoryCalculator, tensor_without_label_postings_requires_no_transient_memory_for_load) {
