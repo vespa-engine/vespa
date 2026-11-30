@@ -18,6 +18,7 @@ const std::string LEVELS_STORE_NAME("levels_store");
 const std::string LINKS_STORE_NAME("links_store");
 const std::string NODEID_STORE_NAME("nodeid_store");
 const std::string LAST_FLUSH_DURATION("last_flush_duration");
+const std::string REACHABILITY_ANALYSIS("reachability_analysis");
 
 } // namespace
 
@@ -53,14 +54,6 @@ void HnswIndexExplorer<type>::get_state(const vespalib::slime::Inserter& inserte
     for (uint32_t hist_val : histograms.links_histogram) {
         links_hst_array.addLong(hist_val);
     }
-    auto  reachability = _index.count_reachable_nodes();
-    auto& reachability_obj = object.setObject("reachability_analysis");
-    reachability_obj.setBool("completed", reachability.completed);
-    reachability_obj.setDouble("links_explored_pct", reachability.links_explored_pct());
-    reachability_obj.setDouble("nodes_found_pct", reachability.nodes_found_pct());
-    reachability_obj.setDouble("nodes_not_found_pct", reachability.nodes_not_found_pct());
-    reachability_obj.setLong("nodes_not_found_count", reachability.nodes_not_found);
-    reachability_obj.setLong("timeout_ms", reachability.timeout_ms);
     auto entry_node = graph.get_entry_node();
     object.setLong("entry_nodeid", entry_node.nodeid);
     object.setLong("entry_level", entry_node.level);
@@ -73,7 +66,7 @@ void HnswIndexExplorer<type>::get_state(const vespalib::slime::Inserter& inserte
 }
 
 template <HnswIndexType type> std::vector<std::string> HnswIndexExplorer<type>::get_children_names() const {
-    return {LEVELS_STORE_NAME, LINKS_STORE_NAME, NODEID_STORE_NAME};
+    return {LEVELS_STORE_NAME, LINKS_STORE_NAME, NODEID_STORE_NAME, REACHABILITY_ANALYSIS};
 }
 
 template <HnswIndexType type>
@@ -87,6 +80,8 @@ std::unique_ptr<vespalib::StateExplorer> HnswIndexExplorer<type>::get_child(std:
         if constexpr (type == HnswIndexType::MULTI) {
             return _index.get_id_mapping().make_state_explorer();
         }
+    } else if (name == REACHABILITY_ANALYSIS) {
+        return std::make_unique<HnswReachabilityExplorer<type>>(_index);
     }
     return {};
 }
