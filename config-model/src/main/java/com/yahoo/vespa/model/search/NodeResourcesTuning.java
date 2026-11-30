@@ -26,10 +26,17 @@ public class NodeResourcesTuning implements ProtonConfig.Producer {
     private final static double TLS_SIZE_FRACTION = 0.02;
     private final NodeResources resources;
     private final int threadsPerSearch;
+    private final int documentTypesSharingSummaryCache;
 
-    public NodeResourcesTuning(NodeResources resources, int threadsPerSearch) {
+    /**
+     * @param documentTypesSharingSummaryCache number of document types the summary cache memory should be divided between
+     */
+    public NodeResourcesTuning(NodeResources resources, int threadsPerSearch, int documentTypesSharingSummaryCache) {
+        if (documentTypesSharingSummaryCache < 1)
+            throw new IllegalArgumentException("documentTypesSharingSummaryCache must be >= 1, got " + documentTypesSharingSummaryCache);
         this.resources = resources;
         this.threadsPerSearch = threadsPerSearch;
+        this.documentTypesSharingSummaryCache = documentTypesSharingSummaryCache;
     }
 
     @Override
@@ -45,9 +52,17 @@ public class NodeResourcesTuning implements ProtonConfig.Producer {
         tuneSummaryCache(builder.summary.cache);
     }
 
+    /**
+     * Sets summary cache size (max bytes) for each document type. The total summary cache memory is
+     * SUMMARY_CACHE_SIZE_AS_FRACTION_OF_MEMORY of usable memory, divided equally between the document types
+     * sharing it (rounded up to whole bytes), so that the total summary cache size on the node does not grow
+     * with the number of document types.
+     * E.g. with 64 GiB usable memory and 4 document types, each document type gets 64 GiB * 0.04 / 4 = 0.64 GiB.
+     */
     private void tuneSummaryCache(ProtonConfig.Summary.Cache.Builder builder) {
         long memoryLimitBytes = (long) ((usableMemoryGb() * SUMMARY_CACHE_SIZE_AS_FRACTION_OF_MEMORY) * GiB);
-        builder.maxbytes(memoryLimitBytes);
+        long memoryLimitBytesPerDocumentType = (long) Math.ceil((double) memoryLimitBytes / documentTypesSharingSummaryCache);
+        builder.maxbytes(memoryLimitBytesPerDocumentType);
     }
 
     private void setHwInfo(ProtonConfig.Builder builder) {

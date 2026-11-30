@@ -292,6 +292,16 @@ public class Flags {
             "Takes effect at redeployment",
             TENANT_ID, APPLICATION, INSTANCE_ID);
 
+    public static final UnboundBooleanFlag SUMMARY_CACHE_SIZE_PER_DOCUMENT_TYPE = defineFeatureFlag(
+            "summary-cache-size-per-document-type", false,
+            List.of("hmusum"), "2026-11-30", "2027-03-01",
+            "Whether the summary cache size for a content node should be divided by the number of document types. " +
+            "If true, the summary cache size for each document type is 4% of usable memory divided by the " +
+            "number of document types in the content cluster, rounded up to whole bytes. " +
+            "If false, each document type gets 4% of usable memory.",
+            "Takes effect at redeployment",
+            INSTANCE_ID);
+
     public static UnboundBooleanFlag defineFeatureFlag(String flagId, boolean defaultValue, List<String> owners,
                                                        String createdAt, String expiresAt, String description,
                                                        String modificationEffect, Dimension... dimensions) {

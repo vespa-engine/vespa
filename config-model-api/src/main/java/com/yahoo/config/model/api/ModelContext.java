@@ -150,6 +150,7 @@ public interface ModelContext {
         @ModelFeatureFlag(owners = {"sebasabe"}) default boolean productDiscovery() { return false; }
         @ModelFeatureFlag(owners = {"bragehk"}) default boolean rejectPredicateFeedOutsideBounds() { return false; }
         @ModelFeatureFlag(owners = {"hmusum"}) default boolean useMlModelImportCache() { return true; }
+        @ModelFeatureFlag(owners = {"hmusum"}) default boolean summaryCacheSizePerDocumentType() { return false; }
     }
 
     /** Warning: As elsewhere in this package, do not make backwards incompatible changes that will break old config models! */

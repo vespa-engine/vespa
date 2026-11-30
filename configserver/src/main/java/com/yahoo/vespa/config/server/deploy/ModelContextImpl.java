@@ -272,6 +272,7 @@ public class ModelContextImpl implements ModelContext {
         @Override public boolean productDiscovery() { return flag(Flags.PRODUCT_DISCOVERY).value(); }
         @Override public boolean rejectPredicateFeedOutsideBounds() { return flag(Flags.REJECT_PREDICATE_FEED_OUTSIDE_BOUNDS).value(); }
         @Override public boolean useMlModelImportCache() { return flag(Flags.USE_ML_MODEL_IMPORT_CACHE).value(); }
+        @Override public boolean summaryCacheSizePerDocumentType() { return flag(Flags.SUMMARY_CACHE_SIZE_PER_DOCUMENT_TYPE).value(); }
 
         private static OptionalInt toOptionalInt(int value) {
             return value > 0 ? OptionalInt.of(value) : OptionalInt.empty();

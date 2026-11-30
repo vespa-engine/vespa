@@ -68,6 +68,7 @@ public class ContentSearchCluster extends TreeConfigProducer<AnyConfigProducer> 
     private final boolean forwardIssuesToQrs;
     private final int searchNodeInitializerThreads;
     private final double searchNodeReservedMemoryFactor;
+    private final boolean summaryCacheSizePerDocumentType;
     private final OpenTelemetryConfiguration opentelemetrySdk;
     private final Map<String, String> telemetryResourceAttributes;
 
@@ -94,6 +95,7 @@ public class ContentSearchCluster extends TreeConfigProducer<AnyConfigProducer> 
         this.forwardIssuesToQrs = featureFlags.forwardIssuesAsErrors();
         this.searchNodeInitializerThreads = searchNodeInitializeThreads;
         this.searchNodeReservedMemoryFactor = featureFlags.searchNodeReservedMemoryFactor();
+        this.summaryCacheSizePerDocumentType = featureFlags.summaryCacheSizePerDocumentType();
         this.opentelemetrySdk = featureFlags.opentelemetrySdk();
         this.telemetryResourceAttributes = telemetryResourceAttributes(applicationId, zone, clusterName);
     }
@@ -142,7 +144,8 @@ public class ContentSearchCluster extends TreeConfigProducer<AnyConfigProducer> 
         SearchNode searchNode = SearchNode.create(parent(), "" + node.getDistributionKey(), node.getDistributionKey(),
                                                   spec, clusterName, node, flushOnShutdown, tuning,
                                                   deployState.isHosted(), syncTransactionLog,
-                                                  deployState.getProperties().mallocImpl(Optional.of(ClusterSpec.Type.content)));
+                                                  deployState.getProperties().mallocImpl(Optional.of(ClusterSpec.Type.content)),
+                                                  documentTypesSharingSummaryCache());
         searchNode.setHostResource(node.getHostResource());
         searchNode.initService(deployState);
         addSearchNode(searchNode);
@@ -151,9 +154,14 @@ public class ContentSearchCluster extends TreeConfigProducer<AnyConfigProducer> 
     public void addSearchNode(DeployState deployState, ContentNode node, StorageGroup parentGroup, ModelElement element) {
         NodeSpec spec = getNextSearchNodeSpec(parentGroup);
         SearchNode searchNode = new SearchNode.Builder("" + node.getDistributionKey(), spec, clusterName, node, flushOnShutdown,
-                                                       tuning, syncTransactionLog)
+                                                       tuning, syncTransactionLog, documentTypesSharingSummaryCache())
                 .build(deployState, parent(), element.getXml());
         addSearchNode(searchNode);
+    }
+
+    /** Returns the number of document types the summary cache memory on a search node should be divided between */
+    private int documentTypesSharingSummaryCache() {
+        return summaryCacheSizePerDocumentType ? Math.max(1, documentDefinitions.size()) : 1;
     }
 
     private void addSearchNode(SearchNode searchNode) {
