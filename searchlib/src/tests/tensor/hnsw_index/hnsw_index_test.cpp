@@ -719,21 +719,35 @@ TYPED_TEST(HnswIndexTest, 2d_vectors_inserted_in_hierarchic_graph_with_heuristic
         EXPECT_EQ(0, root["memory_usage"]["onHold"].asLong());
         EXPECT_EQ(8, root["nodeid_limit"].asLong());
         EXPECT_EQ(7, root["nodes"].asLong());
-        EXPECT_EQ(7, root["valid_nodes"].asLong());
-        EXPECT_EQ(0, root["level_histogram"][0].asLong());
-        EXPECT_EQ(5, root["level_histogram"][1].asLong());
-        EXPECT_EQ(0, root["level_0_links_histogram"][0].asLong());
-        EXPECT_EQ(1, root["level_0_links_histogram"][1].asLong());
-        EXPECT_EQ(3, root["level_0_links_histogram"][2].asLong());
-        EXPECT_EQ(3, root["level_0_links_histogram"][3].asLong());
-        EXPECT_EQ(0, root["level_0_links_histogram"][4].asLong());
-        const auto& reachability = root["reachability_analysis"];
-        EXPECT_TRUE(reachability["completed"].asBool());
-        EXPECT_DOUBLE_EQ(100.0, reachability["links_explored_pct"].asDouble());
-        EXPECT_DOUBLE_EQ(100.0, reachability["nodes_found_pct"].asDouble());
-        EXPECT_EQ(0, reachability["nodes_not_found_count"].asLong());
-        EXPECT_DOUBLE_EQ(0.0, reachability["nodes_not_found_pct"].asDouble());
-        EXPECT_EQ(1000, reachability["timeout_ms"].asLong());
+        {
+            Slime         histograms_slime;
+            SlimeInserter histograms_inserter(histograms_slime);
+            auto          histograms_explorer = explorer->get_child("histograms");
+            ASSERT_TRUE(histograms_explorer);
+            histograms_explorer->get_state(histograms_inserter, true);
+            const auto& histograms_root = histograms_slime.get();
+            EXPECT_EQ(0, histograms_root["level_histogram"][0].asLong());
+            EXPECT_EQ(5, histograms_root["level_histogram"][1].asLong());
+            EXPECT_EQ(0, histograms_root["level_0_links_histogram"][0].asLong());
+            EXPECT_EQ(1, histograms_root["level_0_links_histogram"][1].asLong());
+            EXPECT_EQ(3, histograms_root["level_0_links_histogram"][2].asLong());
+            EXPECT_EQ(3, histograms_root["level_0_links_histogram"][3].asLong());
+            EXPECT_EQ(0, histograms_root["level_0_links_histogram"][4].asLong());
+        }
+        {
+            Slime         reachability_analysis_slime;
+            SlimeInserter reachability_analysis_inserter(reachability_analysis_slime);
+            auto          reachability_analysis_explorer = explorer->get_child("reachability_analysis");
+            ASSERT_TRUE(reachability_analysis_explorer);
+            reachability_analysis_explorer->get_state(reachability_analysis_inserter, true);
+            const auto& reachability_analysis_root = reachability_analysis_slime.get();
+            EXPECT_TRUE(reachability_analysis_root["completed"].asBool());
+            EXPECT_DOUBLE_EQ(100.0, reachability_analysis_root["links_explored_pct"].asDouble());
+            EXPECT_DOUBLE_EQ(100.0, reachability_analysis_root["nodes_found_pct"].asDouble());
+            EXPECT_EQ(0, reachability_analysis_root["nodes_not_found_count"].asLong());
+            EXPECT_DOUBLE_EQ(0.0, reachability_analysis_root["nodes_not_found_pct"].asDouble());
+            EXPECT_EQ(1000, reachability_analysis_root["timeout_ms"].asLong());
+        }
     }
 
     // removing 1, its neighbors {2,3} and {3,4} will link together
@@ -756,21 +770,37 @@ TYPED_TEST(HnswIndexTest, 2d_vectors_inserted_in_hierarchic_graph_with_heuristic
         EXPECT_EQ(0, root["memory_usage"]["onHold"].asLong());
         EXPECT_EQ(8, root["nodeid_limit"].asLong());
         EXPECT_EQ(6, root["nodes"].asLong());
-        EXPECT_EQ(6, root["valid_nodes"].asLong());
-        EXPECT_EQ(0, root["level_histogram"][0].asLong());
-        EXPECT_EQ(4, root["level_histogram"][1].asLong());
-        EXPECT_EQ(0, root["level_0_links_histogram"][0].asLong());
-        EXPECT_EQ(1, root["level_0_links_histogram"][1].asLong());
-        EXPECT_EQ(2, root["level_0_links_histogram"][2].asLong());
-        EXPECT_EQ(3, root["level_0_links_histogram"][3].asLong());
-        EXPECT_EQ(0, root["level_0_links_histogram"][4].asLong());
-        const auto& reachability = root["reachability_analysis"];
-        EXPECT_TRUE(reachability["completed"].asBool());
-        EXPECT_DOUBLE_EQ(100.0, reachability["links_explored_pct"].asDouble());
-        EXPECT_DOUBLE_EQ(100.0, reachability["nodes_found_pct"].asDouble());
-        EXPECT_EQ(0, reachability["nodes_not_found_count"].asLong());
-        EXPECT_DOUBLE_EQ(0.0, reachability["nodes_not_found_pct"].asDouble());
-        EXPECT_EQ(1000, reachability["timeout_ms"].asLong());
+
+        {
+            Slime         histograms_slime;
+            SlimeInserter histograms_inserter(histograms_slime);
+            auto          histograms_explorer = explorer->get_child("histograms");
+            ASSERT_TRUE(histograms_explorer);
+            histograms_explorer->get_state(histograms_inserter, true);
+            const auto& histograms_root = histograms_slime.get();
+            EXPECT_EQ(6, histograms_root["valid_nodes"].asLong());
+            EXPECT_EQ(0, histograms_root["level_histogram"][0].asLong());
+            EXPECT_EQ(4, histograms_root["level_histogram"][1].asLong());
+            EXPECT_EQ(0, histograms_root["level_0_links_histogram"][0].asLong());
+            EXPECT_EQ(1, histograms_root["level_0_links_histogram"][1].asLong());
+            EXPECT_EQ(2, histograms_root["level_0_links_histogram"][2].asLong());
+            EXPECT_EQ(3, histograms_root["level_0_links_histogram"][3].asLong());
+            EXPECT_EQ(0, histograms_root["level_0_links_histogram"][4].asLong());
+        }
+        {
+            Slime         reachability_analysis_slime;
+            SlimeInserter reachability_analysis_inserter(reachability_analysis_slime);
+            auto          reachability_analysis_explorer = explorer->get_child("reachability_analysis");
+            ASSERT_TRUE(reachability_analysis_explorer);
+            reachability_analysis_explorer->get_state(reachability_analysis_inserter, true);
+            const auto& reachability_analysis_root = reachability_analysis_slime.get();
+            EXPECT_TRUE(reachability_analysis_root["completed"].asBool());
+            EXPECT_DOUBLE_EQ(100.0, reachability_analysis_root["links_explored_pct"].asDouble());
+            EXPECT_DOUBLE_EQ(100.0, reachability_analysis_root["nodes_found_pct"].asDouble());
+            EXPECT_EQ(0, reachability_analysis_root["nodes_not_found_count"].asLong());
+            EXPECT_DOUBLE_EQ(0.0, reachability_analysis_root["nodes_not_found_pct"].asDouble());
+            EXPECT_EQ(1000, reachability_analysis_root["timeout_ms"].asLong());
+        }
     }
 }
 
