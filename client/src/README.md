@@ -17,5 +17,4 @@ Known gaps:
 - Support for `predicate` (https://docs.vespa.ai/en/querying/predicate-fields.html) is missing.
 - Methods for checking positive/negative conditions for a specific field is missing.
 - Support for the `labeled` item.
-- Support for the `text` item.
 - Support for searching in maps.
