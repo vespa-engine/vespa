@@ -8,6 +8,7 @@ import com.yahoo.document.DocumentType;
 import com.yahoo.document.DocumentUpdate;
 import com.yahoo.document.Field;
 import com.yahoo.document.TensorDataType;
+import com.yahoo.document.datatypes.FieldValue;
 import com.yahoo.document.datatypes.Raw;
 import com.yahoo.document.datatypes.StringFieldValue;
 import com.yahoo.document.datatypes.TensorFieldValue;
@@ -128,10 +129,19 @@ public class MultimodalEmbeddingScriptTestCase {
     }
 
     @Test
-    public void testBlankOrEmptyPartGivesNoEmbedding() {
-        assertEmbedding(null, "input myText, input myImage | embed | attribute 'myTensor'", "hello", new byte[0]);
-        assertEmbedding(null, "input myText, input myImage | embed | attribute 'myTensor'", " ", image);
-        assertEmbedding(null, "input myImage | embed | attribute 'myTensor'", null, new byte[0]);
+    public void testBlankOrEmptyPartIsLeftOut() {
+        assertEmbedding("[5, 0, 0, 0]", "input myText, input myImage | embed | attribute 'myTensor'", "hello", new byte[0]);
+        assertEmbedding("[0, 103, 0, 0]", "input myText, input myImage | embed | attribute 'myTensor'", " ", image);
+    }
+
+    @Test
+    public void testEmptyStringInPlaceOfMissingTextEmbedsImageAlone() {
+        String statement = "(input myText || \"\"), input myImage | embed | attribute 'myTensor'";
+        assertEmbedding("[5, 103, 0, 0]", statement, "hello", image);
+        assertEmbedding("[0, 103, 0, 0]", statement, null, image);
+
+        // The update does not include the stored text, so the empty string stands in for it
+        assertEquals(embedding("[0, 103, 0, 0]"), embedUpdate(statement, "myImage", new Raw(image)));
     }
 
     @Test
@@ -146,21 +156,26 @@ public class MultimodalEmbeddingScriptTestCase {
 
     @Test
     public void testFallbackReplacesEmbeddingInPartialUpdateOfOnePart() {
+        String statement = "(input myText, input myImage | embed) || (input myText | embed) | attribute myTensor";
+        // The update does not include the stored image, so the fallback embeds the text alone
+        assertEquals(embedding("[5, 0, 0, 0]"), embedUpdate(statement, "myText", new StringFieldValue("hello")));
+    }
+
+    /** Executes the statement on a partial update which assigns one field, and returns the embedding it writes, if any. */
+    private Optional<Tensor> embedUpdate(String statement, String fieldName, FieldValue value) {
         var documentType = new DocumentType("myDocument");
         documentType.addField(new Field("myText", DataType.STRING));
         documentType.addField(new Field("myImage", DataType.RAW));
         var tensorField = new Field("myTensor", new TensorDataType(tensorType));
         documentType.addField(tensorField);
-        var script = tester.expressionFrom("(input myText, input myImage | embed) || (input myText | embed) | attribute myTensor");
+        var script = tester.expressionFrom(statement);
         script.setStatementOutput(documentType, tensorField);
         script.resolve(documentType);
-
-        // The update does not include the stored image, so the fallback embeds the text alone
-        var textUpdate = new DocumentUpdate(documentType, "id:ns:myDocument::1");
-        textUpdate.addFieldUpdate(FieldUpdate.createAssign(documentType.getField("myText"), new StringFieldValue("hello")));
-        var output = Expression.execute(script, textUpdate);
-        assertEquals(Tensor.from(tensorType, "[5, 0, 0, 0]"),
-                     ((TensorFieldValue)output.getFieldUpdate("myTensor").getValueUpdate(0).getValue()).getTensor().get());
+        var update = new DocumentUpdate(documentType, "id:ns:myDocument::1");
+        update.addFieldUpdate(FieldUpdate.createAssign(documentType.getField(fieldName), value));
+        var output = Expression.execute(script, update);
+        if (output == null || output.getFieldUpdate("myTensor") == null) return Optional.empty();
+        return ((TensorFieldValue)output.getFieldUpdate("myTensor").getValueUpdate(0).getValue()).getTensor();
     }
 
     @Test
@@ -250,8 +265,9 @@ public class MultimodalEmbeddingScriptTestCase {
         assertEquals(2, embedder.inputWithImageCount);
         assertEquals(0, embedder.textBatchCount);
 
+        // A text whose image is empty is batched as a text
         assertEquals(embedding("[5, 0, 0, 0]"),
-                     embed(batching, "input myText | embed | attribute 'myTensor'", "hello", null));
+                     embed(batching, "input myText, input myImage | embed | attribute 'myTensor'", "hello", new byte[0]));
         assertEquals(2, embedder.inputWithImageCount);
         assertEquals(1, embedder.textBatchCount);
     }
@@ -340,7 +356,10 @@ public class MultimodalEmbeddingScriptTestCase {
         String statement = "input myText, input myImage | embed emb1 | attribute 'myTensor'";
         assertEquals(embedding("[5, 103, 0, 0]"), embed(textWithImage, statement, "hello", image));
 
-        assertEquals(Optional.empty(), embed(textWithImage, statement, "hello", new byte[0]));
+        // The statement gives a text with an image, but a document with an empty image only gives a text
+        var e = assertThrows(InvalidInputException.class, () -> embed(textWithImage, statement, "hello", new byte[0]));
+        assertEquals("Embedder 'emb1' accepts text and image, but is given text", e.getCause().getMessage());
+
         assertEquals(Optional.empty(), embed(textWithImage, statement, "hello", null));
     }
 
