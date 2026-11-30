@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -42,11 +44,11 @@ public class EarlyProvisioningTest {
                        </services>
                        """,
                        10,
-                       "(container.foo)", "admin.logserver", "content.bar", "admin.cluster-controllers");
+                       "container.foo", "admin.logserver", "content.bar", "admin.cluster-controllers");
     }
 
     @Test
-    void clusterControllersAreCollectedOnceWithSeveralContentClusters() {
+    void severalContainerAndContentClusters() {
         assertPrepares("""
                        <?xml version='1.0' encoding='utf-8' ?>
                        <services>
@@ -67,10 +69,13 @@ public class EarlyProvisioningTest {
                            </documents>
                            <nodes count='2'/>
                          </content>
+                         <container version='1.0' id='qux'>
+                           <nodes count='2'/>
+                         </container>
                        </services>
                        """,
-                       10,
-                       "(container.foo)", "admin.logserver", "content.bar", "admin.cluster-controllers", "content.baz");
+                       12,
+                       "container.foo", "container.qux", "admin.logserver", "content.bar", "admin.cluster-controllers", "content.baz");
     }
 
     @Test
@@ -92,56 +97,35 @@ public class EarlyProvisioningTest {
                        </services>
                        """,
                        10,
-                       "(container.foo)", "admin.slobroks", "admin.logserver");
+                       "container.foo", "admin.slobroks", "admin.logserver");
     }
 
     /**
-     * Builds a hosted model of the given services with early provisioning, and verifies which clusters are
-     * passed to earlyPrepare() and to prepare(), and that each cluster passed to both is equal in both.
+     * Builds a hosted model of the given services with early provisioning, and verifies that the expected
+     * clusters are passed to prepare(), and that earlyPrepare() is passed equal clusters in the same order.
      *
-     * <p>TODO: Remove the parentheses as collectAllocationRequests() is implemented for the remaining builders.
-     * Once none are left, remove the syntax and compare earlyPrepareRequests() to prepareRequests() directly.</p>
-     *
-     * @param expectedClusters the clusters passed to prepare() during the build, in order, each as "type.id".
-     *                         Those passed to earlyPrepare() too must be passed to it in the same order.
-     *                         A cluster in parentheses, "(type.id)", is not passed to earlyPrepare().
+     * @param expectedClusters the clusters passed to earlyPrepare(), and to prepare() during the build, in order,
+     *                         each as "type.id"
      */
     private static void assertPrepares(String services, int hosts, String... expectedClusters) {
         var tester = new VespaModelTester();
         tester.setModelProperties(new TestProperties().setEarlyProvisioning(true));
         tester.useDedicatedNodeForLogserver(true); // the default of ModelContext.Properties, unlike the tester's
         tester.addHosts(hosts);
-        var endpoints = Set.of(new ContainerEndpoint("foo", ApplicationClusterEndpoint.Scope.zone, List.of("foo.example.invalid")));
+
+        String containerPrefix = ClusterSpec.Type.container + ".";
+        Set<ContainerEndpoint> endpoints = Stream.of(expectedClusters)
+                .filter(cluster -> cluster.startsWith(containerPrefix))
+                .map(cluster -> cluster.substring(containerPrefix.length()))
+                .map(id -> new ContainerEndpoint(id, ApplicationClusterEndpoint.Scope.zone, List.of(id + ".example.invalid")))
+                .collect(Collectors.toSet());
         tester.createModel(services, true, new DeployState.Builder().endpoints(endpoints));
 
         assertTrue(tester.earlyPrepareHasBeenCalled(), "Expected exactly one earlyPrepare() call");
-        List<ClusterSpec> earlyRequests = tester.earlyPrepareRequests();
         List<ClusterSpec> prepareRequests = tester.prepareRequests();
-
-        var expected = List.of(expectedClusters);
-        assertEquals(expected.stream().map(EarlyProvisioningTest::withoutParentheses).toList(),
-                     typesAndIdsOf(prepareRequests),
-                     "Clusters passed to prepare()");
-        assertEquals(expected.stream().filter(cluster -> ! isInParentheses(cluster)).toList(),
-                     typesAndIdsOf(earlyRequests),
-                     "Clusters passed to earlyPrepare()");
-
+        assertEquals(List.of(expectedClusters), typesAndIdsOf(prepareRequests), "Clusters passed to prepare()");
         // The type and ID identifies a cluster, but the whole cluster must be equal
-        var earlyIterator = earlyRequests.iterator();
-        for (int i = 0; i < expected.size(); ++i) {
-            if (isInParentheses(expected.get(i))) continue;
-            ClusterSpec prepared = prepareRequests.get(i);
-            ClusterSpec early = earlyIterator.next();
-            assertEquals(prepared, early, expected.get(i) + " passed to earlyPrepare() differs from that passed to prepare()");
-        }
-    }
-
-    private static boolean isInParentheses(String cluster) {
-        return cluster.startsWith("(") && cluster.endsWith(")");
-    }
-
-    private static String withoutParentheses(String cluster) {
-        return isInParentheses(cluster) ? cluster.substring(1, cluster.length() - 1) : cluster;
+        assertEquals(prepareRequests, tester.earlyPrepareRequests(), "Clusters passed to earlyPrepare()");
     }
 
     private static List<String> typesAndIdsOf(List<ClusterSpec> clusters) {
