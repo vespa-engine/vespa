@@ -1205,8 +1205,6 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         Optional<ClusterSpec> allocationRequest = allocationRequest(containerElement, context);
         Element nodesElement = XML.getChild(containerElement, "nodes");
         if (nodesElement == null) {
-            allocationRequest.ifPresent(request -> context.getDeployState().getDeployLogger().logApplicationPackage(
-                    Level.INFO, "Using " + request.capacity().minResources().nodes() + " nodes in " + cluster));
             var nodes = allocationRequest.map(request -> allocateNodes(cluster, request, context))
                                          .orElseGet(() -> singleHostContainerCluster(cluster, cluster.hostSystem().getHost(Container.SINGLENODE_CONTAINER_SERVICESPEC), context));
             cluster.addContainers(nodes);
@@ -1243,20 +1241,12 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         try {
             boolean hosted = context.getDeployState().isHosted();
             Element nodesElement = XML.getChild(containerElement, "nodes");
-            if (nodesElement == null) {
-                if ( ! hosted) return Optional.empty(); // a single host
-                int nodeCount = context.getDeployState().zone().environment().isProduction() ? 2 : 1;
-                var nodeSpecification = NodesSpecification.dedicated(nodeCount, context);
-                return Optional.of(makeClusterSpec(nodeSpecification, clusterId, false, context));
-            }
+            if (nodesElement == null)
+                return hosted ? Optional.of(makeDefaultClusterSpec(clusterId, context)) : Optional.empty();
             if (nodesElement.hasAttribute("type")) // internal use for hosted system infrastructure nodes
-                return Optional.of(makeNodeTypeClusterSpec(clusterId, nodesElement, context));
-            if (nodesElement.hasAttribute("count") || hosted) {// regular, hosted node spec: default to 1 if node count is not specified
-                var nodesSpecification = NodesSpecification.from(new ModelElement(nodesElement), context);
-                requireFixedSizeSingularNodeIfTester(context, nodesSpecification);
-                boolean stateful = getZooKeeper(containerElement) != null;
-                return Optional.of(makeClusterSpec(nodesSpecification, clusterId, stateful, context));
-            }
+                return Optional.of(makeClusterSpecFromNodeType(clusterId, nodesElement, context));
+            if (nodesElement.hasAttribute("count") || hosted) // regular, hosted node spec, count defaults to 1
+                return Optional.of(makeClusterSpecFromNodeCount(clusterId, containerElement, nodesElement, context));
             return Optional.empty(); // the non-hosted option: a list of nodes
         }
         catch (IllegalArgumentException e) {
@@ -1284,7 +1274,7 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         }
     }
 
-    private ZoneEndpoint zoneEndpoint(ConfigModelContext context, ClusterSpec.Id cluster) {
+    private static ZoneEndpoint zoneEndpoint(ConfigModelContext context, ClusterSpec.Id cluster) {
         return context
                 .getApplicationPackage()
                 .getDeploymentSpec()
@@ -1341,8 +1331,8 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
     }
 
     /** Returns the cluster to allocate hosts to for the given nodes, with unknown sidecars. */
-    private ClusterSpec makeClusterSpec(NodesSpecification nodesSpecification, ClusterSpec.Id clusterId, boolean stateful,
-                                        ConfigModelContext context) {
+    private static ClusterSpec makeClusterSpec(NodesSpecification nodesSpecification, ClusterSpec.Id clusterId, boolean stateful,
+                                               ConfigModelContext context) {
         return nodesSpecification.makeClusterSpec(ClusterSpec.Type.container,
                                                   clusterId,
                                                   zoneEndpoint(context, clusterId),
@@ -1351,8 +1341,14 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
                                                   null);
     }
 
-    /** Returns the cluster to allocate hosts to, for a nodes tag with a node type. */
-    private static ClusterSpec makeNodeTypeClusterSpec(ClusterSpec.Id clusterId, Element nodesElement, ConfigModelContext context) {
+    private static ClusterSpec makeDefaultClusterSpec(ClusterSpec.Id clusterId, ConfigModelContext context) {
+        // request just enough nodes to satisfy environment capacity requirement
+        int nodeCount = context.getDeployState().zone().environment().isProduction() ? 2 : 1;
+        var nodeSpecification = NodesSpecification.dedicated(nodeCount, context);
+        return makeClusterSpec(nodeSpecification, clusterId, false, context);
+    }
+
+    private static ClusterSpec makeClusterSpecFromNodeType(ClusterSpec.Id clusterId, Element nodesElement, ConfigModelContext context) {
         NodeType type = NodeType.valueOf(nodesElement.getAttribute("type"));
         return ClusterSpec.builder(ClusterSpec.Type.container,
                                    clusterId,
@@ -1362,6 +1358,14 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
                           .dockerImageRepository(context.getDeployState().getWantedDockerImageRepo())
                           .availabilityZones(context.availabilityZones())
                           .build();
+    }
+
+    private static ClusterSpec makeClusterSpecFromNodeCount(ClusterSpec.Id clusterId, Element containerElement,
+                                                            Element nodesElement, ConfigModelContext context) {
+        var nodesSpecification = NodesSpecification.from(new ModelElement(nodesElement), context);
+        requireFixedSizeSingularNodeIfTester(context, nodesSpecification);
+        boolean stateful = getZooKeeper(containerElement) != null;
+        return makeClusterSpec(nodesSpecification, clusterId, stateful, context);
     }
 
     private List<ApplicationContainer> createNodesFromHosts(Map<HostResource, ClusterMembership> hosts,
