@@ -7,6 +7,7 @@
 #include <vespa/searchlib/common/condensedbitvectors.h>
 #include <vespa/searchlib/predicate/predicate_posting_list.h>
 #include <vespa/searchlib/predicate/predicate_tree_annotator.h>
+#include <vespa/searchlib/predicate/skip_min_feature.h>
 
 #include <vector>
 
@@ -17,25 +18,17 @@ class TermFieldMatchDataArray;
 
 namespace search::queryeval {
 
-class SkipMinFeature {
-public:
-    using UP = std::unique_ptr<SkipMinFeature>;
-
-    // The K in the Wang et. al. paper "Indexing Boolean Expressions".
-    using FeatureCounts = std::span<const uint8_t>;
-
-    virtual ~SkipMinFeature() = default;
-    VESPA_DLL_LOCAL virtual uint32_t next() = 0;
-    static SkipMinFeature::UP create(const uint8_t* min_feature, FeatureCounts feature_counts);
-};
+using IntervalRange = uint16_t;
 
 /**
  * Search iterator implementing the interval algorithm for boolean
- * search. It operates on PredicatePostingLists, as defined above.
+ * search. It operates on PredicatePostingLists.
  */
-using IntervalRange = uint16_t;
-
 class PredicateSearch : public SearchIterator {
+public:
+    using SkipMinFeature = search::predicate::SkipMinFeature;
+
+private:
     SkipMinFeature::UP                               _skip;
     std::vector<predicate::PredicatePostingList::UP> _posting_lists;
     std::vector<uint16_t>                            _sorted_indexes;
