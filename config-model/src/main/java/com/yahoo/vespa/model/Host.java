@@ -17,7 +17,7 @@ public final class Host extends TreeConfigProducer<AnyConfigProducer> implements
 
     // Memory needed for auxiliary processes always running on the node (config-proxy, metrics-proxy).
     // Keep in sync with node-repository/ClusterModel and startup scripts (go and bash).
-    public static final double memoryOverheadGb = 0.7;
+    public static final double memoryOverheadGiB = 0.7;
 
     private ConfigSentinel configSentinel = null;
     private final String hostname;
