@@ -26,4 +26,22 @@ public:
     std::unique_ptr<StateExplorer> get_child(std::string_view name) const override;
 };
 
+/**
+ * Class used to outsource the reachability analysis from the actual HnswReachabilityExplorer.
+ * Reachability analysis is expensive. Outsourcing it allows to request basic tensor information
+ * without having to perform the reachability analysis.
+ */
+template <HnswIndexType type> class HnswReachabilityExplorer : public vespalib::StateExplorer {
+    const HnswIndex<type>& _index;
+
+public:
+    HnswReachabilityExplorer(const HnswIndex<type>& index);
+    ~HnswReachabilityExplorer() override;
+
+    // Implements vespalib::StateExplorer
+    void get_state(const vespalib::slime::Inserter& inserter, bool full) const override;
+    std::vector<std::string> get_children_names() const override;
+    std::unique_ptr<StateExplorer> get_child(std::string_view name) const override;
+};
+
 } // namespace search::tensor

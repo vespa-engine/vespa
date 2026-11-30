@@ -94,4 +94,36 @@ std::unique_ptr<vespalib::StateExplorer> HnswIndexExplorer<type>::get_child(std:
 template class HnswIndexExplorer<HnswIndexType::SINGLE>;
 template class HnswIndexExplorer<HnswIndexType::MULTI>;
 
+template <HnswIndexType type>
+HnswReachabilityExplorer<type>::HnswReachabilityExplorer(const HnswIndex<type>& index) : _index(index) {
+}
+
+template <HnswIndexType type> HnswReachabilityExplorer<type>::~HnswReachabilityExplorer() = default;
+
+template <HnswIndexType type>
+void HnswReachabilityExplorer<type>::get_state(const vespalib::slime::Inserter& inserter, bool full) const {
+    (void)full;
+    auto& object = inserter.insertObject();
+    auto  reachability = _index.count_reachable_nodes();
+    object.setBool("completed", reachability.completed);
+    object.setDouble("links_explored_pct", reachability.links_explored_pct());
+    object.setDouble("nodes_found_pct", reachability.nodes_found_pct());
+    object.setDouble("nodes_not_found_pct", reachability.nodes_not_found_pct());
+    object.setLong("nodes_not_found_count", reachability.nodes_not_found);
+    object.setLong("timeout_ms", reachability.timeout_ms);
+}
+
+template <HnswIndexType type> std::vector<std::string> HnswReachabilityExplorer<type>::get_children_names() const {
+    return {};
+}
+
+template <HnswIndexType type>
+std::unique_ptr<vespalib::StateExplorer> HnswReachabilityExplorer<type>::get_child(std::string_view name) const {
+    (void)name;
+    return {};
+}
+
+template class HnswReachabilityExplorer<HnswIndexType::SINGLE>;
+template class HnswReachabilityExplorer<HnswIndexType::MULTI>;
+
 } // namespace search::tensor
