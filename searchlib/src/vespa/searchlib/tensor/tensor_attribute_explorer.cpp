@@ -31,11 +31,21 @@ TensorAttributeExplorer::TensorAttributeExplorer(
 TensorAttributeExplorer::~TensorAttributeExplorer() = default;
 
 void TensorAttributeExplorer::get_state(const vespalib::slime::Inserter& inserter, bool full) const {
-    (void)full;
     auto& object = inserter.insertObject();
     object.setLong("compact_generation", _compact_generation);
     StateExplorerUtils::memory_usage_to_slime(_ref_vector.getMemoryUsage(),
                                               object.setObject("ref_vector").setObject("memory_usage"));
+    // Include selected information from HnswIndexExplorer in the short version
+    // (And only in the short version to not overwrite the full information obtained from the children)
+    if (!full) {
+        if (_index) {
+            StateExplorerUtils::memory_usage_to_slime(
+                _index->memory_usage(),
+                object.setObject(NEAREST_NEIGHBOR_INDEX_NAME).setObject("memory_usage").setObject("all"));
+        }
+        StateExplorerUtils::memory_usage_to_slime(_tensor_store.getMemoryUsage(),
+                                                  object.setObject(TENSOR_STORE_NAME).setObject("memory_usage"));
+    }
 }
 
 std::vector<std::string> TensorAttributeExplorer::get_children_names() const {
