@@ -22,18 +22,16 @@ public class ResourceUtils {
      * @param memoryGiB Non-adjusted host memory in GiB
      * @return memory in GiB after host overhead has been subtracted
      */
-    public static double usableMemoryGb(double memoryGiB) {
+    public static double usableMemoryGiB(double memoryGiB) {
         // Assume, for simplicity, that we can't have negative amounts of RAM.
-        // TODO Gb or GiB...? Units need to match since these are floats of how
-        //  many GiBs (or GBs!) there are, not the number of bytes...!
-        return Math.max(memoryGiB - Host.memoryOverheadGb, 0);
+        return Math.max(memoryGiB - Host.memoryOverheadGiB, 0);
     }
 
     /**
-     * Returns {@link #usableMemoryGb(double)} from {@link NodeResources#memoryGiB()}.
+     * Returns {@link #usableMemoryGiB(double)} from {@link NodeResources#memoryGiB()}.
      */
-    public static double usableMemoryGb(NodeResources resources) {
-        return usableMemoryGb(resources.memoryGiB());
+    public static double usableMemoryGiB(NodeResources resources) {
+        return usableMemoryGiB(resources.memoryGiB());
     }
 
 }

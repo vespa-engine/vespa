@@ -6,7 +6,7 @@ import com.yahoo.config.provisioning.FlavorsConfig;
 import com.yahoo.vespa.config.search.core.ProtonConfig;
 import org.junit.jupiter.api.Test;
 
-import static com.yahoo.vespa.model.Host.memoryOverheadGb;
+import static com.yahoo.vespa.model.Host.memoryOverheadGiB;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static com.yahoo.vespa.model.utils.ResourceUtils.MiB;
 import static com.yahoo.vespa.model.utils.ResourceUtils.GiB;
@@ -28,12 +28,12 @@ public class NodeResourcesTuningTest {
 
     @Test
     void require_that_hwinfo_memory_size_is_set() {
-        assertEquals(24 * GiB, configFromMemorySetting(24 + memoryOverheadGb).hwinfo().memory().size());
+        assertEquals(24 * GiB, configFromMemorySetting(24 + memoryOverheadGiB).hwinfo().memory().size());
     }
 
     @Test
     void reserved_memory_on_content_node() {
-        assertEquals(0.7, memoryOverheadGb, delta);
+        assertEquals(0.7, memoryOverheadGiB, delta);
     }
 
     @Test
@@ -122,8 +122,8 @@ public class NodeResourcesTuningTest {
 
     @Test
     void require_that_summary_cache_max_bytes_is_set_based_on_memory() {
-        assertEquals(1 * GiB / 25, configFromMemorySetting(1 + memoryOverheadGb).summary().cache().maxbytes());
-        assertEquals(256 * GiB / 25, configFromMemorySetting(256 + memoryOverheadGb).summary().cache().maxbytes());
+        assertEquals(1 * GiB / 25, configFromMemorySetting(1 + memoryOverheadGiB).summary().cache().maxbytes());
+        assertEquals(256 * GiB / 25, configFromMemorySetting(256 + memoryOverheadGiB).summary().cache().maxbytes());
     }
 
     @Test
@@ -145,12 +145,12 @@ public class NodeResourcesTuningTest {
     }
 
     private static void assertDocumentStoreMaxFileSize(long expFileSizeBytes, int wantedMemoryGb) {
-        assertEquals(expFileSizeBytes, configFromMemorySetting(wantedMemoryGb + memoryOverheadGb).summary().log().maxfilesize());
+        assertEquals(expFileSizeBytes, configFromMemorySetting(wantedMemoryGb + memoryOverheadGiB).summary().log().maxfilesize());
     }
 
     private static void assertFlushStrategyMemory(long expMemoryBytes, int wantedMemoryGb) {
-        assertEquals(expMemoryBytes, configFromMemorySetting(wantedMemoryGb + memoryOverheadGb).flush().memory().maxmemory());
-        assertEquals(expMemoryBytes, configFromMemorySetting(wantedMemoryGb + memoryOverheadGb).flush().memory().each().maxmemory());
+        assertEquals(expMemoryBytes, configFromMemorySetting(wantedMemoryGb + memoryOverheadGiB).flush().memory().maxmemory());
+        assertEquals(expMemoryBytes, configFromMemorySetting(wantedMemoryGb + memoryOverheadGiB).flush().memory().each().maxmemory());
     }
 
     private static void assertFlushStrategyTlsSize(long expTlsSizeBytes, int diskGb) {

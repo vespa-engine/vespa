@@ -1892,7 +1892,7 @@ public class ContentClusterTest extends ContentBaseTest {
 
     private static void assertResourceSettingsPropagated(StorDistributormanagerConfig.Hwinfo hw, NodeResources expected) {
         assertEquals((long)Math.ceil(expected.vcpu()), hw.cpu().cores()); // rounded up
-        assertEquals((long)(ResourceUtils.usableMemoryGb(expected.memoryGiB()) * GiB), hw.memory().size());
+        assertEquals((long)(ResourceUtils.usableMemoryGiB(expected.memoryGiB()) * GiB), hw.memory().size());
         assertEquals((long)(expected.diskGb() * GB), hw.disk().size());
     }
 
