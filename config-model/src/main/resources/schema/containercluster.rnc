@@ -346,8 +346,7 @@ ContainerNodes = element nodes {
         attribute profile { xsd:string }? &
         attribute flavor { xsd:string }? &
         attribute required { xsd:boolean }? &
-        attribute exclusive { xsd:boolean }? &
-        attribute docker-image { xsd:string }?
+        attribute exclusive { xsd:boolean }?
       )
       |
       element node {

@@ -2754,7 +2754,7 @@ public class ModelProvisioningTest {
     }
 
     @Test
-    public void test_docker_image_on_nodes_is_rejected_in_public_systems() {
+    public void test_docker_image_on_nodes_is_rejected() {
         String xml = """
                 <?xml version='1.0' encoding='utf-8' ?>
                 <services>
@@ -2775,14 +2775,8 @@ public class ModelProvisioningTest {
         var e = assertThrows(IllegalArgumentException.class,
                              () -> tester.createModel(new Zone(SystemName.Public, Environment.prod, RegionName.defaultName()),
                                                       xml, true, deployStateWithClusterEndpoints("container1")));
-        assertTrue(Exceptions.toMessageString(e).contains("Specifying 'docker-image' on <nodes> is not supported in Vespa Cloud"),
+        assertTrue(Exceptions.toMessageString(e).contains("Specifying 'docker-image' on <nodes> is not supported"),
                    Exceptions.toMessageString(e));
-
-        // The attribute is still honored in non-public hosted systems
-        VespaModel model = tester.createModel(new Zone(SystemName.main, Environment.prod, RegionName.defaultName()),
-                                              xml, true, deployStateWithClusterEndpoints("container1"));
-        assertEquals(Optional.of(DockerImage.fromString("example.invalid/vespa/custom")),
-                     model.provisioned().clusters().get(ClusterSpec.Id.from("content1")).dockerImageRepo());
     }
 
 }

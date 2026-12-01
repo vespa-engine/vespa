@@ -250,7 +250,6 @@ ContentNodes = element nodes {
         attribute flavor { xsd:string }? &
         attribute required { xsd:boolean }? &
         attribute exclusive { xsd:boolean }? &
-        attribute docker-image { xsd:string }? &
         attribute groups { xsd:positiveInteger | xsd:string }? &
         attribute group-size { xsd:positiveInteger | xsd:string }?
       )
@@ -297,7 +296,6 @@ Group = element group {
                 attribute flavor { xsd:string }? &
                 attribute required { xsd:boolean }? &
                 attribute exclusive { xsd:boolean }? &
-                attribute docker-image { xsd:string }? &
                 attribute groups { xsd:positiveInteger | xsd:string  }?
             }
         )
