@@ -108,7 +108,6 @@ class QueryMultimodalEmbeddingTest {
                 ValueCase.error("data:image/jpeg;base64,not base64!", invalidBase64),
                 ValueCase.error("data:image/jpeg;base64,AQID", notImage),
                 ValueCase.error("data:image/webp;base64,UklGRgAAAABXRUJQ", notImage),
-                ValueCase.error("data:image/jpeg;base64,", notImage),
                 ValueCase.error(jpeg + "\t", invalidBase64),
                 ValueCase.error("data:image/png;base64,iVBORw0KGgo= ", invalidBase64), // The space reads as a '+', which cannot follow '='
                 ValueCase.error("data:image/jpeg;base64,_9j_", invalidBase64), // URL-safe base64
@@ -130,7 +129,9 @@ class QueryMultimodalEmbeddingTest {
                 // Blank values
                 ValueCase.blank(""),
                 ValueCase.blank("   "),
-                ValueCase.blank("\n"));
+                ValueCase.blank("\n"),
+                // An empty image is left out, as a blank text is
+                ValueCase.emptyImage("data:image/jpeg;base64,"));
 
         List<String> mismatches = new ArrayList<>();
         for (ValueCase c : cases) {
@@ -224,8 +225,18 @@ class QueryMultimodalEmbeddingTest {
     void testEmbedderWhichAcceptsTextOrImageButNotBoth() {
         assertEmbedding("[5, 0, 0]", "embed(textOrImage, @text)", Map.of("text", "hello"));
         assertEmbedding("[0, 103, 0]", "embed(textOrImage, @image)", Map.of("image", image));
-        assertEmbeddingFails("Could not resolve query parameter reference 'text, @image' used in an embed() argument",
+        assertEmbeddingFails("Embedder 'textOrImage' accepts image or text, but is given text and image",
                              "embed(textOrImage, @text, @image)", Map.of("text", "hello", "image", image));
+        // Two references fail also when one value is blank
+        assertEmbeddingFails("Embedder 'textOrImage' accepts image or text, but is given text and image",
+                             "embed(textOrImage, @text, @image)", Map.of("text", " ", "image", image));
+    }
+
+    @Test
+    void testEmptyImageIsLeftOut() {
+        String emptyImage = "data:image/jpeg;base64,";
+        assertEmbedding("[5, 0, 0]", "embed(textAndImage, @text, @image)", Map.of("text", "hello", "image", emptyImage));
+        assertEmbedding("[0, 0, 0]", "embed(textAndImage, @image)", Map.of("image", emptyImage));
     }
 
     @Test
@@ -262,7 +273,7 @@ class QueryMultimodalEmbeddingTest {
     private static final String noPrefix = "An argument of embed() is a base64 encoded image " +
                                            "without the prefix 'data:image/[format];base64,'";
 
-    private enum Kind { TEXT, IMAGE, ERROR, BLANK }
+    private enum Kind { TEXT, IMAGE, ERROR, BLANK, EMPTY_IMAGE }
 
     /** A query value, its kind, and the number of image bytes or the error message for the kinds which have one. */
     private record ValueCase(String value, Kind kind, int imageBytes, String message) {
@@ -271,6 +282,7 @@ class QueryMultimodalEmbeddingTest {
         static ValueCase image(String value, int bytes) { return new ValueCase(value, Kind.IMAGE, bytes, null); }
         static ValueCase error(String value, String message) { return new ValueCase(value, Kind.ERROR, 0, message); }
         static ValueCase blank(String value) { return new ValueCase(value, Kind.BLANK, 0, null); }
+        static ValueCase emptyImage(String value) { return new ValueCase(value, Kind.EMPTY_IMAGE, 0, null); }
 
         /**
          * Returns the expected outcome for the given embedder: The cells of the embedding, or "error: " and a message.
@@ -286,6 +298,7 @@ class QueryMultimodalEmbeddingTest {
                              : asText;
                 case IMAGE -> acceptsImage ? "[0, " + (100 + imageBytes) + ", 0]" : asText;
                 case ERROR -> acceptsImage ? "error: " + message : asText;
+                case EMPTY_IMAGE -> acceptsImage ? "[0, 0, 0]" : asText;
             };
         }
 

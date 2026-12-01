@@ -134,7 +134,14 @@ public class TensorConverter {
                                                "but got a quoted text next to a reference");
 
         Matcher references = twoReferencesRegexp.matcher(argument);
-        List<String> values = embedder.supportedModalities().contains(Set.of(TEXT, IMAGE)) && references.matches()
+        boolean isTextWithImage = acceptsImage && references.matches();
+        if (isTextWithImage) {
+            // Two references are a text with an image, also when one of them is blank
+            Optional<String> rejection = Embedder.rejectionReason(Set.of(TEXT, IMAGE), embedder.supportedModalities());
+            if (rejection.isPresent())
+                throw new IllegalArgumentException("Embedder '" + embedderId + "' " + rejection.get());
+        }
+        List<String> values = isTextWithImage
                               ? List.of(resolveReference(references.group(1).strip(), contextValues, properties),
                                         resolveReference(references.group(2).strip(), contextValues, properties))
                               : List.of(resolve(argument, contextValues, properties));
@@ -142,7 +149,7 @@ public class TensorConverter {
         Optional<String> text = Optional.empty();
         Optional<Embedder.Image> image = Optional.empty();
         for (String value : values) {
-            if (value.isBlank()) continue;
+            if (value.isBlank() || acceptsImage && isEmptyImageDataUrl(value)) continue;
             Optional<Embedder.Image> imageOfValue = acceptsImage ? toImage(value) : Optional.empty();
             if (imageOfValue.isPresent()) {
                 if (image.isPresent()) throw new IllegalArgumentException("embed() accepts one image, but got two");
@@ -153,7 +160,7 @@ public class TensorConverter {
             }
         }
 
-        // Return zero tensor for empty input as some embedder implementations does support blank or empty strings.
+        // Return zero tensor for empty input as some embedder implementations do not support blank or empty strings.
         // A zero vector might be close to a document embedding with a completely different semantic meaning.
         // Ideally we should include an additional annotation in the query to indicate empty input.
         // The likelihood of searching on an empty input is low, so this is an acceptable workaround.
@@ -175,8 +182,13 @@ public class TensorConverter {
         return embedder.supportedModalities().stream().anyMatch(modalities -> modalities.contains(IMAGE));
     }
 
+    private static boolean isEmptyImageDataUrl(String value) {
+        Matcher dataUrl = base64ImageDataUrlRegexp.matcher(value);
+        return dataUrl.matches() && dataUrl.group(1).isBlank();
+    }
+
     /**
-     * A query parameter is an untyped string.
+     * A value of embed() is an untyped string.
      * Only a base64 data URL, such as 'data:image/jpeg;base64,/9j/...', marks the value as an image.
      */
     private static Optional<Embedder.Image> toImage(String value) {
