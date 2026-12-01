@@ -224,7 +224,7 @@ public class ColBertEmbedder extends AbstractComponent implements Embedder {
 
     private EmbeddingResult evaluate(Context context, String text, boolean isQuery) {
         var start = System.nanoTime();
-        var encoding = tokenizer.encode(text, context.getLanguage());
+        var encoding = tokenizer.encodeWithoutOverflow(text, context.getLanguage());
         runtime.sampleSequenceLength(encoding.ids().size(), context);
         TransformerInput input = buildTransformerInput(encoding.ids(), isQuery ? maxQueryTokens : maxDocumentTokens, isQuery);
         // Use the length of the model input, not of the encoding: the input also has the special tokens,

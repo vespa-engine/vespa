@@ -123,7 +123,7 @@ public class SpladeEmbedder extends AbstractComponent implements Embedder {
         }
         var start = System.nanoTime();
 
-        var encoding = tokenizer.encode(text, context.getLanguage());
+        var encoding = tokenizer.encodeWithoutOverflow(text, context.getLanguage());
         runtime.sampleSequenceLength(encoding.ids().size(), context);
         runtime.samplePaddedSequenceLength(evaluator.paddedLength(encoding.ids().size()), context);
 
