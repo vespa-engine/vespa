@@ -1,6 +1,7 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package com.yahoo.document.datatypes;
 
+import com.yahoo.document.DataType;
 import com.yahoo.document.Field;
 import com.yahoo.document.TensorDataType;
 import com.yahoo.document.serialization.FieldReader;
@@ -118,27 +119,26 @@ public class TensorFieldValue extends FieldValue {
     }
 
     @Override
-    public void assign(Object o) {
-        if (o == null) {
+    public void assign(Object value) {
+        if (value == null) {
             assignTensor(Optional.empty());
-        } else if (o instanceof Tensor) {
-            assignTensor(Optional.of((Tensor)o));
-        } else if (o instanceof TensorFieldValue) {
-            var tfv = (TensorFieldValue)o;
-            if (dataType.isPresent() && tfv.getTensorType().isPresent()) {
-                TensorType sourceType = tfv.getTensorType().get();
+        } else if (value instanceof Tensor) {
+            assignTensor(Optional.of((Tensor)value));
+        } else if (value instanceof TensorFieldValue tensorValue) {
+            if (dataType.isPresent() && tensorValue.getTensorType().isPresent()) {
+                TensorType sourceType = tensorValue.getTensorType().get();
                 TensorType targetType = dataType.get().getTensorType();
                 if (canCastFloatToBFloat16(sourceType, targetType)) {
-                    assignTensor(tfv.getTensor().map(t -> t.cellCast(targetType.valueType())));
+                    assignTensor(tensorValue.getTensor().map(t -> t.cellCast(targetType.valueType())));
                     return;
                 }
             }
-            assignTypeFrom(tfv.tensor);
-            this.serializedTensor = tfv.serializedTensor;
-            this.tensor = tfv.tensor;
+            assignTypeFrom(tensorValue.tensor);
+            this.serializedTensor = tensorValue.serializedTensor;
+            this.tensor = tensorValue.tensor;
         } else {
             throw new IllegalArgumentException("Expected class '" + getClass().getName() + "', got '" +
-                                               o.getClass().getName() + "'.");
+                                               value.getClass().getName() + "'.");
         }
     }
 
@@ -166,6 +166,15 @@ public class TensorFieldValue extends FieldValue {
         assignTypeFrom(tensor);
         this.serializedTensor = Optional.empty();
         this.tensor = tensor;
+    }
+
+    @Override
+    public boolean isDirectlyAssignableTo(DataType type) {
+        if (!super.isDirectlyAssignableTo(type)) return false;
+        if (!(type instanceof TensorDataType tensorType)) return false;
+        if (getTensorType().isEmpty()) return true;
+        if (!tensorType.getTensorType().equals(getTensorType().get())) return false;
+        return true;
     }
 
     @Override

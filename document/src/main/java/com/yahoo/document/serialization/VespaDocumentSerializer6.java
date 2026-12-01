@@ -469,11 +469,11 @@ public class VespaDocumentSerializer6 extends BufferSerializer implements Docume
         buf = buffer;
 
         int numFields = s.getFieldCount();
-        int [] fieldIds = new int[numFields];
-        int [] fieldLengths = new int[numFields];
+        int[] fieldIds = new int[numFields];
+        int[] fieldLengths = new int[numFields];
 
         var iter = s.iterator();
-        for (int i=0; iter.hasNext(); i++) {
+        for (int i = 0; iter.hasNext(); i++) {
             Map.Entry<Field, FieldValue> value = iter.next();
 
             int startPos = buffer.position();
