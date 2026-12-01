@@ -34,7 +34,7 @@ namespace search::queryeval {
  * raise the score threshold, like the parallel WAND operator does.
  *
  * When the attribute has posting lists for its labels (see ITensorAttribute::label_posting_store),
- * the strict iterator only scores documents having at least one of the query tensor labels.
+ * the iterator only scores documents having at least one of the query tensor labels.
  * The score threshold must then not be negative.
  */
 class SparseTensorWandBlueprint : public ComplexLeafBlueprint {

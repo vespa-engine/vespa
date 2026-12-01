@@ -119,16 +119,16 @@ public:
                                                   const vespalib::eval::Value&               query_tensor,
                                                   const MatchParams& match_params, bool readonly_scores_heap);
 
-    // Strict WAND iterators only scoring documents found in the given posting lists.
+    // WAND iterators only scoring documents found in the given posting lists.
     // There can be at most 65535 posting lists (see max_postings).
     static std::unique_ptr<SearchIterator>
-    create_with_postings(fef::TermFieldMatchData& tfmd, const tensor::ITensorAttribute& attr_tensor,
+    create_with_postings(bool strict, fef::TermFieldMatchData& tfmd, const tensor::ITensorAttribute& attr_tensor,
                          const SparseTensorDotProduct& dot_product, const MatchParams& match_params,
                          bool readonly_scores_heap, std::vector<DocidWithFloatWeightIterator> postings,
                          std::vector<float> query_weights);
 
     static std::unique_ptr<SearchIterator>
-    create_with_postings(fef::TermFieldMatchData& tfmd, const tensor::ITensorAttribute& attr_tensor,
+    create_with_postings(bool strict, fef::TermFieldMatchData& tfmd, const tensor::ITensorAttribute& attr_tensor,
                          const vespalib::eval::InterpretedFunction& dot_product,
                          const vespalib::eval::Value& query_tensor, const MatchParams& match_params,
                          bool readonly_scores_heap, std::vector<DocidWithFloatWeightIterator> postings,

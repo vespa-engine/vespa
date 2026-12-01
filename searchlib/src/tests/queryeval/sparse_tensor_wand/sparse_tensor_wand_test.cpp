@@ -262,6 +262,33 @@ TEST_P(SparseTensorWandTest, strict_iterator_with_postings_skips_documents_witho
     EXPECT_TRUE(itr->isAtEnd());
 }
 
+TEST_P(SparseTensorWandTest, unstrict_iterator_only_checks_sought_documents) {
+    auto bp = make_blueprint(100, 0.0);
+    EXPECT_EQ(label_postings(), bp->uses_postings());
+    bp->basic_plan(false, docid_limit);
+    bp->fetchPostings(ExecuteInfo::FULL);
+    auto                md = MatchData::makeTestInstance(1, 1);
+    TermFieldMatchData& tfmd = *md->resolveTermField(0);
+    auto                itr = bp->createSearch(*md);
+    EXPECT_EQ(vespalib::Trinary::False, itr->is_strict());
+    itr->initRange(1, docid_limit);
+    EXPECT_FALSE(itr->seek(3)); // doc 3 has label d only
+    EXPECT_EQ(0u, itr->getDocId());
+    EXPECT_FALSE(itr->isAtEnd());
+    EXPECT_TRUE(itr->seek(5));
+    EXPECT_EQ(5u, itr->getDocId());
+    itr->unpack(5);
+    EXPECT_EQ(13.0, tfmd.getRawScore());
+    EXPECT_FALSE(itr->seek(6)); // doc 6 has no tensor
+    EXPECT_EQ(5u, itr->getDocId());
+    EXPECT_FALSE(itr->seek(7)); // doc 7 has a negative score
+    EXPECT_EQ(5u, itr->getDocId());
+    EXPECT_TRUE(itr->seek(8));
+    EXPECT_EQ(8u, itr->getDocId());
+    itr->unpack(8);
+    EXPECT_EQ(3.0, tfmd.getRawScore());
+}
+
 TEST_P(SparseTensorWandTest, infinite_cell_values_are_handled) {
     if (cell_type() == CellType::INT8) {
         GTEST_SKIP() << "int8 cells cannot be infinite";
@@ -281,7 +308,7 @@ TEST_P(SparseTensorWandTest, infinite_cell_values_are_handled) {
     // which is not enough to pass the threshold in the posting check.
     EXPECT_EQ(label_postings() ? Hits() : expect, find_matches(*bp, true));
     bp = make_blueprint(100, 1e300);
-    EXPECT_EQ(expect, find_matches(*bp, false));
+    EXPECT_EQ(label_postings() ? Hits() : expect, find_matches(*bp, false));
 }
 
 TEST_P(SparseTensorWandTest, finite_cell_values_for_labels_with_infinite_cells_are_handled) {
@@ -309,7 +336,7 @@ TEST_P(SparseTensorWandTest, finite_cell_values_for_labels_with_infinite_cells_a
     // with label postings, the capped posting weights cannot pass the threshold in the posting check
     EXPECT_EQ(label_postings() ? std::vector<uint32_t>() : expect, docids(find_matches(*bp, true)));
     bp = make_blueprint(100, 1e300);
-    EXPECT_EQ(expect, docids(find_matches(*bp, false)));
+    EXPECT_EQ(label_postings() ? std::vector<uint32_t>() : expect, docids(find_matches(*bp, false)));
 }
 
 TEST_P(SparseTensorWandTest, nan_cell_values_are_not_hits) {
@@ -342,7 +369,7 @@ TEST_P(SparseTensorWandTest, double_cell_values_not_representable_as_float_are_h
     auto                  bp = make_blueprint(100, 0.0, *query);
     EXPECT_EQ(label_postings() ? expect_postings : expect, docids(find_matches(*bp, true)));
     bp = make_blueprint(100, 0.0, *query);
-    EXPECT_EQ(expect, docids(find_matches(*bp, false)));
+    EXPECT_EQ(label_postings() ? expect_postings : expect, docids(find_matches(*bp, false)));
 }
 
 TEST_P(SparseTensorWandTest, huge_query_weights_are_handled) {
@@ -357,7 +384,7 @@ TEST_P(SparseTensorWandTest, huge_query_weights_are_handled) {
     // which is not enough to pass the threshold in the posting check.
     EXPECT_EQ(label_postings() ? Hits() : expect, find_matches(*bp, true));
     bp = make_blueprint(100, 9e307, *query);
-    EXPECT_EQ(expect, find_matches(*bp, false));
+    EXPECT_EQ(label_postings() ? Hits() : expect, find_matches(*bp, false));
 }
 
 TEST_P(SparseTensorWandTest, tiny_query_weights_are_handled) {
@@ -377,7 +404,7 @@ TEST_P(SparseTensorWandTest, tiny_query_weights_are_handled) {
     bp = make_blueprint(100, 3.5e-300, *query);
     EXPECT_EQ(label_postings() ? std::vector<uint32_t>() : expect, docids(find_matches(*bp, true)));
     bp = make_blueprint(100, 3.5e-300, *query);
-    EXPECT_EQ(expect, docids(find_matches(*bp, false)));
+    EXPECT_EQ(label_postings() ? std::vector<uint32_t>() : expect, docids(find_matches(*bp, false)));
 }
 
 TEST_P(SparseTensorWandTest, query_tensor_type_must_match_attribute_type) {
