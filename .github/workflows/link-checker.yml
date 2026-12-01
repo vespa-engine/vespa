@@ -18,11 +18,11 @@ permissions:
 
 jobs:
   test:
-    # Run on PRs with link-check. Adding another label does not start a check.
+    # Run on PRs with run-link-check. Adding another label does not start a check.
     if: >-
       github.event_name != 'pull_request' ||
-      (contains(github.event.pull_request.labels.*.name, 'link-check') &&
-       (github.event.action != 'labeled' || github.event.label.name == 'link-check'))
+      (contains(github.event.pull_request.labels.*.name, 'run-link-check') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'run-link-check'))
     name: htmlproofer
     runs-on: ubuntu-latest
 
