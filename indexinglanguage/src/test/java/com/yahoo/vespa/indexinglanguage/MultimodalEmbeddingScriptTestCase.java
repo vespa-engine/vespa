@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static com.yahoo.language.process.Embedder.Modality.IMAGE;
@@ -161,8 +162,22 @@ public class MultimodalEmbeddingScriptTestCase {
         assertEquals(embedding("[5, 0, 0, 0]"), embedUpdate(statement, "myText", new StringFieldValue("hello")));
     }
 
+    @Test
+    public void testClearedImageGivesNoEmbedding() {
+        assertEquals(Optional.empty(),
+                     embedUpdate("input myImage | embed | attribute 'myTensor'", "myImage", FieldUpdate::createClearField));
+        assertEquals(Optional.empty(),
+                     embedUpdate("(input myText || \"\"), input myImage | embed | attribute 'myTensor'", "myImage",
+                                 FieldUpdate::createClearField));
+    }
+
     /** Executes the statement on a partial update which assigns one field, and returns the embedding it writes, if any. */
     private Optional<Tensor> embedUpdate(String statement, String fieldName, FieldValue value) {
+        return embedUpdate(statement, fieldName, field -> FieldUpdate.createAssign(field, value));
+    }
+
+    /** Executes the statement on a partial update of one field, and returns the embedding it writes, if any. */
+    private Optional<Tensor> embedUpdate(String statement, String fieldName, Function<Field, FieldUpdate> fieldUpdate) {
         var documentType = new DocumentType("myDocument");
         documentType.addField(new Field("myText", DataType.STRING));
         documentType.addField(new Field("myImage", DataType.RAW));
@@ -172,7 +187,7 @@ public class MultimodalEmbeddingScriptTestCase {
         script.setStatementOutput(documentType, tensorField);
         script.resolve(documentType);
         var update = new DocumentUpdate(documentType, "id:ns:myDocument::1");
-        update.addFieldUpdate(FieldUpdate.createAssign(documentType.getField(fieldName), value));
+        update.addFieldUpdate(fieldUpdate.apply(documentType.getField(fieldName)));
         var output = Expression.execute(script, update);
         if (output == null || output.getFieldUpdate("myTensor") == null) return Optional.empty();
         return ((TensorFieldValue)output.getFieldUpdate("myTensor").getValueUpdate(0).getValue()).getTensor();

@@ -227,7 +227,7 @@ public class EmbedExpression extends Expression  {
             output = embedSingleValue(context).orElse(null);
         }
         else if (context.getCurrentValue() instanceof Raw image) {
-            output = embedTextAndImage(null, image, context).orElse(null);
+            output = embedTextAndImage(Optional.empty(), image, context).orElse(null);
         }
         else if (MultipartExpression.isMultipartType(context.getCurrentValue().getDataType())) {
             output = embedMultipart((Array<?>)context.getCurrentValue(), context).orElse(null);
@@ -272,31 +272,32 @@ public class EmbedExpression extends Expression  {
                 throw new IllegalArgumentException("The parts to embed must be one string and one raw, but got another " +
                                                    part.getDataType().getName());
         }
-        return embedTextAndImage(text, image, context);
+        return embedTextAndImage(Optional.of(text.getString()), image, context);
     }
 
-    /** A null, blank or empty value is left out. */
-    private Optional<Tensor> embedTextAndImage(StringFieldValue textValue, Raw imageValue, ExecutionContext context) {
-        Optional<String> text = Optional.ofNullable(textValue).map(StringFieldValue::getString).filter(string -> ! string.isBlank());
-        Optional<Embedder.Image> image = Optional.ofNullable(imageValue).map(Raw::getByteBuffer)
+    /** A blank text or an image without bytes is left out. */
+    private Optional<Tensor> embedTextAndImage(Optional<String> text, Raw imageValue, ExecutionContext context) {
+        Optional<String> nonBlankText = text.filter(string -> ! string.isBlank());
+        // A raw value without data, such as the value of a cleared field, has no buffer
+        Optional<Embedder.Image> image = Optional.ofNullable(imageValue.getByteBuffer())
                                                  .filter(ByteBuffer::hasRemaining)
                                                  .map(EmbedExpression::toImage);
-        if (text.isEmpty() && image.isEmpty()) return Optional.empty();
+        if (nonBlankText.isEmpty() && image.isEmpty()) return Optional.empty();
 
-        var input = new Embedder.Input(text, image);
-        // A blank text or an empty image gives fewer modalities than the statement
+        var input = new Embedder.Input(nonBlankText, image);
+        // A blank text or an image without bytes gives fewer modalities than the statement
         rejectionReason(input.modalities()).ifPresent(rejection -> { throw new InvalidInputException(rejection); });
 
         // ExecutionContext.resolveLanguage detects the language from the string form of the current value
-        text.ifPresent(string -> context.setCurrentValue(new StringFieldValue(string)));
+        nonBlankText.ifPresent(string -> context.setCurrentValue(new StringFieldValue(string)));
         // A text alone takes the same path as a string input, so that the text is batched in the same way
         if (image.isEmpty())
-            return Optional.of(embed(text.get(), getOutputTensorType(), context));
+            return Optional.of(embed(nonBlankText.get(), getOutputTensorType(), context));
 
         // An image has no language.
         // ExecutionContext.resolveLanguage would detect a language from the image,
         // and keep that language in the context.
-        Language language = text.isPresent() ? context.resolveLanguage(linguistics) : context.getLanguage();
+        Language language = nonBlankText.isPresent() ? context.resolveLanguage(linguistics) : context.getLanguage();
         return Optional.of(invokeEmbedder(ctx -> embedder.component().embed(input, ctx, getOutputTensorType()), context, language));
     }
 
