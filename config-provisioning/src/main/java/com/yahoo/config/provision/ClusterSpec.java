@@ -24,7 +24,7 @@ public final class ClusterSpec {
     private final Optional<DockerImage> dockerImageRepo;
     private final ZoneEndpoint zoneEndpoint;
     private final boolean stateful;
-    private final List<SidecarSpec> sidecars;
+    private final List<SidecarSpec> sidecarsOrNull; // null if unknown
     private final List<AzName> availabilityZones;
     private final Optional<String> profile;
     private final CloudAccount cloudAccount;
@@ -33,7 +33,7 @@ public final class ClusterSpec {
 
     private ClusterSpec(Type type, Id id, Capacity capacity, Version vespaVersion, boolean exclusive,
                         Optional<DockerImage> dockerImageRepo, ZoneEndpoint zoneEndpoint, boolean stateful,
-                        List<SidecarSpec> sidecars, List<AzName> availabilityZones, Optional<String> profile,
+                        List<SidecarSpec> sidecarsOrNull, List<AzName> availabilityZones, Optional<String> profile,
                         CloudAccount cloudAccount, CloudResourceTags cloudResourceTags, ClusterInfo clusterInfo) {
         if (dockerImageRepo.isPresent() && dockerImageRepo.get().tag().isPresent())
             throw new IllegalArgumentException("dockerImageRepo is not allowed to have a tag");
@@ -50,7 +50,7 @@ public final class ClusterSpec {
         this.dockerImageRepo = dockerImageRepo;
         this.zoneEndpoint = Objects.requireNonNull(zoneEndpoint);
         this.stateful = stateful;
-        this.sidecars = sidecars;
+        this.sidecarsOrNull = sidecarsOrNull;
         this.availabilityZones = availabilityZones.isEmpty() ? List.of(AzName.unspecified()) : availabilityZones;
         this.profile = profile;
         this.cloudAccount = Objects.requireNonNull(cloudAccount, "cloudAccount cannot be null");
@@ -86,7 +86,20 @@ public final class ClusterSpec {
     public boolean isStateful() { return stateful; }
 
     /** Returns the sidecars configured for this cluster */
-    public List<SidecarSpec> sidecars() { return sidecars; }
+    public List<SidecarSpec> sidecars() {
+        // Sidecars are constructed with side-effects during the config model building.  In early provisioning
+        // (before building), a ClusterSpec is therefore created w/o sidecars and passed to HostProvisioner.earlyPrepare().
+        //
+        // To ensure early provisioning stays exactly in sync the later HostProvisioner.prepare(), the sidecars
+        // are cleared from the ClusterSpec before being passed to prepare(), and any access of sidecars() will
+        // throw this exception.
+        //
+        // If sidecars are ever needed during prepare, one needs to figure out how to construct List<Sidecars>
+        // in early provisioning w/o side-effects.
+        if (sidecarsOrNull == null) throw new IllegalStateException("The sidecars of " + id + " have not yet been computed");
+
+        return sidecarsOrNull;
+    }
 
     /**
      * Returns the availability zones this cluster should run across.
@@ -110,25 +123,32 @@ public final class ClusterSpec {
 
     public ClusterSpec with(CloudAccount account) {
         return new ClusterSpec(type, id, capacity, vespaVersion, exclusive, dockerImageRepo, zoneEndpoint,
-                               stateful, sidecars, availabilityZones, profile,
+                               stateful, sidecarsOrNull, availabilityZones, profile,
                                account, cloudResourceTags, clusterInfo);
     }
 
     public ClusterSpec withExclusivity(boolean exclusive) {
         return new ClusterSpec(type, id, capacity, vespaVersion, exclusive, dockerImageRepo, zoneEndpoint,
-                               stateful, sidecars, availabilityZones, profile,
+                               stateful, sidecarsOrNull, availabilityZones, profile,
                                cloudAccount, cloudResourceTags, clusterInfo);
     }
 
     public ClusterSpec withAvailabilityZones(List<AzName> availabilityZones) {
         return new ClusterSpec(type, id, capacity, vespaVersion, exclusive, dockerImageRepo, zoneEndpoint,
-                               stateful, sidecars, availabilityZones, profile,
+                               stateful, sidecarsOrNull, availabilityZones, profile,
                                cloudAccount, cloudResourceTags, clusterInfo);
     }
 
     public ClusterSpec withSidecars(List<SidecarSpec> sidecars) {
         return new ClusterSpec(type, id, capacity, vespaVersion, exclusive, dockerImageRepo, zoneEndpoint,
-                               stateful, sidecars, availabilityZones, profile,
+                               stateful, Objects.requireNonNull(sidecars), availabilityZones, profile,
+                               cloudAccount, cloudResourceTags, clusterInfo);
+    }
+
+    /** Returns a copy of this with an unknown number of sidecars.  {@link #sidecars()} throws. */
+    public ClusterSpec withSidecarsBeingUnknown() {
+        return new ClusterSpec(type, id, capacity, vespaVersion, exclusive, dockerImageRepo, zoneEndpoint,
+                               stateful, null, availabilityZones, profile,
                                cloudAccount, cloudResourceTags, clusterInfo);
     }
 
@@ -139,7 +159,7 @@ public final class ClusterSpec {
         b.dockerImageRepository(dockerImageRepo);
         b.loadBalancerSettings(zoneEndpoint);
         b.stateful(stateful);
-        b.sidecars(sidecars);
+        b.sidecars(sidecarsOrNull);
         b.availabilityZones(availabilityZones);
         b.profile(profile);
         b.cloudAccount(cloudAccount);
@@ -170,7 +190,7 @@ public final class ClusterSpec {
                vespaVersion.equals(that.vespaVersion) &&
                dockerImageRepo.equals(that.dockerImageRepo) &&
                zoneEndpoint.equals(that.zoneEndpoint) &&
-               sidecars.equals(that.sidecars) &&
+               Objects.equals(sidecarsOrNull, that.sidecarsOrNull) &&
                availabilityZones.equals(that.availabilityZones) &&
                Objects.equals(profile, that.profile) &&
                cloudAccount.equals(that.cloudAccount) &&
@@ -181,7 +201,7 @@ public final class ClusterSpec {
     @Override
     public int hashCode() {
         return Objects.hash(type, id, capacity, vespaVersion, exclusive, dockerImageRepo, zoneEndpoint,
-                            stateful, sidecars, availabilityZones, profile, cloudAccount, cloudResourceTags, clusterInfo);
+                            stateful, sidecarsOrNull, availabilityZones, profile, cloudAccount, cloudResourceTags, clusterInfo);
     }
 
     /**
@@ -266,7 +286,7 @@ public final class ClusterSpec {
         private boolean exclusive = false;
         private ZoneEndpoint zoneEndpoint = ZoneEndpoint.defaultEndpoint;
         private boolean stateful;
-        private List<SidecarSpec> sidecars = List.of();
+        private List<SidecarSpec> sidecarsOrNull = List.of();
         private List<AzName> availabilityZones = List.of();
         private Optional<String> profile = Optional.empty();
         private CloudAccount cloudAccount = CloudAccount.unspecified();
@@ -330,7 +350,7 @@ public final class ClusterSpec {
         }
 
         public Builder sidecars(List<SidecarSpec> sidecars) {
-            this.sidecars = sidecars;
+            this.sidecarsOrNull = sidecars;
             return this;
         }
 
@@ -367,7 +387,7 @@ public final class ClusterSpec {
         public ClusterSpec build() {
             Capacity capacity = this.capacity;
             return new ClusterSpec(type, id, capacity, vespaVersion, exclusive, dockerImageRepo, zoneEndpoint,
-                                   stateful, sidecars, availabilityZones, profile,
+                                   stateful, sidecarsOrNull, availabilityZones, profile,
                                    cloudAccount, cloudResourceTags, clusterInfo);
         }
 

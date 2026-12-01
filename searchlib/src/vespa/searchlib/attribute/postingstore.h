@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "enum_store_dictionary.h"
+#include "i_posting_list_refs.h"
 #include "posting_store_compaction_spec.h"
 #include "posting_store_memory_usage.h"
 #include "postinglisttraits.h"
@@ -43,7 +43,7 @@ protected:
     uint32_t                   _minBvDocFreq; // Less than this ==> destroy bv
     uint32_t                   _maxBvDocFreq; // Greater than or equal to this ==> create bv
     std::set<uint32_t>         _bvs;          // Current bitvectors
-    IEnumStoreDictionary&      _dictionary;
+    IPostingListRefs&          _dictionary;
     Status&                    _status;
     uint64_t                   _bvExtraBytes;
     PostingStoreCompactionSpec _compaction_spec;
@@ -53,7 +53,7 @@ private:
 
 public:
     bool isFilter() const noexcept { return _isFilter; }
-    PostingStoreBase2(IEnumStoreDictionary& dictionary, Status& status, const Config& config);
+    PostingStoreBase2(IPostingListRefs& dictionary, Status& status, const Config& config);
     virtual ~PostingStoreBase2();
     bool resizeBitVectors(uint32_t newSize, uint32_t newCapacity);
     virtual bool removeSparseBitVectors() = 0;
@@ -106,7 +106,7 @@ public:
     using Parent::normalizeTree;
     using BitVectorRefPair = vespalib::datastore::Handle<BitVectorEntry>;
 
-    PostingStore(IEnumStoreDictionary& dictionary, Status& status, const Config& config);
+    PostingStore(IPostingListRefs& dictionary, Status& status, const Config& config);
     ~PostingStore();
 
     bool removeSparseBitVectors() override;

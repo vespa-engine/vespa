@@ -57,6 +57,17 @@ void GenerationHoldList<T, track_bytes_held, use_deque>::insert(T data) {
 }
 
 template <typename T, bool track_bytes_held, bool use_deque>
+MemoryUsage GenerationHoldList<T, track_bytes_held, use_deque>::get_memory_usage() const noexcept {
+    size_t phase_2_allocated = _phase_2_list.size();
+    if constexpr (!use_deque) {
+        phase_2_allocated = _phase_2_list.capacity();
+    }
+    size_t allocated = _phase_1_list.capacity() * sizeof(T) + phase_2_allocated * sizeof(ElemWithGen);
+    size_t used = _phase_1_list.size() * sizeof(T) + _phase_2_list.size() * sizeof(ElemWithGen);
+    return {allocated, used, 0, 0};
+}
+
+template <typename T, bool track_bytes_held, bool use_deque>
 void GenerationHoldList<T, track_bytes_held, use_deque>::reclaim_all() {
     _phase_1_list.clear();
     _phase_2_list.clear();
@@ -68,6 +79,9 @@ template <typename Func>
 void GenerationHoldList<T, track_bytes_held, use_deque>::reclaim_all(Func func) {
     for (const auto& elem_with_gen : _phase_2_list) {
         func(elem_with_gen.elem);
+    }
+    for (const auto& elem : _phase_1_list) {
+        func(elem);
     }
     reclaim_all();
 }

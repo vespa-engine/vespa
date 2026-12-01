@@ -56,7 +56,7 @@ public class Distributor extends ContentNode implements StorDistributormanagerCo
             // As fun as it would be to have 3.14 CPUs, the content layer deals in cold, unfeeling integers.
             builder.hwinfo.cpu.cores((int)Math.ceil(res.vcpu()));
             // For now, don't do any scaling of the memory reported to the distributor
-            builder.hwinfo.memory.size((long)(ResourceUtils.usableMemoryGb(res) * GiB)); // TODO Gb vs GiB?!
+            builder.hwinfo.memory.size((long)(ResourceUtils.usableMemoryGiB(res) * GiB));
             // The distributor does not use the disk in practice, but since we're already
             // providing hardware info, we might as well pass it along.
             builder.hwinfo.disk.size((long)(res.diskGb() * GB));

@@ -1,6 +1,6 @@
 plugins {
   id("java")
-  id("org.jetbrains.kotlin.jvm") version "1.9.24"
+  id("org.jetbrains.kotlin.jvm") version "1.9.25"
   id("org.jetbrains.intellij.platform") version "2.19.0"
 }
 
@@ -47,7 +47,7 @@ dependencies {
 
   // Note: its quite important we ignore lsp4j, as the classes would collide
   //       with the lsp4ij plugins classes.
-  implementation("org.eclipse.lemminx:org.eclipse.lemminx:0.31.2") {
+  implementation("org.eclipse.lemminx:org.eclipse.lemminx:0.40.0") {
     exclude(group = "org.eclipse.lsp4j")
     exclude(group = "com.google.code.gson")
   }

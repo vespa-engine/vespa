@@ -9,6 +9,7 @@ vespa_add_library(searchlib_tensor OBJECT
     dense_tensor_attribute.cpp
     dense_tensor_store.cpp
     direct_tensor_attribute.cpp
+    direct_tensor_posting_attribute.cpp
     direct_tensor_store.cpp
     distance_calculator.cpp
     distance_function_factory.cpp
@@ -34,6 +35,7 @@ vespa_add_library(searchlib_tensor OBJECT
     nearest_neighbor_index_saver.cpp
     prenormalized_angular_distance.cpp
     serialized_fast_value_attribute.cpp
+    serialized_tensor_posting_attribute.cpp
     serialized_tensor_ref.cpp
     small_subspaces_buffer_type.cpp
     subspace_type.cpp

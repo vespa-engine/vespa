@@ -20,15 +20,18 @@ template class GenerationHoldList<uint32_t, false, true>;
 
 namespace vespalib::datastore {
 
-FixedSizeHashMap::Node::Node(Node&&) {
-    throw std::runtime_error("vespalib::datastore::FixedSizeHashMap::Node move constructor should never be called");
+template <typename KeyPolicy>
+FixedSizeHashMapT<KeyPolicy>::Node::Node(Node&&) {
+    throw std::runtime_error("vespalib::datastore::FixedSizeHashMapT::Node move constructor should never be called");
 }
 
-void FixedSizeHashMap::Node::on_free() {
-    _kv = std::make_pair(AtomicEntryRef(), AtomicEntryRef());
+template <typename KeyPolicy>
+void FixedSizeHashMapT<KeyPolicy>::Node::on_free() {
+    _kv = std::make_pair(AtomicKey(), AtomicEntryRef());
 }
 
-FixedSizeHashMap::FixedSizeHashMap(uint32_t modulo, uint32_t capacity, uint32_t num_shards)
+template <typename KeyPolicy>
+FixedSizeHashMapT<KeyPolicy>::FixedSizeHashMapT(uint32_t modulo, uint32_t capacity, uint32_t num_shards)
     : _chain_heads(modulo),
       _nodes(),
       _modulo(modulo),
@@ -41,9 +44,10 @@ FixedSizeHashMap::FixedSizeHashMap(uint32_t modulo, uint32_t capacity, uint32_t 
     _nodes.reserve(capacity);
 }
 
-FixedSizeHashMap::FixedSizeHashMap(uint32_t modulo, uint32_t capacity, uint32_t num_shards,
-                                   const FixedSizeHashMap& orig, const EntryComparator& comp)
-    : FixedSizeHashMap(modulo, capacity, num_shards) {
+template <typename KeyPolicy>
+FixedSizeHashMapT<KeyPolicy>::FixedSizeHashMapT(uint32_t modulo, uint32_t capacity, uint32_t num_shards,
+                                                const FixedSizeHashMapT& orig, const HashContext& comp)
+    : FixedSizeHashMapT(modulo, capacity, num_shards) {
     for (const auto& chain_head : orig._chain_heads) {
         for (uint32_t node_idx = chain_head.load_relaxed(); node_idx != no_node_idx;) {
             auto& node = orig._nodes[node_idx];
@@ -53,14 +57,16 @@ FixedSizeHashMap::FixedSizeHashMap(uint32_t modulo, uint32_t capacity, uint32_t 
     }
 }
 
-FixedSizeHashMap::~FixedSizeHashMap() {
+template <typename KeyPolicy>
+FixedSizeHashMapT<KeyPolicy>::~FixedSizeHashMapT() {
     _hold_list.reclaim_all();
 }
 
-void FixedSizeHashMap::force_add(const EntryComparator& comp, const KvType& kv) {
-    ShardedHashComparator shardedComp(comp, kv.first.load_relaxed(), _num_shards);
-    uint32_t              hash_idx = shardedComp.hash_idx() % _modulo;
-    auto&                 chain_head = _chain_heads[hash_idx];
+template <typename KeyPolicy>
+void FixedSizeHashMapT<KeyPolicy>::force_add(const HashContext& comp, const KvType& kv) {
+    Comparator shardedComp(comp, kv.first.load_relaxed(), _num_shards);
+    uint32_t   hash_idx = shardedComp.hash_idx() % _modulo;
+    auto&      chain_head = _chain_heads[hash_idx];
     CHECK(_nodes.size() < _nodes.capacity());
     uint32_t node_idx = _nodes.size();
     new (_nodes.push_back_fast()) Node(kv, chain_head.load_relaxed());
@@ -68,8 +74,9 @@ void FixedSizeHashMap::force_add(const EntryComparator& comp, const KvType& kv) 
     ++_count;
 }
 
-FixedSizeHashMap::KvType& FixedSizeHashMap::add(const ShardedHashComparator& comp,
-                                                std::function<EntryRef()>&   insert_entry) {
+template <typename KeyPolicy>
+typename FixedSizeHashMapT<KeyPolicy>::KvType& FixedSizeHashMapT<KeyPolicy>::add(const Comparator&     comp,
+                                                                                 std::function<Key()>& insert_entry) {
     uint32_t hash_idx = comp.hash_idx() % _modulo;
     auto&    chain_head = _chain_heads[hash_idx];
     uint32_t node_idx = chain_head.load_relaxed();
@@ -94,13 +101,14 @@ FixedSizeHashMap::KvType& FixedSizeHashMap::add(const ShardedHashComparator& com
     CHECK(_nodes.size() < _nodes.capacity());
     node_idx = _nodes.size();
     new (_nodes.push_back_fast())
-        Node(std::make_pair(AtomicEntryRef(insert_entry()), AtomicEntryRef()), chain_head.load_relaxed());
+        Node(std::make_pair(AtomicKey(insert_entry()), AtomicEntryRef()), chain_head.load_relaxed());
     chain_head.set(node_idx);
     ++_count;
     return _nodes[node_idx].get_kv();
 }
 
-FixedSizeHashMap::KvType* FixedSizeHashMap::remove(const ShardedHashComparator& comp) {
+template <typename KeyPolicy>
+typename FixedSizeHashMapT<KeyPolicy>::KvType* FixedSizeHashMapT<KeyPolicy>::remove(const Comparator& comp) {
     uint32_t hash_idx = comp.hash_idx() % _modulo;
     auto&    chain_head = _chain_heads[hash_idx];
     uint32_t node_idx = chain_head.load_relaxed();
@@ -125,7 +133,8 @@ FixedSizeHashMap::KvType* FixedSizeHashMap::remove(const ShardedHashComparator& 
     return nullptr;
 }
 
-void FixedSizeHashMap::reclaim_memory(Generation oldest_used_gen) {
+template <typename KeyPolicy>
+void FixedSizeHashMapT<KeyPolicy>::reclaim_memory(Generation oldest_used_gen) {
     _hold_list.reclaim(oldest_used_gen, [this](uint32_t node_idx) {
         auto& node = _nodes[node_idx];
         node.get_next_node_idx().store(_free_head, std::memory_order_relaxed);
@@ -136,8 +145,9 @@ void FixedSizeHashMap::reclaim_memory(Generation oldest_used_gen) {
     });
 }
 
-MemoryUsage FixedSizeHashMap::get_memory_usage() const {
-    size_t fixed_size = sizeof(FixedSizeHashMap);
+template <typename KeyPolicy>
+MemoryUsage FixedSizeHashMapT<KeyPolicy>::get_memory_usage() const {
+    size_t fixed_size = sizeof(FixedSizeHashMapT);
     size_t chain_heads_size = sizeof(ChainHead) * _chain_heads.size();
     size_t nodes_used_size = sizeof(Node) * _nodes.size();
     size_t nodes_alloc_size = sizeof(Node) * _nodes.capacity();
@@ -147,7 +157,8 @@ MemoryUsage FixedSizeHashMap::get_memory_usage() const {
                        fixed_size + chain_heads_size + nodes_used_size, nodes_dead_size, nodes_hold_size);
 }
 
-void FixedSizeHashMap::foreach_key(const std::function<void(EntryRef)>& callback) const {
+template <typename KeyPolicy>
+void FixedSizeHashMapT<KeyPolicy>::foreach_key(const std::function<void(Key)>& callback) const {
     for (auto& chain_head : _chain_heads) {
         uint32_t node_idx = chain_head.load_relaxed();
         while (node_idx != no_node_idx) {
@@ -158,7 +169,23 @@ void FixedSizeHashMap::foreach_key(const std::function<void(EntryRef)>& callback
     }
 }
 
-void FixedSizeHashMap::move_keys_on_compact(ICompactable& compactable, const EntryRefFilter& compacting_buffers) {
+template <typename KeyPolicy>
+void FixedSizeHashMapT<KeyPolicy>::foreach_kv(const std::function<void(Key, EntryRef)>& callback) const {
+    for (auto& chain_head : _chain_heads) {
+        uint32_t node_idx = chain_head.load_relaxed();
+        while (node_idx != no_node_idx) {
+            auto& node = _nodes[node_idx];
+            callback(node.get_kv().first.load_relaxed(), node.get_kv().second.load_relaxed());
+            node_idx = node.get_next_node_idx().load(std::memory_order_relaxed);
+        }
+    }
+}
+
+template <typename KeyPolicy>
+void FixedSizeHashMapT<KeyPolicy>::move_keys_on_compact(ICompactable&         compactable,
+                                                        const EntryRefFilter& compacting_buffers)
+    requires KeyPolicy::key_refs_data_store
+{
     for (auto& chain_head : _chain_heads) {
         uint32_t node_idx = chain_head.load_relaxed();
         while (node_idx != no_node_idx) {
@@ -174,7 +201,8 @@ void FixedSizeHashMap::move_keys_on_compact(ICompactable& compactable, const Ent
     }
 }
 
-bool FixedSizeHashMap::normalize_values(const std::function<EntryRef(EntryRef)>& normalize) {
+template <typename KeyPolicy>
+bool FixedSizeHashMapT<KeyPolicy>::normalize_values(const std::function<EntryRef(EntryRef)>& normalize) {
     bool changed = false;
     for (auto& chain_head : _chain_heads) {
         uint32_t node_idx = chain_head.load_relaxed();
@@ -229,8 +257,9 @@ bool ChangeWriter::write(const std::vector<EntryRef>& refs) {
 
 } // namespace
 
-bool FixedSizeHashMap::normalize_values(const std::function<void(std::vector<EntryRef>&)>& normalize,
-                                        const EntryRefFilter&                              filter) {
+template <typename KeyPolicy>
+bool FixedSizeHashMapT<KeyPolicy>::normalize_values(const std::function<void(std::vector<EntryRef>&)>& normalize,
+                                                    const EntryRefFilter&                              filter) {
     std::vector<EntryRef> refs;
     refs.reserve(1024);
     bool         changed = false;
@@ -261,8 +290,9 @@ bool FixedSizeHashMap::normalize_values(const std::function<void(std::vector<Ent
     return changed;
 }
 
-void FixedSizeHashMap::foreach_value(const std::function<void(const std::vector<EntryRef>&)>& callback,
-                                     const EntryRefFilter&                                    filter) {
+template <typename KeyPolicy>
+void FixedSizeHashMapT<KeyPolicy>::foreach_value(const std::function<void(const std::vector<EntryRef>&)>& callback,
+                                                 const EntryRefFilter&                                    filter) {
     std::vector<EntryRef> refs;
     refs.reserve(1024);
     for (auto& chain_head : _chain_heads) {
@@ -286,5 +316,8 @@ void FixedSizeHashMap::foreach_value(const std::function<void(const std::vector<
         callback(refs);
     }
 }
+
+template class FixedSizeHashMapT<EntryRefHashKeyPolicy>;
+template class FixedSizeHashMapT<U32HashKeyPolicy>;
 
 } // namespace vespalib::datastore

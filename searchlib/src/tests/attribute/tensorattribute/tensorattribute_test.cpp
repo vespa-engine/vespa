@@ -11,6 +11,7 @@
 #include <vespa/eval/eval/value_codec.h>
 #include <vespa/fastos/file.h>
 #include <vespa/searchcommon/attribute/config.h>
+#include <vespa/searchlib/attribute/attribute_header.h>
 #include <vespa/searchlib/attribute/attribute_read_guard.h>
 #include <vespa/searchlib/attribute/attributeguard.h>
 #include <vespa/searchlib/queryeval/nearest_neighbor_blueprint.h>
@@ -51,6 +52,7 @@ using search::AddressSpaceUsage;
 using search::AttributeGuard;
 using search::AttributeVector;
 using search::CommitParam;
+using search::attribute::AttributeHeader;
 using search::attribute::DistanceMetric;
 using search::attribute::HnswIndexParams;
 using search::attribute::QuantizationParams;
@@ -807,6 +809,15 @@ void Fixture::testSaveLoad() {
         set_tensor(3, TensorSpec(sparseSpec).add({{"x", ""}, {"y", "1"}}, 11));
     }
     EXPECT_TRUE(save());
+    {
+        auto attr_header = AttributeHeader::extractTags(get_file_header(), attr_name + ".dat");
+        // dense: 2 tensors with 1 subspace each; sparse: one empty tensor and one with 1 cell.
+        // Cells are counted in the stored (possibly quantized) tensor type.
+        uint64_t exp_subspaces = _denseTensors ? 2 : 1;
+        uint64_t exp_cells = _denseTensors ? 2 * _stored_tensor_type.dense_subspace_size() : 1;
+        EXPECT_EQ(exp_subspaces, attr_header.get_total_tensor_subspaces());
+        EXPECT_EQ(exp_cells, attr_header.get_total_tensor_cells());
+    }
     EXPECT_TRUE(load());
     EXPECT_EQ(5u, _attr->getNumDocs());
     EXPECT_EQ(5u, _attr->getCommittedDocIdLimit());
@@ -1044,6 +1055,47 @@ TEST(TensorAttributeTest, Hnsw_index_is_NOT_instantiated_in_dense_tensor_attribu
     EXPECT_TRUE(tensor.nearest_neighbor_index() == nullptr);
 }
 
+TEST(TensorAttributeTest, tensor_attribute_explorer_reports_memory_usage_without_nearest_neighbor_index) {
+    Fixture f(vec_2d_spec, FixtureTraits().dense());
+    auto    explorer = f._tensorAttr->make_state_explorer();
+    ASSERT_TRUE(explorer);
+
+    // Short version
+    {
+        vespalib::Slime                slime;
+        vespalib::slime::SlimeInserter inserter(slime);
+        explorer->get_state(inserter, false);
+        auto& root = slime.get();
+        ASSERT_TRUE(root.valid()) << slime.toString();
+        ASSERT_TRUE(root["ref_vector"]["memory_usage"].valid()) << slime.toString();
+        ASSERT_FALSE(root["nearest_neighbor_index"].valid()) << slime.toString();
+        ASSERT_TRUE(root["tensor_store"]["memory_usage"].valid()) << slime.toString();
+    }
+
+    // Full version
+    {
+        vespalib::Slime                slime;
+        vespalib::slime::SlimeInserter inserter(slime);
+        explorer->get_state(inserter, true);
+        auto& root = slime.get();
+        ASSERT_TRUE(root.valid()) << slime.toString();
+        ASSERT_TRUE(root["ref_vector"]["memory_usage"].valid()) << slime.toString();
+        ASSERT_FALSE(root["nearest_neighbor_index"].valid()) << slime.toString();
+        ASSERT_FALSE(explorer->get_child("nearest_neighbor_index"));
+        // Check that no information is included in the full version
+        // and that the "tensor_store" child contains the information
+        ASSERT_FALSE(root["tensor_store"].valid()) << slime.toString();
+        {
+            vespalib::Slime                tensor_store_slime;
+            vespalib::slime::SlimeInserter tensor_store_inserter(tensor_store_slime);
+            auto                           tensor_store_explorer = explorer->get_child("tensor_store");
+            tensor_store_explorer->get_state(tensor_store_inserter, false);
+            auto& tensor_store_root = tensor_store_slime.get();
+            ASSERT_TRUE(tensor_store_root["memory_usage"].valid()) << slime.toString();
+        }
+    }
+}
+
 template <HnswIndexType type> class TensorAttributeHnswIndex : public Fixture {
 public:
     TensorAttributeHnswIndex(const std::string& type_spec, FixtureTraits traits) : Fixture(type_spec, traits) {}
@@ -1195,6 +1247,56 @@ TEST(TensorAttributeTest, Populates_address_space_usage_in_dense_tensor_attribut
 TEST_P(MixedTensorAttributeTest, Populates_address_space_usage_in_mixed_tensor_attribute_with_hnsw_index) {
     MixedTensorAttributeHnswIndex f(GetParam());
     f.test_address_space_usage();
+}
+
+TEST(TensorAttributeTest, tensor_attribute_explorer_reports_memory_usage_including_hnsw_index) {
+    DenseTensorAttributeHnswIndex f;
+    auto                          explorer = f._tensorAttr->make_state_explorer();
+    ASSERT_TRUE(explorer);
+
+    // Short version
+    {
+        vespalib::Slime                slime;
+        vespalib::slime::SlimeInserter inserter(slime);
+        explorer->get_state(inserter, false);
+        auto& root = slime.get();
+        ASSERT_TRUE(root.valid()) << slime.toString();
+        ASSERT_TRUE(root["ref_vector"]["memory_usage"].valid()) << slime.toString();
+        ASSERT_TRUE(root["nearest_neighbor_index"]["memory_usage"]["all"].valid()) << slime.toString();
+        ASSERT_TRUE(root["tensor_store"]["memory_usage"].valid()) << slime.toString();
+    }
+
+    // Full version
+    {
+        vespalib::Slime                slime;
+        vespalib::slime::SlimeInserter inserter(slime);
+        explorer->get_state(inserter, true);
+        auto& root = slime.get();
+        ASSERT_TRUE(root.valid()) << slime.toString();
+        ASSERT_TRUE(root["ref_vector"]["memory_usage"].valid()) << slime.toString();
+        // Check that no information is included in the full version
+        // and that the "nearest_neighbor_index" child contains the information
+        ASSERT_FALSE(root["nearest_neighbor_index"].valid()) << slime.toString();
+        {
+            vespalib::Slime                nni_slime;
+            vespalib::slime::SlimeInserter nni_inserter(nni_slime);
+            auto                           nni_explorer = explorer->get_child("nearest_neighbor_index");
+            nni_explorer->get_state(nni_inserter, false);
+            auto& nni_root = nni_slime.get();
+            ASSERT_TRUE(nni_root["memory_usage"]["all"].valid()) << slime.toString();
+        }
+        // Check that no information is included in the full version
+        // and that the "tensor_store" child contains the information
+        ASSERT_FALSE(root["tensor_store"].valid()) << slime.toString();
+        {
+            vespalib::Slime                tensor_store_slime;
+            vespalib::slime::SlimeInserter tensor_store_inserter(tensor_store_slime);
+            auto                           tensor_store_explorer = explorer->get_child("tensor_store");
+            tensor_store_explorer->get_state(tensor_store_inserter, false);
+            auto& tensor_store_root = tensor_store_slime.get();
+            ASSERT_TRUE(tensor_store_root["memory_usage"].valid()) << slime.toString();
+        }
+    }
 }
 
 class DenseTensorAttributeMockIndex : public Fixture {
@@ -1434,6 +1536,10 @@ TEST(TensorAttributeTest, Nearest_neighbor_index_type_is_added_to_attribute_file
     auto header = f.get_file_header();
     EXPECT_TRUE(header.hasTag("nearest_neighbor_index"));
     EXPECT_EQ("hnsw", header.getTag("nearest_neighbor_index").asString());
+    // tensor counts are patched into the .dat file header
+    auto attr_header = AttributeHeader::extractTags(header, "");
+    EXPECT_EQ(2, attr_header.get_total_tensor_subspaces());
+    EXPECT_EQ(4, attr_header.get_total_tensor_cells());
 }
 
 class DenseTensorAttributeMipsIndex : public Fixture {

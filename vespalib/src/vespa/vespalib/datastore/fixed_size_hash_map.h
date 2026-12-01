@@ -2,8 +2,8 @@
 
 #pragma once
 
-#include "atomic_entry_ref.h"
 #include "entry_comparator.h"
+#include "hash_map_key_policy.h"
 
 #include <vespa/vespalib/util/array.h>
 #include <vespa/vespalib/util/generation_hold_list.h>
@@ -42,11 +42,12 @@ private:
 };
 
 /*
- * Fixed sized hash map over keys in data store, meant to support a faster
- * dictionary for unique store with relation to lookups.
+ * Fixed sized hash map, meant to support a faster dictionary with
+ * relation to lookups.
  *
- * Currently hardcoded key and data types, where key references an entry
- * in a UniqueStore and value references a posting list
+ * The key type is given by the key policy. Either the key references an
+ * entry in a UniqueStore (EntryRefHashKeyPolicy) or it is a plain uint32_t
+ * (U32HashKeyPolicy). The value references a posting list
  * (cf. search::attribute::PostingStore).
  *
  * This structure supports one writer and many readers.
@@ -58,10 +59,14 @@ private:
  * reclaim_memory as needed to free up memory no longer needed by any
  * readers.
  */
-class FixedSizeHashMap {
+template <typename KeyPolicy> class FixedSizeHashMapT {
 public:
     static constexpr uint32_t no_node_idx = std::numeric_limits<uint32_t>::max();
-    using KvType = std::pair<AtomicEntryRef, AtomicEntryRef>;
+    using Key = typename KeyPolicy::Key;
+    using AtomicKey = typename KeyPolicy::AtomicKey;
+    using HashContext = typename KeyPolicy::HashContext;
+    using Comparator = typename KeyPolicy::Comparator;
+    using KvType = std::pair<AtomicKey, AtomicEntryRef>;
 
 private:
     class ChainHead {
@@ -81,7 +86,7 @@ private:
         std::atomic<uint32_t> _next_node_idx;
 
     public:
-        Node() : Node(std::make_pair(AtomicEntryRef(), AtomicEntryRef()), no_node_idx) {}
+        Node() : Node(std::make_pair(AtomicKey(), AtomicEntryRef()), no_node_idx) {}
         Node(KvType kv, uint32_t next_node_idx) : _kv(kv), _next_node_idx(next_node_idx) {}
         Node(Node&& rhs); // Must be defined, but must never be used.
         void on_free();
@@ -103,28 +108,26 @@ private:
     NodeIdxHoldList  _hold_list;
     uint32_t         _num_shards;
 
-    void force_add(const EntryComparator& comp, const KvType& kv);
+    void force_add(const HashContext& comp, const KvType& kv);
 
 public:
-    FixedSizeHashMap(uint32_t module, uint32_t capacity, uint32_t num_shards);
-    FixedSizeHashMap(uint32_t module, uint32_t capacity, uint32_t num_shards, const FixedSizeHashMap& orig,
-                     const EntryComparator& comp);
-    ~FixedSizeHashMap();
+    FixedSizeHashMapT(uint32_t module, uint32_t capacity, uint32_t num_shards);
+    FixedSizeHashMapT(uint32_t module, uint32_t capacity, uint32_t num_shards, const FixedSizeHashMapT& orig,
+                      const HashContext& comp);
+    ~FixedSizeHashMapT();
 
-    ShardedHashComparator get_comp(const EntryComparator& comp) {
-        return ShardedHashComparator(comp, EntryRef(), _num_shards);
-    }
+    Comparator get_comp(const HashContext& comp) { return Comparator(comp, Key(), _num_shards); }
 
-    KvType& add(const ShardedHashComparator& comp, std::function<EntryRef()>& insert_entry);
-    KvType* remove(const ShardedHashComparator& comp);
-    KvType* find(const ShardedHashComparator& comp) {
+    KvType& add(const Comparator& comp, std::function<Key()>& insert_entry);
+    KvType* remove(const Comparator& comp);
+    KvType* find(const Comparator& comp) {
         uint32_t hash_idx = comp.hash_idx() % _modulo;
         auto&    chain_head = _chain_heads[hash_idx];
         uint32_t node_idx = chain_head.load_acquire();
         while (node_idx != no_node_idx) {
-            auto&    node = _nodes[node_idx];
-            EntryRef node_key_ref = node.get_kv().first.load_acquire();
-            if (node_key_ref.valid() && comp.equal(node_key_ref)) {
+            auto& node = _nodes[node_idx];
+            Key   node_key = node.get_kv().first.load_acquire();
+            if (KeyPolicy::is_valid(node_key) && comp.equal(node_key)) {
                 return &_nodes[node_idx].get_kv();
             }
             node_idx = node.get_next_node_idx().load(std::memory_order_acquire);
@@ -139,8 +142,11 @@ public:
     bool full() const noexcept { return _nodes.size() == _nodes.capacity() && _free_count == 0u; }
     size_t size() const noexcept { return _count; }
     MemoryUsage get_memory_usage() const;
-    void foreach_key(const std::function<void(EntryRef)>& callback) const;
-    void move_keys_on_compact(ICompactable& compactable, const EntryRefFilter& compacting_buffers);
+    void foreach_key(const std::function<void(Key)>& callback) const;
+    // Call callback for each (key, value) entry. Only for the writer.
+    void foreach_kv(const std::function<void(Key, EntryRef)>& callback) const;
+    void move_keys_on_compact(ICompactable& compactable, const EntryRefFilter& compacting_buffers)
+        requires KeyPolicy::key_refs_data_store;
     /*
      * Scan dictionary and call normalize function for each value. If
      * returned value is different then write back the modified value to
@@ -162,6 +168,12 @@ public:
     void foreach_value(const std::function<void(const std::vector<EntryRef>&)>& callback,
                        const EntryRefFilter&                                    filter);
 };
+
+using FixedSizeHashMap = FixedSizeHashMapT<EntryRefHashKeyPolicy>;
+using U32FixedSizeHashMap = FixedSizeHashMapT<U32HashKeyPolicy>;
+
+extern template class FixedSizeHashMapT<EntryRefHashKeyPolicy>;
+extern template class FixedSizeHashMapT<U32HashKeyPolicy>;
 
 } // namespace vespalib::datastore
 

@@ -29,7 +29,6 @@ template <HnswIndexType type> HnswIndexExplorer<type>::~HnswIndexExplorer() = de
 
 template <HnswIndexType type>
 void HnswIndexExplorer<type>::get_state(const vespalib::slime::Inserter& inserter, bool full) const {
-    (void)full;
     auto& object = inserter.insertObject();
     auto  last_flush_duration =
         duration_cast<std::chrono::duration<double>>(_index.get_graph().last_flush_duration()).count();
@@ -41,26 +40,29 @@ void HnswIndexExplorer<type>::get_state(const vespalib::slime::Inserter& inserte
     StateExplorerUtils::memory_usage_to_slime(graph.links_store.getMemoryUsage(), memUsageObj.setObject("links"));
     object.setLong("nodeid_limit", graph.size());
     object.setLong("nodes", graph.get_active_nodes());
-    auto&    histogram_array = object.setArray("level_histogram");
-    auto&    links_hst_array = object.setArray("level_0_links_histogram");
-    auto     histograms = graph.histograms();
-    uint32_t valid_nodes = 0;
-    for (uint32_t hist_val : histograms.level_histogram) {
-        histogram_array.addLong(hist_val);
-        valid_nodes += hist_val;
+    // Hide expensive-to-compute information behind full flag
+    if (full) {
+        auto&    histogram_array = object.setArray("level_histogram");
+        auto&    links_hst_array = object.setArray("level_0_links_histogram");
+        auto     histograms = graph.histograms();
+        uint32_t valid_nodes = 0;
+        for (uint32_t hist_val : histograms.level_histogram) {
+            histogram_array.addLong(hist_val);
+            valid_nodes += hist_val;
+        }
+        object.setLong("valid_nodes", valid_nodes);
+        for (uint32_t hist_val : histograms.links_histogram) {
+            links_hst_array.addLong(hist_val);
+        }
+        auto  reachability = _index.count_reachable_nodes();
+        auto& reachability_obj = object.setObject("reachability_analysis");
+        reachability_obj.setBool("completed", reachability.completed);
+        reachability_obj.setDouble("links_explored_pct", reachability.links_explored_pct());
+        reachability_obj.setDouble("nodes_found_pct", reachability.nodes_found_pct());
+        reachability_obj.setDouble("nodes_not_found_pct", reachability.nodes_not_found_pct());
+        reachability_obj.setLong("nodes_not_found_count", reachability.nodes_not_found);
+        reachability_obj.setLong("timeout_ms", reachability.timeout_ms);
     }
-    object.setLong("valid_nodes", valid_nodes);
-    for (uint32_t hist_val : histograms.links_histogram) {
-        links_hst_array.addLong(hist_val);
-    }
-    auto  reachability = _index.count_reachable_nodes();
-    auto& reachability_obj = object.setObject("reachability_analysis");
-    reachability_obj.setBool("completed", reachability.completed);
-    reachability_obj.setDouble("links_explored_pct", reachability.links_explored_pct());
-    reachability_obj.setDouble("nodes_found_pct", reachability.nodes_found_pct());
-    reachability_obj.setDouble("nodes_not_found_pct", reachability.nodes_not_found_pct());
-    reachability_obj.setLong("nodes_not_found_count", reachability.nodes_not_found);
-    reachability_obj.setLong("timeout_ms", reachability.timeout_ms);
     auto entry_node = graph.get_entry_node();
     object.setLong("entry_nodeid", entry_node.nodeid);
     object.setLong("entry_level", entry_node.level);

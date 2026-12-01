@@ -88,3 +88,26 @@ TEST_F(IntHoldListTest, reclaim_all_calls_callback_for_all_elements) {
     assert_reclaim_all({3, 5});
     assert_reclaim_all({});
 }
+
+TEST_F(IntHoldListTest, memory_usage_covers_held_elements) {
+    EXPECT_EQ(0u, h.get_memory_usage().usedBytes());
+    h.insert(3);
+    h.assign_generation(Generation(1));
+    h.insert(5);
+    h.insert(7);
+    auto usage = h.get_memory_usage();
+    // Two elements not yet assigned a generation, and one with a generation.
+    EXPECT_LE(2 * sizeof(int32_t) + sizeof(int32_t) + sizeof(Generation), usage.usedBytes());
+    EXPECT_LE(usage.usedBytes(), usage.allocatedBytes());
+    assert_reclaim_all({3, 5, 7});
+    EXPECT_EQ(0u, h.get_memory_usage().usedBytes());
+}
+
+TEST_F(IntHoldListTest, reclaim_all_includes_elements_not_yet_assigned_a_generation) {
+    h.insert(3);
+    h.assign_generation(Generation(2));
+    h.insert(5);
+    h.insert(7);
+    assert_reclaim_all({3, 5, 7});
+    assert_reclaim_all({});
+}

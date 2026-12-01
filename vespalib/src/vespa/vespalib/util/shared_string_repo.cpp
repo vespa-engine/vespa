@@ -65,20 +65,30 @@ bool SharedStringRepo::Partition::Entry::sub_ref() {
     return (--_ref_cnt == 0);
 }
 
-uint32_t SharedStringRepo::Partition::resolve(const AltKey& alt_key) {
-    bool            count_refs = should_reclaim;
-    std::lock_guard guard(_lock);
-    auto            pos = _hash.find(alt_key);
-    if (pos != _hash.end()) {
-        if (count_refs) {
-            _entries[pos->idx].add_ref();
-        }
-        return pos->idx;
-    } else {
-        uint32_t idx = make_entry(alt_key);
-        _hash.force_insert(Key{idx, alt_key.hash});
-        return idx;
+std::optional<uint32_t> SharedStringRepo::Partition::find_locked(const AltKey& alt_key) {
+    auto pos = _hash.find(alt_key);
+    if (pos == _hash.end()) {
+        return std::nullopt;
     }
+    if (should_reclaim) {
+        _entries[pos->idx].add_ref();
+    }
+    return pos->idx;
+}
+
+uint32_t SharedStringRepo::Partition::resolve(const AltKey& alt_key) {
+    std::lock_guard guard(_lock);
+    if (auto found = find_locked(alt_key)) {
+        return found.value();
+    }
+    uint32_t idx = make_entry(alt_key);
+    _hash.force_insert(Key{idx, alt_key.hash});
+    return idx;
+}
+
+std::optional<uint32_t> SharedStringRepo::Partition::find(const AltKey& alt_key) {
+    std::lock_guard guard(_lock);
+    return find_locked(alt_key);
 }
 
 std::string SharedStringRepo::Partition::as_string(uint32_t idx) const {
@@ -200,17 +210,37 @@ std::string string_from_direct_id(uint32_t id) {
 
 } // namespace
 
+SharedStringRepo::PartKey SharedStringRepo::make_part_key(std::string_view str) noexcept {
+    uint64_t full_hash = xxhash::xxh3_64(str.data(), str.size());
+    uint32_t part = full_hash & PART_MASK;
+    uint32_t local_hash = full_hash >> PART_BITS;
+    return {part, AltKey{str, local_hash}};
+}
+
+string_id SharedStringRepo::make_id(uint32_t part, uint32_t local_idx) noexcept {
+    return string_id(((local_idx << PART_BITS) | part) + ID_BIAS);
+}
+
 string_id SharedStringRepo::resolve(std::string_view str) {
     uint32_t direct_id = try_make_direct_id(str);
-    if (direct_id >= ID_BIAS) {
-        uint64_t full_hash = xxhash::xxh3_64(str.data(), str.size());
-        uint32_t part = full_hash & PART_MASK;
-        uint32_t local_hash = full_hash >> PART_BITS;
-        uint32_t local_idx = _partitions[part].resolve(AltKey{str, local_hash});
-        return string_id(((local_idx << PART_BITS) | part) + ID_BIAS);
-    } else {
+    if (direct_id < ID_BIAS) {
         return string_id(direct_id);
     }
+    auto [part, alt_key] = make_part_key(str);
+    return make_id(part, _partitions[part].resolve(alt_key));
+}
+
+std::optional<string_id> SharedStringRepo::find(std::string_view str) {
+    uint32_t direct_id = try_make_direct_id(str);
+    if (direct_id < ID_BIAS) {
+        return string_id(direct_id);
+    }
+    auto [part, alt_key] = make_part_key(str);
+    auto local_idx = _partitions[part].find(alt_key);
+    if (!local_idx.has_value()) {
+        return std::nullopt;
+    }
+    return make_id(part, local_idx.value());
 }
 
 std::string SharedStringRepo::as_string(string_id id) {

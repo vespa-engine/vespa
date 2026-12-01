@@ -46,6 +46,7 @@ vespa_add_library(searchlib_attribute OBJECT
     distance_metric_utils.cpp
     diversity.cpp
     empty_search_context.cpp
+    shared_enum_mutex.cpp
     enum_store_compaction_spec.cpp
     enum_store_dictionary.cpp
     enum_store_folded_dictionary.cpp
@@ -154,6 +155,7 @@ vespa_add_library(searchlib_attribute OBJECT
     sourceselector.cpp
     string_fuzzy_matcher.cpp
     string_fuzzy_search_helper.cpp
+    string_id_posting_dictionary.cpp
     string_matcher.cpp
     string_posting_search_context.cpp
     string_range_matcher.cpp
