@@ -469,12 +469,14 @@ public:
 
 private:
     // Whether the current candidate passes the check using the weights in the posting lists, and its
-    // exact score is above the threshold. check_score may stop early when the partial score is above
-    // the bound, so the remaining terms are included before comparing with the bound.
+    // exact score is above the threshold. check_score may accept the candidate before all matching terms
+    // are scored. With only positive contributions (the case to fully support for now), the remaining
+    // terms can only raise the score, so getting the full posting score would never reject the candidate.
+    // Negative contributions from the remaining terms may be missed, so more candidates get an exact
+    // score, and whether such a candidate passes depends on which iterators are already positioned on it.
+    // That is acceptable, since the posting check only filters candidates; the exact score decides hits.
     template <typename AboveBound> bool check_candidate(double threshold, AboveBound&& above_bound) {
-        if (_algo.check_score(_terms, _heaps, PostingScorer(), above_bound) &&
-            above_bound(_algo.get_full_score(_terms, _heaps, PostingScorer())))
-        {
+        if (_algo.check_score(_terms, _heaps, PostingScorer(), above_bound)) {
             uint32_t candidate = _algo.get_candidate();
             double   s = _scorer.score(candidate);
             if (s > threshold) {
