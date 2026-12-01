@@ -47,6 +47,16 @@ public class TensorType {
             return this == other || largestOf(this, other) == this;
         }
 
+        /**
+         * Returns true if this is larger or equal than the given type,
+         * or can be lossily cast'ed to it with low risk: Allowed when the target is a float type,
+         * but not int8.
+         */
+        public boolean isAutocastableTo(TensorType.Value other) {
+            if (this.isEqualOrLargerThan(other)) return true;
+            return other == DOUBLE || other == FLOAT || other == BFLOAT16;
+        }
+
         public static Value largestOf(List<Value> values) {
             if (values.isEmpty()) return Value.DOUBLE; // Default
             Value largest = null;
@@ -217,11 +227,30 @@ public class TensorType {
     }
 
     /**
-     * Returns whether this type can be assigned to the given type,
+     * Returns whether this type can be losslessly assigned to the given type,
      * i.e. if the given type is a generalization of this type.
      */
     public boolean isAssignableTo(TensorType generalization) {
-        return isConvertibleOrAssignableTo(generalization, false, true);
+        return isAssignableTo(generalization, false);
+    }
+
+    /**
+     * Returns whether this type can be assigned to the given type,
+     * i.e. if the given type is a generalization of this type.
+     */
+    public boolean isAssignableTo(TensorType generalization, boolean withCasting) {
+        return isConvertibleOrAssignableTo(generalization, withCasting, false, true);
+    }
+
+    /**
+     * Returns whether this type can be losslessly converted to the given type.
+     * This is true if this type isAssignableTo the given type or
+     * if it is not assignable only because it has a shorter dimension length
+     * than the given type in some shared dimension(s), as it can then be
+     * converted to the given type by zero padding.
+     */
+    public boolean isConvertibleTo(TensorType generalization) {
+        return isConvertibleTo(generalization, false);
     }
 
     /**
@@ -230,9 +259,13 @@ public class TensorType {
      * if it is not assignable only because it has a shorter dimension length
      * than the given type in some shared dimension(s), as it can then be
      * converted to the given type by zero padding.
+     *
+     * @param withCasting if this is true, this is deemed convertible also
+     *                    if a lossy cast of the tensor values are required:
+     *                    Cast to a smaller float type is allowed, but not to a byte.
      */
-    public boolean isConvertibleTo(TensorType generalization) {
-        return isConvertibleOrAssignableTo(generalization, true, true);
+    public boolean isConvertibleTo(TensorType generalization, boolean withCasting) {
+        return isConvertibleOrAssignableTo(generalization, withCasting, true, true);
     }
 
     /**
@@ -241,11 +274,19 @@ public class TensorType {
      * dimension names.
      */
     public boolean isRenamableTo(TensorType other) {
-        return isConvertibleOrAssignableTo(other, false, false);
+        return isConvertibleOrAssignableTo(other, false, false, false);
     }
 
-    private boolean isConvertibleOrAssignableTo(TensorType generalization, boolean convertible, boolean considerName) {
-        if ( ! generalization.valueType().isEqualOrLargerThan(this.valueType) ) return false;
+    private boolean isConvertibleOrAssignableTo(TensorType generalization, boolean withCasting, boolean convertible, boolean considerName) {
+        // Value type
+        if (withCasting) {
+            if ( ! generalization.valueType().isAutocastableTo(this.valueType)) return false;
+        }
+        else {
+            if ( ! generalization.valueType().isEqualOrLargerThan(this.valueType) ) return false;
+        }
+
+        // Tensor shape
         if (generalization.dimensions().size() != this.dimensions().size()) return false;
         for (int i = 0; i < generalization.dimensions().size(); i++) {
             Dimension thisDimension = this.dimensions().get(i);

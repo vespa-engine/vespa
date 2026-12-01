@@ -106,16 +106,9 @@ public class TensorFieldValue extends FieldValue {
         if (dataType.isEmpty()) {
             this.dataType = Optional.of(new TensorDataType(newType));
         }
-        TensorType curType = dataType.get().getTensorType();
-        if (!newType.isAssignableTo(curType) && !canCastFloatToBFloat16(newType, curType)) {
-            throw new IllegalArgumentException("Type mismatch: Cannot assign tensor of type " + newType + " to field of type " + curType);
-        }
-    }
-
-    private static boolean canCastFloatToBFloat16(TensorType source, TensorType target) {
-        return source.valueType() == TensorType.Value.FLOAT &&
-               target.valueType() == TensorType.Value.BFLOAT16 &&
-               source.dimensions().equals(target.dimensions());
+        TensorType currentType = dataType.get().getTensorType();
+        if (!newType.isAssignableTo(currentType, true))
+            throw new IllegalArgumentException("Type mismatch: Cannot assign tensor of type " + newType + " to field of type " + currentType);
     }
 
     @Override
@@ -126,10 +119,9 @@ public class TensorFieldValue extends FieldValue {
             assignTensor(Optional.of((Tensor)value));
         } else if (value instanceof TensorFieldValue tensorValue) {
             if (dataType.isPresent() && tensorValue.getTensorType().isPresent()) {
-                TensorType sourceType = tensorValue.getTensorType().get();
-                TensorType targetType = dataType.get().getTensorType();
-                if (canCastFloatToBFloat16(sourceType, targetType)) {
-                    assignTensor(tensorValue.getTensor().map(t -> t.cellCast(targetType.valueType())));
+                var fieldType = dataType.get().getTensorType();
+                if (tensorValue.getTensorType().get().isAssignableTo(fieldType, true)) {
+                    assignTensor(tensorValue.getTensor().map(t -> t.cellCast(fieldType.valueType())));
                     return;
                 }
             }
