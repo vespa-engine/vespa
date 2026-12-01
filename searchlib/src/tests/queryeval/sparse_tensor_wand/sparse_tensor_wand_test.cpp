@@ -5,9 +5,11 @@
 #include <vespa/eval/eval/value_codec.h>
 #include <vespa/searchcommon/attribute/config.h>
 #include <vespa/searchlib/attribute/attributefactory.h>
+#include <vespa/searchlib/attribute/i_docid_with_float_weight_posting_store.h>
 #include <vespa/searchlib/fef/matchdata.h>
 #include <vespa/searchlib/queryeval/executeinfo.h>
 #include <vespa/searchlib/queryeval/sparse_tensor_wand_blueprint.h>
+#include <vespa/searchlib/queryeval/sparse_tensor_wand_search.h>
 #include <vespa/searchlib/tensor/direct_tensor_attribute.h>
 #include <vespa/searchlib/tensor/direct_tensor_posting_attribute.h>
 #include <vespa/searchlib/tensor/serialized_fast_value_attribute.h>
@@ -20,6 +22,7 @@
 
 using search::AttributeFactory;
 using search::AttributeVector;
+using search::DocidWithFloatWeightIterator;
 using search::attribute::BasicType;
 using search::attribute::CollectionType;
 using search::attribute::Config;
@@ -30,6 +33,7 @@ using search::queryeval::ExecuteInfo;
 using search::queryeval::FieldSpec;
 using search::queryeval::MatchingPhase;
 using search::queryeval::SparseTensorWandBlueprint;
+using search::queryeval::SparseTensorWandSearch;
 using search::tensor::DirectTensorAttribute;
 using search::tensor::DirectTensorPostingAttribute;
 using search::tensor::SerializedFastValueAttribute;
@@ -260,6 +264,39 @@ TEST_P(SparseTensorWandTest, strict_iterator_with_postings_skips_documents_witho
     EXPECT_TRUE(itr->seek(8));
     EXPECT_FALSE(itr->seek(9));
     EXPECT_TRUE(itr->isAtEnd());
+}
+
+TEST_P(SparseTensorWandTest, posting_lists_are_ordered_by_full_score_range) {
+    if (!label_postings()) {
+        GTEST_SKIP() << "only used with label postings";
+    }
+    const auto* store = _attr->label_posting_store();
+    ASSERT_NE(nullptr, store);
+    auto                                      snapshot = store->get_dictionary_snapshot();
+    std::vector<DocidWithFloatWeightIterator> postings;
+    for (const char* label : {"a", "b", "c"}) {
+        auto result = store->lookup(label, snapshot);
+        ASSERT_TRUE(result.posting_idx.valid());
+        postings.push_back(store->create(result.posting_idx));
+    }
+    // posting weights: a in [-1, 4] (4 of 8 docs), b in [1, 10] (3 of 8 docs), c in [1, 1] (2 of 8 docs).
+    // the skip value of a term is (1 - p_hit) * (max contribution - min contribution), where the
+    // contribution range includes 0 (documents not in the posting list).
+    //
+    // query a:1, b:-1, c:1 gives contributions a in [-1, 4], b in [-10, 0], c in [0, 1]:
+    // a: 4/8 * 5 = 2.5, b: 5/8 * 10 = 6.25, c: 6/8 * 1 = 0.75.
+    // b can only lower the score (max score 0), but still comes first.
+    std::vector<uint32_t> expect = {1, 0, 2};
+    EXPECT_EQ(expect, SparseTensorWandSearch::posting_order(postings, {1.0f, -1.0f, 1.0f}, docid_limit));
+    // query a:1, b:1, c:3 gives contributions a in [-1, 4], b in [0, 10], c in [0, 3]:
+    // a: 4/8 * 5 = 2.5, b: 5/8 * 10 = 6.25, c: 6/8 * 3 = 2.25.
+    // the negative weight of doc 7 in a puts it before c.
+    expect = {1, 0, 2};
+    EXPECT_EQ(expect, SparseTensorWandSearch::posting_order(postings, {1.0f, 1.0f, 3.0f}, docid_limit));
+    // query a:-1, b:0, c:3 gives contributions a in [-4, 1], b in [0, 0], c in [0, 3]:
+    // a: 4/8 * 5 = 2.5, b: 0, c: 6/8 * 3 = 2.25.
+    expect = {0, 2, 1};
+    EXPECT_EQ(expect, SparseTensorWandSearch::posting_order(postings, {-1.0f, 0.0f, 3.0f}, docid_limit));
 }
 
 TEST_P(SparseTensorWandTest, infinite_cell_values_are_handled) {

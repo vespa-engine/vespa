@@ -133,6 +133,11 @@ public:
                          const vespalib::eval::Value& query_tensor, const MatchParams& match_params,
                          bool readonly_scores_heap, std::vector<DocidWithFloatWeightIterator> postings,
                          std::vector<float> query_weights);
+
+    // The order in which create_with_postings uses the given posting lists (as indexes into postings).
+    // Exposed for testing.
+    static std::vector<uint32_t> posting_order(const std::vector<DocidWithFloatWeightIterator>& postings,
+                                               const std::vector<float>& query_weights, uint32_t docid_limit);
 };
 
 } // namespace search::queryeval

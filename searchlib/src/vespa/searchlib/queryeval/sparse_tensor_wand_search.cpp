@@ -240,7 +240,9 @@ public:
  * The docid posting lists of the query labels, as terms for wand::Algorithm.
  * The score of a term is its contribution to the dot product (query cell * posting weight),
  * and its max score is an upper bound of that, calculated from the min/max posting weight.
- * Terms are ordered like wand::MaxSkipOrder, so the most valuable terms are checked first.
+ * Terms are ordered like wand::MaxSkipOrder (so the most valuable terms are checked first), except that
+ * the full score range of each term (including negative contributions) is used instead of its max score,
+ * since a term with a large negative contribution is just as useful for deciding a candidate early.
  *
  * Posting weights and query weights are finite floats (see TensorPostingAttribute and
  * SparseTensorWandBlueprint), so each product of a query weight and a posting weight is exact in double,
@@ -290,6 +292,21 @@ class PostingTerms {
     static constexpr int64_t rounding_slack = static_cast<int64_t>(score_range * 0x1.0p-22);
 
 public:
+    // scaling and ordering of the terms, calculated from the posting lists and query weights
+    struct Plan {
+        double                scale = 1.0;
+        int64_t               slack = 0;
+        std::vector<int64_t>  max_scores; // indexed by original term
+        std::vector<uint32_t> order;      // original term for each position
+        Plan() = default;
+        Plan(Plan&&) = default;
+        Plan(const Plan&) = delete;
+        Plan& operator=(const Plan&) = delete;
+        ~Plan();
+    };
+    static Plan make_plan(const std::vector<DocidWithFloatWeightIterator>& postings,
+                          const std::vector<float>& query_weights, uint32_t docid_limit);
+
     PostingTerms(std::vector<DocidWithFloatWeightIterator> postings, const std::vector<float>& query_weights,
                  uint32_t docid_limit);
     PostingTerms(const PostingTerms&) = delete;
@@ -352,9 +369,10 @@ struct PostingScorer {
     }
 };
 
-PostingTerms::PostingTerms(std::vector<DocidWithFloatWeightIterator> postings,
-                           const std::vector<float>& query_weights, uint32_t docid_limit)
-    : _docid(), _max_score(), _query_weight(), _children(), _scale(1.0), _slack(0) {
+PostingTerms::Plan::~Plan() = default;
+
+PostingTerms::Plan PostingTerms::make_plan(const std::vector<DocidWithFloatWeightIterator>& postings,
+                                           const std::vector<float>& query_weights, uint32_t docid_limit) {
     assert(query_weights.size() == postings.size());
     static_assert(SparseTensorWandSearch::max_postings == std::numeric_limits<wand::ref_t>::max());
     assert(postings.size() <= SparseTensorWandSearch::max_postings);
@@ -370,10 +388,12 @@ PostingTerms::PostingTerms(std::vector<DocidWithFloatWeightIterator> postings,
         double      qw = query_weights[ref];
         // the largest and smallest qw * w for any document weight w in [min, max] (exact in double).
         // a term that can only lower the score never helps a document pass the threshold.
-        double upper_bound = (qw >= 0.0) ? qw * aggr.getMax() : qw * aggr.getMin();
-        double lower_bound = (qw >= 0.0) ? qw * aggr.getMin() : qw * aggr.getMax();
-        upper_bounds.push_back(std::max(upper_bound, 0.0));
-        negated_lower_bounds.push_back(std::max(-lower_bound, 0.0));
+        double b1 = qw * aggr.getMax();
+        double b2 = qw * aggr.getMin();
+        double upper_bound = std::max(std::max(b1, b2), 0.0);
+        double lower_bound = std::min(std::min(b1, b2), 0.0);
+        upper_bounds.push_back(upper_bound);
+        negated_lower_bounds.push_back(-lower_bound);
         size_t size = postings[ref].size();
         est_hits.push_back(size);
         est_num_docs = std::max(est_num_docs, double(size));
@@ -384,33 +404,51 @@ PostingTerms::PostingTerms(std::vector<DocidWithFloatWeightIterator> postings,
     // map the score range onto score_range. if all contributions are zero (range is 0) any scale works;
     // keep 1.0 and no slack. a non-zero range is at least the smallest product of two float subnormals
     // (2^-298), so the scale is always finite.
+    Plan plan;
     if (range > 0.0) {
-        _scale = score_range / range;
-        _slack = rounding_slack;
+        plan.scale = score_range / range;
+        plan.slack = rounding_slack;
     }
-    std::vector<int64_t> max_scores;
+    std::vector<int64_t>& max_scores = plan.max_scores;
+    std::vector<int64_t>  score_ranges;
     max_scores.reserve(num_terms);
+    score_ranges.reserve(num_terms);
     for (uint32_t ref = 0; ref < num_terms; ++ref) {
-        max_scores.push_back(static_cast<int64_t>(std::ceil(upper_bounds[ref] * _scale)));
+        double scaled_upper = upper_bounds[ref] * plan.scale;
+        double scaled_negated_lower = negated_lower_bounds[ref] * plan.scale;
+        double scaled_range = scaled_upper + scaled_negated_lower;
+        max_scores.push_back(static_cast<int64_t>(std::ceil(scaled_upper)));
+        score_ranges.push_back(static_cast<int64_t>(std::ceil(scaled_range)));
     }
-    std::vector<uint32_t> order(num_terms);
+    std::vector<uint32_t>& order = plan.order;
+    order.resize(num_terms);
     for (uint32_t ref = 0; ref < order.size(); ++ref) {
         order[ref] = ref;
     }
     auto skip_value = [&](uint32_t ref) noexcept {
         double p_hit = est_hits[ref] / est_num_docs;
         double p_not_hit = 1.0 - p_hit;
-        return p_not_hit * max_scores[ref];
+        return p_not_hit * score_ranges[ref];
     };
     std::stable_sort(order.begin(), order.end(),
                      [&](uint32_t a, uint32_t b) { return skip_value(a) > skip_value(b); });
+    return plan;
+}
+
+PostingTerms::PostingTerms(std::vector<DocidWithFloatWeightIterator> postings,
+                           const std::vector<float>& query_weights, uint32_t docid_limit)
+    : _docid(), _max_score(), _query_weight(), _children(), _scale(1.0), _slack(0) {
+    Plan   plan = make_plan(postings, query_weights, docid_limit);
+    size_t num_terms = postings.size();
+    _scale = plan.scale;
+    _slack = plan.slack;
     _docid.reserve(num_terms);
     _max_score.reserve(num_terms);
     _query_weight.reserve(num_terms);
     _children.reserve(num_terms);
-    for (uint32_t ref : order) {
+    for (uint32_t ref : plan.order) {
         _children.push_back(std::move(postings[ref]));
-        _max_score.push_back(max_scores[ref]);
+        _max_score.push_back(plan.max_scores[ref]);
         _query_weight.push_back(query_weights[ref]);
         _docid.push_back(get_docid(_children.size() - 1));
     }
@@ -587,6 +625,12 @@ InterpretedSparseTensorDotProduct::InterpretedSparseTensorDotProduct(const Inter
 }
 
 InterpretedSparseTensorDotProduct::~InterpretedSparseTensorDotProduct() = default;
+
+std::vector<uint32_t> SparseTensorWandSearch::posting_order(const std::vector<DocidWithFloatWeightIterator>& postings,
+                                                            const std::vector<float>& query_weights,
+                                                            uint32_t                  docid_limit) {
+    return PostingTerms::make_plan(postings, query_weights, docid_limit).order;
+}
 
 bool SparseTensorWandSearch::is_supported_type(const ValueType& type) {
     return type.is_sparse() && (type.count_mapped_dimensions() == 1);
