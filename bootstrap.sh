@@ -90,9 +90,14 @@ echo "Using maven target: ${MAVEN_TARGET}"
 
 wanted_mvn_version=$(get_mvnvm_property mvn_version)
 echo "Using maven version: ${wanted_mvn_version}"
-# Read the checksum up front, so a missing property fails before the
-# existing wrapper is touched.
-distribution_sha256=$(get_mvnvm_property mvn_distribution_sha256)
+# Read the checksums up front, so a missing property fails before the
+# existing wrapper is touched. Like mvnw, pick the .tar.gz when unzip is
+# missing, since mvnw then downloads that instead of the .zip.
+if command -v unzip >/dev/null; then
+    distribution_sha256=$(get_mvnvm_property mvn_distribution_sha256)
+else
+    distribution_sha256=$(get_mvnvm_property mvn_distribution_tar_gz_sha256)
+fi
 
 current_mvn_version=$(/usr/bin/mvn -version 2>/dev/null | awk '$1 == "Apache" && $2 == "Maven" { print $3; exit }' || true)
 if [ "$current_mvn_version" = "$wanted_mvn_version" ]; then
