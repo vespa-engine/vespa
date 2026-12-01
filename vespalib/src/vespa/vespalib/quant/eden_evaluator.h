@@ -31,6 +31,12 @@ protected:
 
 public:
     EdenEvaluator(size_t dimensions, uint8_t bits) noexcept;
+
+    [[nodiscard]] size_t dimensions() const noexcept { return _dimensions; }
+    [[nodiscard]] uint8_t bits() const noexcept { return _bits; }
+    // Number of bytes used by a quantized vector representation.
+    [[nodiscard]] size_t quantized_size() const noexcept { return _quantized_size; }
+
     /*
      * Computes the dot product between a quantized vector and a _pre-rotated_ query
      * vector. This is much more efficient than doing dequantize() followed by an

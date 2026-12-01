@@ -56,6 +56,19 @@ using TemporaryVectorAccess = DefaultDistanceFunctionVectorAccess<TemporaryVecto
 template <typename FloatType>
 using ReferenceVectorAccess = DefaultDistanceFunctionVectorAccess<ReferenceVectorStore<FloatType>>;
 
+// Simple shim for being able to construct an EdenEvaluator with the same set of parameters
+// as EdenQuantizer (the evaluator doesn't care about the seed).
+struct EdenEvaluatorShim : vespalib::quant::EdenEvaluator {
+    EdenEvaluatorShim(size_t dimensions, uint8_t bits, [[maybe_unused]] uint64_t seed) noexcept
+        : EdenEvaluator(dimensions, bits) {}
+};
+
+// If both lhs and rhs are quantized, we can get away with using a cheap EDEN evaluator
+// instance that does not need any extra state for vector rotation etc.
+template <typename QuantParamsT>
+using ChooseQuantizerType =
+    std::conditional_t<QuantParamsT::pre_quantized_lhs, EdenEvaluatorShim, vespalib::quant::EdenQuantizer>;
+
 // Wrapper used when operating on a quantized tensor where the right hand (tensor) side is
 // always quantized, but the left hand side may be either quantized or a full precision
 // float vector.
@@ -63,15 +76,11 @@ template <typename QuantAccessParams>
 class QuantizedDistanceFunctionVectorAccess {
     using LhsVectorStoreType = typename QuantAccessParams::VectorStoreType;
     using LhsFloatType = typename QuantAccessParams::LhsFloatType;
+    using QuantizerType = ChooseQuantizerType<QuantAccessParams>;
 
-    // A distance function instance shall only be used by one thread at a time,
-    // so this can be mutable without violating constness assumptions.
-    // FIXME this one is relatively expensive to create and keep around...!
-    //  Make as much as possible into free-standing functions and only create quantizer
-    //  when pre-rotating.
-    mutable vespalib::quant::EdenQuantizer _quantizer;
-    LhsVectorStoreType                     _tmp_space;
-    const std::span<const LhsFloatType>    _lhs;
+    QuantizerType                       _quantizer;
+    LhsVectorStoreType                  _tmp_space;
+    const std::span<const LhsFloatType> _lhs;
 
 public:
     QuantizedDistanceFunctionVectorAccess(vespalib::eval::TypedCells lhs, const size_t dimensions, const uint8_t bits,
