@@ -2753,30 +2753,4 @@ public class ModelProvisioningTest {
         assertEquals("large-storage", model.provisioned().clusters().get(ClusterSpec.Id.from("content1")).profile().get());
     }
 
-    @Test
-    public void test_docker_image_on_nodes_is_rejected() {
-        String xml = """
-                <?xml version='1.0' encoding='utf-8' ?>
-                <services>
-                  <container version='1.0' id='container1'>
-                    <nodes count='2'/>
-                  </container>
-                  <content version='1.0' id='content1'>
-                    <redundancy>1</redundancy>
-                    <documents/>
-                    <nodes count='2' docker-image='example.invalid/vespa/custom'/>
-                  </content>
-                </services>
-                """;
-
-        VespaModelTester tester = new VespaModelTester();
-        tester.addHosts(9);
-
-        var e = assertThrows(IllegalArgumentException.class,
-                             () -> tester.createModel(new Zone(SystemName.Public, Environment.prod, RegionName.defaultName()),
-                                                      xml, true, deployStateWithClusterEndpoints("container1")));
-        assertTrue(Exceptions.toMessageString(e).contains("Specifying 'docker-image' on <nodes> is not supported"),
-                   Exceptions.toMessageString(e));
-    }
-
 }

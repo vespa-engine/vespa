@@ -3,7 +3,6 @@ package com.yahoo.vespa.model.builder.xml.dom;
 
 import com.yahoo.config.provision.CloudAccount;
 import com.yahoo.config.provision.CloudResourceTags;
-import com.yahoo.config.provision.DockerImage;
 import com.yahoo.config.provision.NodeResources.Architecture;
 import com.yahoo.config.provision.NodeResources.DiskSpeed;
 import com.yahoo.config.provision.NodeResources.StorageType;
@@ -243,29 +242,11 @@ public class NodesSpecificationTest {
         assertTrue(spec.profile().isEmpty());
     }
 
-    @Test
-    void testDockerImageNotSupported() {
-        var exception = assertThrows(IllegalArgumentException.class,
-                                     () -> nodesSpecification("<nodes count='3' docker-image='example.invalid/vespa/custom'/>"));
-        assertEquals("Specifying 'docker-image' on <nodes> is not supported", exception.getMessage());
-    }
-
-    @Test
-    void testOperatorGivenDockerImage() {
-        var operatorImage = DockerImage.fromString("example.invalid/vespa/operator-selected");
-        var spec = nodesSpecification("<nodes count='3'/>", Optional.of(operatorImage));
-        assertEquals(Optional.of(operatorImage), spec.dockerImageRepo());
-    }
-
     private NodesSpecification nodesSpecification(String nodesElement) {
-        return nodesSpecification(nodesElement, Optional.empty());
-    }
-
-    private NodesSpecification nodesSpecification(String nodesElement, Optional<DockerImage> dockerImageRepo) {
         Document nodesXml = XML.getDocument(nodesElement);
         return NodesSpecification.create(false, false, Version.emptyVersion,
                                          new ModelElement(nodesXml.getDocumentElement()),
-                                         dockerImageRepo, CloudAccount.unspecified(),
+                                         Optional.empty(), CloudAccount.unspecified(),
                                          CloudResourceTags.empty(), List.of());
     }
 

@@ -4,7 +4,6 @@ package com.yahoo.vespa.model.builder.xml.dom;
 import com.yahoo.collections.Pair;
 import com.yahoo.component.Version;
 import com.yahoo.config.model.ConfigModelContext;
-import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.config.provision.AzName;
 import com.yahoo.config.provision.Capacity;
 import com.yahoo.config.provision.CloudAccount;
@@ -134,7 +133,7 @@ public class NodesSpecification {
                                       resolvedElement.booleanAttribute("required", false),
                                       canFail,
                                       resolvedElement.booleanAttribute("exclusive", false),
-                                      dockerImageToUse(resolvedElement, dockerImageRepo),
+                                      dockerImageRepo,
                                       cloudAccount,
                                       cloudResourceTags,
                                       availabilityZones,
@@ -283,7 +282,6 @@ public class NodesSpecification {
     public ClusterResources maxResources() { return max; }
     public IntRange groupSize() { return groupSize; }
     public double maxCostFactor() { return maxCostFactor; }
-    public Optional<DockerImage> dockerImageRepo() { return dockerImageRepo; }
 
     /**
      * Returns whether this requires dedicated nodes.
@@ -483,12 +481,6 @@ public class NodesSpecification {
 
     private static IllegalArgumentException clusterReferenceNotFoundException(String referenceId) {
         return new IllegalArgumentException("referenced service '" + referenceId + "' is not defined");
-    }
-
-    private static Optional<DockerImage> dockerImageToUse(ModelElement nodesElement, Optional<DockerImage> dockerImage) {
-        if (nodesElement.stringAttribute("docker-image") != null)
-            throw new IllegalArgumentException("Specifying 'docker-image' on <nodes> is not supported");
-        return dockerImage;
     }
 
     /** Parses a value ("value") or value range ("[min-value, max-value]") */
