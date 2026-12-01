@@ -230,6 +230,15 @@ class QueryMultimodalEmbeddingTest {
         // Two references fail also when one value is blank
         assertEmbeddingFails("Embedder 'textOrImage' accepts image or text, but is given text and image",
                              "embed(textOrImage, @text, @image)", Map.of("text", " ", "image", image));
+
+        // A quoted text next to a reference fails with the same message, in either order
+        assertEmbeddingFails("Embedder 'textOrImage' accepts image or text, but is given text and image",
+                             "embed(textOrImage, 'hello', @image)", Map.of("image", image));
+        assertEmbeddingFails("Embedder 'textOrImage' accepts image or text, but is given text and image",
+                             "embed(textOrImage, @image, 'hello')", Map.of("image", image));
+        assertEmbeddingFails("Embedder 'textOrImage' accepts image or text, but is given text and image",
+                             "embed('hello', @image)", Map.of("image", image),
+                             Map.of("textOrImage", embedders.get("textOrImage")));
     }
 
     @Test
@@ -237,6 +246,10 @@ class QueryMultimodalEmbeddingTest {
         String emptyImage = "data:image/jpeg;base64,";
         assertEmbedding("[5, 0, 0]", "embed(textAndImage, @text, @image)", Map.of("text", "hello", "image", emptyImage));
         assertEmbedding("[0, 0, 0]", "embed(textAndImage, @image)", Map.of("image", emptyImage));
+        // Data of only whitespace counts as empty
+        assertEmbedding("[5, 0, 0]", "embed(textAndImage, @text, @image)", Map.of("text", "hello", "image", emptyImage + "  "));
+        // A data URL without base64 fails, also when it has no data
+        assertEmbeddingFails(noBase64, "embed(textAndImage, @image)", Map.of("image", "data:image/png,"));
     }
 
     @Test
@@ -244,6 +257,10 @@ class QueryMultimodalEmbeddingTest {
         assertEmbedding("[0, 103, 0]", "embed(imageOnly, @image)", Map.of("image", image));
         assertEmbeddingFails("Embedder 'imageOnly' accepts image, but is given text",
                              "embed(imageOnly, @text)", Map.of("text", "hello"));
+        assertEmbeddingFails("Embedder 'imageOnly' accepts image, but is given text and image",
+                             "embed(imageOnly, @text, @image)", Map.of("text", "hello", "image", image));
+        assertEmbeddingFails("Embedder 'imageOnly' accepts image, but is given text and image",
+                             "embed(imageOnly, 'hello', @image)", Map.of("image", image));
     }
 
     @Test
