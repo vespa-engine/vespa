@@ -561,9 +561,10 @@ public:
 
 private:
     docid_t _candidate;
-    ScoreT  _upperBound;
-    ScoreT  _maxUpperBound;
-    ScoreT  _partial_score;
+    ScoreT  _upperBound;    // sum of maximum scores for terms in the "present", i.e., that match candidate
+    ScoreT  _maxUpperBound; // sum of maximum scores for terms in the "present" or "past",
+                            // i.e., that match or might match candidate
+    ScoreT _partial_score;
 
     template <typename VectorizedTerms> bool step_term(VectorizedTerms& terms, ref_t ref) {
         terms.docId(ref) = terms.seek(ref, _candidate);
@@ -668,11 +669,14 @@ public:
     template <typename VectorizedTerms, typename Heaps>
     void set_candidate(VectorizedTerms& terms, Heaps& heaps, docid_t candidate) {
         _candidate = candidate;
+        // Move everything with docid < candidate into the present...
         while (heaps.has_future() && terms.docId(heaps.future()) < candidate) {
             heaps.pop_future();
             _maxUpperBound += terms.maxScore(heaps.first_present());
         }
+        // ...and then into the past.
         discard_candidate(heaps); // will reset upper bound
+        // Move everything with docid == candidate into the present.
         while (heaps.has_future() && terms.docId(heaps.future()) == candidate) {
             heaps.pop_future();
             _upperBound += terms.maxScore(heaps.first_present());
@@ -683,9 +687,16 @@ public:
     template <typename VectorizedTerms, typename Heaps, typename AboveThreshold>
     bool solve_wand_constraint(VectorizedTerms& terms, Heaps& heaps, AboveThreshold&& aboveThreshold) {
         while (!aboveThreshold(_upperBound)) {
+            // Sum of "present" maximum scores currently does not guarantee a potential WAND hit.
             if (aboveThreshold(_maxUpperBound)) {
+                // Sum of "present" and "past" maximum scores reaches threshold.
+                // We have to step "past" iterators to see if candidate is a potential WAND hit.
+                // Step the iterator that we expect to decrease _maxUpperBound the most.
                 step_optimal_term(terms, heaps);
             } else if (heaps.has_future()) {
+                // Sum of "present" maximum scores for candidate cannot possibly reach threshold
+                // (even if all terms from the "past" matched the candidate).
+                // Step to the next candidate.
                 step_candidate(terms, heaps);
             } else {
                 return false;
