@@ -10,7 +10,7 @@ void ElementIdExtractor::get_element_ids(const fef::TermFieldMatchData& tfmd, ui
                                          std::vector<uint32_t>& element_ids) {
     if (tfmd.has_data(docid)) {
         int32_t prevId(-1);
-        for (auto element : tfmd) {
+        for (auto element : tfmd.match_view()) {
             uint32_t id(element.getElementId());
             if (prevId != int32_t(id)) {
                 element_ids.push_back(id);
