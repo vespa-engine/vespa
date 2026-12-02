@@ -7,19 +7,18 @@ ProductDiscoveryV1 = element product-discovery {
    attribute version { xsd:string { pattern = "1\.[0-9]+" } } &
    ProductDiscoveryProduct? &
    ProductDiscoveryCategory? &
-   ProductDiscoveryRules?
+   element variant-presentation { empty }? &
+   element ranking-tags-registry { empty }?
 }
 
 ProductDiscoveryProduct = element product {
    attribute document-type { text }? &
-   attribute namespace { text }?
+   attribute namespace { text }? &
+   attribute id-field { text }?
 }
 
 ProductDiscoveryCategory = element category {
    attribute document-type { text }? &
-   attribute namespace { text }?
-}
-
-ProductDiscoveryRules = element rules {
-   element rank-input { text }*
+   attribute namespace { text }? &
+   attribute id-field { text }?
 }

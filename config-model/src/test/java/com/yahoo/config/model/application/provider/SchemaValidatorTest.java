@@ -49,12 +49,10 @@ public class SchemaValidatorTest {
         return "<?xml version='1.0' encoding='utf-8' ?>\n" +
                "<services>\n" +
                "  <" + element + " version='1.0'>\n" +
-               "    <product document-type='model' namespace='model' />\n" +
-               "    <category />\n" +
-               "    <rules>\n" +
-               "      <rank-input>w_name</rank-input>\n" +
-               "      <rank-input>w_description</rank-input>\n" +
-               "    </rules>\n" +
+               "    <product document-type='model' namespace='model' id-field='id' />\n" +
+               "    <category id-field='id' />\n" +
+               "    <variant-presentation />\n" +
+               "    <ranking-tags-registry />\n" +
                "  </" + element + ">\n" +
                "</services>\n";
     }
