@@ -57,7 +57,7 @@ public class SearchNodeTest {
         var cluster = new ContentSearchCluster(root, "mycluster", deployState.getProperties().featureFlags(),
             Map.of("book", documentType), Set.of(), true, syncTransactionLog, 0, applicationId, zone);
         return SearchNode.create(cluster, name, distributionKey, nodeSpec, "mycluster", null, flushOnShutDown,
-            null, isHosted, syncTransactionLog, "", 1);
+            null, isHosted, syncTransactionLog, "", 1, false);
     }
 
     private static SearchNode createSearchNode(MockRoot root, Boolean syncTransactionLog) {

@@ -27,17 +27,21 @@ public class NodeResourcesTuning implements ProtonConfig.Producer {
     private final static double TLS_SIZE_FRACTION = 0.02;
     private final NodeResources resources;
     private final int threadsPerSearch;
-    private final int documentTypesSharingSummaryCache;
+    private final int documentTypeCount;
+    private final boolean summaryCacheSizePerDocumentType;
 
     /**
-     * @param documentTypesSharingSummaryCache number of document types the summary cache memory should be divided between
+     * @param documentTypeCount number of document types in the content cluster
+     * @param summaryCacheSizePerDocumentType whether summary cache memory should be divided between the document types
      */
-    public NodeResourcesTuning(NodeResources resources, int threadsPerSearch, int documentTypesSharingSummaryCache) {
-        if (documentTypesSharingSummaryCache < 1)
-            throw new IllegalArgumentException("documentTypesSharingSummaryCache must be >= 1, got " + documentTypesSharingSummaryCache);
+    public NodeResourcesTuning(NodeResources resources, int threadsPerSearch,
+                               int documentTypeCount, boolean summaryCacheSizePerDocumentType) {
+        if (documentTypeCount < 0)
+            throw new IllegalArgumentException("documentTypeCount must be >= 0, got " + documentTypeCount);
         this.resources = resources;
         this.threadsPerSearch = threadsPerSearch;
-        this.documentTypesSharingSummaryCache = documentTypesSharingSummaryCache;
+        this.documentTypeCount = documentTypeCount;
+        this.summaryCacheSizePerDocumentType = summaryCacheSizePerDocumentType;
     }
 
     @Override
@@ -54,16 +58,16 @@ public class NodeResourcesTuning implements ProtonConfig.Producer {
     }
 
     /**
-     * Sets summary cache size (max bytes) for each document type. The total summary cache memory is
-     * SUMMARY_CACHE_SIZE_AS_FRACTION_OF_MEMORY of usable memory, divided equally between the document types
-     * sharing it (rounded up to whole bytes), so that the total summary cache size on the node does not grow
-     * with the number of document types.
+     * Sets summary cache size (max bytes) for each document type. The summary cache memory is
+     * SUMMARY_CACHE_SIZE_AS_FRACTION_OF_MEMORY of usable memory. If summaryCacheSizePerDocumentType is true,
+     * this is divided equally between the document types (rounded up to whole bytes), so that the total
+     * summary cache size on the node does not grow with the number of document types.
      * E.g. with 64 GiB usable memory and 4 document types, each document type gets 64 GiB * 0.04 / 4 = 0.64 GiB.
      */
     private void tuneSummaryCache(ProtonConfig.Summary.Cache.Builder builder) {
         long memoryLimitBytes = (long) ((usableMemoryGiB() * SUMMARY_CACHE_SIZE_AS_FRACTION_OF_MEMORY) * GiB);
-        long memoryLimitBytesPerDocumentType = (long) Math.ceil((double) memoryLimitBytes / documentTypesSharingSummaryCache);
-        builder.maxbytes(memoryLimitBytesPerDocumentType);
+        int divisor = summaryCacheSizePerDocumentType ? Math.max(1, documentTypeCount) : 1;
+        builder.maxbytes((long) Math.ceil((double) memoryLimitBytes / divisor));
     }
 
     private void setHwInfo(ProtonConfig.Builder builder) {

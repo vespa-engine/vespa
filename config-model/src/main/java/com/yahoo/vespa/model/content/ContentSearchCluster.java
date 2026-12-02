@@ -9,7 +9,6 @@ import com.yahoo.config.model.producer.TreeConfigProducer;
 import com.yahoo.config.provision.ApplicationId;
 import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.config.provision.OpenTelemetryConfiguration;
-import com.yahoo.config.provision.Zone;
 import com.yahoo.config.provision.zone.ZoneInfo;
 import com.yahoo.documentmodel.NewDocumentType;
 import com.yahoo.schema.derived.SchemaInfo;
@@ -145,7 +144,7 @@ public class ContentSearchCluster extends TreeConfigProducer<AnyConfigProducer> 
                                                   spec, clusterName, node, flushOnShutdown, tuning,
                                                   deployState.isHosted(), syncTransactionLog,
                                                   deployState.getProperties().mallocImpl(Optional.of(ClusterSpec.Type.content)),
-                                                  documentTypesSharingSummaryCache());
+                                                  documentDefinitions.size(), summaryCacheSizePerDocumentType);
         searchNode.setHostResource(node.getHostResource());
         searchNode.initService(deployState);
         addSearchNode(searchNode);
@@ -154,14 +153,10 @@ public class ContentSearchCluster extends TreeConfigProducer<AnyConfigProducer> 
     public void addSearchNode(DeployState deployState, ContentNode node, StorageGroup parentGroup, ModelElement element) {
         NodeSpec spec = getNextSearchNodeSpec(parentGroup);
         SearchNode searchNode = new SearchNode.Builder("" + node.getDistributionKey(), spec, clusterName, node, flushOnShutdown,
-                                                       tuning, syncTransactionLog, documentTypesSharingSummaryCache())
+                                                       tuning, syncTransactionLog, documentDefinitions.size(),
+                                                       summaryCacheSizePerDocumentType)
                 .build(deployState, parent(), element.getXml());
         addSearchNode(searchNode);
-    }
-
-    /** Returns the number of document types the summary cache memory on a search node should be divided between */
-    private int documentTypesSharingSummaryCache() {
-        return summaryCacheSizePerDocumentType ? Math.max(1, documentDefinitions.size()) : 1;
     }
 
     private void addSearchNode(SearchNode searchNode) {
