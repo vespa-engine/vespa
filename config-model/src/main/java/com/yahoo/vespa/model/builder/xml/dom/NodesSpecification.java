@@ -4,7 +4,6 @@ package com.yahoo.vespa.model.builder.xml.dom;
 import com.yahoo.collections.Pair;
 import com.yahoo.component.Version;
 import com.yahoo.config.model.ConfigModelContext;
-import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.config.provision.AzName;
 import com.yahoo.config.provision.Capacity;
 import com.yahoo.config.provision.CloudAccount;
@@ -118,8 +117,7 @@ public class NodesSpecification {
                                      ModelElement nodesElement, Optional<DockerImage> dockerImageRepo,
                                      CloudAccount cloudAccount,
                                      CloudResourceTags cloudResourceTags,
-                                     List<AzName> availabilityZones,
-                                     DeployState deployState) {
+                                     List<AzName> availabilityZones) {
         var resolvedElement = resolveElement(nodesElement);
         var resourceConstraints = toResourceConstraints(resolvedElement);
         var maxCostFactor = resolvedElement.optionalChild("resources")
@@ -135,7 +133,7 @@ public class NodesSpecification {
                                       resolvedElement.booleanAttribute("required", false),
                                       canFail,
                                       resolvedElement.booleanAttribute("exclusive", false),
-                                      dockerImageToUse(resolvedElement, dockerImageRepo, deployState),
+                                      dockerImageRepo,
                                       cloudAccount,
                                       cloudResourceTags,
                                       availabilityZones,
@@ -189,8 +187,7 @@ public class NodesSpecification {
                       context.getDeployState().getWantedDockerImageRepo(),
                       context.getDeployState().getProperties().getCloudAccount(),
                       context.getDeployState().getProperties().cloudResourceTags(),
-                      context.availabilityZones(),
-                      context.getDeployState());
+                      context.availabilityZones());
     }
 
     /**
@@ -210,8 +207,7 @@ public class NodesSpecification {
                                   context.getDeployState().getWantedDockerImageRepo(),
                                   context.getDeployState().getProperties().getCloudAccount(),
                                   context.getDeployState().getProperties().cloudResourceTags(),
-                                  context.availabilityZones(),
-                                  context.getDeployState()));
+                                  context.availabilityZones()));
     }
 
     /** Returns a requirement from <code>count</code> non-dedicated nodes in one group. */
@@ -286,7 +282,6 @@ public class NodesSpecification {
     public ClusterResources maxResources() { return max; }
     public IntRange groupSize() { return groupSize; }
     public double maxCostFactor() { return maxCostFactor; }
-    public Optional<DockerImage> dockerImageRepo() { return dockerImageRepo; }
 
     /**
      * Returns whether this requires dedicated nodes.
@@ -486,15 +481,6 @@ public class NodesSpecification {
 
     private static IllegalArgumentException clusterReferenceNotFoundException(String referenceId) {
         return new IllegalArgumentException("referenced service '" + referenceId + "' is not defined");
-    }
-
-    private static Optional<DockerImage> dockerImageToUse(ModelElement nodesElement, Optional<DockerImage> dockerImage, DeployState deployState) {
-        String dockerImageFromElement = nodesElement.stringAttribute("docker-image");
-        if (dockerImageFromElement == null) return dockerImage;
-        var system = deployState.zone().system();
-        if (deployState.isHosted() && (system.isPublicCloudLike() || system.isKubernetesLike()))
-            throw new IllegalArgumentException("Specifying 'docker-image' on <nodes> is not supported in Vespa Cloud");
-        return Optional.of(DockerImage.fromString(dockerImageFromElement));
     }
 
     /** Parses a value ("value") or value range ("[min-value, max-value]") */

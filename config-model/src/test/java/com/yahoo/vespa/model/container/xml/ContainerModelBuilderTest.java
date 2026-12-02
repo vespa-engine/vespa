@@ -739,7 +739,7 @@ public class ContainerModelBuilderTest extends ContainerModelBuilderTestBase {
 
     @Test
     void testerContainer() {
-        createModelWithTesterNodes("<nodes count='1' docker-image='foo/bar/baz'><resources vcpu='0.1' memory='1Gb' disk='1Gb'/></nodes>");
+        createModelWithTesterNodes("<nodes count='1'><resources vcpu='0.1' memory='1Gb' disk='1Gb'/></nodes>");
 
         assertEquals("In container cluster 'default': tester cannot run on more than 1 node, but 2 nodes were specified",
                      Exceptions.toMessageString(assertThrows(IllegalArgumentException.class,
