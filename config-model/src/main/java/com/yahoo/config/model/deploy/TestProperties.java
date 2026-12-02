@@ -88,7 +88,7 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     private boolean ignoreConnectivityChecksAtStartup = false;
     private boolean skipConnectivityChecksAtStartup = false;
     private double searchNodeReservedMemoryFactor = 0.0;
-    private String allowStructFieldIndex = "disallow";
+    private String allowStructFieldIndex = "allow_alone";
     private boolean requireStrictlyIncreasingClusterStateVersions = true;
     private boolean commerceDiscovery = false;
     private boolean enableLandlock = false;

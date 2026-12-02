@@ -50,7 +50,7 @@ public class ComplexIndexFieldUtils {
 
         /** Returns the mode set for the deployment the given schema is part of. */
         public static Mode of(ImmutableSchema schema) {
-            if (schema.getDeployProperties() == null) return DISALLOW;
+            if (schema.getDeployProperties() == null) return ALLOW_ALONE;
             return fromFlagValue(schema.getDeployProperties().featureFlags().allowStructFieldIndex());
         }
 

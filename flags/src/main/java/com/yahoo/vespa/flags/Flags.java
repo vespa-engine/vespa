@@ -222,7 +222,7 @@ public class Flags {
     );
 
     public static final UnboundStringFlag ALLOW_STRUCT_FIELD_INDEX = defineStringFlag(
-            "allow-struct-field-index", "disallow",
+            "allow-struct-field-index", "allow_alone",
             List.of("arnej"), "2026-10-30", "2027-12-01",
             "How struct fields with 'indexing: index' are handled in indexed search: " +
             "'ignore' (warn, and do not index them), 'disallow' (fail deployment), " +

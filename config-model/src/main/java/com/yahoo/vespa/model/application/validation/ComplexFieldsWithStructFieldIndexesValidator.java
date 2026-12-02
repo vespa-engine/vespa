@@ -8,6 +8,9 @@ import com.yahoo.schema.document.ImmutableSDField;
 import com.yahoo.text.Text;
 import com.yahoo.vespa.model.application.validation.Validation.Context;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.stream.Collectors;
 
 import static java.util.logging.Level.WARNING;
@@ -100,10 +103,15 @@ public class ComplexFieldsWithStructFieldIndexesValidator implements Validator {
         // When struct field indexes are not enabled at all, the reason is the same for all of them
         if ( ! mode.allowsIndexing())
             return field.getName() + " (" + structFields.stream().map(ImmutableSDField::getName).collect(Collectors.joining(", ")) + ")";
-        return field.getName() + " (" + structFields.stream()
-                                                    .map(structField -> structField.getName() + ": " +
-                                                                        ComplexIndexFieldUtils.unsupportedReason(field, structField, mode).orElseThrow())
-                                                    .collect(Collectors.joining("; ")) + ")";
+        // Group struct fields by reason, so each reason is only mentioned once
+        var fieldsByReason = new LinkedHashMap<String, List<String>>();
+        for (var structField : structFields) {
+            String reason = ComplexIndexFieldUtils.unsupportedReason(field, structField, mode).orElseThrow();
+            fieldsByReason.computeIfAbsent(reason, __ -> new ArrayList<>()).add(structField.getName());
+        }
+        return field.getName() + " (" + fieldsByReason.entrySet().stream()
+                                                      .map(entry -> String.join(", ", entry.getValue()) + ": " + entry.getKey())
+                                                      .collect(Collectors.joining("; ")) + ")";
     }
 
 }
