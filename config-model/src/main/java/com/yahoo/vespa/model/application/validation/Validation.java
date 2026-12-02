@@ -125,6 +125,7 @@ public class Validation {
         new QuantizedTensorValidator().validate(execution);
         new PaddingBucketsValidator().validate(execution);
         new TritonLlamacppOptionsValidator().validate(execution);
+        new LinguisticsProfileValidator().validate(execution);
     }
 
     private static void validateFirstTimeDeployment(Execution execution) {
