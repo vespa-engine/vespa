@@ -71,6 +71,17 @@ class GgufEmbedderRuntimeTest {
     }
 
     @Test
+    void embedding_into_a_tensor_type_which_does_not_fit_fails_as_invalid_input() {
+        var embedder = new GgufEmbedder(config().build(), ModelReference::value, new FakeRuntime());
+        var context = new Embedder.Context("test");
+
+        for (var type : List.of("tensor<float>(x[2],y[3])", "tensor<float>(x{})", "tensor<float>(x[4])")) {
+            var e = assertThrows(IllegalArgumentException.class, () -> embedder.embed("text", context, TensorType.fromSpec(type)));
+            assertTrue(e.getMessage().startsWith("Error in embedding to type '" + type + "'"), e.getMessage());
+        }
+    }
+
+    @Test
     void long_prompts_are_truncated_to_max_prompt_tokens_without_start_and_end_tokens() {
         var runtime = new FakeRuntime();
         var embedder = new GgufEmbedder(config().maxPromptTokens(5).build(), ModelReference::value, runtime);
