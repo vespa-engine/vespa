@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.io.File;
 import java.io.IOException;
 import java.io.StringReader;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -97,6 +98,17 @@ public class SchemaValidatorTest {
             validator.validate(new StringReader(servicesWith("commerce-discoverh")));
         });
         assertTrue(exception.getMessage().contains("element \"commerce-discoverh\" not allowed"));
+    }
+
+    @Test
+    void testDockerImageOnNodesIsRejected() {
+        SchemaValidator validator = createValidator();
+        for (String nodes : List.of("<container version='1.0'><nodes count='1' docker-image='foo'/></container>",
+                                    "<content version='1.0' id='c'><redundancy>1</redundancy><documents><document type='music' mode='index'/></documents><nodes count='1' docker-image='foo'/></content>")) {
+            String services = "<?xml version='1.0' encoding='utf-8' ?>\n<services>" + nodes + "</services>\n";
+            Throwable exception = assertThrows(RuntimeException.class, () -> validator.validate(new StringReader(services)));
+            assertTrue(exception.getMessage().contains("attribute \"docker-image\" not allowed"), exception.getMessage());
+        }
     }
 
     @Test
