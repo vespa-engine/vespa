@@ -88,12 +88,7 @@ public:
     EdenQuantizer(size_t dimensions, uint8_t bits, uint64_t seed);
     ~EdenQuantizer();
 
-    [[nodiscard]] size_t dimensions() const noexcept { return _dimensions; }
-    [[nodiscard]] uint8_t bits() const noexcept { return _bits; }
     [[nodiscard]] uint64_t seed() const noexcept { return _seed; }
-
-    // Number of bytes used by a quantized vector representation.
-    [[nodiscard]] size_t quantized_size() const noexcept { return _quantized_size; }
 
     /*
      * Quantize the input vector `x` into the receiving buffer `q_x`.
