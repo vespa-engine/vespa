@@ -170,6 +170,12 @@ struct AttrInput {
     docid_t get_initial_docid(ref_t) const noexcept { return SearchIterator::beginId(); }
 };
 
+/*
+ * Used to sort terms (VectorizedState) by "probability that term is not a hit * max score for term" , i.e.,
+ * by the largest expected drop in max upper bound per seek.
+ * This is used as the order for the right-heap "past" in the DualHeap, where it allows us to get the term
+ * that we expect to decrease the current max upper bound the most.
+ */
 template <typename Input> struct MaxSkipOrder {
     double                      estNumDocs;
     const Input&                input;
@@ -351,6 +357,44 @@ struct DocIdOrder {
 
 //-----------------------------------------------------------------------------
 
+/*
+ * A DualHeap is an array of ref_t that consists of
+ * - a left-heap "future" at the beginning (min-heap using DocIdOrder, yields lowest docid),
+ * - an array "present" in the middle
+ * - a right-heap "past" at the end (min-heap using std::less, indirectly yields highest priority w.r.t MaxSkipOrder):
+ *
+ * We start at candidate docid 0 in the algorithm, and hence, everything lies in the future:
+ *
+ * |                                 left-heap "future"                              |||
+ * |                                  ordered by docid                               |||
+ * |                                     not a match                                 |||
+ * |---------------------------------------------------------------------------------|||
+ *
+ * In general, the DualHeap looks as follows:
+ *
+ * |    left-heap "future"     |      array "present"      |     right-heap "past"     |
+ * |     ordered by docid      |                           |    ordered by priority    |
+ * |        not a match        | match for candidate docid |       maybe a match       |
+ * |---------------------------|---------------------------|---------------------------|
+ *  Example:      9    7                6    6    6              2    4    3    3
+ *
+ * The left-heap "future" replaces having to sort the terms by the docid,
+ * and the "present" array and the right-heap "past" replace finding and handling a pivot term, i.e.,
+ * the first term where the accumulated sum of maximum scores exceeds the threshold.
+ *
+ * Instead, the algorithm maintains the "max upper bound := sum_{present + past} max score":
+ *                             | <----------------- max upper bound -----------------> |
+ * This corresponds to the accumulated sum that determines the pivot term.
+ *
+ * Whether the candidate is a potential WAND hit depends on "upper bound := sum_{present} max score":
+ *                             | <----- upper bound -----> |
+ * This corresponds to the mass that actually lies on the pivot term.
+ *
+ * If "max upper bound" is above the threshold, we have to step the "past" iterators
+ * to see if we can make "upper bound" move above the threshold, i.e., find a potential hit for WAND.
+ * Because we want to skip the candidate docid as quickly as possible,
+ * the right-heap "past" sorts the terms by what is expected to make "max upper bound" drop the most.
+ */
 template <typename FutureHeap, typename PastHeap> class DualHeap {
 private:
     DocIdOrder         _futureCmp;
