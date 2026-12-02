@@ -22,11 +22,15 @@ using vespalib::eval::ValueType;
 namespace search::tensor {
 
 DistanceCalculator::DistanceCalculator(const tensor::ITensorAttribute& attr_tensor,
-                                       const vespalib::eval::Value&    query_tensor_in)
+                                       const vespalib::eval::Value& query_tensor_in, const bool quantize_query_tensor)
     : _attr_tensor(attr_tensor), _query_tensor(&query_tensor_in), _dist_fun(), _distances_computed(0) {
     auto* nns_index = _attr_tensor.nearest_neighbor_index();
     auto& dff = nns_index ? nns_index->distance_function_factory() : attr_tensor.distance_function_factory();
-    _dist_fun = dff.for_query_vector(query_tensor_in.cells());
+    if (!quantize_query_tensor) {
+        _dist_fun = dff.for_query_vector(query_tensor_in.cells());
+    } else {
+        _dist_fun = dff.for_query_vector_with_quantization(query_tensor_in.cells());
+    }
     CHECK(_dist_fun);
 }
 
@@ -52,7 +56,8 @@ bool is_compatible(const vespalib::eval::ValueType& lhs, const vespalib::eval::V
 
 std::unique_ptr<DistanceCalculator>
 DistanceCalculator::make_with_validation(const search::attribute::IAttributeVector& attr,
-                                         const vespalib::eval::Value&               query_tensor_in) {
+                                         const vespalib::eval::Value&               query_tensor_in,
+                                         const bool                                 quantize_query_tensor) {
     const ITensorAttribute* attr_tensor = attr.asTensorAttribute();
     if (attr_tensor == nullptr) {
         throw IllegalArgumentException("Attribute is not a tensor");
@@ -72,7 +77,7 @@ DistanceCalculator::make_with_validation(const search::attribute::IAttributeVect
             make_string("Attribute tensor type (%s) and query tensor type (%s) are not compatible",
                         at_type.to_spec().c_str(), qt_type.to_spec().c_str()));
     }
-    return std::make_unique<DistanceCalculator>(*attr_tensor, query_tensor_in);
+    return std::make_unique<DistanceCalculator>(*attr_tensor, query_tensor_in, quantize_query_tensor);
 }
 
 } // namespace search::tensor

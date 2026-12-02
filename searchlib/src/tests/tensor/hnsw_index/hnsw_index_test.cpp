@@ -256,10 +256,10 @@ public:
         auto                        df = index->distance_function_factory().for_query_vector(qv_cells);
         auto                        got_by_docid =
             (global_filter->is_active())
-                                       ? index->find_top_k_with_filter(stats, k, *df, *global_filter, false, 0.3, explore_k,
-                                                                       exploration_slack, false, _doom->get_deadline(), 10000.0)
-                                       : index->find_top_k(stats, k, *df, explore_k, exploration_slack, false, _doom->get_deadline(),
-                                                           10000.0);
+                ? index->find_top_k_with_filter(stats, k, *df, *global_filter, false, 0.3, explore_k,
+                                                exploration_slack, false, _doom->get_deadline(), 10000.0)
+                : index->find_top_k(stats, k, *df, explore_k, exploration_slack, false, _doom->get_deadline(),
+                                    10000.0);
         std::vector<uint32_t> act;
         act.reserve(got_by_docid.size());
         for (auto& hit : got_by_docid) {
@@ -273,7 +273,7 @@ public:
         auto                        qv = vectors.get_vector(docid, 0);
         NearestNeighborIndex::Stats stats;
         auto                        df = index->distance_function_factory().for_query_vector(qv);
-        auto                        rv = index
+        auto rv = index
                       ->top_k_candidates(stats, *df, k, exploration_slack, false, global_filter->ptr_if_active(),
                                          filter_first, 0.3, _doom->get_deadline())
                       .peek();
@@ -307,10 +307,10 @@ public:
         auto                        df = index->distance_function_factory().for_query_vector(qv_cells);
         auto                        got_by_docid =
             (global_filter->is_active())
-                                       ? index->find_top_k_with_filter(stats, k, *df, *global_filter, filter_first, 0.3, explore_k,
-                                                                       exploration_slack, false, _doom->get_deadline(), 10000.0)
-                                       : index->find_top_k(stats, k, *df, explore_k, exploration_slack, false, _doom->get_deadline(),
-                                                           10000.0);
+                ? index->find_top_k_with_filter(stats, k, *df, *global_filter, filter_first, 0.3, explore_k,
+                                                exploration_slack, false, _doom->get_deadline(), 10000.0)
+                : index->find_top_k(stats, k, *df, explore_k, exploration_slack, false, _doom->get_deadline(),
+                                    10000.0);
         return stats;
     }
     void check_with_distance_threshold(uint32_t docid, double exploration_slack = 0.0) {
@@ -318,7 +318,7 @@ public:
         NearestNeighborIndex::Stats stats;
         auto                        df = index->distance_function_factory().for_query_vector(qv);
         uint32_t                    k = 3;
-        auto                        rv = index
+        auto rv = index
                       ->top_k_candidates(stats, *df, k, exploration_slack, false, global_filter->ptr_if_active(),
                                          false, 0.3, _doom->get_deadline())
                       .peek();
@@ -328,9 +328,9 @@ public:
         double thr = (rv[0].distance + rv[1].distance) * 0.5;
         auto   got_by_docid =
             (global_filter->is_active())
-                  ? index->find_top_k_with_filter(stats, k, *df, *global_filter, false, 0.3, k, exploration_slack,
-                                                  false, _doom->get_deadline(), thr)
-                  : index->find_top_k(stats, k, *df, k, exploration_slack, false, _doom->get_deadline(), thr);
+                ? index->find_top_k_with_filter(stats, k, *df, *global_filter, false, 0.3, k, exploration_slack,
+                                                false, _doom->get_deadline(), thr)
+                : index->find_top_k(stats, k, *df, k, exploration_slack, false, _doom->get_deadline(), thr);
         EXPECT_EQ(got_by_docid.size(), 1);
         EXPECT_EQ(got_by_docid[0].docid, index->get_docid(rv[0].nodeid));
         for (const auto& hit : got_by_docid) {
