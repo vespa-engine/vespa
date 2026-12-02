@@ -20,6 +20,7 @@ import ai.vespa.modelintegration.evaluator.config.OnnxEvaluatorConfig;
 import com.yahoo.path.Path;
 import com.yahoo.text.XML;
 import com.yahoo.vespa.config.ConfigDefinitionKey;
+import com.yahoo.vespa.config.ConfigPayload;
 import com.yahoo.vespa.config.ConfigPayloadBuilder;
 import com.yahoo.vespa.model.VespaModel;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
@@ -324,7 +325,7 @@ public class EmbedderTestCase {
         assertEquals(512, config.maxPromptTokens());
         assertTrue(config.normalize());
         assertEquals(GgufEmbedderConfig.PoolingType.Enum.LAST, config.poolingType());
-        assertEquals("query: ", config.prependQuery());
+        assertEquals("Instruct: Find passages\nQuery: ", config.prependQuery());
         assertEquals("passage: ", config.prependDocument());
         assertEquals(4, config.parallel());
         assertEquals(8192, config.contextSize());
@@ -334,6 +335,19 @@ public class EmbedderTestCase {
         assertEquals(42, config.seed());
         assertEquals(-0.5, config.threads());
         assertEquals(6.0, config.batchThreads());
+    }
+
+    // Instructions such as Qwen3-Embedding's end with a newline, written as &#10; in services.xml, and the embedding
+    // changes slightly if it is dropped or turned into a space, so it must reach the container exactly as written.
+    @Test
+    void ggufEmbedder_keeps_whitespace_in_prepended_text_through_the_config_payload() throws Exception {
+        var cluster = loadModel(Path.fromString("src/test/cfg/application/embed_gguf/"), false).getContainerClusters().get("container");
+        var config = ggufEmbedderConfig(cluster, "gguf-full");
+
+        var payload = ConfigPayload.fromUtf8Array(ConfigPayload.fromInstance(config).toUtf8Array(true));
+        var received = payload.toInstance(GgufEmbedderConfig.class, "gguf-full");
+        assertEquals("Instruct: Find passages\nQuery: ", received.prependQuery());
+        assertEquals("passage: ", received.prependDocument());
     }
 
     @Test

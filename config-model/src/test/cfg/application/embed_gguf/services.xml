@@ -9,7 +9,7 @@
             <normalize>true</normalize>
             <pooling-strategy>last</pooling-strategy>
             <prepend>
-                <query>query: </query>
+                <query>Instruct: Find passages&#10;Query: </query>
                 <document>passage: </document>
             </prepend>
             <parallel>4</parallel>
