@@ -23,6 +23,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -44,6 +45,17 @@ class JsonResponse implements StreamableJsonResponse {
 
     private static final ByteBuffer emptyBuffer = ByteBuffer.wrap(new byte[0]);
     private static final int FLUSH_SIZE = 128;
+    /**
+     * Documents are written together in groups of at most this many bytes, which is also the default size
+     * of the HTTP connector's output buffer. A larger document is written alone.
+     */
+    private static final int MAX_GROUP_BYTES = 64 * 1024;
+
+    /** Wraps its array without the copy that {@link #toByteArray()} makes. */
+    private static final class WriteBuffer extends ByteArrayOutputStream {
+        WriteBuffer(int size) { super(size); }
+        ByteBuffer asByteBuffer() { return ByteBuffer.wrap(buf, 0, count); }
+    }
 
     private static final CompletionHandler logException = new CompletionHandler() {
         @Override public void completed() { }
@@ -283,24 +295,35 @@ class JsonResponse implements StreamableJsonResponse {
     }
 
     synchronized void flushDocuments() throws IOException {
+        // Each channel write has a fixed cost, so documents are written together.
+        List<ByteArrayOutputStream> group = new ArrayList<>();
+        int groupBytes = 0;
         for (int i = 0; i < FLUSH_SIZE; i++) {
             ByteArrayOutputStream doc = docs.poll();
             if (doc == null) {
                 break;
             }
 
-            if (!documentsDone) {
-                if (first) { // First chunk, remove leading comma from first document, and flush "json" to "buffer".
-                    json.flush();
-                    buffer.write(ByteBuffer.wrap(doc.toByteArray(), 1, doc.size() - 1), null);
-                    first = false;
-                } else {
-                    buffer.write(ByteBuffer.wrap(doc.toByteArray()), null);
-                }
-            }
-        }
+            if (documentsDone) continue;
 
-        // Ensure new, eligible acks are done, after flushing these documents.
+            if (first) {
+                json.flush();
+                // Skip the first document's leading comma.
+                buffer.write(ByteBuffer.wrap(doc.toByteArray(), 1, doc.size() - 1), null);
+                first = false;
+                continue;
+            }
+            if (doc.size() > MAX_GROUP_BYTES - groupBytes) {
+                writeDocumentGroup(group, groupBytes);
+                group.clear();
+                groupBytes = 0;
+            }
+            group.add(doc);
+            groupBytes += doc.size();
+        }
+        writeDocumentGroup(group, groupBytes);
+
+        // Acknowledge more documents after these writes complete.
         buffer.write(emptyBuffer, new CompletionHandler() {
             @Override
             public void completed() {
@@ -315,6 +338,13 @@ class JsonResponse implements StreamableJsonResponse {
                 completed();
             }
         });
+    }
+
+    private void writeDocumentGroup(List<ByteArrayOutputStream> documents, int size) throws IOException {
+        if (documents.isEmpty()) return;
+        WriteBuffer bytes = new WriteBuffer(size);
+        for (ByteArrayOutputStream document : documents) document.writeTo(bytes);
+        buffer.write(bytes.asByteBuffer(), null);
     }
 
     @Override
