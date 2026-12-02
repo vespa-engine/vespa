@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 /**
  * Combines the values of its expressions into one multipart value, an array of parts: 'expression1, expression2'.
  * The array type is always {@code array<any>}, also when all parts have the same type.
- * An {@code array<string>} has another meaning to embed: each element is a separate value.
+ * So a multipart value differs from an {@code array<string>} value, which embed reads as separate values.
  *
  * @author glebashnik
  */
@@ -78,7 +78,8 @@ public final class MultipartExpression extends ExpressionList<Expression> {
         for (Expression expression : this) {
             FieldValue part = context.setCurrentValue(input).execute(expression).getCurrentValue();
             if (part == null) {
-                // A partial update gives a missing part for each field which it does not assign
+                // The other part alone is another input than the statement declares.
+                // A statement which accepts the other part alone gives the missing part a value, as in (input title || "").
                 context.setCurrentValue(null);
                 return;
             }

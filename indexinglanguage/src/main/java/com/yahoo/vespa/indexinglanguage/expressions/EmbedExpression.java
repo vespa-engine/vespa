@@ -114,21 +114,8 @@ public class EmbedExpression extends Expression  {
             if ( ! isSingleEmbedderInput(input) && ! isStringArray(input))
                 invalid("This requires either a string, raw or array<string> input type, " +
                         "or a string and a raw separated by a comma, but got " + input.getName());
-            if (input instanceof MultipartDataType multipart) {
-                var modalities = new ArrayList<Embedder.Modality>();
-                for (int i = 0; i < multipart.partTypes().size(); i++) {
-                    DataType part = multipart.partTypes().get(i);
-                    if (part != null && ! (part instanceof AnyDataType) && modalityOf(part).isEmpty())
-                        invalid("Each part to embed must be a string or raw, but part " + (i + 1) + " is " + part.getName());
-                    modalityOf(part).ifPresent(modalities::add);
-                }
-                boolean hasModalityTwice = modalities.stream().distinct().count() < modalities.size();
-                boolean hasSeveralTexts = Collections.frequency(modalities, Embedder.Modality.TEXT) > 1;
-                if (multipart.partTypes().size() > 2 || hasModalityTwice)
-                    invalid("The parts to embed must be one string and one raw, but got " +
-                            multipart.partTypes().size() + " parts: " + typeNames(multipart.partTypes()) +
-                            (hasSeveralTexts ? ". Use '.' to join strings into one part" : ""));
-            }
+            if (input instanceof MultipartDataType multipart)
+                validatePartTypes(multipart);
         }
         if (output != null) {
             var outputTensor = toTargetTensor(output);
@@ -170,9 +157,29 @@ public class EmbedExpression extends Expression  {
         }
     }
 
+    private void validatePartTypes(MultipartDataType multipart) {
+        List<DataType> partTypes = multipart.partTypes();
+        var modalities = new ArrayList<Embedder.Modality>();
+        for (int i = 0; i < partTypes.size(); i++) {
+            DataType part = partTypes.get(i);
+            Optional<Embedder.Modality> modality = modalityOf(part);
+            // A part of unknown type is checked when the document is fed
+            if (modality.isEmpty() && part != null && ! (part instanceof AnyDataType))
+                invalid("Each part to embed must be a string or raw, but part " + (i + 1) + " is " + part.getName());
+            modality.ifPresent(modalities::add);
+        }
+        boolean hasModalityTwice = modalities.stream().distinct().count() < modalities.size();
+        boolean hasSeveralTexts = Collections.frequency(modalities, Embedder.Modality.TEXT) > 1;
+        if (partTypes.size() > 2 || hasModalityTwice)
+            invalid("The parts to embed must be one string and one raw, but got " +
+                    partTypes.size() + " parts: " + typeNames(partTypes) +
+                    (hasSeveralTexts ? ". Use '.' to join strings into one part" : ""));
+    }
+
     /**
+     * Returns the modalities of the input which this expression gives to the embedder,
+     * or empty before this expression is verified, or when the type of a part is not known.
      * An array gives each element to the embedder as an input of its own, so an array has the modality of its elements.
-     * Returns empty before this expression is verified, or when the type of a part is not known.
      */
     public Optional<Set<Embedder.Modality>> embedderInputModalities() {
         DataType input = getInputType(null);
@@ -221,7 +228,7 @@ public class EmbedExpression extends Expression  {
     protected void doExecute(ExecutionContext context) {
         if (context.getCurrentValue() == null) return;
         embedderInputModalities().flatMap(this::rejectionReason)
-                         .ifPresent(rejection -> { throw new IllegalArgumentException(rejection); });
+                                 .ifPresent(rejection -> { throw new IllegalArgumentException(rejection); });
         Tensor output;
         if (context.getCurrentValue().getDataType() == DataType.STRING) {
             output = embedSingleValue(context).orElse(null);
@@ -286,7 +293,8 @@ public class EmbedExpression extends Expression  {
         if (nonBlankText.isEmpty() && image.isEmpty()) return Optional.empty();
 
         var input = new Embedder.Input(nonBlankText, image);
-        // A blank text or an image without bytes gives fewer modalities than the statement
+        // The input of a document can differ from the input type of the statement.
+        // A blank text or an image without bytes is left out, and the type of a part may only be known now.
         rejectionReason(input.modalities()).ifPresent(rejection -> { throw new InvalidInputException(rejection); });
 
         // ExecutionContext.resolveLanguage detects the language from the string form of the current value
