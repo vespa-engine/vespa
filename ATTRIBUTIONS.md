@@ -6,7 +6,7 @@ dependencies of Vespa detected by scanning package manifests.
 For the hand-maintained list of vendored C/C++ libraries (Boost, OpenSSL,
 ICU, etc.), see [`NOTICES`](NOTICES).
 
-Last updated: 2026-11-27
+Last updated: 2026-12-02
 
 ---
 
@@ -490,9 +490,9 @@ Last updated: 2026-11-27
 
 ---
 
-## github.com/spf13/pFLAG v1.0.10 — BSD 3
+## github.com/spf13/pflag v1.1.0 — BSD 3
 
-- Homepage: <https://pkg.go.dev/github.com/spf13/pFLAG@v1.0.10>
+- Homepage: <https://pkg.go.dev/github.com/spf13/pflag@v1.1.0>
 - Copyright 2012 Alex Ogier
 - Copyright 2012 The Go Authors
 
@@ -1367,7 +1367,7 @@ Last updated: 2026-11-27
 
 ---
 
-## vscode-textmate 9.3.2 — MIT
+## vscode-textmate 9.4.0 — MIT
 
 - Homepage: <https://github.com/microsoft/vscode-textmate#readme>
 - Copyright Microsoft Corporation
