@@ -341,8 +341,12 @@ public class VoyageAIEmbedderIntegrationTest {
         Tensor text = embedder.embed("A red square", new Embedder.Context("integration-test"), targetType);
         Tensor textAndImage = embedder.embed(Embedder.Input.of("A red square", new Embedder.Image(red)),
                                              new Embedder.Context("integration-test"), targetType);
+        Tensor emptyTextAndImage = embedder.embed(Embedder.Input.of("", new Embedder.Image(red)),
+                                                  new Embedder.Context("integration-test"), targetType);
+        Tensor blankTextAndImage = embedder.embed(Embedder.Input.of(" ", new Embedder.Image(red)),
+                                                  new Embedder.Context("integration-test"), targetType);
 
-        for (Tensor embedding : List.of(image, sameImage, otherImage, text, textAndImage)) {
+        for (Tensor embedding : List.of(image, sameImage, otherImage, text, textAndImage, emptyTextAndImage, blankTextAndImage)) {
             assertEquals(1024, embedding.size());
             assertNonZeroTensor(embedding);
         }
@@ -350,6 +354,7 @@ public class VoyageAIEmbedderIntegrationTest {
         assertTrue(cosineSimilarity(image, otherImage) < 0.999, "Another image gives another embedding");
         assertTrue(cosineSimilarity(textAndImage, text) < 0.999, "A text with an image is not embedded as the text alone");
         assertTrue(cosineSimilarity(textAndImage, image) < 0.999, "A text with an image is not embedded as the image alone");
+        assertTrue(cosineSimilarity(emptyTextAndImage, image) > 0.999, "An empty text with an image is embedded as the image alone");
 
         embedder.deconstruct();
     }

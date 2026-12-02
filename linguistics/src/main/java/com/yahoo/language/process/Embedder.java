@@ -91,6 +91,7 @@ public interface Embedder {
      * Converts input into a tensor.
      * An embedder which accepts an image overrides this method and {@link #supportedModalities()}.
      * For a text alone, this must give the same tensor as {@link #embed(String, Context, TensorType)}.
+     * The text of an input with an image may be blank or empty.
      *
      * @throws IllegalArgumentException if this embedder does not accept the input
      */
@@ -170,7 +171,8 @@ public interface Embedder {
         public Image {
             data = data.asReadOnlyBuffer();
             if (mediaTypeOf(data).isEmpty())
-                throw new IllegalArgumentException("Binary data to embed must be a JPEG, PNG or GIF image");
+                throw new IllegalArgumentException("Binary data to embed must be a JPEG, PNG or GIF image" +
+                                                   (data.hasRemaining() ? "" : ", but got 0 bytes"));
         }
 
         public Image(byte[] data) { this(ByteBuffer.wrap(data)); }

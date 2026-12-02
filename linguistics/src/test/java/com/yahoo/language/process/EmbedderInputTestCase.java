@@ -132,7 +132,8 @@ public class EmbedderInputTestCase {
         var e = assertThrows(IllegalArgumentException.class, () -> new Image(new byte[] { 1, 2, 3 }));
         assertEquals("Binary data to embed must be a JPEG, PNG or GIF image", e.getMessage());
         assertThrows(IllegalArgumentException.class, () -> new Image("RIFF\0\0\0\0WEBPVP8 ".getBytes()));
-        assertThrows(IllegalArgumentException.class, () -> new Image(new byte[0]));
+        e = assertThrows(IllegalArgumentException.class, () -> new Image(new byte[0]));
+        assertEquals("Binary data to embed must be a JPEG, PNG or GIF image, but got 0 bytes", e.getMessage());
     }
 
 }
