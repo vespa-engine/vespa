@@ -314,7 +314,7 @@ public:
         query::NearestNeighborTerm::HnswParams hnsw_params;
         hnsw_params.distance_threshold = 100100.25;
         hnsw_params.explore_additional_hits = 33;
-        query::NearestNeighborTerm term("query_tensor", attr_name, 0, Weight(0), 7, true, hnsw_params);
+        query::NearestNeighborTerm term("query_tensor", attr_name, 0, Weight(0), 7, true, std::nullopt, hnsw_params);
         return BlueprintFactoryFixture::create_blueprint(term);
     }
 };
@@ -329,6 +329,7 @@ void expect_nearest_neighbor_blueprint(const std::string& attribute_tensor_type_
     EXPECT_EQ(attribute_tensor_type_spec, nearest.get_attribute_tensor().getTensorType().to_spec());
     EXPECT_EQ(converted_query_tensor, spec_from_value(nearest.get_query_tensor()));
     EXPECT_EQ(7u, nearest.get_target_hits());
+    EXPECT_FALSE(nearest.get_quantize_query());
 }
 
 TEST(AttributeBlueprintTest, nearest_neighbor_blueprint_is_created_by_attribute_blueprint_factory) {

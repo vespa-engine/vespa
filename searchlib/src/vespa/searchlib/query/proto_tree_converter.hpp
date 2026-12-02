@@ -599,10 +599,14 @@ public:
         if (item.has_target_hits_max_adjustment_factor()) {
             hnsw_params.target_hits_max_adjustment_factor = item.target_hits_max_adjustment_factor();
         }
+        std::optional<bool> quantize_query = std::nullopt;
+        if (item.has_quantize_query()) {
+            quantize_query = item.quantize_query();
+        }
 
-        auto& term =
-            _builder.add_nearest_neighbor_term(item.query_tensor_name(), d.index_view, d.uniqueId, d.weight,
-                                               item.target_num_hits(), item.allow_approximate(), hnsw_params);
+        auto& term = _builder.add_nearest_neighbor_term(item.query_tensor_name(), d.index_view, d.uniqueId, d.weight,
+                                                        item.target_num_hits(), item.allow_approximate(),
+                                                        quantize_query, hnsw_params);
         // not meaningful?
         if (d.noRankFlag) {
             term.setRanked(false);

@@ -363,6 +363,7 @@ message ItemNearestNeighbor {
     optional double filter_first_threshold = 10;
     optional double post_filter_threshold = 11;
     optional double target_hits_max_adjustment_factor = 12;
+    optional bool quantize_query = 13;
 }
 message ItemGeoLocationTerm {
     TermItemProperties properties = 1;

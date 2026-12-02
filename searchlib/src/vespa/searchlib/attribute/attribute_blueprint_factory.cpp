@@ -768,8 +768,9 @@ public:
             return fail_nearest_neighbor_term(n, "Query tensor was not found in request context");
         }
         try {
-            auto        calc = tensor::DistanceCalculator::make_with_validation(_attr, *query_tensor);
             const auto& params = getRequestContext().get_create_blueprint_params();
+            const bool  quantize_query = n.get_quantize_query().value_or(params.quantize_query);
+            auto        calc = tensor::DistanceCalculator::make_with_validation(_attr, *query_tensor, quantize_query);
             const auto& hnsw_params = n.get_hnsw_params();
             queryeval::NearestNeighborBlueprint::HnswParams blueprint_hnsw_params{
                 .explore_additional_hits = n.get_explore_additional_hits(),
@@ -787,7 +788,8 @@ public:
                 .target_hits_max_adjustment_factor =
                     hnsw_params.target_hits_max_adjustment_factor.value_or(params.target_hits_max_adjustment_factor)};
             setResult(std::make_unique<queryeval::NearestNeighborBlueprint>(
-                _field, std::move(calc), n.get_target_num_hits(), n.get_allow_approximate(), blueprint_hnsw_params));
+                _field, std::move(calc), n.get_target_num_hits(), n.get_allow_approximate(), quantize_query,
+                blueprint_hnsw_params));
         } catch (const vespalib::IllegalArgumentException& ex) {
             return fail_nearest_neighbor_term(n, ex.getMessage());
         }

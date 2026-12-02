@@ -153,7 +153,7 @@ private:
             hnsw_params.distance_threshold = distance_threshold;
             hnsw_params.explore_additional_hits = explore_additional_hits;
             builder.add_nearest_neighbor_term(query_tensor_name, queryStack.index_as_string(), id, weight,
-                                              target_num_hits, allow_approximate, hnsw_params);
+                                              target_num_hits, allow_approximate, std::nullopt, hnsw_params);
         } else if (type == ParseItem::ITEM_TRUE) {
             builder.add_true_node();
         } else if (type == ParseItem::ITEM_FALSE) {
