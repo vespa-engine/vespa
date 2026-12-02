@@ -3,6 +3,11 @@ package com.yahoo.vespa.indexinglanguage.expressions;
 
 import com.yahoo.document.ArrayDataType;
 import com.yahoo.document.DataType;
+import com.yahoo.document.datatypes.Array;
+import com.yahoo.document.datatypes.FieldValue;
+import com.yahoo.document.datatypes.IntegerFieldValue;
+import com.yahoo.document.datatypes.Raw;
+import com.yahoo.document.datatypes.StringFieldValue;
 import com.yahoo.language.process.Embedder;
 import com.yahoo.language.simple.SimpleLinguistics;
 import com.yahoo.vespa.indexinglanguage.SimpleTestAdapter;
@@ -11,6 +16,7 @@ import org.junit.Test;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -29,6 +35,34 @@ public class EmbedExpressionTestCase {
         assertTrue(e.getMessage(),
                    e.getMessage().contains("This requires either a string, raw or array<string> input type, " +
                                            "or a string and a raw separated by a comma, but got Array<any>"));
+    }
+
+    @Test
+    public void testPartsMustBeOneStringAndOneRawWhenFed() {
+        // The type of a part may only be known when the document is fed
+        var e = assertThrows(IllegalArgumentException.class,
+                             () -> embedExpression().execute(contextWithParts(new Raw(new byte[] { 1 }), new Raw(new byte[] { 2 }))));
+        assertEquals("The parts to embed must be one string and one raw, but got 2 parts: [raw, raw]", e.getMessage());
+
+        e = assertThrows(IllegalArgumentException.class,
+                         () -> embedExpression().execute(contextWithParts(new StringFieldValue("a"), new StringFieldValue("b"))));
+        assertEquals("The parts to embed must be one string and one raw, but got 2 parts: [string, string]", e.getMessage());
+
+        e = assertThrows(IllegalArgumentException.class,
+                         () -> embedExpression().execute(contextWithParts(new IntegerFieldValue(1), new Raw(new byte[] { 2 }))));
+        assertEquals("The parts to embed must be one string and one raw, but got 2 parts: [int, raw]", e.getMessage());
+
+        e = assertThrows(IllegalArgumentException.class,
+                         () -> embedExpression().execute(contextWithParts(new StringFieldValue("a"), new Raw(new byte[] { 2 }),
+                                                                          new StringFieldValue("b"))));
+        assertEquals("The parts to embed must be one string and one raw, but got 3 parts: [string, raw, string]", e.getMessage());
+    }
+
+    private static ExecutionContext contextWithParts(FieldValue... values) {
+        Array<FieldValue> parts = new Array<>(new ArrayDataType(AnyDataType.instance));
+        for (FieldValue value : values)
+            parts.add(value);
+        return new ExecutionContext(new SimpleTestAdapter()).setCurrentValue(parts);
     }
 
     private static EmbedExpression embedExpression() {

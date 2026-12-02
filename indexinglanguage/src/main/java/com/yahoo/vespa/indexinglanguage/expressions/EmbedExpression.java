@@ -269,8 +269,9 @@ public class EmbedExpression extends Expression  {
             else if (part instanceof Raw raw && image == null)
                 image = raw;
             else
-                throw new IllegalArgumentException("The parts to embed must be one string and one raw, but got another " +
-                                                   part.getDataType().getName());
+                throw new IllegalArgumentException("The parts to embed must be one string and one raw, but got " +
+                                                   parts.size() + " parts: " +
+                                                   parts.stream().map(value -> value.getDataType().getName()).toList());
         }
         return embedTextAndImage(Optional.of(text.getString()), image, context);
     }
