@@ -349,8 +349,8 @@ public class YqlJsonQueryFeatureParityTest {
 
     @Test
     void testNearestNeighborWithAnnotations() {
-        assertWhereParity("{targetHits: 37, approximate: false, distanceThreshold: 100.5}nearestNeighbor(f1field, q2prop)",
-                "{ 'nearestNeighbor' : { 'children' : ['f1field', 'q2prop'], 'attributes' : { 'targetHits' : 37, 'approximate' : false, 'distanceThreshold' : 100.5 } } }");
+        assertWhereParity("{targetHits: 37, approximate: false, distanceThreshold: 100.5, quantizeQuery: true}nearestNeighbor(f1field, q2prop)",
+                "{ 'nearestNeighbor' : { 'children' : ['f1field', 'q2prop'], 'attributes' : { 'targetHits' : 37, 'approximate' : false, 'distanceThreshold' : 100.5, 'quantizeQuery' : true } } }");
     }
 
     @Test

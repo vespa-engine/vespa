@@ -218,6 +218,7 @@ public class YqlParser implements Parser {
     public static final String PHRASE = "phrase";
     public static final String PREDICATE = "predicate";
     public static final String PREFIX = "prefix";
+    public static final String QUANTIZE_QUERY = "quantizeQuery";
     public static final String RANGE = "range";
     public static final String RANK = "rank";
     public static final String RANKED = "ranked";
@@ -812,6 +813,11 @@ public class YqlParser implements Parser {
                                                  Boolean.class, null, "allow approximate nearest neighbor search");
         if (allowApproximate != null) {
             item.setAllowApproximate(allowApproximate);
+        }
+        Boolean quantizeQuery = getAnnotation(ast, QUANTIZE_QUERY,
+                Boolean.class, null, "use a quantized representation of the query tensor when searching in quantized tensors");
+        if (quantizeQuery != null) {
+            item.setQuantizeQuery(quantizeQuery);
         }
 
         assignAnnotationAsDoubleIfNotNull(ast, HNSW_APPROXIMATE_THRESHOLD, "force brute-force NN when filter keeps less than threshold", item::setHnswApproximateThreshold);

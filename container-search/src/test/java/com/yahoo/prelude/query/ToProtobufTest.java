@@ -967,6 +967,7 @@ public class ToProtobufTest {
         nearestNeighbor.setDistanceThreshold(0.5);
         nearestNeighbor.setWeight(200);
         nearestNeighbor.setFilter(true);
+        nearestNeighbor.setQuantizeQuery(true);
 
         assertConvertsToJson(nearestNeighbor, """
             {
@@ -978,7 +979,8 @@ public class ToProtobufTest {
                 },
                 "queryTensorName": "query_vector",
                 "targetNumHits": 100,
-                "distanceThreshold": 0.5
+                "distanceThreshold": 0.5,
+                "quantizeQuery": true
               }
             }
             """);
