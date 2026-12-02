@@ -13,9 +13,14 @@ import com.yahoo.language.simple.SimpleLinguistics;
 import com.yahoo.vespa.indexinglanguage.SimpleTestAdapter;
 import org.junit.Test;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
+import static com.yahoo.language.process.Embedder.Modality.IMAGE;
+import static com.yahoo.language.process.Embedder.Modality.TEXT;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -56,6 +61,23 @@ public class EmbedExpressionTestCase {
                          () -> embedExpression().execute(contextWithParts(new StringFieldValue("a"), new Raw(new byte[] { 2 }),
                                                                           new StringFieldValue("b"))));
         assertEquals("The parts to embed must be one string and one raw, but got 3 parts: [string, raw, string]", e.getMessage());
+    }
+
+    @Test
+    public void testEmbedderInputModalitiesFollowInputType() {
+        assertEquals(Optional.empty(), embedExpression().embedderInputModalities()); // Not verified
+        assertEquals(Optional.of(Set.of(TEXT)), modalitiesOf(DataType.STRING));
+        assertEquals(Optional.of(Set.of(IMAGE)), modalitiesOf(DataType.RAW));
+        assertEquals(Optional.of(Set.of(TEXT)), modalitiesOf(new ArrayDataType(DataType.STRING)));
+        assertEquals(Optional.of(Set.of(TEXT, IMAGE)), modalitiesOf(new MultipartDataType(List.of(DataType.RAW, DataType.STRING))));
+        assertEquals(Optional.empty(), modalitiesOf(new MultipartDataType(Arrays.asList(DataType.STRING, null))));
+        assertEquals(Optional.empty(), modalitiesOf(new MultipartDataType(List.of(DataType.STRING, AnyDataType.instance))));
+    }
+
+    private static Optional<Set<Embedder.Modality>> modalitiesOf(DataType inputType) {
+        var embed = embedExpression();
+        embed.setInputType(inputType, new TypeContext(new SimpleTestAdapter()));
+        return embed.embedderInputModalities();
     }
 
     private static ExecutionContext contextWithParts(FieldValue... values) {

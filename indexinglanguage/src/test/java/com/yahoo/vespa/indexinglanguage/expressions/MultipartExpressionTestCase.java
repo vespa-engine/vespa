@@ -4,6 +4,7 @@ package com.yahoo.vespa.indexinglanguage.expressions;
 import com.yahoo.document.ArrayDataType;
 import com.yahoo.document.DataType;
 import com.yahoo.document.Field;
+import com.yahoo.vespa.indexinglanguage.ExpressionConverter;
 import com.yahoo.vespa.indexinglanguage.SimpleTestAdapter;
 import org.junit.Test;
 
@@ -11,6 +12,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertThrows;
 
 /**
@@ -20,6 +22,33 @@ public class MultipartExpressionTestCase {
 
     private final TypeContext context = new TypeContext(new SimpleTestAdapter(new Field("myText", DataType.STRING),
                                                                                new Field("myImage", DataType.RAW)));
+
+    @Test
+    public void testEqualityFollowsPartsInOrder() {
+        var multipart = new MultipartExpression(List.of(new InputExpression("myText"), new InputExpression("myImage")));
+        var same = new MultipartExpression(List.of(new InputExpression("myText"), new InputExpression("myImage")));
+        assertEquals(same, multipart);
+        assertEquals(same.hashCode(), multipart.hashCode());
+        assertNotEquals(new MultipartExpression(List.of(new InputExpression("myImage"), new InputExpression("myText"))), multipart);
+        var cat = new CatExpression(List.of(new InputExpression("myText"), new InputExpression("myImage")));
+        assertNotEquals(cat, multipart);
+        assertNotEquals(multipart, cat);
+    }
+
+    @Test
+    public void testConversionKeepsMultipartExpression() {
+        var multipart = new MultipartExpression(List.of(new InputExpression("myText"), new InputExpression("myImage")));
+        var converter = new ExpressionConverter() {
+            @Override
+            protected boolean shouldConvert(Expression expression) {
+                return expression instanceof InputExpression input && input.getFieldName().equals("myText");
+            }
+            @Override
+            protected Expression doConvert(Expression expression) { return new InputExpression("otherText"); }
+        };
+        assertEquals(new MultipartExpression(List.of(new InputExpression("otherText"), new InputExpression("myImage"))),
+                     converter.convert(multipart));
+    }
 
     @Test
     public void testEachPartMustProduceItsOwnType() {

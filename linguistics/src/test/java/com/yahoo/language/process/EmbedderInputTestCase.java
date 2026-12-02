@@ -15,7 +15,9 @@ import java.util.Set;
 import static com.yahoo.language.process.Embedder.Modality.IMAGE;
 import static com.yahoo.language.process.Embedder.Modality.TEXT;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 /**
  * @author glebashnik
@@ -46,14 +48,20 @@ public class EmbedderInputTestCase {
         var e = assertThrows(IllegalArgumentException.class,
                              () -> embedder.embed(Input.of("hello", new Image(jpeg)), context, tensorType));
         assertEquals("This embedder accepts text, but is given text and image", e.getMessage());
+        e = assertThrows(IllegalArgumentException.class,
+                         () -> embedder.embed(Input.of(new Image(jpeg)), context, tensorType));
+        assertEquals("This embedder accepts text, but is given image", e.getMessage());
     }
 
     @Test
-    public void testFailingEmbedderAcceptsAllInput() {
+    public void testFailingEmbedderAcceptsAllInputAndFailsOnUse() {
         assertEquals(Set.of(Set.of(TEXT), Set.of(IMAGE), Set.of(TEXT, IMAGE)),
                      Embedder.throwsOnUse.supportedModalities());
         // A new modality must also be added to FailingEmbedder: n modalities have 2^n - 1 combinations
         assertEquals((1 << Modality.values().length) - 1, Embedder.throwsOnUse.supportedModalities().size());
+        assertThrows(IllegalStateException.class,
+                     () -> Embedder.throwsOnUse.embed(Input.of(new Image(jpeg)), new Embedder.Context("test"),
+                                                      TensorType.fromSpec("tensor(x[1])")));
     }
 
     @Test
@@ -98,6 +106,25 @@ public class EmbedderInputTestCase {
         assertEquals("image/jpeg", new Image(new byte[] { (byte)0xFF, (byte)0xD8, (byte)0xFF, (byte)0xE0 }).mediaType());
         assertEquals("image/png", new Image(new byte[] { (byte)0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A }).mediaType());
         assertEquals("image/gif", new Image("GIF89a".getBytes()).mediaType());
+    }
+
+    @Test
+    public void testImageIsEqualByItsBytes() {
+        var image = new Image(jpeg);
+        assertEquals(new Image(jpeg.clone()), image);
+        assertEquals(new Image(jpeg.clone()).hashCode(), image.hashCode());
+        assertNotEquals(new Image(new byte[] { (byte)0xFF, (byte)0xD8, (byte)0xFF, 0 }),
+                        new Image(new byte[] { (byte)0xFF, (byte)0xD8, (byte)0xFF, 1 }));
+    }
+
+    @Test
+    public void testReadingImageDataLeavesImageUnchanged() {
+        var image = new Image(jpeg);
+        image.data().get();
+        assertEquals(new Image(jpeg.clone()), image);
+        assertEquals(jpeg.length, image.data().remaining());
+        assertEquals("image/jpeg", image.mediaType());
+        assertTrue(image.data().isReadOnly());
     }
 
     @Test
