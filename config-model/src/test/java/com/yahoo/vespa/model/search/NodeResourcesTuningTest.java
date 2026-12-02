@@ -127,6 +127,23 @@ public class NodeResourcesTuningTest {
     }
 
     @Test
+    void require_that_summary_cache_max_bytes_is_divided_by_document_types() {
+        long expectedWithOneType = 256 * GiB / 25;
+        assertEquals(expectedWithOneType, configFromMemorySetting(256 + memoryOverheadGiB, 1).summary().cache().maxbytes());
+        assertEquals(expectedWithOneType / 3, configFromMemorySetting(256 + memoryOverheadGiB, 3).summary().cache().maxbytes());
+        // Rounded up, as expectedWithOneType is not divisible by 2
+        assertEquals(expectedWithOneType / 2 + 1, configFromMemorySetting(256 + memoryOverheadGiB, 2).summary().cache().maxbytes());
+    }
+
+    @Test
+    void require_that_summary_cache_max_bytes_is_not_divided_when_flag_is_off() {
+        long expectedWithOneType = 256 * GiB / 25;
+        assertEquals(expectedWithOneType,
+                     getConfig(new FlavorsConfig.Flavor.Builder().minMainMemoryAvailableGb(256 + memoryOverheadGiB),
+                               new ProtonConfig.Builder(), 1, 3, false).summary().cache().maxbytes());
+    }
+
+    @Test
     void require_that_docker_node_is_tagged_with_shared_disk() {
         assertSharedDisk(true, true);
     }
@@ -186,6 +203,11 @@ public class NodeResourcesTuningTest {
                                  .minMainMemoryAvailableGb(memoryGb), builder);
     }
 
+    private static ProtonConfig configFromMemorySetting(double memoryGb, int documentTypeCount) {
+        return getConfig(new FlavorsConfig.Flavor.Builder().minMainMemoryAvailableGb(memoryGb),
+                         new ProtonConfig.Builder(), 1, documentTypeCount, true);
+    }
+
     private static ProtonConfig configFromNumCoresSetting(double numCores) {
         return getConfig(new FlavorsConfig.Flavor.Builder().minCpuCores(numCores));
     }
@@ -211,9 +233,18 @@ public class NodeResourcesTuningTest {
     private static ProtonConfig getConfig(FlavorsConfig.Flavor.Builder flavorBuilder,
                                           ProtonConfig.Builder protonBuilder,
                                           int numThreadsPerSearch) {
+        return getConfig(flavorBuilder, protonBuilder, numThreadsPerSearch, 1, false);
+    }
+
+    private static ProtonConfig getConfig(FlavorsConfig.Flavor.Builder flavorBuilder,
+                                          ProtonConfig.Builder protonBuilder,
+                                          int numThreadsPerSearch,
+                                          int documentTypeCount,
+                                          boolean summaryCacheSizePerDocumentType) {
         flavorBuilder.name("my_flavor");
         NodeResourcesTuning tuning = new NodeResourcesTuning(new Flavor(new FlavorsConfig.Flavor(flavorBuilder)).resources(),
-                                                             numThreadsPerSearch);
+                                                             numThreadsPerSearch, documentTypeCount,
+                                                             summaryCacheSizePerDocumentType);
         tuning.getConfig(protonBuilder);
         return new ProtonConfig(protonBuilder);
     }

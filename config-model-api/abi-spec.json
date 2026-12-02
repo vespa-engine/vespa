@@ -1558,7 +1558,8 @@
       "public boolean enableLegacyFeedHandler()",
       "public boolean productDiscovery()",
       "public boolean rejectPredicateFeedOutsideBounds()",
-      "public boolean useMlModelImportCache()"
+      "public boolean useMlModelImportCache()",
+      "public boolean summaryCacheSizePerDocumentType()"
     ],
     "fields" : [ ]
   },

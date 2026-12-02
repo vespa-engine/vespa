@@ -9,7 +9,6 @@ import com.yahoo.config.model.producer.TreeConfigProducer;
 import com.yahoo.config.provision.ApplicationId;
 import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.config.provision.OpenTelemetryConfiguration;
-import com.yahoo.config.provision.Zone;
 import com.yahoo.config.provision.zone.ZoneInfo;
 import com.yahoo.documentmodel.NewDocumentType;
 import com.yahoo.schema.derived.SchemaInfo;
@@ -68,6 +67,7 @@ public class ContentSearchCluster extends TreeConfigProducer<AnyConfigProducer> 
     private final boolean forwardIssuesToQrs;
     private final int searchNodeInitializerThreads;
     private final double searchNodeReservedMemoryFactor;
+    private final boolean summaryCacheSizePerDocumentType;
     private final OpenTelemetryConfiguration opentelemetrySdk;
     private final Map<String, String> telemetryResourceAttributes;
 
@@ -94,6 +94,7 @@ public class ContentSearchCluster extends TreeConfigProducer<AnyConfigProducer> 
         this.forwardIssuesToQrs = featureFlags.forwardIssuesAsErrors();
         this.searchNodeInitializerThreads = searchNodeInitializeThreads;
         this.searchNodeReservedMemoryFactor = featureFlags.searchNodeReservedMemoryFactor();
+        this.summaryCacheSizePerDocumentType = featureFlags.summaryCacheSizePerDocumentType();
         this.opentelemetrySdk = featureFlags.opentelemetrySdk();
         this.telemetryResourceAttributes = telemetryResourceAttributes(applicationId, zone, clusterName);
     }
@@ -142,7 +143,8 @@ public class ContentSearchCluster extends TreeConfigProducer<AnyConfigProducer> 
         SearchNode searchNode = SearchNode.create(parent(), "" + node.getDistributionKey(), node.getDistributionKey(),
                                                   spec, clusterName, node, flushOnShutdown, tuning,
                                                   deployState.isHosted(), syncTransactionLog,
-                                                  deployState.getProperties().mallocImpl(Optional.of(ClusterSpec.Type.content)));
+                                                  deployState.getProperties().mallocImpl(Optional.of(ClusterSpec.Type.content)),
+                                                  documentDefinitions.size(), summaryCacheSizePerDocumentType);
         searchNode.setHostResource(node.getHostResource());
         searchNode.initService(deployState);
         addSearchNode(searchNode);
@@ -151,7 +153,8 @@ public class ContentSearchCluster extends TreeConfigProducer<AnyConfigProducer> 
     public void addSearchNode(DeployState deployState, ContentNode node, StorageGroup parentGroup, ModelElement element) {
         NodeSpec spec = getNextSearchNodeSpec(parentGroup);
         SearchNode searchNode = new SearchNode.Builder("" + node.getDistributionKey(), spec, clusterName, node, flushOnShutdown,
-                                                       tuning, syncTransactionLog)
+                                                       tuning, syncTransactionLog, documentDefinitions.size(),
+                                                       summaryCacheSizePerDocumentType)
                 .build(deployState, parent(), element.getXml());
         addSearchNode(searchNode);
     }
