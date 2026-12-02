@@ -45,10 +45,13 @@ class JsonResponse implements StreamableJsonResponse {
 
     private static final ByteBuffer emptyBuffer = ByteBuffer.wrap(new byte[0]);
     private static final int FLUSH_SIZE = 128;
-    /** Larger documents are written alone. */
-    private static final int MAX_WRITE_BYTES = 64 * 1024;
+    /**
+     * Documents are written together in groups of at most this many bytes, which is also the default size
+     * of the HTTP connector's output buffer. A larger document is written alone.
+     */
+    private static final int MAX_GROUP_BYTES = 64 * 1024;
 
-    /** Avoid copying the completed group. */
+    /** Wraps its array without the copy that {@link #toByteArray()} makes. */
     private static final class WriteBuffer extends ByteArrayOutputStream {
         WriteBuffer(int size) { super(size); }
         ByteBuffer asByteBuffer() { return ByteBuffer.wrap(buf, 0, count); }
@@ -293,8 +296,8 @@ class JsonResponse implements StreamableJsonResponse {
 
     synchronized void flushDocuments() throws IOException {
         // Each channel write has a fixed cost, so documents are written together.
-        List<ByteArrayOutputStream> pending = new ArrayList<>();
-        int pendingBytes = 0;
+        List<ByteArrayOutputStream> group = new ArrayList<>();
+        int groupBytes = 0;
         for (int i = 0; i < FLUSH_SIZE; i++) {
             ByteArrayOutputStream doc = docs.poll();
             if (doc == null) {
@@ -310,16 +313,15 @@ class JsonResponse implements StreamableJsonResponse {
                 first = false;
                 continue;
             }
-            // Flush the pending group if adding this document would exceed MAX_WRITE_BYTES.
-            if (doc.size() > MAX_WRITE_BYTES - pendingBytes) {
-                writeDocumentGroup(pending, pendingBytes);
-                pending.clear();
-                pendingBytes = 0;
+            if (doc.size() > MAX_GROUP_BYTES - groupBytes) {
+                writeDocumentGroup(group, groupBytes);
+                group.clear();
+                groupBytes = 0;
             }
-            pending.add(doc);
-            pendingBytes += doc.size();
+            group.add(doc);
+            groupBytes += doc.size();
         }
-        writeDocumentGroup(pending, pendingBytes);
+        writeDocumentGroup(group, groupBytes);
 
         // Acknowledge more documents after these writes complete.
         buffer.write(emptyBuffer, new CompletionHandler() {
@@ -340,9 +342,9 @@ class JsonResponse implements StreamableJsonResponse {
 
     private void writeDocumentGroup(List<ByteArrayOutputStream> documents, int size) throws IOException {
         if (documents.isEmpty()) return;
-        WriteBuffer together = new WriteBuffer(size);
-        for (ByteArrayOutputStream document : documents) document.writeTo(together);
-        buffer.write(together.asByteBuffer(), null);
+        WriteBuffer bytes = new WriteBuffer(size);
+        for (ByteArrayOutputStream document : documents) document.writeTo(bytes);
+        buffer.write(bytes.asByteBuffer(), null);
     }
 
     @Override

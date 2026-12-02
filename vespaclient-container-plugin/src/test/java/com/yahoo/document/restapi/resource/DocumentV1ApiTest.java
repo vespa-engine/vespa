@@ -1248,7 +1248,8 @@ public class DocumentV1ApiTest {
 
     @Test
     void streamed_visit_returns_every_document_whole_and_in_order() {
-        // Include oversized documents and a pair that cannot share a write.
+        // JsonResponse writes documents together, up to 64 KiB per write. Include documents larger than that,
+        // and two documents that are too large together.
         int count = 300;
         var driver = new RequestHandlerTestDriver(handler);
         var tokens = new ArrayList<AckToken>();
