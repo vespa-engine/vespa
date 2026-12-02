@@ -177,6 +177,16 @@ BucketInfoResultHandler::~BucketInfoResultHandler() = default;
 
 } // namespace
 
+PersistenceEngine::IteratorEntry::IteratorEntry(storage::spi::ReadConsistency readConsistency, const Bucket& b,
+                                                FieldSetSP f, const Selection& s, IncludedVersions v,
+                                                ssize_t defaultSerializedSize, bool ignoreMaxBytes)
+    : handler_sequence(),
+      it(b, std::move(f), s, v, defaultSerializedSize, ignoreMaxBytes, readConsistency),
+      in_use(false) {
+}
+
+PersistenceEngine::IteratorEntry::~IteratorEntry() = default;
+
 PersistenceEngine::HandlerSnapshot
 PersistenceEngine::getHandlerSnapshot(const std::unique_lock<std::shared_mutex>&) const {
     return _handlers.getHandlerSnapshot();
@@ -528,13 +538,13 @@ PersistenceEngine::CreateIteratorResult PersistenceEngine::createIterator(const 
     std::lock_guard<std::mutex>          guard(_iterators_lock);
     static std::atomic<IteratorId::Type> id_counter(0);
     IteratorId                           id(++id_counter);
-    _iterators[id] = entry.release();
+    _iterators[id] = std::move(entry);
     return CreateIteratorResult(id);
 }
 
 PersistenceEngine::IterateResult PersistenceEngine::iterate(IteratorId id, uint64_t maxByteSize) const {
-    auto           rguard(get_shared_lock());
-    IteratorEntry* iteratorEntry;
+    auto                           rguard(get_shared_lock());
+    std::shared_ptr<IteratorEntry> iteratorEntry;
     {
         std::lock_guard<std::mutex> guard(_iterators_lock);
         auto                        it = _iterators.find(id);
@@ -577,7 +587,6 @@ Result PersistenceEngine::destroyIterator(IteratorId id) {
         return Result(Result::ErrorType::TRANSIENT_ERROR,
                       fmt("Iterator with id %" PRIu64 " is currently in use", id.getValue()));
     }
-    delete it->second;
     _iterators.erase(it);
     return Result();
 }

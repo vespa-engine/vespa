@@ -52,16 +52,14 @@ private:
         DocumentIterator           it;
         bool                       in_use;
         IteratorEntry(storage::spi::ReadConsistency readConsistency, const Bucket& b, FieldSetSP f,
-                      const Selection& s, IncludedVersions v, ssize_t defaultSerializedSize, bool ignoreMaxBytes)
-            : handler_sequence(),
-              it(b, std::move(f), s, v, defaultSerializedSize, ignoreMaxBytes, readConsistency),
-              in_use(false) {}
+                      const Selection& s, IncludedVersions v, ssize_t defaultSerializedSize, bool ignoreMaxBytes);
+        ~IteratorEntry();
     };
     struct BucketSpaceHash {
         std::size_t operator()(const document::BucketSpace& bucketSpace) const { return bucketSpace.getId(); }
     };
 
-    using Iterators = std::map<IteratorId, IteratorEntry*>;
+    using Iterators = std::map<IteratorId, std::shared_ptr<IteratorEntry>>;
     using BucketIdListResultV = std::vector<std::shared_ptr<BucketIdListResult>>;
     using ExtraModifiedBuckets = std::unordered_map<BucketSpace, BucketIdListResultV, BucketSpaceHash>;
 
