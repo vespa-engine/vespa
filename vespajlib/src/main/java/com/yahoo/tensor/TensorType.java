@@ -48,12 +48,10 @@ public class TensorType {
         }
 
         /**
-         * Returns true if this is larger or equal than the given type,
-         * or can be lossily cast'ed to it with low risk: Allowed when the target is a float type,
-         * but not int8.
+         * Returns true if this can be lossily cast'ed to it with low impact:
+         * Allowed when the target is a float type, but not int8.
          */
         public boolean isAutocastableTo(TensorType.Value other) {
-            if (this.isEqualOrLargerThan(other)) return true;
             return other == DOUBLE || other == FLOAT || other == BFLOAT16;
         }
 
@@ -279,12 +277,9 @@ public class TensorType {
 
     private boolean isConvertibleOrAssignableTo(TensorType generalization, boolean withCasting, boolean convertible, boolean considerName) {
         // Value type
-        if (withCasting) {
-            if ( ! generalization.valueType().isAutocastableTo(this.valueType)) return false;
-        }
-        else {
-            if ( ! generalization.valueType().isEqualOrLargerThan(this.valueType) ) return false;
-        }
+        if (!generalization.valueType().isEqualOrLargerThan(this.valueType) &&
+            (!withCasting || !this.valueType.isAutocastableTo(generalization.valueType)))
+            return false;
 
         // Tensor shape
         if (generalization.dimensions().size() != this.dimensions().size()) return false;
