@@ -148,25 +148,25 @@ public class TensorConverter {
         Optional<String> text = Optional.empty();
         Optional<Embedder.Image> image = Optional.empty();
         for (String value : values) {
-            if (value.isBlank() || acceptsImage && isEmptyImageDataUrl(value)) continue;
             Optional<Embedder.Image> imageOfValue = acceptsImage ? toImage(value) : Optional.empty();
             if (imageOfValue.isPresent()) {
                 if (image.isPresent()) throw new IllegalArgumentException("embed() accepts one image, but got two");
                 image = imageOfValue;
             } else {
-                if (text.isPresent()) throw new IllegalArgumentException("embed() accepts one text, but got two");
+                if (text.isPresent()) throw new IllegalArgumentException("embed() accepts one text, but got two. " +
+                                                                         "A value is an image only if it is a base64 data URL of an image");
                 text = Optional.of(value);
             }
         }
 
-        // Return zero tensor for empty input, such as a blank text or an image without data.
-        // Some embedder implementations do not support blank or empty strings, and Embedder.Image rejects empty data.
+        // Return zero tensor for empty input text as some embedder implementations do not support blank or empty strings.
         // A zero vector might be close to a document embedding with a completely different semantic meaning.
         // Ideally we should include an additional annotation in the query to indicate empty input.
         // The likelihood of searching on an empty input is low, so this is an acceptable workaround.
-        if (text.isEmpty() && image.isEmpty()) {
+        // A blank text with an image gives no zero tensor: the text and the image go to the embedder.
+        if (image.isEmpty() && text.get().isBlank()) {
             log.fine(() ->
-                    Text.format("Input is blank, returning zero tensor of type %s using embedder '%s'", type, embedderId));
+                    Text.format("Input text is blank, returning zero tensor of type %s using embedder '%s'", type, embedderId));
             return Tensor.generate(type, __ -> 0.0);
         }
 
@@ -186,11 +186,6 @@ public class TensorConverter {
         Optional<String> rejection = Embedder.rejectionReason(Set.of(TEXT, IMAGE), embedder.supportedModalities());
         if (rejection.isPresent())
             throw new IllegalArgumentException("Embedder '" + embedderId + "' " + rejection.get());
-    }
-
-    private static boolean isEmptyImageDataUrl(String value) {
-        Matcher dataUrl = base64ImageDataUrlRegexp.matcher(value);
-        return dataUrl.matches() && dataUrl.group(1).isBlank();
     }
 
     /**
