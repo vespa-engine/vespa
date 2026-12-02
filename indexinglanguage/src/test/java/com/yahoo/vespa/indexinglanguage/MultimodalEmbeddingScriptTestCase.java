@@ -69,7 +69,9 @@ public class MultimodalEmbeddingScriptTestCase {
     public void testEmbedImage() {
         assertEmbedding("[0, 103, 0, 0]", "input myImage | embed | attribute 'myTensor'", null, image);
         assertEmbedding(null, "input myImage | embed | attribute 'myTensor'", null, null);
-        assertEmbedding(null, "input myImage | embed | attribute 'myTensor'", null, new byte[0]);
+        var e = assertThrows(InvalidInputException.class,
+                             () -> embed(tester, "input myImage | embed | attribute 'myTensor'", null, new byte[0]));
+        assertEquals("Binary data to embed must be a JPEG, PNG or GIF image, but got 0 bytes", e.getCause().getMessage());
     }
 
     @Test
@@ -130,13 +132,21 @@ public class MultimodalEmbeddingScriptTestCase {
     }
 
     @Test
-    public void testBlankOrEmptyPartIsLeftOut() {
-        assertEmbedding("[5, 0, 0, 0]", "input myText, input myImage | embed | attribute 'myTensor'", "hello", new byte[0]);
-        assertEmbedding("[0, 103, 0, 0]", "input myText, input myImage | embed | attribute 'myTensor'", " ", image);
+    public void testBlankTextIsGivenToEmbedder() {
+        // The embedder of this test returns the length of the text in the first cell
+        assertEmbedding("[1, 103, 0, 0]", "input myText, input myImage | embed | attribute 'myTensor'", " ", image);
+        assertEmbedding("[0, 103, 0, 0]", "input myText, input myImage | embed | attribute 'myTensor'", "", image);
     }
 
     @Test
-    public void testEmptyStringInPlaceOfMissingTextEmbedsImageAlone() {
+    public void testEmptyImageIsRejected() {
+        var e = assertThrows(InvalidInputException.class,
+                             () -> embed(tester, "input myText, input myImage | embed | attribute 'myTensor'", "hello", new byte[0]));
+        assertEquals("Binary data to embed must be a JPEG, PNG or GIF image, but got 0 bytes", e.getCause().getMessage());
+    }
+
+    @Test
+    public void testEmptyStringInPlaceOfMissingTextGivesEmbedding() {
         String statement = "(input myText || \"\"), input myImage | embed | attribute 'myTensor'";
         assertEmbedding("[5, 103, 0, 0]", statement, "hello", image);
         assertEmbedding("[0, 103, 0, 0]", statement, null, image);
@@ -263,6 +273,16 @@ public class MultimodalEmbeddingScriptTestCase {
 
         // The image has no language, and the text after the image gets the language detected from that text
         assertEquals(List.of(Language.UNKNOWN, Language.JAPANESE), languages);
+
+        // A blank text with an image has no language either
+        languages.clear();
+        var multipart = new EmbeddingScriptTester(Map.of("emb1", embedder))
+                .expressionFrom("{ input myText, input myImage | embed | attribute myTensor; }");
+        multipart.setStatementOutput(documentType, tensorField);
+        multipart.resolve(documentType);
+        document.setFieldValue("myText", new StringFieldValue(" "));
+        Expression.execute(multipart, document);
+        assertEquals(List.of(Language.UNKNOWN), languages);
     }
 
     @Test
@@ -280,9 +300,8 @@ public class MultimodalEmbeddingScriptTestCase {
         assertEquals(2, embedder.inputWithImageCount);
         assertEquals(0, embedder.textBatchCount);
 
-        // A text whose image is empty is batched as a text
         assertEquals(embedding("[5, 0, 0, 0]"),
-                     embed(batching, "input myText, input myImage | embed | attribute 'myTensor'", "hello", new byte[0]));
+                     embed(batching, "input myText | embed | attribute 'myTensor'", "hello", null));
         assertEquals(2, embedder.inputWithImageCount);
         assertEquals(1, embedder.textBatchCount);
     }
@@ -337,6 +356,11 @@ public class MultimodalEmbeddingScriptTestCase {
                          () -> embed(textOnly, "input myText, input myImage | embed emb1 | attribute 'myTensor'", "hello", image));
         assertEquals("Embedder 'emb1' accepts text, but is given text and image", e.getCause().getMessage());
 
+        // A part whose type is only known when the document is fed is checked for each document
+        var fed = assertThrows(InvalidInputException.class,
+                               () -> embed(textOnly, "input myText, (input myImage || _) | embed emb1 | attribute 'myTensor'", "hello", image));
+        assertEquals("Embedder 'emb1' accepts text, but is given text and image", fed.getCause().getMessage());
+
         // The rejection names the parts of the statement, also for a document with an empty image
         e = assertThrows(IllegalArgumentException.class,
                          () -> embed(textOnly, "input myText, input myImage | embed emb1 | attribute 'myTensor'", "hello", new byte[0]));
@@ -371,9 +395,8 @@ public class MultimodalEmbeddingScriptTestCase {
         String statement = "input myText, input myImage | embed emb1 | attribute 'myTensor'";
         assertEquals(embedding("[5, 103, 0, 0]"), embed(textWithImage, statement, "hello", image));
 
-        // The statement gives a text with an image, but a document with an empty image only gives a text
-        var e = assertThrows(InvalidInputException.class, () -> embed(textWithImage, statement, "hello", new byte[0]));
-        assertEquals("Embedder 'emb1' accepts text and image, but is given text", e.getCause().getMessage());
+        // An empty text is a text
+        assertEquals(embedding("[0, 103, 0, 0]"), embed(textWithImage, statement, "", image));
 
         assertEquals(Optional.empty(), embed(textWithImage, statement, "hello", null));
     }

@@ -234,7 +234,7 @@ public class EmbedExpression extends Expression  {
             output = embedSingleValue(context).orElse(null);
         }
         else if (context.getCurrentValue() instanceof Raw image) {
-            output = embedTextAndImage(Optional.empty(), image, context).orElse(null);
+            output = embedImage(image, context).orElse(null);
         }
         else if (MultipartExpression.isMultipartType(context.getCurrentValue().getDataType())) {
             output = embedMultipart((Array<?>)context.getCurrentValue(), context).orElse(null);
@@ -280,34 +280,37 @@ public class EmbedExpression extends Expression  {
                                                    parts.size() + " parts: " +
                                                    parts.stream().map(value -> value.getDataType().getName()).toList());
         }
-        return embedTextAndImage(Optional.of(text.getString()), image, context);
+        return embedTextAndImage(text, image, context);
     }
 
-    /** A blank text or an image without bytes is left out. */
-    private Optional<Tensor> embedTextAndImage(Optional<String> text, Raw imageValue, ExecutionContext context) {
-        Optional<String> nonBlankText = text.filter(string -> ! string.isBlank());
-        // A raw value without data, such as the value of a cleared field, has no buffer
-        Optional<Embedder.Image> image = Optional.ofNullable(imageValue.getByteBuffer())
-                                                 .filter(ByteBuffer::hasRemaining)
-                                                 .map(EmbedExpression::toImage);
-        if (nonBlankText.isEmpty() && image.isEmpty()) return Optional.empty();
-
-        var input = new Embedder.Input(nonBlankText, image);
-        // The input of a document can differ from the input type of the statement.
-        // A blank text or an image without bytes is left out, and the type of a part may only be known now.
-        rejectionReason(input.modalities()).ifPresent(rejection -> { throw new InvalidInputException(rejection); });
-
-        // ExecutionContext.resolveLanguage detects the language from the string form of the current value
-        nonBlankText.ifPresent(string -> context.setCurrentValue(new StringFieldValue(string)));
-        // A text alone takes the same path as a string input, so that the text is batched in the same way
-        if (image.isEmpty())
-            return Optional.of(embed(nonBlankText.get(), getOutputTensorType(), context));
-
+    private Optional<Tensor> embedImage(Raw image, ExecutionContext context) {
+        if (isMissing(image)) return Optional.empty();
         // An image has no language.
-        // ExecutionContext.resolveLanguage would detect a language from the image,
-        // and keep that language in the context.
-        Language language = nonBlankText.isPresent() ? context.resolveLanguage(linguistics) : context.getLanguage();
-        return Optional.of(invokeEmbedder(ctx -> embedder.component().embed(input, ctx, getOutputTensorType()), context, language));
+        // ExecutionContext.resolveLanguage would detect a language from the image, and keep that language in the context.
+        return Optional.of(embedInput(Embedder.Input.of(toImage(image.getByteBuffer())), context, context.getLanguage()));
+    }
+
+    private Optional<Tensor> embedTextAndImage(StringFieldValue text, Raw image, ExecutionContext context) {
+        if (isMissing(image)) return Optional.empty();
+        var input = Embedder.Input.of(text.getString(), toImage(image.getByteBuffer()));
+        // A blank text has no language, as an image has none
+        if (text.getString().isBlank())
+            return Optional.of(embedInput(input, context, context.getLanguage()));
+        // ExecutionContext.resolveLanguage detects the language from the string form of the current value
+        context.setCurrentValue(text);
+        return Optional.of(embedInput(input, context, context.resolveLanguage(linguistics)));
+    }
+
+    /** A raw value without a buffer, such as the value of a clear-field update, is missing, as a null value is. */
+    private static boolean isMissing(Raw value) {
+        return value.getByteBuffer() == null;
+    }
+
+    private Tensor embedInput(Embedder.Input input, ExecutionContext context, Language language) {
+        // Verification can leave the input type, or the type of a part, unknown.
+        // Then only the input of each document shows whether the embedder accepts the input.
+        rejectionReason(input.modalities()).ifPresent(rejection -> { throw new InvalidInputException(rejection); });
+        return invokeEmbedder(ctx -> embedder.component().embed(input, ctx, getOutputTensorType()), context, language);
     }
 
     private static Embedder.Image toImage(ByteBuffer data) {
