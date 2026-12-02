@@ -9,6 +9,8 @@ import de.kherud.llama.args.PoolingType;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Runs GGUF embedding models with llama.cpp, through its Java bindings.
@@ -20,6 +22,8 @@ import java.util.Optional;
  */
 public class EmbeddedLlamacppRuntime extends AbstractComponent implements LlamacppRuntime {
 
+    private static final Logger log = Logger.getLogger(EmbeddedLlamacppRuntime.class.getName());
+
     @Override
     public LlamacppEvaluator evaluatorOf(String modelPath, LlamacppOptions options) {
         return new Evaluator(new LlamaModel(modelParameters(modelPath, options)));
@@ -30,6 +34,8 @@ public class EmbeddedLlamacppRuntime extends AbstractComponent implements Llamac
                 .enableEmbedding()
                 .setParallel(options.parallel())
                 .setModel(modelPath);
+        // llama.cpp logs to the container's stderr, which goes to the Vespa log, so it is only enabled for debugging
+        if ( ! log.isLoggable(Level.FINE)) modelParams.disableLog();
         // Without --gpu-layers, llama.cpp offloads as many layers as fit in GPU memory, if the loaded
         // native library supports GPUs and finds one.
         if (options.gpuLayers() >= 0) modelParams.setGpuLayers(options.gpuLayers());
