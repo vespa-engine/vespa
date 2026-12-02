@@ -44,6 +44,7 @@ import com.yahoo.vespa.config.server.provision.HostProvisionerProvider;
 import com.yahoo.vespa.config.server.tenant.TenantRepository;
 import com.yahoo.vespa.config.server.zookeeper.SessionCounter;
 import com.yahoo.vespa.config.server.zookeeper.ZKApplication;
+import com.yahoo.vespa.curator.CompletionTimeoutException;
 import com.yahoo.vespa.curator.Curator;
 import com.yahoo.vespa.curator.Lock;
 import com.yahoo.vespa.flags.BooleanFlag;
@@ -281,8 +282,19 @@ public class SessionRepository {
                                                               session.getApplicationPackage(), sessionZooKeeperClient)
                 .getConfigChangeActions();
         setPrepared(session);
-        waiter.ifPresent(w -> w.awaitCompletion(params.getTimeoutBudget().timeLeft()));
+        waiter.ifPresent(w -> awaitPrepareCompletion(w, params.getTimeoutBudget(), applicationId));
         return actions;
+    }
+
+    private static void awaitPrepareCompletion(CompletionWaiter waiter, TimeoutBudget timeoutBudget, ApplicationId applicationId) {
+        try {
+            waiter.awaitCompletion(timeoutBudget.timeLeft());
+        } catch (CompletionTimeoutException e) {
+            // A timeout here means the budget is used up, so it is reported as a timeout rather than an internal error.
+            throw new UncheckedTimeoutException("prepare timed out " + timeoutBudget.timesUsed() +
+                                                " waiting for other config servers (timeout " + timeoutBudget.timeout() +
+                                                "): " + applicationId + ": " + e.getMessage(), e);
+        }
     }
 
     /**
