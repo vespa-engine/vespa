@@ -11,7 +11,7 @@ import java.util.TreeMap;
 /**
 * @author Thomas Gundersen
 */
-public class SearchDefinitionBuilder {
+public class SchemaBuilder {
 
     public Map<String, NewDocumentType> build(DocumentTypeRepo repo, ModelElement elem) {
         Map<String, NewDocumentType> docTypes = new TreeMap<>();
