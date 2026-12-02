@@ -16,8 +16,8 @@ deps:
 srpm: VESPA_VERSION = $(shell git tag --points-at HEAD | grep -oP "\d+\.\d+\.\d+" | sort -V | tail -1)
 srpm: deps
 	$(TOP)/../dist.sh $(VESPA_VERSION)
-	spectool -g -C $(SOURCEDIR) $(SPECDIR)/vespa-$(VESPA_VERSION).spec
-	rpmbuild -bs --define "_topdir $(RPMTOPDIR)" --define "_source_payload w10T4.zstdio" $(SPECDIR)/vespa-$(VESPA_VERSION).spec
+	spectool -g -C $(SOURCEDIR) $(SPECDIR)/vespa.spec
+	rpmbuild -bs --define "_topdir $(RPMTOPDIR)" --define "_source_payload w10T4.zstdio" $(SPECDIR)/vespa.spec
 	cp -a $(RPMTOPDIR)/SRPMS/vespa-$(VESPA_VERSION)-* $(outdir)
 
 rpms: srpm
