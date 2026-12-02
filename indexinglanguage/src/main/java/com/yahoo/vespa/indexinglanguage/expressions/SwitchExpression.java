@@ -61,6 +61,7 @@ public final class SwitchExpression extends CompositeExpression {
 
     @Override
     public DataType setInputType(DataType inputType, TypeContext context) {
+        verifyMultipartInputsAreConsumed();
         super.setInputType(inputType, DataType.STRING, context);
 
         DataType outputType = defaultExp == null ? null : defaultExp.setInputType(inputType, context);
@@ -75,6 +76,7 @@ public final class SwitchExpression extends CompositeExpression {
 
     @Override
     public DataType setOutputType(DataType outputType, TypeContext context) {
+        verifyMultipartInputsAreConsumed();
         super.setOutputType(outputType, context);
 
         if (defaultExp != null)
@@ -99,9 +101,19 @@ public final class SwitchExpression extends CompositeExpression {
 
     @Override
     protected void doResolve(TypeContext context) {
+        verifyMultipartInputsAreConsumed();
         for (Expression exp : cases.values())
             context.resolve(exp);
         context.resolve(defaultExp);
+    }
+
+    /** A switch discards the value of the case it executes. */
+    private void verifyMultipartInputsAreConsumed() {
+        String where = ", inside the case, since switch discards the value of a case";
+        for (var expression : cases.values())
+            MultipartExpression.verifyDiscardedValueIsNotMultipart(expression, where);
+        if (defaultExp != null)
+            MultipartExpression.verifyDiscardedValueIsNotMultipart(defaultExp, where);
     }
 
     @Override

@@ -87,6 +87,40 @@ public final class MultipartExpression extends ExpressionList<Expression> {
         context.setCurrentValue(parts);
     }
 
+    /**
+     * Fails if the value of the given expression comes from a multipart input.
+     * A multipart input only has a meaning for an expression which consumes it, such as embed.
+     * So an expression must not discard a value which comes from a multipart input.
+     *
+     * @param where where the expression which consumes the multipart input must be, or an empty string
+     */
+    static void verifyDiscardedValueIsNotMultipart(Expression expression, String where) {
+        MultipartExpression multipart = multipartGivingValueOf(expression);
+        if (multipart != null)
+            throw new VerificationException(multipart, "A multipart input must be followed by an expression " +
+                                                        "which consumes it, such as embed" + where);
+    }
+
+    /** Returns the multipart input whose values the given expression passes on, or null if there is none. */
+    private static MultipartExpression multipartGivingValueOf(Expression expression) {
+        if (expression instanceof MultipartExpression multipart)
+            return multipart;
+        if (expression instanceof ParenthesisExpression parenthesis)
+            return multipartGivingValueOf(parenthesis.getInnerExpression());
+        if (expression instanceof StatementExpression statement && ! statement.expressions().isEmpty())
+            return multipartGivingValueOf(statement.expressions().get(statement.expressions().size() - 1));
+        // The value of for_each holds the value of its body for each element
+        if (expression instanceof ForEachExpression forEach)
+            return multipartGivingValueOf(forEach.getInnerExpression());
+        if (expression instanceof ChoiceExpression choice) {
+            for (var alternative : choice.expressions()) {
+                MultipartExpression multipart = multipartGivingValueOf(alternative);
+                if (multipart != null) return multipart;
+            }
+        }
+        return null;
+    }
+
     @Override
     public String toString() {
         return expressions().stream().map(Expression::toString).collect(Collectors.joining(", "));

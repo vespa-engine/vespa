@@ -415,6 +415,35 @@ public class MultimodalEmbeddingScriptTestCase {
 
         assertEquals(embedding("[5, 103, 0, 0]"),
                      embed(script("(input myText, input myImage) | embed | attribute 'myTensor'"), type, "hello", image));
+
+        // A for_each passes on the value of its body for each element
+        e = assertThrows(VerificationException.class,
+                         () -> embed(script("input myText | to_array | for_each { _, input myImage }"), type, "hello", image));
+        assertEquals("Invalid expression '_, input myImage': " + message, e.getMessage());
+
+        // A switch and a select_input discard the value of a case
+        e = assertThrows(VerificationException.class,
+                         () -> embed(script("input myText | switch { case \"hello\": input myText, input myImage; default: input myText; } | " +
+                                            "embed | attribute 'myTensor'"), type, "hello", image));
+        assertEquals("Invalid expression 'input myText, input myImage': " + message +
+                     ", inside the case, since switch discards the value of a case", e.getMessage());
+        e = assertThrows(VerificationException.class,
+                         () -> embed(script("input myText | switch { case \"x\": input myText; default: input myText, input myImage; }"), type, "hello", image));
+        assertEquals("Invalid expression 'input myText, input myImage': " + message +
+                     ", inside the case, since switch discards the value of a case", e.getMessage());
+        e = assertThrows(VerificationException.class,
+                         () -> embed(script("select_input { myText: input myText, input myImage; } | embed | attribute 'myTensor'"),
+                                     type, "hello", image));
+        assertEquals("Invalid expression 'input myText, input myImage': " + message +
+                     ", inside the case, since select_input discards the value of a case", e.getMessage());
+
+        assertEquals(embedding("[5, 103, 0, 0]"),
+                     embed(script("input myText | switch { case \"hello\": input myText, input myImage | embed | attribute 'myTensor'; " +
+                                   "default: input myText; }"),
+                           type, "hello", image));
+        assertEquals(embedding("[5, 103, 0, 0]"),
+                     embed(script("select_input { myText: input myText, input myImage | embed | attribute 'myTensor'; }"),
+                           type, "hello", image));
     }
 
     /** Returns a script with the given statement, as the config model gives the statements of a field. */
