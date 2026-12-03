@@ -118,20 +118,25 @@ public class TensorFieldValue extends FieldValue {
         } else if (value instanceof Tensor) {
             assignTensor(Optional.of((Tensor)value));
         } else if (value instanceof TensorFieldValue tensorValue) {
-            if (dataType.isPresent() && tensorValue.getTensorType().isPresent()) {
-                var fieldType = dataType.get().getTensorType();
-                if (tensorValue.getTensorType().get().isAssignableTo(fieldType, true)) {
-                    assignTensor(tensorValue.getTensor().map(t -> t.cellCast(fieldType.valueType())));
-                    return;
-                }
+            if (shouldCast(tensorValue)) {
+                assignTensor(tensorValue.getTensor().map(t -> t.cellCast(dataType.get().getTensorType().valueType())));
             }
-            assignTypeFrom(tensorValue.tensor);
-            this.serializedTensor = tensorValue.serializedTensor;
-            this.tensor = tensorValue.tensor;
+            else {
+                assignTypeFrom(tensorValue.tensor);
+                this.serializedTensor = tensorValue.serializedTensor;
+                this.tensor = tensorValue.tensor;
+            }
         } else {
             throw new IllegalArgumentException("Expected class '" + getClass().getName() + "', got '" +
                                                value.getClass().getName() + "'.");
         }
+    }
+
+    private boolean shouldCast(TensorFieldValue tensorValue) {
+        return dataType.isPresent()
+               && tensorValue.getTensorType().isPresent()
+               && !dataType.get().getTensorType().equals(tensorValue.getTensorType().get())
+               && tensorValue.getTensorType().get().isAssignableTo(dataType.get().getTensorType(), true);
     }
 
     public void assignSerializedTensor(byte[] data) {
