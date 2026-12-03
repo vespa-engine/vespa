@@ -515,6 +515,15 @@ public class JsonRendererTestCase {
     }
 
     @Test
+    void testSearchGroupIsRenderedWithoutHits() throws Exception {
+        Result r = new Result(new Query("/?query=a"));
+        r.hits().setSearchGroup(OptionalInt.of(3));
+        assertEqualJson("{\"root\":{\"id\":\"toplevel\",\"relevance\":1.0," +
+                        "\"fields\":{\"totalCount\":0,\"searchGroup\":3}}}",
+                        render(r));
+    }
+
+    @Test
     @Timeout(300)
     void testTracing() throws IOException, InterruptedException, ExecutionException {
         // which clearly shows a trace child is created once too often...

@@ -14,6 +14,7 @@ import io.opentelemetry.api.trace.StatusCode;
 
 import java.io.IOException;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 
 
@@ -26,6 +27,7 @@ import java.util.Set;
 public abstract class SearchInvoker extends CloseableInvoker {
 
     private final Optional<Node> node;
+    private OptionalInt searchGroup = OptionalInt.empty();
     private ResponseMonitor<SearchInvoker> monitor;
 
     protected SearchInvoker(Optional<Node> node) {
@@ -64,6 +66,7 @@ public abstract class SearchInvoker extends CloseableInvoker {
                               .setAttribute(TraceAttributes.COVERAGE_DEGRADED,    coverage.isDegraded());
 
             result.complete();
+            result.getResult().hits().setSearchGroup(searchGroup);
             return result.getResult();
         });
     }
@@ -79,6 +82,12 @@ public abstract class SearchInvoker extends CloseableInvoker {
      * but a whole group or just causing an error.
      */
     public Optional<Node> node() { return node; }
+
+    /**
+     * Sets the id of the content group this invokes, or empty when that is not a single group,
+     * or the cluster has just one group.
+     */
+    void setSearchGroup(OptionalInt searchGroup) { this.searchGroup = searchGroup; }
 
     /**
      *

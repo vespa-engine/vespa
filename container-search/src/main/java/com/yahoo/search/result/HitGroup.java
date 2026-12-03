@@ -72,6 +72,9 @@ public class HitGroup extends Hit implements DataList<Hit>, Cloneable, Iterable<
     /** Accounting the number of subgroups to allow some early returns when the number is 0 */
     private int subgroupCount = 0;
 
+    /** The id of the group which produced the hits in this, when known independently of the hits */
+    private OptionalInt searchGroup = OptionalInt.empty();
+
     /**
      * The number of hits not cached at this level, not counting hits in subgroups or
      * any nested hitgroups themselves
@@ -219,8 +222,12 @@ public class HitGroup extends Hit implements DataList<Hit>, Cloneable, Iterable<
     /** Returns the number of HitGroups present immediately in this list of hits. */
     public int getSubgroupCount() { return subgroupCount; }
 
-    /** Returns the id of the group producing the results in this, if available, and identical in all hits. */
+    /**
+     * Returns the id of the group producing the results in this, if available: Either as set explicitly,
+     * or, when not set, if identical in all hits.
+     */
     public OptionalInt getSearchGroup() {
+        if (searchGroup.isPresent()) return searchGroup;
         OptionalInt group = OptionalInt.empty();
         for (var i = unorderedDeepIterator(); i.hasNext(); ) {
             Hit hit = i.next();
@@ -231,6 +238,11 @@ public class HitGroup extends Hit implements DataList<Hit>, Cloneable, Iterable<
                 return OptionalInt.empty();
         }
         return group;
+    }
+
+    /** Sets the id of the group producing the results in this, or empty if not known or not applicable. */
+    public void setSearchGroup(OptionalInt searchGroup) {
+        this.searchGroup = searchGroup;
     }
 
     /**
