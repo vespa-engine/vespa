@@ -78,9 +78,7 @@ public final class MultipartExpression extends ExpressionList<Expression> {
         for (Expression expression : this) {
             FieldValue part = context.setCurrentValue(input).execute(expression).getCurrentValue();
             if (part == null) {
-                // The other part alone is another input than the statement declares.
-                // A statement can give a missing part a value with ||, as in (input title || "").
-                context.setCurrentValue(null);
+                context.setCurrentValue(null); // All parts must be present
                 return;
             }
             parts.add(part);

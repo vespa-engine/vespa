@@ -231,7 +231,7 @@ public class EmbedExpression extends Expression  {
                                  .ifPresent(rejection -> { throw new IllegalArgumentException(rejection); });
         Tensor output;
         if (context.getCurrentValue().getDataType() == DataType.STRING) {
-            output = embedSingleValue(context).orElse(null);
+            output = embedText(context).orElse(null);
         }
         else if (context.getCurrentValue() instanceof Raw image) {
             output = embedImage(image, context).orElse(null);
@@ -241,7 +241,7 @@ public class EmbedExpression extends Expression  {
         }
         else if (context.getCurrentValue().getDataType() instanceof ArrayDataType arrayType
                  && arrayType.getNestedType() == DataType.STRING) {
-            output = embedArrayValue(getOutputTensorType(), context);
+            output = embedTextArray(getOutputTensorType(), context);
         }
         else {
             throw new IllegalArgumentException("Embedding can only be done on string, raw or string array fields, " +
@@ -261,10 +261,15 @@ public class EmbedExpression extends Expression  {
                        .map(rejection -> embedderName + " " + rejection);
     }
 
-    private Optional<Tensor> embedSingleValue(ExecutionContext context) {
+    private Optional<Tensor> embedText(ExecutionContext context) {
         StringFieldValue input = (StringFieldValue)context.getCurrentValue();
         if (input.getString().isBlank()) return Optional.empty();
         return Optional.of(embed(input.getString(), getOutputTensorType(), context));
+    }
+
+    private Optional<Tensor> embedImage(Raw image, ExecutionContext context) {
+        if (isMissing(image)) return Optional.empty();
+        return Optional.of(embedInput(Embedder.Input.of(toImage(image.getByteBuffer())), context, context.getLanguage()));
     }
 
     private Optional<Tensor> embedMultipart(Array<?> parts, ExecutionContext context) {
@@ -283,25 +288,14 @@ public class EmbedExpression extends Expression  {
         return embedTextAndImage(text, image, context);
     }
 
-    private Optional<Tensor> embedImage(Raw image, ExecutionContext context) {
-        if (isMissing(image)) return Optional.empty();
-        // An image has no language.
-        // ExecutionContext.resolveLanguage would detect a language from the image, and keep that language in the context.
-        return Optional.of(embedInput(Embedder.Input.of(toImage(image.getByteBuffer())), context, context.getLanguage()));
-    }
-
     private Optional<Tensor> embedTextAndImage(StringFieldValue text, Raw image, ExecutionContext context) {
         if (isMissing(image)) return Optional.empty();
         var input = Embedder.Input.of(text.getString(), toImage(image.getByteBuffer()));
-        // A blank text has no language, as an image has none
-        if (text.getString().isBlank())
-            return Optional.of(embedInput(input, context, context.getLanguage()));
-        // ExecutionContext.resolveLanguage detects the language from the string form of the current value
-        context.setCurrentValue(text);
-        return Optional.of(embedInput(input, context, context.resolveLanguage(linguistics)));
+        Language language = text.getString().isBlank() ? context.getLanguage() : context.resolveLanguageFrom(text.getString(), linguistics);
+        return Optional.of(embedInput(input, context, language));
     }
 
-    /** A raw value without a buffer, such as the value of a clear-field update, is missing, as a null value is. */
+    /** A raw value without a buffer should be treated like null. */
     private static boolean isMissing(Raw value) {
         return value.getByteBuffer() == null;
     }
@@ -323,7 +317,7 @@ public class EmbedExpression extends Expression  {
     }
 
     @SuppressWarnings("unchecked")
-    private Tensor embedArrayValue(TensorType targetType, ExecutionContext context) {
+    private Tensor embedTextArray(TensorType targetType, ExecutionContext context) {
         var input = (Array<StringFieldValue>)context.getCurrentValue();
         if (targetType.rank() == 2) {
             if (targetType.indexedSubtype().rank() == 1) {

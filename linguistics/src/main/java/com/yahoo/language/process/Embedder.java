@@ -115,7 +115,6 @@ public interface Embedder {
     @Beta
     static Optional<String> rejectionReason(Set<Modality> inputModalities, Set<Set<Modality>> supportedModalities) {
         if (supportedModalities.contains(inputModalities)) return Optional.empty();
-        // A set has no order, and the message must be the same every time
         String accepted = supportedModalities.stream().map(Embedder::describe).sorted()
                                              .collect(Collectors.joining(" or "));
         return Optional.of("accepts " + accepted + ", but is given " + describe(inputModalities));

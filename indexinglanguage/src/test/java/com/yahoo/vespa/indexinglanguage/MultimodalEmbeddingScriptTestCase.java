@@ -31,6 +31,7 @@ import com.yahoo.vespa.indexinglanguage.expressions.StatementExpression;
 import com.yahoo.vespa.indexinglanguage.expressions.TypeContext;
 import com.yahoo.vespa.indexinglanguage.expressions.VerificationException;
 import com.yahoo.vespa.indexinglanguage.parser.IndexingInput;
+import com.yahoo.yolean.Exceptions;
 import org.junit.Test;
 
 import java.nio.ByteBuffer;
@@ -71,7 +72,9 @@ public class MultimodalEmbeddingScriptTestCase {
         assertEmbedding(null, "input myImage | embed | attribute 'myTensor'", null, null);
         var e = assertThrows(InvalidInputException.class,
                              () -> embed(tester, "input myImage | embed | attribute 'myTensor'", null, new byte[0]));
-        assertEquals("Binary data to embed must be a JPEG, PNG or GIF image, but got 0 bytes", e.getCause().getMessage());
+        assertEquals("Error executing 'input myImage | embed | attribute myTensor': " +
+                     "Binary data to embed must be a JPEG, PNG or GIF image, but got 0 bytes",
+                     Exceptions.toMessageString(e));
     }
 
     @Test
@@ -84,9 +87,9 @@ public class MultimodalEmbeddingScriptTestCase {
         expression.setStatementOutput(new DocumentType("myDocument"), tensorField);
 
         var e = assertThrows(VerificationException.class, () -> expression.resolve(new TypeContext(adapter)));
-        assertTrue(e.getMessage(),
-                   e.getMessage().contains("This requires either a string, raw or array<string> input type, " +
-                                           "or a string and a raw separated by a comma, but got Array<raw>"));
+        assertEquals("Invalid expression 'embed': This requires either a string, raw or array<string> " +
+                     "input type, or a string and a raw separated by a comma, but got Array<raw>",
+                     Exceptions.toMessageString(e));
     }
 
     @Test
@@ -129,6 +132,11 @@ public class MultimodalEmbeddingScriptTestCase {
         assertEmbedding(null, "input myText, input myImage | embed | attribute 'myTensor'", "hello", null);
         assertEmbedding(null, "input myText, input myImage | embed | attribute 'myTensor'", null, image);
         assertEmbedding(null, "input myText, input myImage | embed | attribute 'myTensor'", null, null);
+    }
+
+    @Test
+    public void removeMe() {
+        assertEmbedding(null, "input myText, input myImage | embed | attribute 'myTensor'", null, image);
     }
 
     @Test
