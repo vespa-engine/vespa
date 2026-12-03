@@ -150,11 +150,6 @@ public class TensorFieldValueTestCase {
         assertIncompatible("bfloat16",   "int8");
     }
 
-    @Test
-    public void removeMe() {
-        assertIncompatible("double",     "int8");
-    }
-
     public void assertAutoconverted(String from, String to) {
         Tensor input = Tensor.from("tensor<" + from + ">(x[2]):[1.25,2.5]");
         Tensor output = Tensor.from("tensor<" + to + ">(x[2]):[1.25,2.5]");
