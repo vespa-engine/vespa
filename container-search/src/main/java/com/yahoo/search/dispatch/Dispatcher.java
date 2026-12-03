@@ -373,11 +373,11 @@ public class Dispatcher extends AbstractComponent {
         if (directNode.isPresent()) {
             Node node = directNode.get();
             query.trace(false, 2, "Dispatching to ", node);
-            SearchInvoker invoker = invokerFactory.createSearchInvoker(searcher,
-                                                              query,
-                                                              List.of(node),
-                                                              true,
-                                                              maxHitsPerNode)
+            var invoker = invokerFactory.createSearchInvoker(searcher,
+                                                            query,
+                                                            List.of(node),
+                                                            true,
+                                                            maxHitsPerNode)
                                           .orElseThrow(() -> new IllegalStateException("Could not dispatch directly to " + node));
             invoker.setSearchGroup(node.groupWhenMultiple());
             return invoker;
@@ -405,6 +405,7 @@ public class Dispatcher extends AbstractComponent {
             if (invoker.isPresent()) {
                 query.trace(false, 2, "Dispatching to group ", group.id(), " after retries = ", i);
                 query.getModel().setSearchPath("/" + group.id());
+                // Empty with a single group, matching the group id carried by each hit.
                 invoker.get().setSearchGroup(groups.size() > 1 ? OptionalInt.of(group.id()) : OptionalInt.empty());
                 invoker.get().teardown((success, time) -> loadBalancer.releaseGroup(group, success, time));
                 return invoker.get();

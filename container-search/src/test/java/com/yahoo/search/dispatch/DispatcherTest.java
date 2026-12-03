@@ -204,6 +204,37 @@ public class DispatcherTest {
     }
 
     @Test
+    void testSearchGroupIsSetOnAResultWithoutHits() throws IOException {
+        SearchCluster cluster = new MockSearchCluster("1", 3, 1);
+        Dispatcher dispatcher = new Dispatcher(new ClusterMonitor<>(cluster, false),
+                                            cluster,
+                                            dispatchConfig,
+                                            systemInfo("default"),
+                                            new MockInvokerFactory(cluster.groupList(), dispatchConfig, (n, a) -> true));
+        cluster.pingIterationCompleted();
+        Query query = new Query("?model.searchGroup=2");
+        Result result = dispatcher.getSearchInvoker(query, null).search(query, 1.0);
+        assertEquals(0, result.hits().size(), "The group cannot be derived from hits");
+        assertEquals(OptionalInt.of(2), result.hits().getSearchGroup());
+        dispatcher.deconstruct();
+    }
+
+    @Test
+    void testSearchGroupIsNotSetWithASingleGroup() throws IOException {
+        SearchCluster cluster = new MockSearchCluster("1", 1, 1);
+        Dispatcher dispatcher = new Dispatcher(new ClusterMonitor<>(cluster, false),
+                                            cluster,
+                                            dispatchConfig,
+                                            systemInfo("default"),
+                                            new MockInvokerFactory(cluster.groupList(), dispatchConfig, (n, a) -> true));
+        cluster.pingIterationCompleted();
+        Query query = new Query();
+        Result result = dispatcher.getSearchInvoker(query, null).search(query, 1.0);
+        assertEquals(OptionalInt.empty(), result.hits().getSearchGroup());
+        dispatcher.deconstruct();
+    }
+
+    @Test
     @SuppressWarnings("deprecation") // Thread.getId is deprecated on jdk21
     void testRpcResourceShutdownOnReconfiguration() throws InterruptedException, ExecutionException, IOException {
         // Ping factory lets us tick each ping, so we may delay shutdown, due to monitor thread RPC usage.

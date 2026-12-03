@@ -223,24 +223,33 @@ public class HitGroup extends Hit implements DataList<Hit>, Cloneable, Iterable<
     public int getSubgroupCount() { return subgroupCount; }
 
     /**
-     * Returns the id of the group producing the results in this, if available: Either as set explicitly,
-     * or, when not set, if identical in all hits.
+     * Returns the id of the group producing the results in this, if available: The id carried by the hits,
+     * when identical in all of them, or, when there are no hits to carry it, the id set by
+     * {@link #setSearchGroup(OptionalInt)}.
+     *
+     * @return the group id, or empty if not known, or if the hits come from more than one group
      */
     public OptionalInt getSearchGroup() {
-        if (searchGroup.isPresent()) return searchGroup;
         OptionalInt group = OptionalInt.empty();
+        boolean anyHits = false;
         for (var i = unorderedDeepIterator(); i.hasNext(); ) {
             Hit hit = i.next();
             if (hit.isAuxiliary()) continue;
+            anyHits = true;
             if (group.isEmpty())
                 group = hit.getSearchGroup();
             else if (! hit.getSearchGroup().equals(group))
                 return OptionalInt.empty();
         }
-        return group;
+        return anyHits ? group : searchGroup;
     }
 
-    /** Sets the id of the group producing the results in this, or empty if not known or not applicable. */
+    /**
+     * Sets the id of the group which produced the hits in this. This is only used when this has no hits,
+     * as the id is otherwise derived from the hits themselves.
+     *
+     * @param searchGroup the group id, or empty when not known or when the content cluster has a single group
+     */
     public void setSearchGroup(OptionalInt searchGroup) {
         this.searchGroup = searchGroup;
     }
