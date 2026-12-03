@@ -170,6 +170,12 @@ struct AttrInput {
     docid_t get_initial_docid(ref_t) const noexcept { return SearchIterator::beginId(); }
 };
 
+/*
+ * Used to sort terms (VectorizedState) by "probability that term is not a hit * max score for term" , i.e.,
+ * by the largest expected drop in max upper bound per seek.
+ * This is used as the order for the right-heap "past" in the DualHeap, where it allows us to get the term
+ * that we expect to decrease the current max upper bound the most.
+ */
 template <typename Input> struct MaxSkipOrder {
     double                      estNumDocs;
     const Input&                input;
@@ -351,6 +357,45 @@ struct DocIdOrder {
 
 //-----------------------------------------------------------------------------
 
+/*
+ * A DualHeap is an array of ref_t that consists of
+ * - a left-heap "future" at the beginning (min-heap using DocIdOrder, yields lowest docid),
+ * - an array "present" in the middle
+ * - a right-heap "past" at the end (min-heap using std::less, indirectly yields highest priority w.r.t MaxSkipOrder):
+ *
+ * We start at candidate docid 0 in the algorithm, and hence, everything lies in the future:
+ *
+ * |                                 left-heap "future"                              |||
+ * |                                  ordered by docid                               |||
+ * |                                     not a match                                 |||
+ * |---------------------------------------------------------------------------------|||
+ *
+ * In general, the DualHeap looks as follows:
+ *
+ * |    left-heap "future"     |      array "present"      |     right-heap "past"     |
+ * |     ordered by docid      |                           |    ordered by priority    |
+ * |        not a match        | match for candidate docid |       maybe a match       |
+ * |---------------------------|---------------------------|---------------------------|
+ *  Example:      9    7                6    6    6              2    4    3    3
+ *
+ * The left-heap "future" replaces having to sort the terms by the docid,
+ * and the "present" array and the right-heap "past" replace finding and handling a pivot term, i.e.,
+ * the first term where the accumulated sum of maximum scores exceeds the threshold.
+ *
+ * Instead, the algorithm maintains the "max upper bound := sum_{present + past} max score":
+ *                             | <----------------- max upper bound -----------------> |
+ * This corresponds to the accumulated sum that determines the pivot term.
+ *
+ * Whether the candidate is a potential WAND hit depends on "upper bound := sum_{present} max score":
+ *                             | <----- upper bound -----> |
+ * This corresponds to the mass that actually lies on the pivot term.
+ *
+ * If "max upper bound" is above the threshold, we have to step the "past" iterators and find:
+ * A) match: see if that moves "upper bound" above the threshold, i.e., find a potential hit for WAND.
+ * B) no match: decreases "max upper bound", if it drops enough we can skip ahead.
+ * Because we want to skip the candidate docid as quickly as possible, B) is preferred, and
+ * the right-heap "past" sorts the terms by what is expected to make "max upper bound" drop the most.
+ */
 template <typename FutureHeap, typename PastHeap> class DualHeap {
 private:
     DocIdOrder         _futureCmp;
@@ -517,9 +562,10 @@ public:
 
 private:
     docid_t _candidate;
-    ScoreT  _upperBound;
-    ScoreT  _maxUpperBound;
-    ScoreT  _partial_score;
+    ScoreT  _upperBound;    // sum of maximum scores for terms in the "present", i.e., that match candidate
+    ScoreT  _maxUpperBound; // sum of maximum scores for terms in the "present" or "past",
+                            // i.e., that match or might match candidate
+    ScoreT _partial_score;
 
     template <typename VectorizedTerms> bool step_term(VectorizedTerms& terms, ref_t ref) {
         terms.docId(ref) = terms.seek(ref, _candidate);
@@ -624,11 +670,14 @@ public:
     template <typename VectorizedTerms, typename Heaps>
     void set_candidate(VectorizedTerms& terms, Heaps& heaps, docid_t candidate) {
         _candidate = candidate;
+        // Move everything with docid < candidate into the present...
         while (heaps.has_future() && terms.docId(heaps.future()) < candidate) {
             heaps.pop_future();
             _maxUpperBound += terms.maxScore(heaps.first_present());
         }
+        // ...and then into the past.
         discard_candidate(heaps); // will reset upper bound
+        // Move everything with docid == candidate into the present.
         while (heaps.has_future() && terms.docId(heaps.future()) == candidate) {
             heaps.pop_future();
             _upperBound += terms.maxScore(heaps.first_present());
@@ -639,9 +688,16 @@ public:
     template <typename VectorizedTerms, typename Heaps, typename AboveThreshold>
     bool solve_wand_constraint(VectorizedTerms& terms, Heaps& heaps, AboveThreshold&& aboveThreshold) {
         while (!aboveThreshold(_upperBound)) {
+            // Sum of "present" maximum scores currently does not guarantee a potential WAND hit.
             if (aboveThreshold(_maxUpperBound)) {
+                // Sum of "present" and "past" maximum scores reaches threshold.
+                // We have to step "past" iterators to see if candidate is a potential WAND hit.
+                // Step the iterator that we expect to decrease _maxUpperBound the most.
                 step_optimal_term(terms, heaps);
             } else if (heaps.has_future()) {
+                // Sum of "present" maximum scores for candidate cannot possibly reach threshold
+                // (even if all terms from the "past" matched the candidate).
+                // Step to the next candidate.
                 step_candidate(terms, heaps);
             } else {
                 return false;
