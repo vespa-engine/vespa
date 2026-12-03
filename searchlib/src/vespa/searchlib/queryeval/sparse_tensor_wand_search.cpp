@@ -419,17 +419,19 @@ PostingTerms::PostingTerms(std::vector<DocidWithFloatWeightIterator> postings,
 PostingTerms::~PostingTerms() = default;
 
 /**
- * Strict iterator using the WAND algorithm (see wand::Algorithm) on the posting lists of the query labels,
- * like the parallel WAND iterator does. Candidates are found using an upper bound of the contribution from
- * each posting list, and checked using the weights in the posting lists (with early exit when the remaining
- * upper bounds cannot reach the threshold). Only candidates passing that check are scored using the document
- * tensor, and that exact score decides whether the candidate is a hit.
+ * Iterator using the WAND algorithm (see wand::Algorithm) on the posting lists of the query labels,
+ * like the parallel WAND iterator does. When strict, candidates are found using an upper bound of the
+ * contribution from each posting list; when not strict, the sought document is the only candidate, and it
+ * is first checked against the upper bounds of the posting lists containing it. Candidates are then checked
+ * using the weights in the posting lists (with early exit when the remaining upper bounds cannot reach the
+ * threshold). Only candidates passing that check are scored using the document tensor, and that exact score
+ * decides whether the candidate is a hit.
  *
  * The posting scores are converted to scaled 64-bit integers (see PostingTerms), so the sums done by the
  * WAND algorithm are exact. Since the float posting weights may differ slightly from the exact score,
  * the checks are done against the threshold lowered by a small slack (see PostingTerms::converted_threshold).
  */
-template <typename Scorer, typename FutureHeap, typename PastHeap>
+template <bool strict, typename Scorer, typename FutureHeap, typename PastHeap>
 class SparseTensorWandPostingSearch final : public SparseTensorWandSearch {
     using Heaps = wand::DualHeap<FutureHeap, PastHeap>;
 
@@ -465,33 +467,61 @@ public:
         _algo.init_range(_terms, _heaps, begin_id, end_id);
     }
 
-    void doSeek(uint32_t docid) override {
-        double threshold = _match_params.scores.getMinScore();
-        // the threshold is never negative here, and a document can only score above it
-        // if at least one of its posting lists has a positive upper bound.
-        int64_t bound = _terms.converted_threshold(threshold);
-        auto    above_bound = [bound](int64_t upper_bound) noexcept { return upper_bound > bound; };
+private:
+    // Whether the current candidate passes the check using the weights in the posting lists, and its
+    // exact score is above the threshold. check_score may stop early when the partial score is above
+    // the bound, so the remaining terms are included before comparing with the bound.
+    template <typename AboveBound> bool check_candidate(double threshold, AboveBound&& above_bound) {
+        if (_algo.check_score(_terms, _heaps, PostingScorer(), above_bound) &&
+            above_bound(_algo.get_full_score(_terms, _heaps, PostingScorer())))
+        {
+            uint32_t candidate = _algo.get_candidate();
+            double   s = _scorer.score(candidate);
+            if (s > threshold) {
+                _last_score = s;
+                setDocId(candidate);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    template <typename AboveBound> void seek_strict(uint32_t docid, double threshold, AboveBound&& above_bound) {
         _algo.set_candidate(_terms, _heaps, docid);
         while (_algo.solve_wand_constraint(_terms, _heaps, above_bound)) {
             uint32_t candidate = _algo.get_candidate();
             if (candidate >= getEndId()) {
                 break;
             }
-            // check_score may stop early when the partial score is above the bound,
-            // so the remaining terms are included before comparing with the bound.
-            if (_algo.check_score(_terms, _heaps, PostingScorer(), above_bound) &&
-                above_bound(_algo.get_full_score(_terms, _heaps, PostingScorer())))
-            {
-                double s = _scorer.score(candidate);
-                if (s > threshold) {
-                    _last_score = s;
-                    setDocId(candidate);
-                    return;
-                }
+            if (check_candidate(threshold, above_bound)) {
+                return;
             }
             _algo.set_candidate(_terms, _heaps, candidate + 1);
         }
         setAtEnd();
+    }
+
+    template <typename AboveBound> void seek_unstrict(uint32_t docid, double threshold, AboveBound&& above_bound) {
+        if (docid > _algo.get_candidate()) {
+            _algo.set_candidate(_terms, _heaps, docid);
+            if (_algo.check_wand_constraint(_terms, _heaps, above_bound)) {
+                check_candidate(threshold, above_bound);
+            }
+        }
+    }
+
+public:
+    void doSeek(uint32_t docid) override {
+        double threshold = _match_params.scores.getMinScore();
+        // the threshold is never negative here, and a document can only score above it
+        // if at least one of its posting lists has a positive upper bound.
+        int64_t bound = _terms.converted_threshold(threshold);
+        auto    above_bound = [bound](int64_t upper_bound) noexcept { return upper_bound > bound; };
+        if constexpr (strict) {
+            seek_strict(docid, threshold, above_bound);
+        } else {
+            seek_unstrict(docid, threshold, above_bound);
+        }
     }
 
     void doUnpack(uint32_t docid) override {
@@ -505,7 +535,7 @@ public:
         }
     }
 
-    Trinary is_strict() const override { return Trinary::True; }
+    Trinary is_strict() const override { return strict ? Trinary::True : Trinary::False; }
 };
 
 template <typename Scorer, typename... ScorerArgs>
@@ -521,7 +551,7 @@ std::unique_ptr<SearchIterator> create_with_scorer(bool strict, fef::TermFieldMa
     }
 }
 
-template <typename Scorer, typename... ScorerArgs>
+template <bool strict, typename Scorer, typename... ScorerArgs>
 std::unique_ptr<SearchIterator>
 create_with_postings_and_scorer(fef::TermFieldMatchData& tfmd, std::vector<DocidWithFloatWeightIterator> postings,
                                 const std::vector<float>&                  query_weights,
@@ -530,13 +560,28 @@ create_with_postings_and_scorer(fef::TermFieldMatchData& tfmd, std::vector<Docid
     // same choice of heap implementation as for parallel wand
     if (postings.size() < 128) {
         return std::make_unique<
-            SparseTensorWandPostingSearch<Scorer, vespalib::LeftArrayHeap, vespalib::RightArrayHeap>>(
+            SparseTensorWandPostingSearch<strict, Scorer, vespalib::LeftArrayHeap, vespalib::RightArrayHeap>>(
             tfmd, std::move(postings), query_weights, match_params, readonly_scores_heap,
             std::forward<ScorerArgs>(scorer_args)...);
     }
-    return std::make_unique<SparseTensorWandPostingSearch<Scorer, vespalib::LeftHeap, vespalib::RightHeap>>(
+    return std::make_unique<SparseTensorWandPostingSearch<strict, Scorer, vespalib::LeftHeap, vespalib::RightHeap>>(
         tfmd, std::move(postings), query_weights, match_params, readonly_scores_heap,
         std::forward<ScorerArgs>(scorer_args)...);
+}
+
+template <typename Scorer, typename... ScorerArgs>
+std::unique_ptr<SearchIterator> select_strict_with_postings_and_scorer(
+    bool strict, fef::TermFieldMatchData& tfmd, std::vector<DocidWithFloatWeightIterator> postings,
+    const std::vector<float>& query_weights, const SparseTensorWandSearch::MatchParams& match_params,
+    bool readonly_scores_heap, ScorerArgs&&... scorer_args) {
+    if (strict) {
+        return create_with_postings_and_scorer<true, Scorer>(tfmd, std::move(postings), query_weights, match_params,
+                                                             readonly_scores_heap,
+                                                             std::forward<ScorerArgs>(scorer_args)...);
+    }
+    return create_with_postings_and_scorer<false, Scorer>(tfmd, std::move(postings), query_weights, match_params,
+                                                          readonly_scores_heap,
+                                                          std::forward<ScorerArgs>(scorer_args)...);
 }
 
 } // namespace
@@ -620,26 +665,26 @@ SparseTensorWandSearch::create(bool strict, fef::TermFieldMatchData& tfmd, const
 }
 
 std::unique_ptr<SearchIterator> SparseTensorWandSearch::create_with_postings(
-    fef::TermFieldMatchData& tfmd, const ITensorAttribute& attr_tensor, const SparseTensorDotProduct& dot_product,
-    const MatchParams& match_params, bool readonly_scores_heap, std::vector<DocidWithFloatWeightIterator> postings,
-    std::vector<float> query_weights) {
+    bool strict, fef::TermFieldMatchData& tfmd, const ITensorAttribute& attr_tensor,
+    const SparseTensorDotProduct& dot_product, const MatchParams& match_params, bool readonly_scores_heap,
+    std::vector<DocidWithFloatWeightIterator> postings, std::vector<float> query_weights) {
     if (attr_tensor.supports_get_tensor_ref()) {
-        return create_with_postings_and_scorer<DirectScorer<TensorRefAccess>>(
-            tfmd, std::move(postings), std::move(query_weights), match_params, readonly_scores_heap, attr_tensor,
-            dot_product);
+        return select_strict_with_postings_and_scorer<DirectScorer<TensorRefAccess>>(
+            strict, tfmd, std::move(postings), std::move(query_weights), match_params, readonly_scores_heap,
+            attr_tensor, dot_product);
     }
-    return create_with_postings_and_scorer<DirectScorer<SerializedTensorRefAccess>>(
-        tfmd, std::move(postings), std::move(query_weights), match_params, readonly_scores_heap, attr_tensor,
+    return select_strict_with_postings_and_scorer<DirectScorer<SerializedTensorRefAccess>>(
+        strict, tfmd, std::move(postings), std::move(query_weights), match_params, readonly_scores_heap, attr_tensor,
         dot_product);
 }
 
 std::unique_ptr<SearchIterator> SparseTensorWandSearch::create_with_postings(
-    fef::TermFieldMatchData& tfmd, const ITensorAttribute& attr_tensor, const InterpretedFunction& dot_product,
-    const Value& query_tensor, const MatchParams& match_params, bool readonly_scores_heap,
-    std::vector<DocidWithFloatWeightIterator> postings, std::vector<float> query_weights) {
-    return create_with_postings_and_scorer<InterpretedScorer>(tfmd, std::move(postings), std::move(query_weights),
-                                                              match_params, readonly_scores_heap, attr_tensor,
-                                                              dot_product, query_tensor);
+    bool strict, fef::TermFieldMatchData& tfmd, const ITensorAttribute& attr_tensor,
+    const InterpretedFunction& dot_product, const Value& query_tensor, const MatchParams& match_params,
+    bool readonly_scores_heap, std::vector<DocidWithFloatWeightIterator> postings, std::vector<float> query_weights) {
+    return select_strict_with_postings_and_scorer<InterpretedScorer>(
+        strict, tfmd, std::move(postings), std::move(query_weights), match_params, readonly_scores_heap, attr_tensor,
+        dot_product, query_tensor);
 }
 
 } // namespace search::queryeval

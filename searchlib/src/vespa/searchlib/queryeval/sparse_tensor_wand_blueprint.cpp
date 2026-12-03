@@ -170,22 +170,22 @@ SparseTensorWandBlueprint::createLeafSearch(const search::fef::TermFieldMatchDat
         if (_posting_refs.empty()) {
             return std::make_unique<EmptySearch>();
         }
-        if (strict() && _posting_refs.size() <= SparseTensorWandSearch::max_postings) {
+        if (_posting_refs.size() <= SparseTensorWandSearch::max_postings) {
             std::vector<DocidWithFloatWeightIterator> postings;
             postings.reserve(_posting_refs.size());
             for (auto ref : _posting_refs) {
                 postings.push_back(_posting_store->create(ref));
             }
             if (_interpreted_dot_product) {
-                return SparseTensorWandSearch::create_with_postings(tfmd, _attr_tensor, *_interpreted_dot_product,
-                                                                    _query_tensor, match_params, readonly_scores_heap,
-                                                                    std::move(postings), _query_weights);
+                return SparseTensorWandSearch::create_with_postings(
+                    strict(), tfmd, _attr_tensor, *_interpreted_dot_product, _query_tensor, match_params,
+                    readonly_scores_heap, std::move(postings), _query_weights);
             }
-            return SparseTensorWandSearch::create_with_postings(tfmd, _attr_tensor, *_dot_product, match_params,
-                                                                readonly_scores_heap, std::move(postings),
-                                                                _query_weights);
+            return SparseTensorWandSearch::create_with_postings(strict(), tfmd, _attr_tensor, *_dot_product,
+                                                                match_params, readonly_scores_heap,
+                                                                std::move(postings), _query_weights);
         }
-        // Non-strict (or too many posting lists): scoring documents directly is exact,
+        // Too many posting lists: scoring documents directly is exact,
         // documents without query labels score 0 and are never hits.
     }
     if (_interpreted_dot_product) {
