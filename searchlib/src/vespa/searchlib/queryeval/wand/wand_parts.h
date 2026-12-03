@@ -390,9 +390,10 @@ struct DocIdOrder {
  *                             | <----- upper bound -----> |
  * This corresponds to the mass that actually lies on the pivot term.
  *
- * If "max upper bound" is above the threshold, we have to step the "past" iterators
- * to see if we can make "upper bound" move above the threshold, i.e., find a potential hit for WAND.
- * Because we want to skip the candidate docid as quickly as possible,
+ * If "max upper bound" is above the threshold, we have to step the "past" iterators and find:
+ * A) match: see if that moves "upper bound" above the threshold, i.e., find a potential hit for WAND.
+ * B) no match: decreases "max upper bound", if it drops enough we can skip ahead.
+ * Because we want to skip the candidate docid as quickly as possible, B) is preferred, and
  * the right-heap "past" sorts the terms by what is expected to make "max upper bound" drop the most.
  */
 template <typename FutureHeap, typename PastHeap> class DualHeap {
