@@ -9,13 +9,13 @@ import com.yahoo.schema.document.Ranking;
 import com.yahoo.vespa.model.container.search.QueryProfiles;
 
 /**
- * Validates the 'label-postings' attribute setting against other field settings.
+ * Validates the 'searchable-labels' attribute setting against other field settings.
  * 'rank: filter' makes the backend store large posting lists
  * as bitvectors only, without the weights needed by the label postings, so it is rejected.
  */
-public class LabelPostingsValidator extends Processor {
+public class SearchableLabelsValidator extends Processor {
 
-    public LabelPostingsValidator(Schema schema,
+    public SearchableLabelsValidator(Schema schema,
                                   DeployLogger deployLogger,
                                   RankProfileRegistry rankProfileRegistry,
                                   QueryProfiles queryProfiles) {
@@ -29,8 +29,8 @@ public class LabelPostingsValidator extends Processor {
         }
         for (var field : schema.allConcreteFields()) {
             for (var attribute : field.getAttributes().values()) {
-                if (attribute.isLabelPostings() && isRankFilter(field)) {
-                    fail(schema, field, "The 'label-postings' attribute setting is not supported together with 'rank: filter'");
+                if (attribute.isSearchableLabels() && isRankFilter(field)) {
+                    fail(schema, field, "The 'searchable-labels' attribute setting is not supported together with 'rank: filter'");
                 }
             }
         }
