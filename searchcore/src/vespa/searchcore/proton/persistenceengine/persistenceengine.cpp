@@ -690,6 +690,9 @@ void PersistenceEngine::destroy_iterators(std::unique_lock<std::shared_mutex> gu
         std::lock_guard<std::mutex> iterators_guard(_iterators_lock);
         doomed_iterators.swap(_iterators);
     }
+    for (const auto& it : doomed_iterators) {
+        CHECK(!it.second->in_use);
+    }
     guard.unlock();
 }
 
