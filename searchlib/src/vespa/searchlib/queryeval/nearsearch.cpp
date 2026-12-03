@@ -214,7 +214,7 @@ struct PosIter {
     Iterator endPos;
     Iterator lookahead;
 
-    explicit PosIter(Positions positions)
+    explicit PosIter(Positions positions) noexcept
         : curPos(positions.begin()), endPos(positions.end()), lookahead(positions.begin()) {}
 
     bool operator<(const PosIter& other) const {
