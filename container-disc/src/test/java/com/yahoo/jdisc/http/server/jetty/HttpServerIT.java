@@ -73,6 +73,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import java.util.zip.Deflater;
 
 import static com.yahoo.jdisc.Response.Status.BAD_REQUEST;
 import static com.yahoo.jdisc.Response.Status.GATEWAY_TIMEOUT;
@@ -634,6 +635,19 @@ public class HttpServerIT {
                 .execute();
         response.expectStatusCode(is(OK))
                 .expectContent(startsWith('{' + requestContent + "=[]}"));
+        assertTrue(driver.close());
+    }
+
+    @Test
+    void requireThatGzipEncodingWorksAtLevelZero() throws IOException {
+        var config = new ServerConfig.Builder().responseCompressionLevel(Deflater.NO_COMPRESSION);
+        var driver = JettyTestDriver.newConfiguredInstance(new ReadThenRespondRequestHandler(1024),
+                                                           config, new ConnectorConfig.Builder());
+        driver.client().newGet("/status.html")
+                .addHeader(HttpHeaders.ACCEPT_ENCODING, "gzip")
+                .execute()
+                .expectStatusCode(is(OK))
+                .expectHeader(HttpHeaders.CONTENT_ENCODING, is("gzip"));
         assertTrue(driver.close());
     }
 
