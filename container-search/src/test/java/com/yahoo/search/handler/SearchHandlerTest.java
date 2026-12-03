@@ -163,6 +163,22 @@ public class SearchHandlerTest {
         }
     }
 
+    @Test
+    void testUnsupportedMethodsAreRejected() {
+        try (var tester = new SearchHandlerTester()) {
+            for (var method : SearchHandler.UNSUPPORTED_METHODS) {
+                var responseHandler = tester.driver.sendRequest("http://localhost/search/?query=foo", method);
+                String body = responseHandler.readAll();
+                assertEquals(405, responseHandler.getStatus(), method.name());
+                assertTrue(body.contains("Method '" + method + "' is not allowed"), body);
+            }
+            var responseHandler = tester.driver.sendRequest("http://localhost/search/?query=foo",
+                                                            com.yahoo.jdisc.http.HttpRequest.Method.POST);
+            responseHandler.readAll();
+            assertEquals(200, responseHandler.getStatus());
+        }
+    }
+
     // Query handling takes a different code path when a query profile is active, so we test both paths.
     @Test
     void testInvalidQueryParamWithQueryProfile() throws Exception {

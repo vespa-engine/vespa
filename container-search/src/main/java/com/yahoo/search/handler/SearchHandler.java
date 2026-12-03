@@ -56,8 +56,10 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -66,6 +68,10 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
+import static com.yahoo.jdisc.http.HttpRequest.Method.DELETE;
+import static com.yahoo.jdisc.http.HttpRequest.Method.PATCH;
+import static com.yahoo.jdisc.http.HttpRequest.Method.PUT;
+import static com.yahoo.jdisc.http.HttpRequest.Method.TRACE;
 import static java.io.InputStream.nullInputStream;
 
 /**
@@ -93,6 +99,10 @@ public class SearchHandler extends LoggingRequestHandler {
     static final String RENDERER_DIMENSION = "renderer";
 
     private static final String JSON_CONTENT_TYPE = "application/json";
+
+    static final Set<com.yahoo.jdisc.http.HttpRequest.Method> UNSUPPORTED_METHODS =
+            EnumSet.of(PUT, PATCH, DELETE, TRACE);
+
     public static final String defaultSearchChainName = "default";
     private static final String fallbackSearchChain = "vespa";
 
@@ -187,6 +197,8 @@ public class SearchHandler extends LoggingRequestHandler {
         requestsInFlight.incrementAndGet();
         try {
             try {
+                if (UNSUPPORTED_METHODS.contains(request.getMethod()))
+                    return methodNotAllowedResponse(request);
                 return handleBody(request);
             } catch (IllegalInputException | IllegalAssignmentException e) {
                 return illegalQueryResponse(request, e);
@@ -218,11 +230,21 @@ public class SearchHandler extends LoggingRequestHandler {
     }
 
     private HttpResponse errorResponse(HttpRequest request, ErrorMessage errorMessage) {
+        return errorResponse(request, errorMessage, Optional.empty());
+    }
+
+    private HttpResponse errorResponse(HttpRequest request, ErrorMessage errorMessage, Optional<Integer> status) {
         Query query = new Query();
         Result result = new Result(query, errorMessage);
         Renderer<Result> renderer = getRendererCopy(ComponentSpecification.fromString(request.getProperty("format")));
 
-        return new HttpSearchResponse(getHttpResponseStatus(request, result), result, query, renderer);
+        return new HttpSearchResponse(status.orElseGet(() -> getHttpResponseStatus(request, result)), result, query, renderer);
+    }
+
+    private HttpResponse methodNotAllowedResponse(HttpRequest request) {
+        return errorResponse(request,
+                             ErrorMessage.createBadRequest("Method '" + request.getMethod() + "' is not allowed"),
+                             Optional.of(com.yahoo.jdisc.Response.Status.METHOD_NOT_ALLOWED));
     }
 
     private HttpResponse illegalQueryResponse(HttpRequest request, RuntimeException e) {
