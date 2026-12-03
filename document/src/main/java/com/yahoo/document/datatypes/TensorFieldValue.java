@@ -54,10 +54,8 @@ public class TensorFieldValue extends FieldValue {
 
     private void lazyDeserialize() {
         if (tensor.isEmpty() && serializedTensor.isPresent()) {
-            var t = TypedBinaryFormat.decode(Optional.empty(), GrowableByteBuffer.wrap(serializedTensor.get()));
-            Optional<Tensor> newTensor = Optional.of(t);
-            assignTypeFrom(newTensor);
-            this.tensor = newTensor;
+            var deserialized = TypedBinaryFormat.decode(Optional.empty(), GrowableByteBuffer.wrap(serializedTensor.get()));
+            assignTensor(Optional.of(deserialized), serializedTensor, true);
         }
     }
 
@@ -100,43 +98,25 @@ public class TensorFieldValue extends FieldValue {
         serializedTensor = Optional.empty();
     }
 
-    private void assignTypeFrom(Optional<Tensor> newTensor) {
-        if (newTensor.isEmpty()) return;
-        TensorType newType = newTensor.get().type();
-        if (dataType.isEmpty()) {
-            this.dataType = Optional.of(new TensorDataType(newType));
-        }
-        TensorType currentType = dataType.get().getTensorType();
-        if (!newType.isAssignableTo(currentType, true))
-            throw new IllegalArgumentException("Type mismatch: Cannot assign tensor of type " + newType + " to field of type " + currentType);
-    }
-
     @Override
     public void assign(Object value) {
         if (value == null) {
-            assignTensor(Optional.empty());
-        } else if (value instanceof Tensor) {
-            assignTensor(Optional.of((Tensor)value));
+            assignTensor(Optional.empty(), Optional.empty(), false);
+        } else if (value instanceof Tensor) { // Don't autocast on programmatic assign
+            assignTensor(Optional.of((Tensor)value), Optional.empty(), false);
         } else if (value instanceof TensorFieldValue tensorValue) {
-            if (shouldCast(tensorValue)) {
-                assignTensor(tensorValue.getTensor().map(t -> t.cellCast(dataType.get().getTensorType().valueType())));
-            }
-            else {
-                assignTypeFrom(tensorValue.tensor);
-                this.serializedTensor = tensorValue.serializedTensor;
-                this.tensor = tensorValue.tensor;
-            }
+            assignTensor(tensorValue.tensor, tensorValue.serializedTensor, true);
         } else {
             throw new IllegalArgumentException("Expected class '" + getClass().getName() + "', got '" +
                                                value.getClass().getName() + "'.");
         }
     }
 
-    private boolean shouldCast(TensorFieldValue tensorValue) {
+    private boolean shouldCast(Optional<Tensor> tensorValue) {
         return dataType.isPresent()
-               && tensorValue.getTensorType().isPresent()
-               && !dataType.get().getTensorType().equals(tensorValue.getTensorType().get())
-               && tensorValue.getTensorType().get().isAssignableTo(dataType.get().getTensorType(), true);
+               && tensorValue.isPresent()
+               && !dataType.get().getTensorType().equals(tensorValue.get().type())
+               && tensorValue.get().type().isAssignableTo(dataType.get().getTensorType(), true);
     }
 
     public void assignSerializedTensor(byte[] data) {
@@ -149,20 +129,40 @@ public class TensorFieldValue extends FieldValue {
             return serializedTensor;
         } else if (tensor.isPresent()) {
             serializedTensor = Optional.of(TypedBinaryFormat.encode(tensor.get()));
-            assert(serializedTensor.isPresent());
         }
         return serializedTensor;
     }
 
     /**
      * Assigns the given tensor to this field value.
-     *
      * The tensor type is also set from the given tensor if it was not set before.
+     *
+     * @param tensor the tensor to assign, or empty to assign empty
+     * @param serializedTensor the serialized form of the given tensor, or empty if not available
+     * @param autocast whether the tensor may be cast'ed to the wanted type if needed and permissible
      */
-    public void assignTensor(Optional<Tensor> tensor) {
-        assignTypeFrom(tensor);
-        this.serializedTensor = Optional.empty();
-        this.tensor = tensor;
+    public void assignTensor(Optional<Tensor> tensor, Optional<byte[]> serializedTensor, boolean autocast) {
+        if (autocast && shouldCast(tensor)) {
+            this.tensor = Optional.of(tensor.get().cellCast(dataType.get().getTensorType().valueType()));
+            this.serializedTensor = Optional.empty(); // Throw away uncasted serialized form
+            assignTypeFrom(this.tensor, true);
+        }
+        else { // Assign directly or fail
+            this.tensor = tensor;
+            this.serializedTensor = serializedTensor;
+            assignTypeFrom(this.tensor, false);
+        }
+    }
+
+    private void assignTypeFrom(Optional<Tensor> newTensor, boolean withCasting) {
+        if (newTensor.isEmpty()) return;
+        TensorType newType = newTensor.get().type();
+        if (dataType.isEmpty()) {
+            this.dataType = Optional.of(new TensorDataType(newType));
+        }
+        TensorType currentType = dataType.get().getTensorType();
+        if (!newType.isAssignableTo(currentType, withCasting))
+            throw new IllegalArgumentException("Type mismatch: Cannot assign tensor of type " + newType + " to field of type " + currentType);
     }
 
     @Override

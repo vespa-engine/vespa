@@ -12,6 +12,7 @@ import com.yahoo.yolean.Exceptions;
 import org.junit.Test;
 import java.util.Optional;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -136,8 +137,10 @@ public class TensorFieldValueTestCase {
 
     @Test
     public void fieldOfDifferentFloatTypesAreAutoconverted() {
+        assertAutoconverted("double",   "double");
         assertAutoconverted("double",   "float");
         assertAutoconverted("double",   "bfloat16");
+        assertAutoconverted("double",   "double");
         assertAutoconverted("float",    "double");
         assertAutoconverted("float",    "bfloat16");
         assertAutoconverted("bfloat16", "float");
@@ -158,11 +161,16 @@ public class TensorFieldValueTestCase {
         Document doc = new Document(type, "id:ns:test::1");
         TensorFieldValue inputField = new TensorFieldValue(input);
         doc.setFieldValue("embedding", inputField);
-
         TensorFieldValue outputField = (TensorFieldValue)doc.getFieldValue("embedding");
+
+        if (from.equals(to)) {
+            assertSame(inputField, outputField);
+            assertSame(inputField.getSerializedTensor().get(), outputField.getSerializedTensor().get());
+        }
         assertEquals(output.type(), outputField.getDataType().getTensorType());
         assertEquals(Optional.of(output), outputField.getTensor());
         assertEquals(Optional.of(output.type()), outputField.getTensorType());
+        assertArrayEquals(TypedBinaryFormat.encode(output), outputField.getSerializedTensor().get());
     }
 
     public void assertIncompatible(String from, String to) {
