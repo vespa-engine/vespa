@@ -644,7 +644,7 @@ void Proton::closeDocumentDBs(vespalib::ThreadStackExecutorBase& executor) {
     for (const auto& docTypeName : docTypes) {
         executor.execute(makeLambdaTask([this, docTypeName, parent_span, tracer]() mutable {
             auto scope = tracer->WithActiveSpan(parent_span);
-            removeDocumentDB(docTypeName);
+            remove_document_dbs({docTypeName});
         }));
     }
     executor.sync();
@@ -774,42 +774,53 @@ DocumentDB::SP Proton::addDocumentDB(const document::DocumentType& docType, docu
     return ret;
 }
 
-void Proton::removeDocumentDB(const DocTypeName& docTypeName) {
-    DocumentDB::SP old;
+void Proton::remove_document_dbs(const std::vector<DocTypeName>& doc_type_names) {
+    std::vector<std::shared_ptr<DocumentDB>> old_document_dbs;
     {
         std::lock_guard<std::shared_mutex> guard(_mutex);
-        auto                               it = _documentDBMap.find(docTypeName);
-        if (it == _documentDBMap.end()) {
-            return;
+        for (const auto& doc_type_name : doc_type_names) {
+            auto it = _documentDBMap.find(doc_type_name);
+            if (it != _documentDBMap.end()) {
+                old_document_dbs.emplace_back(it->second);
+                _initialization_status.removeDocumentDBInitializationStatus(it->second->get_initialization_status());
+                _documentDBMap.erase(it);
+            }
         }
-        old = it->second;
-        _initialization_status.removeDocumentDBInitializationStatus(old->get_initialization_status());
-        _documentDBMap.erase(it);
+    }
+    if (old_document_dbs.empty()) {
+        return;
     }
 
     // Remove all entries into document db
     if (_persistenceEngine) {
         {
             // Not allowed to get to service layer to call pause().
-            auto                    persistenceWguard(_persistenceEngine->get_unique_lock());
-            IPersistenceHandler::SP oldHandler =
-                _persistenceEngine->removeHandler(persistenceWguard, old->getBucketSpace(), docTypeName);
-            if (_initComplete && oldHandler) {
-                // TODO: Fix race with bucket db modifying ops.
-                _persistenceEngine->grabExtraModifiedBuckets(old->getBucketSpace(), *oldHandler);
+            auto persistenceWguard(_persistenceEngine->get_unique_lock());
+            for (auto& old : old_document_dbs) {
+                auto oldHandler = _persistenceEngine->removeHandler(persistenceWguard, old->getBucketSpace(),
+                                                                    old->getDocTypeName());
+                if (_initComplete && oldHandler) {
+                    // TODO: Fix race with bucket db modifying ops.
+                    _persistenceEngine->grabExtraModifiedBuckets(old->getBucketSpace(), *oldHandler);
+                }
             }
+            _persistenceEngine->destroy_iterators(std::move(persistenceWguard));
         }
-        _persistenceEngine->destroyIterators();
     }
-    _matchEngine->removeSearchHandler(docTypeName);
-    _summaryEngine->removeSearchHandler(docTypeName);
-    _flushEngine->removeFlushHandler(docTypeName);
-    _metricsEngine->removeMetricsHook(old->getMetricsUpdateHook());
-    _metricsEngine->removeDocumentDBMetrics(old->getMetrics());
-    _resource_usage_notifier->remove_resource_usage_listener(old->resource_usage_forwarder());
-    _diskMemUsageSampler->remove_resource_usage_provider(old->resource_usage_provider());
+    for (const auto& old : old_document_dbs) {
+        const auto& doc_type_name = old->getDocTypeName();
+        _matchEngine->removeSearchHandler(doc_type_name);
+        _summaryEngine->removeSearchHandler(doc_type_name);
+        _flushEngine->removeFlushHandler(doc_type_name);
+        _metricsEngine->removeMetricsHook(old->getMetricsUpdateHook());
+        _metricsEngine->removeDocumentDBMetrics(old->getMetrics());
+        _resource_usage_notifier->remove_resource_usage_listener(old->resource_usage_forwarder());
+        _diskMemUsageSampler->remove_resource_usage_provider(old->resource_usage_provider());
+    }
     // Caller should have removed & drained relevant timer tasks
-    old->close();
+    for (const auto& old : old_document_dbs) {
+        old->close();
+    }
 }
 
 std::unique_ptr<MonitorReply> Proton::ping(std::unique_ptr<MonitorRequest>, MonitorClient&) {

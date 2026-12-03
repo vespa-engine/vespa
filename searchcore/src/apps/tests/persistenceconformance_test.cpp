@@ -275,7 +275,7 @@ public:
     }
 
     ~MyPersistenceEngine() override {
-        destroyIterators();
+        destroy_iterators(get_unique_lock());
         removeHandlers(); // Block calls to document db from engine
         close();          // Block upcalls to engine from document db
     }
