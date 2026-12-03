@@ -655,6 +655,7 @@
       "public void <init>(java.lang.String)",
       "public void setIndexName(java.lang.String)",
       "public java.lang.String getIndexName()",
+      "public java.lang.String getFieldName()",
       "public java.lang.String getName()",
       "public boolean equals(java.lang.Object)",
       "public int hashCode()"
@@ -2142,6 +2143,7 @@
       "public java.util.Iterator getTokens()",
       "public void setIndexName(java.lang.String)",
       "public java.lang.String getIndexName()",
+      "public java.lang.String getFieldName()",
       "public com.yahoo.prelude.query.Item$ItemType getItemType()",
       "public java.lang.String getName()",
       "protected void appendBodyString(java.lang.StringBuilder)",
