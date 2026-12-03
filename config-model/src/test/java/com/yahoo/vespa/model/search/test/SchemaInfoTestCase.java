@@ -293,6 +293,58 @@ public class SchemaInfoTestCase {
     }
 
     @Test
+    void testPredicateBoundsExporting() throws ParseException {
+        var registry = new RankProfileRegistry();
+        var builder = new ApplicationBuilder(registry);
+        builder.addSchema("""
+                          schema test {
+                              document test {
+                                  field bounded type predicate {
+                                      indexing: attribute
+                                      index {
+                                          arity: 2
+                                          lower-bound: 3
+                                          upper-bound: 200
+                                      }
+                                  }
+                                  field upperOnly type predicate {
+                                      indexing: attribute
+                                      index {
+                                          arity: 2
+                                          upper-bound: 200
+                                      }
+                                  }
+                                  field unbounded type predicate {
+                                      indexing: attribute
+                                      index {
+                                          arity: 2
+                                      }
+                                  }
+                                  field number type int {
+                                      indexing: attribute
+                                  }
+                              }
+                          }
+                          """);
+        builder.build(true);
+        var schema = builder.getSchema();
+        var schemaInfo = new com.yahoo.schema.derived.SchemaInfo(schema, "index", registry,
+                                                                 new Summaries(schema, new BaseDeployLogger(), new TestProperties()));
+        var configBuilder = new SchemaInfoConfig.Builder();
+        schemaInfo.getConfig(configBuilder);
+        var config = configBuilder.build().schema(0);
+        assertPredicateBounds(3, 200, "bounded", config);
+        assertPredicateBounds(Long.MIN_VALUE, 200, "upperOnly", config);
+        assertPredicateBounds(Long.MIN_VALUE, Long.MAX_VALUE, "unbounded", config);
+        assertPredicateBounds(Long.MIN_VALUE, Long.MAX_VALUE, "number", config); // the defaults, not used
+    }
+
+    private void assertPredicateBounds(long lowerBound, long upperBound, String fieldName, SchemaInfoConfig.Schema schema) {
+        assertEquals(lowerBound, field(fieldName, schema).predicateLowerBound(), "Lower bound of " + fieldName);
+        assertEquals(upperBound, field(fieldName, schema).predicateUpperBound(), "Upper bound of " + fieldName);
+    }
+
+    @Test
     void testMatchTypeExporting() throws ParseException {
         var registry = new RankProfileRegistry();
         var builder = new ApplicationBuilder(registry);
