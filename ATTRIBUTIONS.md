@@ -6,7 +6,7 @@ dependencies of Vespa detected by scanning package manifests.
 For the hand-maintained list of vendored C/C++ libraries (Boost, OpenSSL,
 ICU, etc.), see [`NOTICES`](NOTICES).
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ---
 
@@ -94,7 +94,7 @@ Last updated: 2026-12-02
 
 ---
 
-## addressable 2.9.2 — Apache 2.0
+## addressable 2.10.0 — Apache 2.0
 
 - Homepage: <https://github.com/sporkmonger/addressable>
 - Copyright Bob Aman</dd>
@@ -108,14 +108,7 @@ Last updated: 2026-12-02
 
 ---
 
-## Ascii85 2.0.1 — Adobe Postscript AFM
-
-- Homepage: <https://github.com/DataWraith/ascii85gem/>
-- Copyright 2009 Johannes Holzfuß
-
----
-
-## Ascii85 2.0.1 — MIT
+## Ascii85 2.0.2 — MIT
 
 - Homepage: <https://github.com/DataWraith/ascii85gem/>
 - Copyright 2009 Johannes Holzfuß
@@ -606,10 +599,19 @@ Last updated: 2026-12-02
 
 ---
 
-## hashery 2.1.2 — BSD 2
+## hashery 2.2.2 — BSD 2
 
-- Homepage: <http://rubyworks.github.com/hashery>
+- Homepage: <https://rubyworks.github.io/hashery>
+- Copyright 2006 BehindLogic
+- Copyright 2006 Erik Veenstra
 - Copyright 2010 Rubyworks
+- Copyright 2007 Jeena Paradies <info@jeenaparadies.net>
+- Copyright 2005 Jan Molic
+- Copyright 2009 Joshua Hull
+- Copyright s
+- Copyright 2004 Jim Weirich jim@weirichhouse.org
+- Copyright 2006 Kirk Haines <khaines@enigo.com>
+- Copyright 2010 Robert Klemme
 
 ---
 
@@ -740,7 +742,7 @@ Last updated: 2026-12-02
 
 ---
 
-## kramdown 2.5.2 — GPL
+## kramdown 2.6.1 — GPL
 
 - Homepage: <http://kramdown.gettalong.org>
 - Copyright 2007 Michel Fortin
@@ -748,7 +750,7 @@ Last updated: 2026-12-02
 
 ---
 
-## kramdown 2.5.2 — MIT
+## kramdown 2.6.1 — MIT
 
 - Homepage: <http://kramdown.gettalong.org>
 - Copyright 2007 Michel Fortin
@@ -1061,7 +1063,7 @@ Last updated: 2026-12-02
 
 ---
 
-## public_suffix 7.0.5 — MIT
+## public_suffix 7.1.0 — MIT
 
 - Homepage: <https://simonecarletti.com/code/publicsuffix-ruby>
 - Copyright 2009-2026 Simone Carletti
@@ -1069,7 +1071,7 @@ Last updated: 2026-12-02
 
 ---
 
-## public_suffix 7.0.5 — Mozilla
+## public_suffix 7.1.0 — Mozilla
 
 - Homepage: <https://simonecarletti.com/code/publicsuffix-ruby>
 - Copyright 2009-2026 Simone Carletti
@@ -1259,7 +1261,7 @@ Last updated: 2026-12-02
 
 ---
 
-## typhoeus 1.7.1 — MIT
+## typhoeus 1.8.0 — MIT
 
 - Homepage: <https://github.com/typhoeus/typhoeus>
 - Copyright 2011-2012 David Balatero
