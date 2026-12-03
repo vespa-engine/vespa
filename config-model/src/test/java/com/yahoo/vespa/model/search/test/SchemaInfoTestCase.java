@@ -46,6 +46,8 @@ public class SchemaInfoTestCase {
     schema[0].field[0].matchType NONE
     schema[0].field[0].explanation ""
     schema[0].field[0].inputExpression ""
+    schema[0].field[0].predicateLowerBound -9223372036854775808
+    schema[0].field[0].predicateUpperBound 9223372036854775807
     schema[0].summaryclass[0].name "default"
     schema[0].summaryclass[0].fields[0].name "documentid"
     schema[0].summaryclass[0].fields[0].type "longstring"
@@ -73,6 +75,8 @@ public class SchemaInfoTestCase {
     schema[0].field[0].matchType NONE
     schema[0].field[0].explanation ""
     schema[0].field[0].inputExpression ""
+    schema[0].field[0].predicateLowerBound -9223372036854775808
+    schema[0].field[0].predicateUpperBound 9223372036854775807
     schema[0].field[1].name "f2"
     schema[0].field[1].type "string"
     schema[0].field[1].attribute false
@@ -81,6 +85,8 @@ public class SchemaInfoTestCase {
     schema[0].field[1].matchType NONE
     schema[0].field[1].explanation ""
     schema[0].field[1].inputExpression ""
+    schema[0].field[1].predicateLowerBound -9223372036854775808
+    schema[0].field[1].predicateUpperBound 9223372036854775807
     schema[0].fieldset[0].name "fs1"
     schema[0].fieldset[0].field[0] "f1"
     schema[0].fieldset[0].field[1] "f2"
@@ -112,6 +118,8 @@ public class SchemaInfoTestCase {
     schema[0].field[0].matchType NONE
     schema[0].field[0].explanation ""
     schema[0].field[0].inputExpression ""
+    schema[0].field[0].predicateLowerBound -9223372036854775808
+    schema[0].field[0].predicateUpperBound 9223372036854775807
     schema[0].field[1].name "f1Index"
     schema[0].field[1].type "string"
     schema[0].field[1].alias[0] "a1"
@@ -122,6 +130,8 @@ public class SchemaInfoTestCase {
     schema[0].field[1].matchType TEXT
     schema[0].field[1].explanation ""
     schema[0].field[1].inputExpression ""
+    schema[0].field[1].predicateLowerBound -9223372036854775808
+    schema[0].field[1].predicateUpperBound 9223372036854775807
     schema[0].summaryclass[0].name "default"
     schema[0].summaryclass[0].fields[0].name "documentid"
     schema[0].summaryclass[0].fields[0].type "longstring"
@@ -148,6 +158,8 @@ public class SchemaInfoTestCase {
     schema[0].field[0].matchType NONE
     schema[0].field[0].explanation ""
     schema[0].field[0].inputExpression ""
+    schema[0].field[0].predicateLowerBound -9223372036854775808
+    schema[0].field[0].predicateUpperBound 9223372036854775807
     schema[0].field[1].name "f1Attribute"
     schema[0].field[1].type "int"
     schema[0].field[1].alias[0] "a1"
@@ -158,6 +170,8 @@ public class SchemaInfoTestCase {
     schema[0].field[1].matchType NONE
     schema[0].field[1].explanation ""
     schema[0].field[1].inputExpression ""
+    schema[0].field[1].predicateLowerBound -9223372036854775808
+    schema[0].field[1].predicateUpperBound 9223372036854775807
     schema[0].summaryclass[0].name "default"
     schema[0].summaryclass[0].fields[0].name "documentid"
     schema[0].summaryclass[0].fields[0].type "longstring"

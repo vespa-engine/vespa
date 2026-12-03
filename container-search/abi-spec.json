@@ -9376,6 +9376,7 @@
       "public com.yahoo.search.schema.Field$Builder setIndex(boolean)",
       "public com.yahoo.search.schema.Field$Builder addFastMapSearch(java.lang.String)",
       "public com.yahoo.search.schema.Field$Builder addFastMapSearch(com.yahoo.search.schema.Field$FastMapSearchFields)",
+      "public com.yahoo.search.schema.Field$Builder setPredicateBounds(long, long)",
       "public com.yahoo.search.schema.Field build()"
     ],
     "fields" : [ ]
@@ -9436,6 +9437,26 @@
       "public static final enum com.yahoo.search.schema.Field$MatchType WORD",
       "public static final enum com.yahoo.search.schema.Field$MatchType EXACT",
       "public static final enum com.yahoo.search.schema.Field$MatchType GRAM"
+    ]
+  },
+  "com.yahoo.search.schema.Field$PredicateBounds" : {
+    "superClass" : "java.lang.Record",
+    "interfaces" : [ ],
+    "attributes" : [
+      "public",
+      "final",
+      "record"
+    ],
+    "methods" : [
+      "public void <init>(long, long)",
+      "public final java.lang.String toString()",
+      "public final int hashCode()",
+      "public final boolean equals(java.lang.Object)",
+      "public long lowerBound()",
+      "public long upperBound()"
+    ],
+    "fields" : [
+      "public static final com.yahoo.search.schema.Field$PredicateBounds unbounded"
     ]
   },
   "com.yahoo.search.schema.Field$ReferenceFieldType" : {
@@ -9564,6 +9585,7 @@
       "public com.yahoo.search.schema.Field$MatchType matchType()",
       "public java.util.Optional inputExpression()",
       "public java.util.Optional explanation()",
+      "public java.util.Optional predicateBounds()",
       "public java.util.List fastMapSearches()",
       "public java.util.Optional fastMapSearch(java.lang.String)",
       "public boolean equals(java.lang.Object)",
