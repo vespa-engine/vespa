@@ -161,7 +161,7 @@ private:
                                                          const std::shared_ptr<DocumentDBConfig>& documentDBConfig,
                                                          InitializeThreads initializeThreads) override;
 
-    void removeDocumentDB(const DocTypeName& docTypeName) override;
+    void remove_document_dbs(const std::vector<DocTypeName>& doc_type_names) override;
 
     void applyConfig(const BootstrapConfig::SP& configSnapshot) override;
     std::unique_ptr<MonitorReply> ping(std::unique_ptr<MonitorRequest> request, MonitorClient& client) override;

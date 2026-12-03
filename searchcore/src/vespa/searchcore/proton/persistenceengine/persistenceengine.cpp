@@ -230,7 +230,7 @@ PersistenceEngine::PersistenceEngine(IPersistenceEngineOwner& owner, const IReso
 }
 
 PersistenceEngine::~PersistenceEngine() {
-    destroyIterators();
+    destroy_iterators(get_unique_lock());
 }
 
 IPersistenceHandler::SP PersistenceEngine::putHandler(const std::unique_lock<std::shared_mutex>&,
@@ -683,23 +683,14 @@ PersistenceEngine::register_resource_usage_listener(IResourceUsageListener& list
     return _resource_usage_tracker->set_listener(listener);
 }
 
-void PersistenceEngine::destroyIterators() {
-    for (;;) {
-        IteratorId id;
-        {
-            std::lock_guard<std::mutex> guard(_iterators_lock);
-            if (_iterators.empty()) {
-                break;
-            }
-            id = _iterators.begin()->first;
-        }
-        Result res(destroyIterator(id));
-        if (res.hasError()) {
-            LOG(debug, "%zu iterator left. Can not destroy iterator '%" PRIu64 "'. Reason='%s'", _iterators.size(),
-                id.getValue(), res.toString().c_str());
-            std::this_thread::sleep_for(100ms);
-        }
+void PersistenceEngine::destroy_iterators(std::unique_lock<std::shared_mutex> guard) {
+    // Unique lock is held. No iterators are marked in use.
+    Iterators doomed_iterators;
+    {
+        std::lock_guard<std::mutex> iterators_guard(_iterators_lock);
+        doomed_iterators.swap(_iterators);
     }
+    guard.unlock();
 }
 
 void PersistenceEngine::saveClusterState(BucketSpace bucketSpace, const ClusterState& calc) {

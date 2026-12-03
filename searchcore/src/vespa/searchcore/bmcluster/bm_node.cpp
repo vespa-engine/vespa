@@ -498,7 +498,7 @@ MyBmNode::MyBmNode(const std::string& base_dir, int base_port, uint32_t node_idx
 
 MyBmNode::~MyBmNode() {
     if (_persistence_engine) {
-        _persistence_engine->destroyIterators();
+        _persistence_engine->destroy_iterators(_persistence_engine->get_unique_lock());
         _persistence_engine->removeHandler(_persistence_engine->get_unique_lock(), _bucket_space, _doc_type_name);
     }
     if (_document_db) {

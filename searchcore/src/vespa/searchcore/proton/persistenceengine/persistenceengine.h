@@ -134,7 +134,7 @@ public:
     std::unique_ptr<vespalib::IDestructorCallback>
     register_resource_usage_listener(IResourceUsageListener& listener) override;
     std::unique_ptr<vespalib::IDestructorCallback> register_executor(std::shared_ptr<BucketExecutor>) override;
-    void destroyIterators();
+    void destroy_iterators(std::unique_lock<std::shared_mutex> guard);
     void propagateSavedClusterState(BucketSpace bucketSpace, IPersistenceHandler& handler);
     void grabExtraModifiedBuckets(BucketSpace bucketSpace, IPersistenceHandler& handler);
     void populateInitialBucketDB(const std::unique_lock<std::shared_mutex>& guard, BucketSpace bucketSpace,
