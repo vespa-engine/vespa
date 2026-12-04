@@ -17,6 +17,8 @@ class MetricDefinitions {
     static final String FILTER_CHAIN_ID_DIMENSION = "chainId";
     static final String PROTOCOL_DIMENSION = "protocol";
     static final String STATUS_CODE_DIMENSION = "statusCode";
+    static final String TLS_VERSION_DIMENSION = "tlsVersion";
+    static final String CIPHER_SUITE_DIMENSION = "cipherSuite";
 
     static final String NUM_OPEN_CONNECTIONS = ContainerMetrics.SERVER_NUM_OPEN_CONNECTIONS.baseName();
     static final String NUM_CONNECTIONS_OPEN_MAX = ContainerMetrics.SERVER_CONNECTIONS_OPEN_MAX.baseName();
@@ -61,6 +63,7 @@ class MetricDefinitions {
     static final String SSL_HANDSHAKE_FAILURE_INCOMPATIBLE_CIPHERS = ContainerMetrics.JDISC_HTTP_SSL_HANDSHAKE_FAILURE_INCOMPATIBLE_CHIFERS.baseName();
     static final String SSL_HANDSHAKE_FAILURE_CONNECTION_CLOSED = ContainerMetrics.JDISC_HTTP_SSL_HANDSHAKE_FAILURE_CONNECTION_CLOSED.baseName();
     static final String SSL_HANDSHAKE_FAILURE_UNKNOWN = ContainerMetrics.JDISC_HTTP_SSL_HANDSHAKE_FAILURE_UNKNOWN.baseName();
+    static final String SSL_HANDSHAKE_SUCCESS = ContainerMetrics.JDISC_HTTP_SSL_HANDSHAKE_SUCCESS.baseName();
 
     static final String JETTY_THREADPOOL_MAX_THREADS = ContainerMetrics.JETTY_THREADPOOL_MAX_THREADS.baseName();
     static final String JETTY_THREADPOOL_MIN_THREADS = ContainerMetrics.JETTY_THREADPOOL_MIN_THREADS.baseName();
