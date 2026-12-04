@@ -8,6 +8,8 @@
 #include <vespa/searchcore/proton/bucketdb/bucket_db_owner.h>
 #include <vespa/vespalib/util/lambdatask.h>
 
+#include <future>
+
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.server.buckethandler");
 
@@ -52,6 +54,14 @@ void BucketHandler::deactivateAllActiveBuckets() {
         // Don't notify bucket state changed, node is marked down so
         // noone is listening.
     }
+}
+
+void BucketHandler::drain_pending_spi_operations() {
+    // Drain queued tasks for earlier spi operations (e.g. delete bucket or set active state on bucket)
+    std::promise<void> promise;
+    auto               future = promise.get_future();
+    _executor.execute(makeLambdaTask([&promise]() { promise.set_value(); }));
+    future.wait();
 }
 
 BucketHandler::BucketHandler(vespalib::Executor& executor)
@@ -105,7 +115,7 @@ void BucketHandler::handleListActiveBuckets(IBucketIdListResultHandler& resultHa
     // Called by SPI thread.
     // BucketDBOwner ensures synchronization between SPI thread and
     // document db main executor thread.
-
+    drain_pending_spi_operations();
     resultHandler.handle(BucketIdListResult(_ready->getBucketDB().takeGuard()->getActiveBuckets()));
 }
 
