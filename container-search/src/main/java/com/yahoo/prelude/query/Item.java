@@ -62,8 +62,9 @@ public abstract class Item implements Cloneable {
         NUMERIC_IN(32),
         LABEL_WRAPPER(33),
         STRING_RANGE(34),
-        SPARSE_TENSOR_WAND(35);
-        // The next type added here is 36: ITEM_UNDEF in parse.h is kept last and moves up
+        SPARSE_TENSOR_WAND(35),
+        SPARSE_TENSOR_DOT_PRODUCT(36);
+        // The next type added here is 37: ITEM_UNDEF in parse.h is kept last and moves up
 
         public final int code;
 

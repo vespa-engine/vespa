@@ -40,6 +40,12 @@ public:
     static SearchIterator::UP create(search::fef::TermFieldMatchData& tmd, bool field_is_filter,
                                      const std::vector<int32_t>&            weights,
                                      std::vector<DocidWithWeightIterator>&& iterators);
+
+    // Posting lists with float weights (label postings of a tensor attribute) and double query weights.
+    // The weights vector must outlive the returned iterator.
+    static SearchIterator::UP create(search::fef::TermFieldMatchData& tmd, bool field_is_filter,
+                                     const std::vector<double>&                  weights,
+                                     std::vector<DocidWithFloatWeightIterator>&& iterators);
 };
 
 } // namespace search::queryeval

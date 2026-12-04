@@ -208,6 +208,10 @@ SparseTensorWandQueryNode* QueryTerm::as_sparse_tensor_wand_query_node() noexcep
     return nullptr;
 }
 
+SparseTensorDotProductQueryNode* QueryTerm::as_sparse_tensor_dot_product_query_node() noexcept {
+    return nullptr;
+}
+
 MultiTerm* QueryTerm::as_multi_term() noexcept {
     return nullptr;
 }

@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace search::query {
@@ -61,6 +62,8 @@ public:
         uint32_t              fuzzy_max_edit_distance = 0;
         uint32_t              fuzzy_prefix_lock_length = 0;
         std::vector<uint32_t> _element_filter;
+        // labels with weights for sparseTensorDotProduct
+        std::unique_ptr<std::vector<std::pair<std::string, double>>> weighted_labels;
 
         void clear();
     };
@@ -110,6 +113,8 @@ public:
     std::unique_ptr<query::PredicateQueryTerm> getPredicateQueryTerm();
     std::unique_ptr<query::TermVector> get_terms();
     std::unique_ptr<StringRangeSpec> get_string_range_spec();
+    // Labels with weights of the current item (sparseTensorDotProduct), moved out of the iterator.
+    std::vector<std::pair<std::string, double>> get_weighted_labels();
 
     /** The index name (field name) in the current item */
     std::string_view index_as_view() const noexcept { return _d.index_view; }

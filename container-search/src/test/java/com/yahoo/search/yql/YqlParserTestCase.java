@@ -29,6 +29,7 @@ import com.yahoo.prelude.query.QueryCanonicalizer;
 import com.yahoo.prelude.query.RegExpItem;
 import com.yahoo.prelude.query.SameElementItem;
 import com.yahoo.prelude.query.SegmentingRule;
+import com.yahoo.prelude.query.SparseTensorDotProductItem;
 import com.yahoo.prelude.query.SparseTensorWandItem;
 import com.yahoo.prelude.query.StringInItem;
 import com.yahoo.prelude.query.StringRangeItem;
@@ -1368,6 +1369,32 @@ public class YqlParserTestCase {
             "NEAREST_NEIGHBOR {field=semantic_embedding,queryTensorName=my_vector,targetHits=7,distanceThreshold=45.0}");
         assertParse("select foo from bar where {totalTargetHits: 100, minTargetHits: 11} nearestNeighbor(semantic_embedding, my_vector)",
                     "NEAREST_NEIGHBOR {field=semantic_embedding,queryTensorName=my_vector,totalTargetHits=100,minTargetHits=11}");
+    }
+
+    @Test
+    void testSparseTensorDotProduct() {
+        assertParse("select foo from bar where sparseTensorDotProduct(sparse_embedding, {\"a\": 1.5, \"b\": -2, \"c\": 3, \"d\": -0.25})",
+                    "SPARSE_TENSOR_DOT_PRODUCT {field=sparse_embedding,labels={a=1.5, b=-2.0, c=3.0, d=-0.25}}");
+        assertParse("select foo from bar where sparseTensorDotProduct(sparse_embedding, {\"a\": 1, \"a\": 2})",
+                    "SPARSE_TENSOR_DOT_PRODUCT {field=sparse_embedding,labels={a=2.0}}");
+        assertParseFail("select foo from bar where sparseTensorDotProduct(sparse_embedding, {\"a\": \"x\"})",
+                        new IllegalArgumentException("Expected a numeric weight for label 'a', but got 'x'"));
+        assertParseFail("select foo from bar where sparseTensorDotProduct(sparse_embedding, [[1, 2]])",
+                        new IllegalArgumentException("Expected MAP or VARREF, got ARRAY."));
+        assertParseFail("select foo from bar where sparseTensorDotProduct(sparse_embedding, {\"a\": 1e400})",
+                        new IllegalArgumentException("The weight of label 'a' must be a finite number, but was Infinity"));
+    }
+
+    @Test
+    void testSparseTensorDotProductLeafSettings() {
+        var item = assertInstanceOf(SparseTensorDotProductItem.class,
+                                    parse("select foo from bar where {label: \"foo\", ranked: false, filter: true, weight: 42} " +
+                                          "sparseTensorDotProduct(sparse_embedding, {\"a\": 1.5})").getRoot());
+        assertEquals("foo", item.getLabel());
+        assertFalse(item.isRanked());
+        assertTrue(item.isFilter());
+        assertEquals(42, item.getWeight());
+        assertEquals(1.5, item.getLabelWeight("a"));
     }
 
     @Test

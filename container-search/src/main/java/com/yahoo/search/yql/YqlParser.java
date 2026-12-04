@@ -70,6 +70,7 @@ import com.yahoo.prelude.query.RegExpItem;
 import com.yahoo.prelude.query.SameElementItem;
 import com.yahoo.prelude.query.SegmentItem;
 import com.yahoo.prelude.query.SegmentingRule;
+import com.yahoo.prelude.query.SparseTensorDotProductItem;
 import com.yahoo.prelude.query.SparseTensorWandItem;
 import com.yahoo.prelude.query.StringInItem;
 import com.yahoo.prelude.query.StringRangeItem;
@@ -225,6 +226,7 @@ public class YqlParser implements Parser {
     public static final String MAP_MATCH = "mapMatch";
     public static final String SCORE_THRESHOLD = "scoreThreshold";
     public static final String SIGNIFICANCE = "significance";
+    public static final String SPARSE_TENSOR_DOT_PRODUCT = "sparseTensorDotProduct";
     public static final String SPARSE_TENSOR_WAND = "sparseTensorWand";
     public static final String STEM = "stem";
     public static final String SUBSTRING = "substring";
@@ -620,6 +622,7 @@ public class YqlParser implements Parser {
             case GEO_LOCATION: return buildGeoLocation(ast);
             case NEAREST_NEIGHBOR: return buildNearestNeighbor(ast);
             case SPARSE_TENSOR_WAND: return buildSparseTensorWand(ast);
+            case SPARSE_TENSOR_DOT_PRODUCT: return buildSparseTensorDotProduct(ast);
             case PREDICATE: return buildPredicate(ast);
             case RANK: return buildRank(ast, currentField);
             case LABELED: return buildLabelWrapper(ast, currentField);
@@ -640,6 +643,7 @@ public class YqlParser implements Parser {
                                                          GEO_LOCATION,
                                                          NEAREST_NEIGHBOR,
                                                          SPARSE_TENSOR_WAND,
+                                                         SPARSE_TENSOR_DOT_PRODUCT,
                                                          PREDICATE,
                                                          RANK,
                                                          LABELED,
@@ -838,6 +842,64 @@ public class YqlParser implements Parser {
         item.setTotalTargetHits(getAnnotation(ast, TOTAL_TARGET_HITS, Integer.class, null, "total hits to produce across all nodes"));
         assignAnnotationAsDoubleIfNotNull(ast, SCORE_THRESHOLD, "score must be above this threshold for hit inclusion", item::setScoreThreshold);
         return leafStyleSettings(ast, item);
+    }
+
+    private Item buildSparseTensorDotProduct(OperatorNode<ExpressionOperator> ast) {
+        List<OperatorNode<ExpressionOperator>> args = ast.getArgument(1);
+        Preconditions.checkArgument(args.size() == 2, "Expected 2 arguments, got %s.", args.size());
+        String field = fetchFieldName(args.get(0));
+        SparseTensorDotProductItem item = new SparseTensorDotProductItem(indexFactsSession.getCanonicName(field));
+        OperatorNode<ExpressionOperator> labels = args.get(1);
+        switch (labels.getOperator()) {
+            case MAP -> {
+                List<String> keys = labels.getArgument(0);
+                List<OperatorNode<ExpressionOperator>> values = labels.getArgument(1);
+                for (int i = 0; i < keys.size(); ++i) {
+                    item.addLabel(keys.get(i), toDoubleWeight(keys.get(i), values.get(i)));
+                }
+            }
+            case VARREF -> {
+                String value = resolveOptionalParameter(labels);
+                if (value != null) {
+                    ParameterListParser.addDoubleMapItemsFromString(value, item::addLabel);
+                } else {
+                    addDoubleItemsFromSubProperties(labels.getArgument(0, String.class), item);
+                }
+            }
+            default -> throw newUnexpectedArgumentException(labels.getOperator(),
+                                                            ExpressionOperator.MAP, ExpressionOperator.VARREF);
+        }
+        return leafStyleSettings(ast, item);
+    }
+
+    /** Adds the labels of a parameter passed as a JSON object, see {@link #addItemsFromSubProperties}. */
+    private void addDoubleItemsFromSubProperties(String name, SparseTensorDotProductItem out) {
+        var entries = userQuery.properties().listProperties(name);
+        if (entries.isEmpty())
+            throw new IllegalArgumentException("No value found for query parameter '" + name + "'");
+        for (var entry : entries.entrySet())
+            out.addLabel(entry.getKey(), toDoubleWeight(name, entry.getKey(), entry.getValue()));
+    }
+
+    private static double toDoubleWeight(String parameterName, String key, Object value) {
+        if (value instanceof Number number) return number.doubleValue();
+        try {
+            return Double.parseDouble(value.toString().trim());
+        }
+        catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Expected a numeric weight of '" + key + "' in query parameter '" +
+                                               parameterName + "', but got '" + value + "'");
+        }
+    }
+
+    /** Returns the value of a number literal, possibly negated, used as the weight of the given label. */
+    private static double toDoubleWeight(String label, OperatorNode<ExpressionOperator> ast) {
+        if (ast.getOperator() == ExpressionOperator.NEGATE)
+            return -toDoubleWeight(label, ast.getArgument(0));
+        if (ast.getOperator() == ExpressionOperator.LITERAL && ast.getArgument(0) instanceof Number number)
+            return number.doubleValue();
+        throw new IllegalArgumentException("Expected a numeric weight for label '" + label + "', but got " +
+                                           describeMapValue(ast));
     }
 
     private Item buildPredicate(OperatorNode<ExpressionOperator> ast) {

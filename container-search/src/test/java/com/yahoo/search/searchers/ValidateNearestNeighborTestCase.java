@@ -303,6 +303,32 @@ public class ValidateNearestNeighborTestCase {
                      doSearch(searcher, query, makeSparseTensor(tt_sparse_vector_x)));
     }
 
+    private static Result dotProductSearch(ValidateNearestNeighborSearcher searcher, String field) {
+        String q = "select * from sources * where sparseTensorDotProduct(" + field + ", {\"a\": 1.5})";
+        return doSearch(searcher, setYqlQuery(new Query(), q));
+    }
+
+    private static String dotProductDesc(String field, String errmsg) {
+        return "SPARSE_TENSOR_DOT_PRODUCT {field=" + field + ",labels={a=1.5}} " + errmsg;
+    }
+
+    @Test
+    void testValidSparseTensorDotProduct() {
+        assertNull(dotProductSearch(searcher, "sparse").hits().getError());
+        // one of the field types is sparse with one mapped dimension
+        assertNull(dotProductSearch(searcher, "threetypes").hits().getError());
+    }
+
+    @Test
+    void testSparseTensorDotProductInvalidField() {
+        assertErrMsg(dotProductDesc("foo", "field is not an attribute"), dotProductSearch(searcher, "foo"));
+        assertErrMsg(dotProductDesc("simple", "field is not a tensor"), dotProductSearch(searcher, "simple"));
+        assertErrMsg(dotProductDesc("dvector", "field type tensor(x[3]) is not a sparse tensor with exactly 1, mapped dimension"),
+                     dotProductSearch(searcher, "dvector"));
+        assertErrMsg(dotProductDesc("mixeddvector", "field type tensor(a{},x[3]) is not a sparse tensor with exactly 1, mapped dimension"),
+                     dotProductSearch(searcher, "mixeddvector"));
+    }
+
     @Test
     void testWithQueryProfileArgument() {
         testWithQueryProfileArgument("foo");

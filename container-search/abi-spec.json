@@ -807,6 +807,7 @@
       "public static final enum com.yahoo.prelude.query.Item$ItemType LABEL_WRAPPER",
       "public static final enum com.yahoo.prelude.query.Item$ItemType STRING_RANGE",
       "public static final enum com.yahoo.prelude.query.Item$ItemType SPARSE_TENSOR_WAND",
+      "public static final enum com.yahoo.prelude.query.Item$ItemType SPARSE_TENSOR_DOT_PRODUCT",
       "public final int code"
     ]
   },
@@ -1732,6 +1733,34 @@
       "public void setDocumentFrequency(com.yahoo.prelude.query.DocumentFrequency)",
       "public java.util.Optional getDocumentFrequency()",
       "public boolean hasUniqueID()"
+    ],
+    "fields" : [ ]
+  },
+  "com.yahoo.prelude.query.SparseTensorDotProductItem" : {
+    "superClass" : "com.yahoo.prelude.query.SimpleTaggableItem",
+    "interfaces" : [ ],
+    "attributes" : [
+      "public"
+    ],
+    "methods" : [
+      "public void <init>(java.lang.String)",
+      "public java.lang.String getIndexName()",
+      "public void setIndexName(java.lang.String)",
+      "public void addLabel(java.lang.String, double)",
+      "public java.lang.Double getLabelWeight(java.lang.String)",
+      "public java.util.Map getLabels()",
+      "public int getNumLabels()",
+      "public com.yahoo.prelude.query.Item$ItemType getItemType()",
+      "public java.lang.String getName()",
+      "public int getTermCount()",
+      "public int encode(java.nio.ByteBuffer, com.yahoo.prelude.query.SerializationContext)",
+      "protected void appendBodyString(java.lang.StringBuilder)",
+      "public void disclose(com.yahoo.prelude.query.textualrepresentation.Discloser)",
+      "public com.yahoo.prelude.query.SparseTensorDotProductItem clone()",
+      "public boolean equals(java.lang.Object)",
+      "public int hashCode()",
+      "public bridge synthetic com.yahoo.prelude.query.Item clone()",
+      "public bridge synthetic java.lang.Object clone()"
     ],
     "fields" : [ ]
   },

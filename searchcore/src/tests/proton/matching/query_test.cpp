@@ -272,6 +272,7 @@ public:
     void visit(ProtonRegExpTerm&) override {}
     void visit(ProtonNearestNeighborTerm&) override {}
     void visit(ProtonSparseTensorWandTerm&) override {}
+    void visit(ProtonSparseTensorDotProductTerm&) override {}
     void visit(ProtonInTerm&) override {}
     void visit(ProtonWordAlternatives&) override {}
 };
@@ -409,6 +410,7 @@ public:
     void visit(ProtonRegExpTerm&) override {}
     void visit(ProtonNearestNeighborTerm&) override {}
     void visit(ProtonSparseTensorWandTerm&) override {}
+    void visit(ProtonSparseTensorDotProductTerm&) override {}
     void visit(ProtonFuzzyTerm&) override {}
     void visit(ProtonInTerm&) override {}
     void visit(ProtonWordAlternatives&) override {}

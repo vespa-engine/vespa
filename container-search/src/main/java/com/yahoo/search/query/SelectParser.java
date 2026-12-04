@@ -50,6 +50,7 @@ import com.yahoo.prelude.query.RankItem;
 import com.yahoo.prelude.query.RegExpItem;
 import com.yahoo.prelude.query.SameElementItem;
 import com.yahoo.prelude.query.SegmentingRule;
+import com.yahoo.prelude.query.SparseTensorDotProductItem;
 import com.yahoo.prelude.query.SparseTensorWandItem;
 import com.yahoo.prelude.query.StringRangeItem;
 import com.yahoo.prelude.query.Substring;
@@ -137,6 +138,7 @@ import static com.yahoo.search.yql.YqlParser.RANKED;
 import static com.yahoo.search.yql.YqlParser.SAME_ELEMENT;
 import static com.yahoo.search.yql.YqlParser.SCORE_THRESHOLD;
 import static com.yahoo.search.yql.YqlParser.SIGNIFICANCE;
+import static com.yahoo.search.yql.YqlParser.SPARSE_TENSOR_DOT_PRODUCT;
 import static com.yahoo.search.yql.YqlParser.SPARSE_TENSOR_WAND;
 import static com.yahoo.search.yql.YqlParser.STEM;
 import static com.yahoo.search.yql.YqlParser.SUBSTRING;
@@ -198,7 +200,7 @@ public class SelectParser implements Parser {
     private IndexNameExpander indexNameExpander = new IndexNameExpander();
     private boolean insideSameElement = false;
 
-    private static final List<String> FUNCTION_CALLS = List.of(WAND, WEIGHTED_SET, DOT_PRODUCT, GEO_BOUNDING_BOX, GEO_LOCATION, NEAREST_NEIGHBOR, SPARSE_TENSOR_WAND, PREDICATE, RANK, WEAK_AND);
+    private static final List<String> FUNCTION_CALLS = List.of(WAND, WEIGHTED_SET, DOT_PRODUCT, GEO_BOUNDING_BOX, GEO_LOCATION, NEAREST_NEIGHBOR, SPARSE_TENSOR_WAND, SPARSE_TENSOR_DOT_PRODUCT, PREDICATE, RANK, WEAK_AND);
     private static final Set<String> OPERATOR_KEYS = Set.of(AND, AND_NOT, CONTAINS, EQ, IN, MATCHES, NOT, OR, RANGE);
     private static final Set<String> COMPOSITE_LEAF_KEYS = Set.of(PHRASE, NEAR, ONEAR, EQUIV, FUZZY, ALTERNATIVES);
 
@@ -483,11 +485,12 @@ public class SelectParser implements Parser {
             case GEO_LOCATION -> buildGeoLocation(key, value);
             case NEAREST_NEIGHBOR -> buildNearestNeighbor(key, value);
             case SPARSE_TENSOR_WAND -> buildSparseTensorWand(key, value);
+            case SPARSE_TENSOR_DOT_PRODUCT -> buildSparseTensorDotProduct(key, value);
             case PREDICATE -> buildPredicate(key, value);
             case RANK -> buildRank(key, value);
             case WEAK_AND -> buildWeakAnd(key, value);
             default ->
-                    throw newUnexpectedArgumentException(key, DOT_PRODUCT, NEAREST_NEIGHBOR, SPARSE_TENSOR_WAND, RANK, WAND, WEAK_AND, WEIGHTED_SET, PREDICATE);
+                    throw newUnexpectedArgumentException(key, DOT_PRODUCT, NEAREST_NEIGHBOR, SPARSE_TENSOR_WAND, SPARSE_TENSOR_DOT_PRODUCT, RANK, WAND, WEAK_AND, WEIGHTED_SET, PREDICATE);
         };
     }
 
@@ -733,6 +736,23 @@ public class SelectParser implements Parser {
         if (scoreThreshold != null) {
             item.setScoreThreshold(scoreThreshold);
         }
+        return leafStyleSettings(getAnnotations(value), item);
+    }
+
+    private Item buildSparseTensorDotProduct(String key, Inspector value) {
+        HashMap<Integer, Inspector> children = childMap(value);
+        Preconditions.checkArgument(children.size() == 2, "Expected 2 arguments, got %s.", children.size());
+        String field = children.get(0).asString();
+        Inspector labels = children.get(1);
+        if (labels.type() != OBJECT)
+            throw newUnexpectedArgumentException(labels.type(), OBJECT);
+        SparseTensorDotProductItem item = new SparseTensorDotProductItem(indexFactsSession.getCanonicName(field));
+        labels.traverse((ObjectTraverser) (label, weight) -> {
+            if (weight.type() != LONG && weight.type() != DOUBLE)
+                throw new IllegalArgumentException("Expected a numeric weight for label '" + label + "', but got " +
+                                                   weight.type());
+            item.addLabel(label, weight.asDouble());
+        });
         return leafStyleSettings(getAnnotations(value), item);
     }
 

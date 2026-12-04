@@ -530,6 +530,11 @@ struct MySparseTensorWandTerm : SparseTensorWandTerm {
     ~MySparseTensorWandTerm() override;
 };
 
+struct MySparseTensorDotProductTerm : SparseTensorDotProductTerm {
+    using SparseTensorDotProductTerm::SparseTensorDotProductTerm;
+    ~MySparseTensorDotProductTerm() override;
+};
+
 struct MyTrue : TrueQueryNode {
     ~MyTrue() override;
 };
@@ -606,6 +611,8 @@ MyNearestNeighborTerm::~MyNearestNeighborTerm() = default;
 
 MySparseTensorWandTerm::~MySparseTensorWandTerm() = default;
 
+MySparseTensorDotProductTerm::~MySparseTensorDotProductTerm() = default;
+
 MyTrue::~MyTrue() = default;
 
 MyFalse::~MyFalse() = default;
@@ -643,6 +650,7 @@ struct MyQueryNodeTypes {
     using RegExpTerm = MyRegExpTerm;
     using NearestNeighborTerm = MyNearestNeighborTerm;
     using SparseTensorWandTerm = MySparseTensorWandTerm;
+    using SparseTensorDotProductTerm = MySparseTensorDotProductTerm;
     using TrueQueryNode = MyTrue;
     using FalseQueryNode = MyFalse;
     using FuzzyTerm = MyFuzzyTerm;
@@ -971,6 +979,51 @@ TEST(QueryBuilderTest, sparse_tensor_wand_node_cannot_be_stack_dumped) {
     EXPECT_THROW(StackDumpCreator::create(*node), vespalib::IllegalArgumentException);
 }
 
+namespace {
+
+Node::UP make_sparse_tensor_dot_product_query() {
+    QueryBuilder<SimpleQueryNodeTypes> builder;
+    auto& term = builder.add_sparse_tensor_dot_product_term({{"a", 1.5}, {"b", -0.25}, {"c", 1e300}}, "doc_tensor",
+                                                            id[3], weight[5]);
+    term.setRanked(false);
+    return builder.build();
+}
+
+template <typename NodeType> void check_sparse_tensor_dot_product_term(Node* node) {
+    auto* term = as_node<NodeType>(node);
+    ASSERT_TRUE(term != nullptr);
+    SparseTensorDotProductTerm::Labels expected{{"a", 1.5}, {"b", -0.25}, {"c", 1e300}};
+    EXPECT_EQ(expected, term->get_labels());
+    EXPECT_EQ(3u, term->num_labels());
+    EXPECT_EQ("doc_tensor", term->getView());
+    EXPECT_EQ(id[3], term->getId());
+    EXPECT_EQ(weight[5].percent(), term->getWeight().percent());
+    EXPECT_FALSE(term->isRanked());
+}
+
+} // namespace
+
+TEST(QueryBuilderTest, sparse_tensor_dot_product_node_survives_protobuf_round_trip) {
+    Node::UP        node = make_sparse_tensor_dot_product_query();
+    QueryToProtobuf converter;
+    auto            proto_query_tree = converter.serialize(*node);
+    auto            serialized_query_tree =
+        SerializedQueryTree::fromProtobuf(std::make_unique<decltype(proto_query_tree)>(proto_query_tree));
+    auto new_node = serialized_query_tree->apply(QueryTreeCreator<SimpleQueryNodeTypes>());
+    check_sparse_tensor_dot_product_term<SparseTensorDotProductTerm>(new_node.get());
+}
+
+TEST(QueryBuilderTest, sparse_tensor_dot_product_node_can_be_replicated) {
+    Node::UP node = make_sparse_tensor_dot_product_query();
+    Node::UP new_node = QueryTreeCreator<MyQueryNodeTypes>::replicate(*node);
+    check_sparse_tensor_dot_product_term<MySparseTensorDotProductTerm>(new_node.get());
+}
+
+TEST(QueryBuilderTest, sparse_tensor_dot_product_node_cannot_be_stack_dumped) {
+    Node::UP node = make_sparse_tensor_dot_product_query();
+    EXPECT_THROW(StackDumpCreator::create(*node), vespalib::IllegalArgumentException);
+}
+
 TEST(QueryBuilderTest, require_that_empty_intermediate_node_can_be_added) {
     QueryBuilder<SimpleQueryNodeTypes> builder;
     builder.addAnd(0);
@@ -988,7 +1041,7 @@ TEST(QueryBuilderTest, require_that_empty_intermediate_node_can_be_added) {
 }
 
 TEST(QueryBuilderTest, control_size_of_SimpleQueryStackDumpIterator) {
-    EXPECT_EQ(200u, sizeof(SimpleQueryStackDumpIterator));
+    EXPECT_EQ(208u, sizeof(SimpleQueryStackDumpIterator));
 }
 
 TEST(QueryBuilderTest, test_query_parsing_error) {

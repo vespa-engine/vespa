@@ -157,6 +157,13 @@ public:
         _use_protobuf = true;
         return *this;
     }
+    // Sparse tensor dot product is only supported by the protobuf query tree
+    RequestBuilder& sparse_tensor_dot_product_term(SparseTensorDotProductTerm::Labels labels,
+                                                   const std::string&                 field) {
+        _builder.add_sparse_tensor_dot_product_term(std::move(labels), field, _term_id++, Weight(100));
+        _use_protobuf = true;
+        return *this;
+    }
     RequestBuilder& query_tensor(const std::string& name, const std::string& spec_expr) {
         vespalib::nbostream stream;
         vespalib::eval::encode_value(*SimpleValue::from_spec(TensorSpec::from_expr(spec_expr)), stream);
@@ -370,6 +377,34 @@ TEST_F(SearchVisitorTest, sparse_tensor_wand_searching_fieldset_sets_raw_score_p
     // Rank is rawScore(vec) + 1000 * rawScore(vec2). The best field score of document 1 (2) sets the
     // threshold, which document 2 (3) raises, so document 3 (2.5) does not match.
     expect_hits({{1, 2001.0}, {2, 3.0}}, *res);
+}
+
+TEST_F(SearchVisitorTest, sparse_tensor_dot_product_ranks_documents_by_dot_product) {
+    auto res = execute_query(RequestBuilder()
+                                 .rank_profile("sparse_tensor_wand")
+                                 .sparse_tensor_dot_product_term({{"a", 1.5}, {"b", -2.0}}, "vec")
+                                 .build(),
+                             {{1, "tensor(x{}):{a:1}"},
+                              {2, "tensor(x{}):{b:3}"},
+                              {3, "tensor(x{}):{c:5}"},
+                              {4, "tensor(x{}):{a:2,b:1}"},
+                              {5},
+                              {6, "tensor(x{}):{a:0,c:1}"}});
+    // Documents 3 (no overlapping labels) and 5 (no tensor) do not match, while document 6 matches with score 0
+    expect_hits({{1, 1.5}, {4, 1.0}, {6, 0.0}, {2, -6.0}}, *res);
+}
+
+TEST_F(SearchVisitorTest, sparse_tensor_dot_product_searching_fieldset_sets_raw_score_per_field) {
+    auto res = execute_query(RequestBuilder()
+                                 .rank_profile("sparse_tensor_wand")
+                                 .sparse_tensor_dot_product_term({{"a", 1.0}, {"b", 2.0}}, "vecs")
+                                 .build(),
+                             {{1, "tensor(x{}):{a:1}", "tensor(x{}):{b:1}"},
+                              {2, "tensor(x{}):{a:3}"},
+                              {3, "", "tensor(x{}):{a:2.5}"},
+                              {4, "tensor(x{}):{c:1}"}});
+    // Rank is rawScore(vec) + 1000 * rawScore(vec2)
+    expect_hits({{3, 2500.0}, {1, 2001.0}, {2, 3.0}}, *res);
 }
 
 TEST_F(SearchVisitorTest, visitor_only_require_weak_read_consistency) {

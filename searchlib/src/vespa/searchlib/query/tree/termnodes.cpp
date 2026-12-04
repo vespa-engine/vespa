@@ -40,6 +40,7 @@ LocationTerm::~LocationTerm() = default;
 RegExpTerm::~RegExpTerm() = default;
 NearestNeighborTerm::~NearestNeighborTerm() = default;
 SparseTensorWandTerm::~SparseTensorWandTerm() = default;
+SparseTensorDotProductTerm::~SparseTensorDotProductTerm() = default;
 WeightedSetTerm::~WeightedSetTerm() = default;
 DotProduct::~DotProduct() = default;
 WandTerm::~WandTerm() = default;

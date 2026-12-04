@@ -135,6 +135,11 @@ struct MySparseTensorWandTerm : SparseTensorWandTerm {
     ~MySparseTensorWandTerm() override;
 };
 
+struct MySparseTensorDotProductTerm : SparseTensorDotProductTerm {
+    MySparseTensorDotProductTerm() : SparseTensorDotProductTerm({{"a", 1.5}}, "fn", 0, Weight(42)) {}
+    ~MySparseTensorDotProductTerm() override;
+};
+
 struct MyNearestNeighborTerm : NearestNeighborTerm {
     MyNearestNeighborTerm() : NearestNeighborTerm("qt", "fn", 0, Weight(42), 10, true, make_hnsw_params()) {}
     ~MyNearestNeighborTerm() override;
@@ -218,6 +223,8 @@ MyNearestNeighborTerm::~MyNearestNeighborTerm() = default;
 
 MySparseTensorWandTerm::~MySparseTensorWandTerm() = default;
 
+MySparseTensorDotProductTerm::~MySparseTensorDotProductTerm() = default;
+
 MyTrue::~MyTrue() = default;
 
 MyFalse::~MyFalse() = default;
@@ -254,6 +261,7 @@ struct MyQueryNodeTypes {
     using RegExpTerm = MyRegExpTerm;
     using NearestNeighborTerm = MyNearestNeighborTerm;
     using SparseTensorWandTerm = MySparseTensorWandTerm;
+    using SparseTensorDotProductTerm = MySparseTensorDotProductTerm;
     using FalseQueryNode = MyFalse;
     using TrueQueryNode = MyTrue;
     using InTerm = MyInTerm;
@@ -295,6 +303,7 @@ public:
     void visit(MyRegExpTerm&) override { setVisited<MyRegExpTerm>(); }
     void visit(MyNearestNeighborTerm&) override { setVisited<MyNearestNeighborTerm>(); }
     void visit(MySparseTensorWandTerm&) override { setVisited<MySparseTensorWandTerm>(); }
+    void visit(MySparseTensorDotProductTerm&) override { setVisited<MySparseTensorDotProductTerm>(); }
     void visit(MyTrue&) override { setVisited<MyTrue>(); }
     void visit(MyFalse&) override { setVisited<MyFalse>(); }
     void visit(MyFuzzyTerm&) override { setVisited<MyFuzzyTerm>(); }
@@ -336,6 +345,7 @@ TEST(CustomTypeVisitorTest, all_query_nodes_are_visited) {
     requireThatNodeIsVisited<MyLocationTerm>();
     requireThatNodeIsVisited<MyNearestNeighborTerm>();
     requireThatNodeIsVisited<MySparseTensorWandTerm>();
+    requireThatNodeIsVisited<MySparseTensorDotProductTerm>();
     requireThatNodeIsVisited<MyTrue>();
     requireThatNodeIsVisited<MyFalse>();
     requireThatNodeIsVisited<MyFuzzyTerm>();

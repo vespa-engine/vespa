@@ -20,7 +20,8 @@ enum class TermType : uint8_t {
     FUZZYTERM = 7,
     NEAREST_NEIGHBOR = 8,
     STRING_RANGE = 9,
-    SPARSE_TENSOR_WAND = 10
+    SPARSE_TENSOR_WAND = 10,
+    SPARSE_TENSOR_DOT_PRODUCT = 11
 };
 
 std::ostream& operator<<(std::ostream&, Normalizing);

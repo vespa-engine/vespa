@@ -546,6 +546,24 @@ public:
         return true;
     }
 
+    bool handle(const ItemSparseTensorDotProduct& item) {
+        auto                                      d = fillTermProperties(item.properties());
+        query::SparseTensorDotProductTerm::Labels labels;
+        labels.reserve(item.weighted_labels_size());
+        for (const auto& child : item.weighted_labels()) {
+            labels.emplace_back(child.value(), child.weight());
+        }
+        auto& term =
+            _builder.add_sparse_tensor_dot_product_term(std::move(labels), d.index_view, d.uniqueId, d.weight);
+        if (d.noRankFlag) {
+            term.setRanked(false);
+        }
+        if (d.noPositionDataFlag) {
+            term.setPositionData(false);
+        }
+        return true;
+    }
+
     bool handle(const ItemPredicateQuery& item) {
         auto d = fillTermProperties(item.properties());
 
@@ -785,6 +803,8 @@ public:
             return handle(qti.item_geo_location_term());
         case IC::kItemSparseTensorWand:
             return handle(qti.item_sparse_tensor_wand());
+        case IC::kItemSparseTensorDotProduct:
+            return handle(qti.item_sparse_tensor_dot_product());
 
         case IC::ITEM_NOT_SET:
             LOG(error, "missing item in serialized query tree");

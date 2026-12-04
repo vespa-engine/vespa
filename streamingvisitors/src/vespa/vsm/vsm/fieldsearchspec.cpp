@@ -15,7 +15,7 @@
 #include <vespa/vsm/searcher/geo_pos_field_searcher.h>
 #include <vespa/vsm/searcher/intfieldsearcher.h>
 #include <vespa/vsm/searcher/nearest_neighbor_field_searcher.h>
-#include <vespa/vsm/searcher/sparse_tensor_wand_field_searcher.h>
+#include <vespa/vsm/searcher/sparse_tensor_field_searcher.h>
 #include <vespa/vsm/searcher/utf8exactstringfieldsearcher.h>
 #include <vespa/vsm/searcher/utf8flexiblestringfieldsearcher.h>
 #include <vespa/vsm/searcher/utf8strchrfieldsearcher.h>
@@ -128,14 +128,16 @@ void FieldSearchSpec::reconfig(const QueryTerm& term) {
     if (_reconfigured) {
         return;
     }
-    if (term.is_sparse_tensor_wand() && (_searchMethod == VsmfieldsConfig::Fieldspec::Searchmethod::NONE)) {
+    if ((term.is_sparse_tensor_wand() || term.is_sparse_tensor_dot_product()) &&
+        (_searchMethod == VsmfieldsConfig::Fieldspec::Searchmethod::NONE))
+    {
         // Tensor fields not supporting nearest neighbor search have no dedicated search method (NONE).
         // Other fields with NONE (e.g. predicate and reference fields) also end up here, and are
-        // reported by SparseTensorWandFieldSearcher::prepare() as not being tensor fields.
-        _searcher = std::make_unique<SparseTensorWandFieldSearcher>(id());
+        // reported by SparseTensorFieldSearcher::prepare() as not being tensor fields.
+        // The searcher handles both sparseTensorWand and sparseTensorDotProduct terms searching the field.
+        _searcher = std::make_unique<SparseTensorFieldSearcher>(id());
         propagate_settings_to_searcher();
-        LOG(debug, "Reconfigured to use SparseTensorWandFieldSearcher for field '%s' with id '%d'", name().c_str(),
-            id());
+        LOG(debug, "Reconfigured to use SparseTensorFieldSearcher for field '%s' with id '%d'", name().c_str(), id());
         _reconfigured = true;
         return;
     }

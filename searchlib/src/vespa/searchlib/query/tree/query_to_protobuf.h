@@ -427,6 +427,18 @@ private:
         item->set_score_threshold(node.get_score_threshold());
     }
 
+    void visit(SparseTensorDotProductTerm& node) override {
+        auto* item = _item_stack.back()->mutable_item_sparse_tensor_dot_product();
+        copyTermState(node, item->mutable_properties());
+        auto* labels = item->mutable_weighted_labels();
+        labels->Reserve(node.num_labels());
+        for (const auto& [label, weight] : node.get_labels()) {
+            auto* weighted_label = labels->Add();
+            weighted_label->set_value(label);
+            weighted_label->set_weight(weight);
+        }
+    }
+
     void visit(TrueQueryNode&) override { _item_stack.back()->mutable_item_true(); }
 
     void visit(FalseQueryNode&) override { _item_stack.back()->mutable_item_false(); }

@@ -891,6 +891,30 @@ public class ToProtobufTest {
     }
 
     @Test
+    void testConvertFromQueryWithSparseTensorDotProductItem() {
+        var item = new SparseTensorDotProductItem("sparse_embedding");
+        item.addLabel("a", 1.5);
+        item.addLabel("b", -0.25);
+        item.addLabel("c", 3);
+        item.setRanked(false);
+        assertConvertsToJson(item, """
+            {
+              "itemSparseTensorDotProduct": {
+                "properties": {
+                  "index": "sparse_embedding",
+                  "doNotRank": true
+                },
+                "weightedLabels": [
+                  { "weight": 1.5, "value": "a" },
+                  { "weight": -0.25, "value": "b" },
+                  { "weight": 3.0, "value": "c" }
+                ]
+              }
+            }
+            """);
+    }
+
+    @Test
     void testConvertFromQueryWithSparseTensorWandItem() {
         var item = new SparseTensorWandItem("sparse_embedding", "query_vector");
         item.setTargetHits(50);

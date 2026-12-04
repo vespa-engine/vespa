@@ -13,10 +13,11 @@ using vespalib::ObjectVisitor;
 
 namespace search::queryeval {
 
-template <typename HEAP, typename IteratorPack> class DotProductSearchImpl : public DotProductSearch {
+template <typename HEAP, typename IteratorPack, typename WeightType = int32_t>
+class DotProductSearchImpl : public DotProductSearch {
 private:
     using ref_t = uint32_t;
-    using Weights = std::span<const int32_t>;
+    using Weights = std::span<const WeightType>;
 
     struct CmpDocId {
         const uint32_t* termPos;
@@ -38,7 +39,7 @@ private:
     void seek_child(ref_t child, uint32_t docId) { _termPos[child] = _children.seek(child, docId); }
 
 public:
-    DotProductSearchImpl(TermFieldMatchData& tmd, bool field_is_filter, const std::vector<int32_t>& weights,
+    DotProductSearchImpl(TermFieldMatchData& tmd, bool field_is_filter, const std::vector<WeightType>& weights,
                          IteratorPack&& iteratorPack)
         : _tmd(tmd),
           _weights(weights),
@@ -109,8 +110,8 @@ public:
     void visitMembers(vespalib::ObjectVisitor&) const override {}
 };
 
-template <typename HEAP, typename IteratorPack>
-DotProductSearchImpl<HEAP, IteratorPack>::~DotProductSearchImpl() = default;
+template <typename HEAP, typename IteratorPack, typename WeightType>
+DotProductSearchImpl<HEAP, IteratorPack, WeightType>::~DotProductSearchImpl() = default;
 
 class SingleTermDotProductSearch : public DotProductSearch {
 public:
@@ -178,6 +179,22 @@ SearchIterator::UP DotProductSearch::create(TermFieldMatchData& tmd, bool field_
     }
     return std::make_unique<HeapImpl>(tmd, field_is_filter, weights,
                                       DocidWithWeightIteratorPack(std::move(iterators)));
+}
+
+//-----------------------------------------------------------------------------
+
+SearchIterator::UP DotProductSearch::create(TermFieldMatchData& tmd, bool field_is_filter,
+                                            const std::vector<double>&                  weights,
+                                            std::vector<DocidWithFloatWeightIterator>&& iterators) {
+    using ArrayHeapImpl = DotProductSearchImpl<vespalib::LeftArrayHeap, DocidWithFloatWeightIteratorPack, double>;
+    using HeapImpl = DotProductSearchImpl<vespalib::LeftHeap, DocidWithFloatWeightIteratorPack, double>;
+
+    if (iterators.size() < 128) {
+        return std::make_unique<ArrayHeapImpl>(tmd, field_is_filter, weights,
+                                               DocidWithFloatWeightIteratorPack(std::move(iterators)));
+    }
+    return std::make_unique<HeapImpl>(tmd, field_is_filter, weights,
+                                      DocidWithFloatWeightIteratorPack(std::move(iterators)));
 }
 
 //-----------------------------------------------------------------------------
