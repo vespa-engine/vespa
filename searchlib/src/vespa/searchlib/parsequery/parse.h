@@ -142,6 +142,8 @@ public:
             return TermType::NEAREST_NEIGHBOR;
         case ParseItem::ITEM_SPARSE_TENSOR_WAND:
             return TermType::SPARSE_TENSOR_WAND;
+        case ParseItem::ITEM_SPARSE_TENSOR_DOT_PRODUCT:
+            return TermType::SPARSE_TENSOR_DOT_PRODUCT;
         default:
             return TermType::WORD;
         }

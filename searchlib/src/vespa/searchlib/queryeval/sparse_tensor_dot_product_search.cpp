@@ -4,13 +4,22 @@
 
 #include "sparse_tensor_wand_search.h"
 
+#include <vespa/eval/eval/fast_value.h>
+#include <vespa/eval/eval/value.h>
+#include <vespa/eval/eval/value_type.h>
 #include <vespa/searchlib/fef/termfieldmatchdata.h>
 #include <vespa/searchlib/tensor/i_tensor_attribute.h>
 #include <vespa/searchlib/tensor/serialized_tensor_ref.h>
+#include <vespa/vespalib/stllike/hash_map.h>
+
+#include <span>
 
 using search::tensor::ITensorAttribute;
 using search::tensor::SerializedTensorRef;
+using vespalib::eval::CellType;
+using vespalib::eval::FastValueBuilderFactory;
 using vespalib::eval::Value;
+using vespalib::eval::ValueType;
 
 namespace search::queryeval {
 
@@ -100,6 +109,33 @@ std::unique_ptr<SearchIterator> SparseTensorDotProductSearch::create_scan(bool s
         return create_scan_helper<TensorRefAccess>(strict, tfmd, field_is_filter, attr_tensor, dot_product);
     }
     return create_scan_helper<SerializedTensorRefAccess>(strict, tfmd, field_is_filter, attr_tensor, dot_product);
+}
+
+SparseTensorDotProductSearch::Labels SparseTensorDotProductSearch::remove_duplicates(const Labels& labels) {
+    Labels                                  result;
+    vespalib::hash_map<std::string, size_t> index_of;
+    result.reserve(labels.size());
+    for (const auto& [label, weight] : labels) {
+        auto [itr, inserted] = index_of.insert(std::make_pair(label, result.size()));
+        if (inserted) {
+            result.emplace_back(label, weight);
+        } else {
+            result[itr->second].second = weight;
+        }
+    }
+    return result;
+}
+
+std::unique_ptr<Value> SparseTensorDotProductSearch::make_query_tensor(const ValueType& field_type,
+                                                                       const Labels&    labels) {
+    auto type = ValueType::make_type(CellType::DOUBLE, field_type.dimensions());
+    auto builder = FastValueBuilderFactory::get().create_value_builder<double>(type, 1, 1, labels.size());
+    for (const auto& [label, weight] : labels) {
+        std::string_view addr(label);
+        auto             cells = builder->add_subspace(std::span<const std::string_view>(&addr, 1));
+        cells[0] = weight;
+    }
+    return builder->build(std::move(builder));
 }
 
 } // namespace search::queryeval

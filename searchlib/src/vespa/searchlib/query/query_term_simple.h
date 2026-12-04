@@ -67,6 +67,7 @@ public:
     bool isFuzzy() const noexcept { return (_type == Type::FUZZYTERM); }
     bool is_nearest_neighbor() const noexcept { return (_type == Type::NEAREST_NEIGHBOR); }
     bool is_sparse_tensor_wand() const noexcept { return (_type == Type::SPARSE_TENSOR_WAND); }
+    bool is_sparse_tensor_dot_product() const noexcept { return (_type == Type::SPARSE_TENSOR_DOT_PRODUCT); }
     bool is_string_range() const noexcept { return (_type == Type::STRING_RANGE); }
     bool empty() const noexcept { return _term.empty(); }
     virtual void visitMembers(vespalib::ObjectVisitor& visitor) const;

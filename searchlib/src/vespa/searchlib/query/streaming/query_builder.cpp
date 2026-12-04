@@ -10,6 +10,7 @@
 #include "query.h"
 #include "regexp_term.h"
 #include "same_element_query_node.h"
+#include "sparse_tensor_dot_product_query_node.h"
 #include "sparse_tensor_wand_query_node.h"
 
 #include <vespa/check_require.h>
@@ -156,6 +157,9 @@ std::unique_ptr<QueryNode> QueryBuilder::build(const QueryNode* parent, const Qu
     case ParseItem::ITEM_SPARSE_TENSOR_WAND:
         qn = build_sparse_tensor_wand_query_node(factory, queryRep);
         break;
+    case ParseItem::ITEM_SPARSE_TENSOR_DOT_PRODUCT:
+        qn = build_sparse_tensor_dot_product_query_node(factory, queryRep);
+        break;
     case ParseItem::ITEM_NUMTERM:
     case ParseItem::ITEM_TERM:
     case ParseItem::ITEM_PREFIXTERM:
@@ -299,6 +303,16 @@ std::unique_ptr<QueryNode> QueryBuilder::build_sparse_tensor_wand_query_node(con
                                                        score_threshold, unique_id, weight);
 }
 
+std::unique_ptr<QueryNode>
+QueryBuilder::build_sparse_tensor_dot_product_query_node(const QueryNodeResultFactory& factory,
+                                                         QueryStackIterator&           query_rep) {
+    std::string field_name = query_rep.index_as_string();
+    int32_t     unique_id = query_rep.getUniqueId();
+    auto        weight = query_rep.GetWeight();
+    return std::make_unique<SparseTensorDotProductQueryNode>(factory.create(), field_name,
+                                                             query_rep.get_weighted_labels(), unique_id, weight);
+}
+
 void QueryBuilder::populate_multi_term(Normalizing string_normalize_mode, MultiTerm& mt,
                                        QueryStackIterator& queryRep) {
     char        buf[24];
@@ -362,8 +376,8 @@ std::unique_ptr<QueryNode> QueryBuilder::build_in_term(const QueryNodeResultFact
     if (queryRep.getType() == ParseItem::ITEM_STRING_IN) {
         normalize_mode = factory.normalizing_mode(queryRep.index_as_view());
     }
-    auto in_term = std::make_unique<InTerm>(factory.create(), queryRep.index_as_string(), queryRep.get_terms(),
-                                            normalize_mode);
+    auto in_term =
+        std::make_unique<InTerm>(factory.create(), queryRep.index_as_string(), queryRep.get_terms(), normalize_mode);
     in_term->setWeight(queryRep.GetWeight());
     in_term->setUniqueId(queryRep.getUniqueId());
     return in_term;

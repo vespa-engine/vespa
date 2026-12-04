@@ -15,6 +15,7 @@
 #include <vespa/vsm/searcher/geo_pos_field_searcher.h>
 #include <vespa/vsm/searcher/intfieldsearcher.h>
 #include <vespa/vsm/searcher/nearest_neighbor_field_searcher.h>
+#include <vespa/vsm/searcher/sparse_tensor_dot_product_field_searcher.h>
 #include <vespa/vsm/searcher/sparse_tensor_wand_field_searcher.h>
 #include <vespa/vsm/searcher/utf8exactstringfieldsearcher.h>
 #include <vespa/vsm/searcher/utf8flexiblestringfieldsearcher.h>
@@ -136,6 +137,15 @@ void FieldSearchSpec::reconfig(const QueryTerm& term) {
         propagate_settings_to_searcher();
         LOG(debug, "Reconfigured to use SparseTensorWandFieldSearcher for field '%s' with id '%d'", name().c_str(),
             id());
+        _reconfigured = true;
+        return;
+    }
+    if (term.is_sparse_tensor_dot_product() && (_searchMethod == VsmfieldsConfig::Fieldspec::Searchmethod::NONE)) {
+        // Same as for sparse tensor WAND above.
+        _searcher = std::make_unique<SparseTensorDotProductFieldSearcher>(id());
+        propagate_settings_to_searcher();
+        LOG(debug, "Reconfigured to use SparseTensorDotProductFieldSearcher for field '%s' with id '%d'",
+            name().c_str(), id());
         _reconfigured = true;
         return;
     }

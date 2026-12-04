@@ -384,6 +384,19 @@ bool handle(const ItemSparseTensorWand& item, QueryStackIterator::Data& _d) {
     return true;
 }
 
+bool handle(const ItemSparseTensorDotProduct& item, QueryStackIterator::Data& _d) {
+    fillTermProperties(item.properties(), _d);
+    _d.itemType = ParseItem::ItemType::ITEM_SPARSE_TENSOR_DOT_PRODUCT;
+    auto labels = std::make_unique<std::vector<std::pair<std::string, double>>>();
+    labels->reserve(item.weighted_labels_size());
+    for (const auto& label : item.weighted_labels()) {
+        labels->emplace_back(label.value(), label.weight());
+    }
+    _d.weighted_labels = std::move(labels);
+    _d.arity = 0;
+    return true;
+}
+
 bool handle(const ItemGeoLocationTerm& item, QueryStackIterator::Data& _d, std::string& tmp) {
     constexpr int M = 1000000;
     fillTermProperties(item.properties(), _d);
@@ -568,8 +581,7 @@ bool ProtoTreeIterator::handle_item(const QueryTreeItem& qsi) {
     case IC::kItemSparseTensorWand:
         return handle(qsi.item_sparse_tensor_wand(), _d);
     case IC::kItemSparseTensorDotProduct:
-        // not supported by streaming search
-        return false;
+        return handle(qsi.item_sparse_tensor_dot_product(), _d);
 
     case IC::ITEM_NOT_SET:
         return false;

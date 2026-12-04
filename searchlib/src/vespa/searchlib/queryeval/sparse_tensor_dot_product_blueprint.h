@@ -42,8 +42,7 @@ class SparseTensorDotProduct;
  */
 class SparseTensorDotProductBlueprint : public ComplexLeafBlueprint {
 public:
-    using LabelAndWeight = std::pair<std::string, double>;
-    using Labels = std::vector<LabelAndWeight>;
+    using Labels = std::vector<std::pair<std::string, double>>; // same as SparseTensorDotProductSearch::Labels
 
 private:
     const tensor::ITensorAttribute&            _attr_tensor;

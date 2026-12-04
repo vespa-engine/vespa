@@ -9,15 +9,12 @@
 #include "sparse_tensor_wand_search.h"
 
 #include <vespa/check_require.h>
-#include <vespa/eval/eval/fast_value.h>
 #include <vespa/eval/eval/value.h>
-#include <vespa/eval/eval/value_type.h>
 #include <vespa/searchcommon/attribute/iattributevector.h>
 #include <vespa/searchlib/attribute/i_docid_with_float_weight_posting_store.h>
 #include <vespa/searchlib/fef/termfieldmatchdataarray.h>
 #include <vespa/searchlib/tensor/i_tensor_attribute.h>
 #include <vespa/vespalib/objects/objectvisitor.h>
-#include <vespa/vespalib/stllike/hash_map.h>
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/stringfmt.h>
 
@@ -25,52 +22,15 @@
 
 using vespalib::IllegalArgumentException;
 using vespalib::make_string;
-using vespalib::eval::CellType;
-using vespalib::eval::FastValueBuilderFactory;
-using vespalib::eval::Value;
-using vespalib::eval::ValueType;
 
 namespace search::queryeval {
-
-namespace {
-
-// Removes duplicate labels, keeping the order of first occurrence. The last weight given for a label is used.
-SparseTensorDotProductBlueprint::Labels remove_duplicates(const SparseTensorDotProductBlueprint::Labels& labels) {
-    SparseTensorDotProductBlueprint::Labels result;
-    vespalib::hash_map<std::string, size_t> index_of;
-    result.reserve(labels.size());
-    for (const auto& [label, weight] : labels) {
-        auto [itr, inserted] = index_of.insert(std::make_pair(label, result.size()));
-        if (inserted) {
-            result.emplace_back(label, weight);
-        } else {
-            result[itr->second].second = weight;
-        }
-    }
-    return result;
-}
-
-// Creates a query tensor with double cells and the mapped dimension of the attribute tensor type.
-std::unique_ptr<Value> make_query_tensor(const ValueType&                               attr_type,
-                                         const SparseTensorDotProductBlueprint::Labels& labels) {
-    auto type = ValueType::make_type(CellType::DOUBLE, attr_type.dimensions());
-    auto builder = FastValueBuilderFactory::get().create_value_builder<double>(type, 1, 1, labels.size());
-    for (const auto& [label, weight] : labels) {
-        std::string_view addr(label);
-        auto             cells = builder->add_subspace(std::span<const std::string_view>(&addr, 1));
-        cells[0] = weight;
-    }
-    return builder->build(std::move(builder));
-}
-
-} // namespace
 
 SparseTensorDotProductBlueprint::SparseTensorDotProductBlueprint(const FieldSpec&                field,
                                                                  const tensor::ITensorAttribute& attr_tensor,
                                                                  const Labels&                   labels)
     : ComplexLeafBlueprint(field),
       _attr_tensor(attr_tensor),
-      _labels(remove_duplicates(labels)),
+      _labels(SparseTensorDotProductSearch::remove_duplicates(labels)),
       _posting_store(nullptr),
       _posting_refs(),
       _query_weights(),
@@ -92,7 +52,7 @@ SparseTensorDotProductBlueprint::SparseTensorDotProductBlueprint(const FieldSpec
         uint32_t est_hits = std::min(posting_sizes, static_cast<uint64_t>(_attr_tensor.get_num_docs()));
         setEstimate(HitEstimate(est_hits, est_hits == 0));
     } else {
-        _query_tensor = make_query_tensor(_attr_tensor.getTensorType(), _labels);
+        _query_tensor = SparseTensorDotProductSearch::make_query_tensor(_attr_tensor.getTensorType(), _labels);
         _dot_product = std::make_unique<SparseTensorDotProduct>(*_query_tensor);
         uint32_t est_hits = _attr_tensor.get_num_docs();
         setEstimate(HitEstimate(est_hits, _labels.empty() || est_hits == 0));
