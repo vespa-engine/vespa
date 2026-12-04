@@ -710,13 +710,18 @@ DocumentDB::SP Proton::addDocumentDB(const document::DocumentType& docType, docu
                                      const BootstrapConfig::SP&               bootstrapConfig,
                                      const std::shared_ptr<DocumentDBConfig>& documentDBConfig,
                                      InitializeThreads                        initializeThreads) {
+    // Called by proton executor thread (see ProtonConfigurer), which serializes adding and removing document dbs.
+    // _mutex is only held while accessing _documentDBMap. Starting a document db and populating the bucket db can
+    // take seconds, and readers like ping() must not be blocked meanwhile.
     const ProtonConfig& config(bootstrapConfig->getProtonConfig());
 
-    std::lock_guard<std::shared_mutex> guard(_mutex);
-    DocTypeName                        docTypeName(docType.getName());
-    auto                               it = _documentDBMap.find(docTypeName);
-    if (it != _documentDBMap.end()) {
-        return it->second;
+    DocTypeName docTypeName(docType.getName());
+    {
+        std::shared_lock<std::shared_mutex> guard(_mutex);
+        auto                                it = _documentDBMap.find(docTypeName);
+        if (it != _documentDBMap.end()) {
+            return it->second;
+        }
     }
 
     std::string db_dir = config.basedir + "/documents/" + docTypeName.toString();
@@ -750,7 +755,10 @@ DocumentDB::SP Proton::addDocumentDB(const document::DocumentType& docType, docu
     }
     _metricsEngine->addDocumentDBMetrics(ret->getMetrics());
     _metricsEngine->addMetricsHook(ret->getMetricsUpdateHook());
-    _documentDBMap[docTypeName] = ret;
+    {
+        std::lock_guard<std::shared_mutex> guard(_mutex);
+        _documentDBMap[docTypeName] = ret;
+    }
     if (_persistenceEngine) {
         // Not allowed to get to service layer to call pause().
         auto persistenceWGuard(_persistenceEngine->get_unique_lock());
