@@ -14,7 +14,11 @@ import com.yahoo.config.model.provision.InMemoryProvisioner;
 import com.yahoo.config.model.test.MockApplicationPackage;
 import com.yahoo.config.provision.ApplicationId;
 import com.yahoo.config.provision.ClusterSpec;
+import com.yahoo.config.provision.Environment;
 import com.yahoo.config.provision.NodeResources;
+import com.yahoo.config.provision.RegionName;
+import com.yahoo.config.provision.SystemName;
+import com.yahoo.config.provision.Zone;
 import com.yahoo.text.Text;
 import com.yahoo.vespa.model.VespaModel;
 import org.junit.jupiter.api.Test;
@@ -59,6 +63,21 @@ class JvmHeapSizeValidatorTest {
     }
 
     @Test
+    void fails_on_too_low_jvm_percentage_with_triton_onnx_model_cost_factor() throws IOException, SAXException {
+        var deployState = createDeployStateWithTriton(9, 5L * 1024 * 1024 * 1024, 1.5);
+        var model = new VespaModel(new NullConfigModelRegistry(), deployState);
+        ValidationTester.expect(new JvmHeapSizeValidator(), model, deployState,
+                                "Allocated percentage of memory of JVM in cluster 'container' is too low (7% < 15%). Estimated cost of ONNX models is 7.50GB");
+    }
+
+    @Test
+    void accepts_adequate_jvm_percentage_with_triton_onnx_model_cost_factor_of_one() throws IOException, SAXException {
+        var deployState = createDeployStateWithTriton(9, 5L * 1024 * 1024 * 1024, 1.0);
+        var model = new VespaModel(new NullConfigModelRegistry(), deployState);
+        assertDoesNotThrow(() -> ValidationTester.validate(new JvmHeapSizeValidator(), model, deployState));
+    }
+
+    @Test
     void accepts_services_with_explicit_jvm_size() throws IOException, SAXException {
         String servicesXml =
                 """
@@ -81,6 +100,20 @@ class JvmHeapSizeValidatorTest {
     }
 
     private static DeployState createDeployState(String servicesXml, double nodeGb, long modelCostBytes) {
+        return deployStateBuilder(servicesXml, nodeGb, modelCostBytes).build();
+    }
+
+    private static DeployState createDeployStateWithTriton(double nodeGb, long modelCostBytes, double tritonOnnxModelCostFactor) {
+        return deployStateBuilder(servicesXml(nodeGb), nodeGb, modelCostBytes)
+                .properties(new TestProperties().setHostedVespa(true)
+                                                .setUseTriton(true)
+                                                .setTritonOnnxModelCostFactor(tritonOnnxModelCostFactor))
+                .zone(new Zone(SystemName.Public, Environment.prod, RegionName.defaultName()))
+                .sidecarProvider((clusterId, minNodeResources, needTriton) -> List.of())
+                .build();
+    }
+
+    private static DeployState.Builder deployStateBuilder(String servicesXml, double nodeGb, long modelCostBytes) {
         return new DeployState.Builder()
                 .applicationPackage(
                         new MockApplicationPackage.Builder()
@@ -89,13 +122,15 @@ class JvmHeapSizeValidatorTest {
                 .modelHostProvisioner(new InMemoryProvisioner(5, new NodeResources(4, nodeGb, 125, 0.3), true))
                 .endpoints(Set.of(new ContainerEndpoint("container", ApplicationClusterEndpoint.Scope.zone, List.of("c.example.com"))))
                 .properties(new TestProperties().setHostedVespa(true))
-                .onnxModelCost(new ModelCostDummy(modelCostBytes))
-                .build();
+                .onnxModelCost(new ModelCostDummy(modelCostBytes));
     }
 
     private static DeployState createDeployState(double nodeGb, long modelCostBytes) {
-        String servicesXml =
-                Text.format("""
+        return createDeployState(servicesXml(nodeGb), nodeGb, modelCostBytes);
+    }
+
+    private static String servicesXml(double nodeGb) {
+        return Text.format("""
                 <?xml version="1.0" encoding="utf-8" ?>
                 <services version='1.0'>
                     <container version='1.0'>
@@ -108,7 +143,6 @@ class JvmHeapSizeValidatorTest {
                         </component>
                     </container>
                 </services>""", nodeGb);
-        return createDeployState(servicesXml, nodeGb, modelCostBytes);
     }
 
     private static class ModelCostDummy implements OnnxModelCost, OnnxModelCost.Calculator {

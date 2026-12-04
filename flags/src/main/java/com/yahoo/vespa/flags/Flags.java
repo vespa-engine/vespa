@@ -197,6 +197,14 @@ public class Flags {
             TENANT_ID, APPLICATION, INSTANCE_ID, CLUSTER_TYPE, CLUSTER_ID, VESPA_VERSION
     );
 
+    public static final UnboundDoubleFlag TRITON_ONNX_MODEL_COST_FACTOR = defineDoubleFlag(
+            "triton-onnx-model-cost-factor", 1.5,
+            List.of("glebashnik"), "2026-12-04", "2027-06-01",
+            "Factor for the estimated memory cost of ONNX models that run in Triton",
+            "Takes effect at redeployment (requires restart)",
+            TENANT_ID, APPLICATION, INSTANCE_ID, CLUSTER_TYPE, CLUSTER_ID, VESPA_VERSION
+    );
+
     public static final UnboundIntFlag METRICS_PROXY_HEAP_SIZE_IN_MIB = defineIntFlag(
             "metrics-proxy-heap-size-in-mib", 0,
             List.of("hmusum"), "2026-04-29", "2027-02-01",

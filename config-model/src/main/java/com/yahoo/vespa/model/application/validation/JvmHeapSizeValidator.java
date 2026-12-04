@@ -27,11 +27,11 @@ public class JvmHeapSizeValidator implements Validator {
                 context.deployState().getDeployLogger().log(Level.FINE, "Host resources unknown or percentage overridden with 'allocated-memory'");
                 return;
             }
-            long jvmModelCost = appCluster.onnxModelCostCalculator().aggregatedModelCostInBytes();
-            if (jvmModelCost > 0) {
+            long onnxModelCost = appCluster.estimatedOnnxModelCostInBytes();
+            if (onnxModelCost > 0) {
                 double availableMemoryGb = mp.asAbsoluteGb().getAsDouble();
                 int percentageOfTotal = mp.ofContainerTotal().getAsInt();
-                double modelCostGb = jvmModelCost / (1024D * 1024 * 1024);
+                double modelCostGb = onnxModelCost / (1024D * 1024 * 1024);
                 context.deployState().getDeployLogger().log(Level.FINE, () -> Text.format("JVM: %d%% (limit: %d%%), %.2fGB (limit: %.2fGB), ONNX: %.2fGB",
                         percentageOfTotal, percentLimit, availableMemoryGb, gbLimit, modelCostGb));
                 if (percentageOfTotal < percentLimit) {
