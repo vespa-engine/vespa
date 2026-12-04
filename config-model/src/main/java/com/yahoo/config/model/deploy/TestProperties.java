@@ -96,6 +96,7 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     private boolean productDiscovery = false;
     private boolean useMlModelImportCache = true;
     private boolean summaryCacheSizePerDocumentType = false;
+    private boolean hostedEndpointTls13 = false;
     private OpenTelemetryConfiguration opentelemetrySdk = OpenTelemetrySettings.createDisabled();
 
     @Override public ModelContext.FeatureFlags featureFlags() { return this; }
@@ -168,6 +169,7 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     @Override public boolean productDiscovery() { return productDiscovery; }
     @Override public boolean useMlModelImportCache() { return useMlModelImportCache; }
     @Override public boolean summaryCacheSizePerDocumentType() { return summaryCacheSizePerDocumentType; }
+    @Override public boolean hostedEndpointTls13() { return hostedEndpointTls13; }
     @Override public OpenTelemetryConfiguration opentelemetrySdk() { return opentelemetrySdk; }
 
 
@@ -432,6 +434,11 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
 
     public TestProperties productDiscovery(boolean value) {
         this.productDiscovery = value;
+        return this;
+    }
+
+    public TestProperties hostedEndpointTls13(boolean value) {
+        this.hostedEndpointTls13 = value;
         return this;
     }
 

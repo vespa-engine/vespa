@@ -7,6 +7,7 @@ import com.yahoo.config.model.builder.xml.test.DomBuilderTest;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.config.model.deploy.TestDeployState;
 import com.yahoo.config.model.deploy.TestProperties;
+import com.yahoo.config.model.test.MockRoot;
 import com.yahoo.config.model.test.MockApplicationPackage;
 import com.yahoo.config.provision.AthenzDomain;
 import com.yahoo.config.provision.Environment;
@@ -481,6 +482,31 @@ public class AccessControlTest extends ContainerModelBuilderTestBase {
         ConnectorConfig connectorConfig = new ConnectorConfig(builder);
 
         assertThat(connectorConfig.ssl().enabledCipherSuites(), containsInAnyOrder(TlsContext.ALLOWED_CIPHER_SUITES.toArray()));
+    }
+
+    @Test
+    void hosted_mtls_connector_accepts_tls13_only_with_feature_flag() {
+        assertEquals(List.of("TLSv1.2"), hostedMtlsConnectorProtocols(new TestProperties()));
+        assertEquals(List.of("TLSv1.2", "TLSv1.3"), hostedMtlsConnectorProtocols(new TestProperties().hostedEndpointTls13(true)));
+    }
+
+    private List<String> hostedMtlsConnectorProtocols(TestProperties properties) {
+        Element clusterElem = DomBuilderTest.parse(
+                "<container version='1.0'>",
+                nodesXml,
+                "</container>");
+        MockRoot root = new MockRoot("root");
+        DeployState state = new DeployState.Builder()
+                .properties(properties.setHostedVespa(true)
+                                      .setEndpointCertificateSecrets(Optional.of(new EndpointCertificateSecrets("CERT", "KEY"))))
+                .build();
+        createModel(root, state, null, clusterElem);
+        ApplicationContainer container = (ApplicationContainer) root.getProducer("container/container.0");
+        ConnectorFactory tlsPort = container.getHttp().getHttpServer().get().getConnectorFactories().stream()
+                .filter(connectorFactory -> connectorFactory.getListenPort() == 4443).findFirst().orElseThrow();
+        ConnectorConfig.Builder builder = new ConnectorConfig.Builder();
+        tlsPort.getConfig(builder);
+        return new ConnectorConfig(builder).ssl().enabledProtocols();
     }
 
     @Test

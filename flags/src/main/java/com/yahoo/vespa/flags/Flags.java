@@ -302,6 +302,13 @@ public class Flags {
             "Takes effect at redeployment",
             INSTANCE_ID);
 
+    public static final UnboundBooleanFlag HOSTED_ENDPOINT_TLS13 = defineFeatureFlag(
+            "hosted-endpoint-tls13", false,
+            List.of("andreer"), "2026-12-04", "2027-03-01",
+            "Whether the mTLS data plane endpoint of a hosted application accepts TLSv1.3 in addition to TLSv1.2",
+            "Takes effect at redeployment",
+            TENANT_ID, APPLICATION, INSTANCE_ID, VESPA_VERSION);
+
     public static UnboundBooleanFlag defineFeatureFlag(String flagId, boolean defaultValue, List<String> owners,
                                                        String createdAt, String expiresAt, String description,
                                                        String modificationEffect, Dimension... dimensions) {
