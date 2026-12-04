@@ -16,7 +16,7 @@
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/issue.h>
 #include <vespa/vsm/searcher/mock_field_searcher_env.h>
-#include <vespa/vsm/searcher/sparse_tensor_dot_product_field_searcher.h>
+#include <vespa/vsm/searcher/sparse_tensor_field_searcher.h>
 #include <vespa/vsm/vsm/fieldsearchspec.h>
 
 using namespace search::fef;
@@ -49,8 +49,6 @@ struct MyIssues : Issue::Handler {
 
 MyIssues::~MyIssues() = default;
 
-} // namespace
-
 struct MockQuery {
     std::vector<std::unique_ptr<SparseTensorDotProductQueryNode>> nodes;
     QueryTermList                                                 term_list;
@@ -70,6 +68,8 @@ struct MockQuery {
     }
 };
 
+} // namespace
+
 class SparseTensorDotProductSearcherTest : public testing::Test {
 public:
     vsm::test::MockFieldSearcherEnv     env;
@@ -77,7 +77,7 @@ public:
     TensorDataType                      data_type;
     vsm::FieldIdT                       field_id;
     MockQuery                           query;
-    SparseTensorDotProductFieldSearcher searcher;
+    SparseTensorFieldSearcher           searcher;
     SimpleTermData                      term_data;
     MatchData::UP                       match_data;
     search::fef::test::IndexEnvironment index_env;
@@ -176,7 +176,7 @@ TEST_F(SparseTensorDotProductSearcherTest, scores_from_multiple_fields_are_unpac
     constexpr vsm::FieldIdT other_field_id = 3;
     env.field_paths->resize(other_field_id + 1);
     (*env.field_paths)[other_field_id].push_back(std::make_unique<FieldPathEntry>(data_type, "my_other_field"));
-    SparseTensorDotProductFieldSearcher other_searcher(other_field_id);
+    SparseTensorFieldSearcher other_searcher(other_field_id);
     prepare();
     env.prepare(other_searcher, query.term_list);
     TermFieldMatchData& tfmd = *match_data->resolveTermField(0);
@@ -228,10 +228,8 @@ TEST(SparseTensorDotProductFieldSearchSpecTest, term_reconfigures_field_without_
     auto            node = make_node({{"a", 1.0}});
     FieldSearchSpec none_spec(3, "my_tensor_field", Searchmethod::NONE, search::Normalizing::NONE, "", 0);
     none_spec.reconfig(*node);
-    EXPECT_NE(nullptr, dynamic_cast<const SparseTensorDotProductFieldSearcher*>(&none_spec.searcher()));
+    EXPECT_NE(nullptr, dynamic_cast<const SparseTensorFieldSearcher*>(&none_spec.searcher()));
     FieldSearchSpec string_spec(3, "my_string_field", Searchmethod::AUTOUTF8, search::Normalizing::NONE, "", 0);
     string_spec.reconfig(*node);
-    EXPECT_EQ(nullptr, dynamic_cast<const SparseTensorDotProductFieldSearcher*>(&string_spec.searcher()));
+    EXPECT_EQ(nullptr, dynamic_cast<const SparseTensorFieldSearcher*>(&string_spec.searcher()));
 }
-
-GTEST_MAIN_RUN_ALL_TESTS()
