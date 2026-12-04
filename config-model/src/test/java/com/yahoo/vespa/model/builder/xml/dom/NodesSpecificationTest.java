@@ -3,18 +3,23 @@ package com.yahoo.vespa.model.builder.xml.dom;
 
 import com.yahoo.config.provision.CloudAccount;
 import com.yahoo.config.provision.CloudResourceTags;
+import com.yahoo.config.model.ConfigModelContext;
+import com.yahoo.config.model.test.MockRoot;
+import com.yahoo.config.provision.NodeResources;
 import com.yahoo.config.provision.NodeResources.Architecture;
 import com.yahoo.config.provision.NodeResources.DiskSpeed;
 import com.yahoo.config.provision.NodeResources.StorageType;
 import com.yahoo.text.XML;
 import org.junit.jupiter.api.Test;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 import com.yahoo.component.Version;
 
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -240,6 +245,19 @@ public class NodesSpecificationTest {
     void testNoProfile() {
         var spec = nodesSpecification("<nodes count='3'/>");
         assertTrue(spec.profile().isEmpty());
+    }
+
+    @Test
+    void implicitSpecificationsAreNotExclusive() {
+        MockRoot root = new MockRoot();
+        assertFalse(root.getDeployState().getProperties().isBootstrap());
+        ConfigModelContext context = ConfigModelContext.create(root.getDeployState(), null, null, root, "test");
+        ModelElement nodes = new ModelElement((Element)XML.getDocument("<services><container><nodes count='2'/></container></services>")
+                                                                       .getElementsByTagName("nodes").item(0));
+
+        assertFalse(NodesSpecification.nonDedicated(2, context).isExclusive());
+        assertFalse(NodesSpecification.dedicated(2, context).isExclusive());
+        assertFalse(NodesSpecification.requiredFromSharedParents(2, new NodeResources(1, 4, 50, 1), nodes, context).isExclusive());
     }
 
     private NodesSpecification nodesSpecification(String nodesElement) {
