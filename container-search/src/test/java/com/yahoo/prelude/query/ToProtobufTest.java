@@ -987,6 +987,29 @@ public class ToProtobufTest {
     }
 
     @Test
+    void nearest_neighbor_item_can_specify_explicitly_false_quantize_query() {
+        NearestNeighborItem nearestNeighbor = new NearestNeighborItem("myvector", "query_vector");
+        nearestNeighbor.setTargetHits(100);
+        nearestNeighbor.setAllowApproximate(false);
+        nearestNeighbor.setDistanceThreshold(0.5);
+        nearestNeighbor.setQuantizeQuery(false);
+
+        assertConvertsToJson(nearestNeighbor, """
+            {
+              "itemNearestNeighbor": {
+                "properties": {
+                  "index": "myvector"
+                },
+                "queryTensorName": "query_vector",
+                "targetNumHits": 100,
+                "distanceThreshold": 0.5,
+                "quantizeQuery": false
+              }
+            }
+            """);
+    }
+
+    @Test
     void testConvertFromQueryWithNearestNeighborItemWithHnswTuningParameters() {
         NearestNeighborItem nearestNeighbor = new NearestNeighborItem("myvector", "query_vector");
         nearestNeighbor.setTargetHits(50);
