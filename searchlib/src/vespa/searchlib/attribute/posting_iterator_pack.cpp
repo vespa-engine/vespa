@@ -42,5 +42,6 @@ template <> int32_t PostingIteratorPack<DocidIterator>::get_weight(uint32_t, uin
 
 template class PostingIteratorPack<DocidIterator>;
 template class PostingIteratorPack<DocidWithWeightIterator>;
+template class PostingIteratorPack<DocidWithFloatWeightIterator>;
 
 } // namespace search

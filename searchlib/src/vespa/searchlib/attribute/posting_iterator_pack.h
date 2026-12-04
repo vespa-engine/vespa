@@ -3,8 +3,11 @@
 #pragma once
 
 #include "i_direct_posting_store.h"
+#include "i_docid_with_float_weight_posting_store.h"
 
 #include <vespa/searchlib/queryeval/begin_and_end_id.h>
+
+#include <type_traits>
 
 namespace search {
 
@@ -14,6 +17,11 @@ class BitVector;
  * Class that wraps a set of underlying low-level posting lists and provides an API to search in them.
  */
 template <typename IteratorType> class PostingIteratorPack {
+public:
+    // Posting lists with float weights (see IDocidWithFloatWeightPostingStore) give float weights.
+    using weight_type =
+        std::conditional_t<std::is_same_v<IteratorType, DocidWithFloatWeightIterator>, float, int32_t>;
+
 private:
     std::vector<IteratorType> _children;
 
@@ -37,7 +45,7 @@ public:
         return endDocId;
     }
 
-    int32_t get_weight(uint32_t ref, uint32_t) noexcept { return _children[ref].getData(); }
+    weight_type get_weight(uint32_t ref, uint32_t) noexcept { return _children[ref].getData(); }
 
     std::unique_ptr<BitVector> get_hits(uint32_t begin_id, uint32_t end_id);
     void or_hits_into(BitVector& result, uint32_t begin_id);
@@ -59,5 +67,6 @@ private:
 
 using DocidIteratorPack = PostingIteratorPack<DocidIterator>;
 using DocidWithWeightIteratorPack = PostingIteratorPack<DocidWithWeightIterator>;
+using DocidWithFloatWeightIteratorPack = PostingIteratorPack<DocidWithFloatWeightIterator>;
 
 } // namespace search
