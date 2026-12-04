@@ -20,6 +20,7 @@ import com.yahoo.language.significance.impl.DefaultSignificanceModelRegistry;
 import com.yahoo.prelude.query.AndItem;
 import com.yahoo.prelude.query.DocumentFrequency;
 import com.yahoo.prelude.query.OrItem;
+import com.yahoo.prelude.query.WordAlternativesItem;
 import com.yahoo.prelude.query.WordItem;
 import com.yahoo.search.Query;
 import com.yahoo.search.Result;
@@ -239,6 +240,27 @@ public class SignificanceSearcherTest {
         assertEquals(helloDocumentFrequency, w0.getDocumentFrequency());
         assertEquals(worldDocumentFrequency, w1.getDocumentFrequency());
 
+    }
+
+    @Test
+    void testWordAlternativesGetTheMostCommonAlternativesDocumentFrequency() {
+        Query q = new Query();
+        q.getRanking().setProfile("significance-ranking");
+        // "hello" is in 3 documents of the model and "world" in 5. The model lacks "unknownword",
+        // which it therefore gives frequency 1.
+        var alternatives = new WordAlternativesItem("", true, null,
+                                                    List.of(new WordAlternativesItem.Alternative("hello", 1.0),
+                                                            new WordAlternativesItem.Alternative("world", 1.0),
+                                                            new WordAlternativesItem.Alternative("unknownword", 1.0)));
+        q.getModel().getQueryTree().setRoot(alternatives);
+
+        SignificanceModel model = significanceModelRegistry.getModel(Language.ENGLISH).get();
+        var worldDocumentFrequency = makeDocumentFrequency(model.documentFrequency("world"));
+
+        Result r = createExecution(searcher).search(q);
+
+        var item = (WordAlternativesItem) r.getQuery().getModel().getQueryTree().getRoot();
+        assertEquals(worldDocumentFrequency, item.getDocumentFrequency());
     }
 
     @Test
