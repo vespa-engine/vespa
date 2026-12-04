@@ -246,12 +246,13 @@ public class SignificanceSearcherTest {
     void testWordAlternativesGetTheMostCommonAlternativesDocumentFrequency() {
         Query q = new Query();
         q.getRanking().setProfile("significance-ranking");
-        // "hello" is in 3 documents of the model and "world" in 5. The model lacks "unknownword",
-        // which it therefore gives frequency 1.
+        // "hello" is in 3 documents of the model and "world" in 5. The model lacks "zebra", which
+        // it therefore gives frequency 1. The item keeps its alternatives sorted by word, so the
+        // most common one is neither the first nor the last.
         var alternatives = new WordAlternativesItem("", true, null,
                                                     List.of(new WordAlternativesItem.Alternative("hello", 1.0),
                                                             new WordAlternativesItem.Alternative("world", 1.0),
-                                                            new WordAlternativesItem.Alternative("unknownword", 1.0)));
+                                                            new WordAlternativesItem.Alternative("zebra", 1.0)));
         q.getModel().getQueryTree().setRoot(alternatives);
 
         SignificanceModel model = significanceModelRegistry.getModel(Language.ENGLISH).get();
