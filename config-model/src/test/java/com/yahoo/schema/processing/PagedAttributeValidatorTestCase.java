@@ -87,7 +87,7 @@ public class PagedAttributeValidatorTestCase {
     void searchable_labels_tensor_attribute_does_not_support_paged_setting() throws ParseException {
         var sd = joinLines("schema test {",
                 "  document test {",
-                "    field foo type tensor(x{}) {",
+                "    field foo type tensor<float>(x{}) {",
                 "      indexing: attribute",
                 "      attribute {",
                 "        fast-rank",

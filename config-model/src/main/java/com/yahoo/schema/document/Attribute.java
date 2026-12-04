@@ -253,6 +253,10 @@ public final class Attribute implements Cloneable, Serializable {
         if (tt.dimensions().size() != 1 || ! tt.dimensions().get(0).isMapped()) {
             throw badGen.get();
         }
+        if (tt.valueType() != TensorType.Value.FLOAT) {
+            throw new IllegalArgumentException(this + " does not support 'searchable-labels'. " +
+                                               "Only supported for tensor types with cell type 'float'");
+        }
         this.searchableLabels = value;
     }
     public void setFastSearch(boolean fastSearch)                { this.fastSearch = fastSearch; }
