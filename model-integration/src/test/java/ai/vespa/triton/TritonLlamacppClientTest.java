@@ -2,6 +2,7 @@
 package ai.vespa.triton;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yahoo.language.process.Embedder;
 import com.yahoo.language.process.InvalidInputException;
 import com.yahoo.language.process.OverloadException;
 import com.yahoo.language.process.TimeoutException;
@@ -47,6 +48,31 @@ class TritonLlamacppClientTest {
     void tearDown() throws IOException {
         client.close();
         server.shutdown();
+    }
+
+    @Test
+    void embeds_text_image_and_text_in_order_as_one_input() throws Exception {
+        var image = new Embedder.Image(new byte[] { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2 });
+        server.enqueue(json(200, """
+                {"model":"m","object":"list","data":[{"embedding":[0.6,0.8],"index":0,"object":"embedding"}]}"""));
+        server.enqueue(json(200, """
+                {"model":"m","object":"list","data":[{"embedding":[0.6,0.8],"index":0,"object":"embedding"}]}"""));
+
+        assertArrayEquals(new float[] { 0.6f, 0.8f }, client.embed("m", "passage: ", image, " A title", Optional.empty()));
+        client.embed("m", "", image, "", Optional.empty());
+
+        var request = server.takeRequest();
+        assertEquals("/v1/embeddings", request.getPath());
+        assertEquals(objectMapper.readTree("""
+                {"model":"m","input":[{"content":[
+                  {"type":"text","text":"passage: "},
+                  {"type":"image_url","image_url":{"url":"data:image/png;base64,iVBORw0KGgoBAg=="}},
+                  {"type":"text","text":" A title"}]}]}"""),
+                     objectMapper.readTree(request.getBody().readUtf8()));
+        assertEquals(objectMapper.readTree("""
+                {"model":"m","input":[{"content":[
+                  {"type":"image_url","image_url":{"url":"data:image/png;base64,iVBORw0KGgoBAg=="}}]}]}"""),
+                     objectMapper.readTree(server.takeRequest().getBody().readUtf8()));
     }
 
     @Test
@@ -107,6 +133,16 @@ class TritonLlamacppClientTest {
 
         var e = assertThrows(InvalidInputException.class, () -> client.embed("m", "long text", Optional.empty()));
         assertTrue(e.getMessage().contains("too large to process"), e.getMessage());
+    }
+
+    @Test
+    void image_that_llamacpp_cannot_decode_is_invalid_input() {
+        server.enqueue(json(500, """
+                {"error":{"code":500,"message":"Failed to load image or audio file","type":"server_error"}}"""));
+        var image = new Embedder.Image(new byte[] { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0, 1, 2, 3 });
+
+        var e = assertThrows(InvalidInputException.class, () -> client.embed("m", "", image, "", Optional.empty()));
+        assertTrue(e.getMessage().contains("Failed to load image"), e.getMessage());
     }
 
     @Test

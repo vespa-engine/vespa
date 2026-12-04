@@ -16,7 +16,6 @@ import com.yahoo.tensor.TensorType;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -132,16 +131,9 @@ public class VoyageAIEmbedder extends AbstractHttpEmbedder implements Embedder {
     private static MultimodalInput toMultimodalInput(Input input) {
         List<MultimodalContentItem> items = new ArrayList<>();
         input.text().ifPresent(text -> items.add(MultimodalContentItem.of(text)));
-        input.image().ifPresent(image -> items.add(MultimodalContentItem.ofImage(toDataUrl(image))));
+        // The multimodal API takes a base64 encoded image only as a data URL
+        input.image().ifPresent(image -> items.add(MultimodalContentItem.ofImage(image.dataUrl())));
         return new MultimodalInput(items);
-    }
-
-    /** The multimodal API takes a base64 encoded image only as a data URL. */
-    private static String toDataUrl(Image image) {
-        var data = image.data();
-        var bytes = new byte[data.remaining()];
-        data.get(bytes);
-        return "data:" + image.mediaType() + ";base64," + Base64.getEncoder().encodeToString(bytes);
     }
 
     private VoyageResponse sendRequest(List<String> texts, String inputType, String outputDataType, Context context) {

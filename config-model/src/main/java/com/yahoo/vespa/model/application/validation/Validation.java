@@ -124,7 +124,7 @@ public class Validation {
         new MaxDocumentSizeValidator().validate(execution);
         new QuantizedTensorValidator().validate(execution);
         new PaddingBucketsValidator().validate(execution);
-        new TritonLlamacppOptionsValidator().validate(execution);
+        new GgufEmbedderValidator().validate(execution);
     }
 
     private static void validateFirstTimeDeployment(Execution execution) {

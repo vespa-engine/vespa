@@ -1,6 +1,8 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package ai.vespa.modelintegration.llamacpp;
 
+import com.yahoo.language.process.Embedder;
+
 import java.time.Instant;
 import java.util.Optional;
 
@@ -12,6 +14,18 @@ import java.util.Optional;
  * @author glebashnik
  */
 public interface LlamacppEvaluator extends AutoCloseable {
+
+    /**
+     * Returns one embedding of a text, an image and a text, which the model reads in that order.
+     * An empty text is left out.
+     * The evaluator must be created with a multimodal projector,
+     * see {@link LlamacppRuntime#evaluatorOf(String, Optional, LlamacppOptions)}.
+     *
+     * @throws UnsupportedOperationException if this evaluator's runtime does not load a multimodal projector
+     */
+    default float[] embed(String textBefore, Embedder.Image image, String textAfter, Optional<Instant> deadline) {
+        throw new UnsupportedOperationException("This llama.cpp evaluator embeds text only");
+    }
 
     /**
      * Returns the embedding of the text, as the model pools it.
