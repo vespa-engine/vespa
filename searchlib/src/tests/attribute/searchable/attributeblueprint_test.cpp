@@ -21,6 +21,7 @@
 #include <vespa/searchlib/queryeval/filter_wrapper.h>
 #include <vespa/searchlib/queryeval/leaf_blueprints.h>
 #include <vespa/searchlib/queryeval/nearest_neighbor_blueprint.h>
+#include <vespa/searchlib/queryeval/sparse_tensor_dot_product_blueprint.h>
 #include <vespa/searchlib/queryeval/sparse_tensor_wand_blueprint.h>
 #include <vespa/searchlib/tensor/dense_tensor_attribute.h>
 #include <vespa/searchlib/test/attribute_builder.h>
@@ -57,6 +58,7 @@ using search::queryeval::FilterWrapper;
 using search::queryeval::NearestNeighborBlueprint;
 using search::queryeval::SearchIterator;
 using search::queryeval::SimpleResult;
+using search::queryeval::SparseTensorDotProductBlueprint;
 using search::queryeval::SparseTensorWandBlueprint;
 using std::string;
 using std::vector;
@@ -445,6 +447,34 @@ TEST(AttributeBlueprintTest, negative_sparse_tensor_wand_score_threshold_with_la
     result = make_sparse_tensor_wand_blueprint(make_tensor_attribute(field, "tensor(x{})"), &sparse_x, -1.0);
     EXPECT_TRUE(dynamic_cast<SparseTensorWandBlueprint*>(result.get()) != nullptr);
     EXPECT_EQ(1u, issues.list.size());
+}
+
+Blueprint::UP make_sparse_tensor_dot_product_blueprint(AttributeVector::SP attr) {
+    BlueprintFactoryFixture                 f(std::move(attr));
+    query::SimpleSparseTensorDotProductTerm term({{"a", 1.5}, {"b", -2.0}}, f.attr_name, 0, Weight(0));
+    return f.create_blueprint(term);
+}
+
+TEST(AttributeBlueprintTest, sparse_tensor_dot_product_blueprint_is_created_by_attribute_blueprint_factory) {
+    auto        result = make_sparse_tensor_dot_product_blueprint(make_tensor_attribute(field, "tensor(x{})"));
+    const auto& dp = downcast<const SparseTensorDotProductBlueprint>(*result);
+    SparseTensorDotProductBlueprint::Labels expect = {{"a", 1.5}, {"b", -2.0}};
+    EXPECT_EQ(expect, dp.get_labels());
+    EXPECT_FALSE(dp.uses_postings());
+    result =
+        make_sparse_tensor_dot_product_blueprint(make_tensor_attribute_with_label_postings(field, "tensor(x{})"));
+    EXPECT_TRUE(downcast<const SparseTensorDotProductBlueprint>(*result).uses_postings());
+}
+
+TEST(AttributeBlueprintTest, empty_blueprint_is_created_when_sparse_tensor_dot_product_term_is_invalid) {
+    MyIssues issues;
+    auto     is_empty = [](const Blueprint::UP& bp) { return dynamic_cast<EmptyBlueprint*>(bp.get()) != nullptr; };
+    EXPECT_TRUE(is_empty(make_sparse_tensor_dot_product_blueprint(make_int_attribute(field))));
+    EXPECT_TRUE(is_empty(make_sparse_tensor_dot_product_blueprint(make_tensor_attribute(field, "tensor(x[2])"))));
+    EXPECT_TRUE(is_empty(make_sparse_tensor_dot_product_blueprint(make_tensor_attribute(field, "tensor(x{},y{})"))));
+    ASSERT_EQ(3u, issues.list.size());
+    EXPECT_EQ("SparseTensorDotProductTerm(field): Attribute is not a tensor. Returning empty blueprint",
+              issues.list[0]);
 }
 
 TEST(AttributeBlueprintTest, attribute_field_blueprint_creates_exact_filter_search) {
