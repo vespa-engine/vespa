@@ -115,7 +115,7 @@ schema spotcheck {
             indexing: attribute
             attribute {
                 fast-rank
-                label-postings
+                searchable-labels
             }
         }
 

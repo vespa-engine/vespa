@@ -9,7 +9,7 @@ import static com.yahoo.schema.ApplicationBuilder.createFromString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.fail;
 
-public class LabelPostingsValidatorTestCase {
+public class SearchableLabelsValidatorTestCase {
 
     private static String schema(String rankSetting) {
         return joinLines("schema test {",
@@ -18,7 +18,7 @@ public class LabelPostingsValidatorTestCase {
                 "      indexing: attribute",
                 "      attribute {",
                 "        fast-rank",
-                "        label-postings",
+                "        searchable-labels",
                 "      }",
                 "      " + rankSetting,
                 "    }",
@@ -27,12 +27,12 @@ public class LabelPostingsValidatorTestCase {
     }
 
     @Test
-    void label_postings_is_supported_without_rank_filter() throws ParseException {
+    void searchable_labels_is_supported_without_rank_filter() throws ParseException {
         createFromString(schema(""));
     }
 
     @Test
-    void label_postings_is_not_supported_with_rank_filter() throws ParseException {
+    void searchable_labels_is_not_supported_with_rank_filter() throws ParseException {
         assertNotSupported(schema("rank: filter"));
     }
 
@@ -41,7 +41,7 @@ public class LabelPostingsValidatorTestCase {
             createFromString(sd);
             fail("Expected exception");
         } catch (IllegalArgumentException e) {
-            assertEquals("For schema 'test', field 'foo': The 'label-postings' attribute setting is not supported together with 'rank: filter'",
+            assertEquals("For schema 'test', field 'foo': The 'searchable-labels' attribute setting is not supported together with 'rank: filter'",
                     e.getMessage());
         }
     }

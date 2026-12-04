@@ -36,7 +36,7 @@ namespace {
 void check_score_threshold(const IDocidWithFloatWeightPostingStore* posting_store, double score_threshold) {
     if (posting_store != nullptr && !(score_threshold >= 0.0)) {
         throw IllegalArgumentException(make_string(
-            "Score threshold (%g) must not be negative for attribute with label posting lists", score_threshold));
+            "Score threshold (%g) must not be negative for attribute with 'searchable-labels'", score_threshold));
     }
 }
 

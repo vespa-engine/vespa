@@ -110,8 +110,8 @@ public class ConvertParsedFields {
         if (parsed.getFastRank()) {
             attribute.setFastRank(parsed.getFastRank());
         }
-        if (parsed.getLabelPostings()) {
-            attribute.setLabelPostings(true);
+        if (parsed.getSearchableLabels()) {
+            attribute.setSearchableLabels(true);
         }
         attribute.setFastAccess(parsed.getFastAccess());
         attribute.setMutable(parsed.getMutable());
@@ -153,7 +153,7 @@ public class ConvertParsedFields {
         }
 
         // Reject settings that are nonsensical or unsupported for position fields
-        if (parsed.getFastRank() || parsed.getLabelPostings() || parsed.getMutable() || parsed.getEnableOnlyBitVector()
+        if (parsed.getFastRank() || parsed.getSearchableLabels() || parsed.getMutable() || parsed.getEnableOnlyBitVector()
                 || parsed.getDistanceMetric().isPresent() || parsed.getSorting().isPresent()
                 || !parsed.getAliases().isEmpty()) {
             throw new IllegalArgumentException("For schema '" + schema.getName() +
