@@ -11,6 +11,7 @@
 #include <vespa/searchlib/fef/termfieldmatchdata.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace search::tensor {
@@ -45,6 +46,9 @@ public:
     ~SparseTensorDotProduct();
     double eval(const vespalib::eval::Value& doc_tensor) const;
     double eval(const tensor::SerializedTensorRef& doc_tensor) const;
+    // Like eval, but gives nullopt when the document tensor has none of the query tensor labels.
+    std::optional<double> eval_if_match(const vespalib::eval::Value& doc_tensor) const;
+    std::optional<double> eval_if_match(const tensor::SerializedTensorRef& doc_tensor) const;
 };
 
 /**

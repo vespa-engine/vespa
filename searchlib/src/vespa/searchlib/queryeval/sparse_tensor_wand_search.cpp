@@ -20,6 +20,7 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <optional>
 #include <queue>
 #include <type_traits>
 #include <utility>
@@ -57,52 +58,64 @@ struct ConvertCells {
     }
 };
 
+// The dot product, and (only when tracked) whether any document label is a query label.
+struct DotProductResult {
+    double sum = 0.0;
+    bool   found = false;
+};
+
 // document labels are stored in subspace order
-template <typename QT, typename CT>
-double calc_dot_product(const FastAddrMap& query_map, const QT* query_cells, std::span<const string_id> labels,
-                        const CT* cells) {
-    double result = 0.0;
+template <bool track_match, typename QT, typename CT>
+DotProductResult calc_dot_product(const FastAddrMap& query_map, const QT* query_cells,
+                                  std::span<const string_id> labels, const CT* cells) {
+    DotProductResult result;
     for (size_t i = 0; i < labels.size(); ++i) {
         auto query_subspace = query_map.lookup_singledim(labels[i]);
         if (query_subspace != FastAddrMap::npos()) {
-            result += query_cells[query_subspace] * cells[i];
+            result.sum += query_cells[query_subspace] * cells[i];
+            if constexpr (track_match) {
+                result.found = true;
+            }
         }
     }
     return result;
 }
 
 // fallback for document tensors that are not fast values
-template <typename QT, typename CT>
-double calc_dot_product(const FastAddrMap& query_map, const QT* query_cells, const Value::Index& doc_index,
-                        const CT* cells) {
-    double     result = 0.0;
-    string_id  label;
-    string_id* label_ptr = &label;
-    size_t     doc_subspace = 0;
-    auto       view = doc_index.create_view({});
+template <bool track_match, typename QT, typename CT>
+DotProductResult calc_dot_product(const FastAddrMap& query_map, const QT* query_cells, const Value::Index& doc_index,
+                                  const CT* cells) {
+    DotProductResult result;
+    string_id        label;
+    string_id*       label_ptr = &label;
+    size_t           doc_subspace = 0;
+    auto             view = doc_index.create_view({});
     view->lookup({});
     while (view->next_result({&label_ptr, 1}, doc_subspace)) {
         auto query_subspace = query_map.lookup_singledim(label);
         if (query_subspace != FastAddrMap::npos()) {
-            result += query_cells[query_subspace] * cells[doc_subspace];
+            result.sum += query_cells[query_subspace] * cells[doc_subspace];
+            if constexpr (track_match) {
+                result.found = true;
+            }
         }
     }
     return result;
 }
 
-struct CalcDotProduct {
+template <bool track_match> struct CalcDotProduct {
     template <typename CT, typename DocLabels>
-    static double invoke(const FastAddrMap& query_map, const std::vector<double>& query_cells,
-                         const std::vector<float>& query_float_cells, const DocLabels& doc_labels,
-                         TypedCells doc_cells) {
+    static DotProductResult invoke(const FastAddrMap& query_map, const std::vector<double>& query_cells,
+                                   const std::vector<float>& query_float_cells, const DocLabels& doc_labels,
+                                   TypedCells doc_cells) {
         const CT* cells = doc_cells.typify<CT>().data();
         if constexpr (std::is_same_v<CT, float>) {
             // multiply float cells directly when both query and document cells are float
             if (!query_float_cells.empty()) {
-                return calc_dot_product(query_map, query_float_cells.data(), doc_labels, cells);
+                return calc_dot_product<track_match>(query_map, query_float_cells.data(), doc_labels, cells);
             }
         }
-        return calc_dot_product(query_map, query_cells.data(), doc_labels, cells);
+        return calc_dot_product<track_match>(query_map, query_cells.data(), doc_labels, cells);
     }
 };
 
@@ -603,27 +616,55 @@ SparseTensorDotProduct::SparseTensorDotProduct(const Value& query_tensor)
 
 SparseTensorDotProduct::~SparseTensorDotProduct() = default;
 
-double SparseTensorDotProduct::eval(const Value& doc_tensor) const {
+namespace {
+
+template <bool track_match>
+DotProductResult calc(const FastAddrMap& query_map, const std::vector<double>& query_cells,
+                      const std::vector<float>& query_float_cells, const Value& doc_tensor) {
     auto doc_cells = doc_tensor.cells();
     if (const auto* doc_map = as_fast_map(doc_tensor.index())) [[likely]] {
         std::span<const string_id> labels(doc_map->labels().data(), doc_map->size());
-        return typify_invoke<1, TypifyCellType, CalcDotProduct>(doc_cells.type, *_query_map, _query_cells,
-                                                                _query_float_cells, labels, doc_cells);
+        return typify_invoke<1, TypifyCellType, CalcDotProduct<track_match>>(doc_cells.type, query_map, query_cells,
+                                                                             query_float_cells, labels, doc_cells);
     }
-    return typify_invoke<1, TypifyCellType, CalcDotProduct>(doc_cells.type, *_query_map, _query_cells,
-                                                            _query_float_cells, doc_tensor.index(), doc_cells);
+    return typify_invoke<1, TypifyCellType, CalcDotProduct<track_match>>(
+        doc_cells.type, query_map, query_cells, query_float_cells, doc_tensor.index(), doc_cells);
 }
 
-double SparseTensorDotProduct::eval(const SerializedTensorRef& doc_tensor) const {
+template <bool track_match>
+DotProductResult calc(const FastAddrMap& query_map, const std::vector<double>& query_cells,
+                      const std::vector<float>& query_float_cells, const SerializedTensorRef& doc_tensor) {
     const auto& vectors = doc_tensor.get_vectors();
     if (vectors.subspaces() == 0) {
-        return 0.0;
+        return {};
     }
     // each subspace has exactly one cell, so the cells of all subspaces are stored contiguously
     auto       first = vectors.cells(0);
     TypedCells doc_cells(first.data, first.type, vectors.subspaces());
-    return typify_invoke<1, TypifyCellType, CalcDotProduct>(doc_cells.type, *_query_map, _query_cells,
-                                                            _query_float_cells, doc_tensor.get_labels(), doc_cells);
+    return typify_invoke<1, TypifyCellType, CalcDotProduct<track_match>>(
+        doc_cells.type, query_map, query_cells, query_float_cells, doc_tensor.get_labels(), doc_cells);
+}
+
+std::optional<double> as_optional(DotProductResult result) noexcept {
+    return result.found ? std::optional<double>(result.sum) : std::nullopt;
+}
+
+} // namespace
+
+double SparseTensorDotProduct::eval(const Value& doc_tensor) const {
+    return calc<false>(*_query_map, _query_cells, _query_float_cells, doc_tensor).sum;
+}
+
+double SparseTensorDotProduct::eval(const SerializedTensorRef& doc_tensor) const {
+    return calc<false>(*_query_map, _query_cells, _query_float_cells, doc_tensor).sum;
+}
+
+std::optional<double> SparseTensorDotProduct::eval_if_match(const Value& doc_tensor) const {
+    return as_optional(calc<true>(*_query_map, _query_cells, _query_float_cells, doc_tensor));
+}
+
+std::optional<double> SparseTensorDotProduct::eval_if_match(const SerializedTensorRef& doc_tensor) const {
+    return as_optional(calc<true>(*_query_map, _query_cells, _query_float_cells, doc_tensor));
 }
 
 InterpretedSparseTensorDotProduct::InterpretedSparseTensorDotProduct(const InterpretedFunction& function,
