@@ -61,17 +61,10 @@ public class CellCast<NAMETYPE extends Name> extends PrimitiveTensorFunction<NAM
     }
 
     private Tensor cast(Tensor tensor, TensorType type) {
-        TensorType.Value fromValueType = tensor.type().valueType();
-        switch (fromValueType) {
-            case DOUBLE:
-                return castFromDouble(tensor, type);
-            case FLOAT:
-            case BFLOAT16:
-            case INT8:
-                    return castFromSomeFloat(tensor, type);
-            default:
-                throw new IllegalStateException("Unexpected value type " + fromValueType);
-        }
+        return switch (tensor.type().valueType()) {
+            case DOUBLE -> castFromDouble(tensor, type);
+            case FLOAT, BFLOAT16, INT8 -> castFromSomeFloat(tensor, type);
+        };
     }
 
     private Tensor castFromDouble(Tensor tensor, TensorType type) {

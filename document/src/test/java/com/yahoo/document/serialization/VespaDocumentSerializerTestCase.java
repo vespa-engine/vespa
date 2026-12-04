@@ -10,7 +10,6 @@ import com.yahoo.document.datatypes.PredicateFieldValue;
 import com.yahoo.document.datatypes.StringFieldValue;
 import com.yahoo.io.GrowableByteBuffer;
 import org.junit.Test;
-import org.mockito.Mockito;
 
 import static org.junit.Assert.assertEquals;
 
@@ -40,11 +39,12 @@ public class VespaDocumentSerializerTestCase {
         Field field = new Field("my_predicate", DataType.PREDICATE);
         docType.addField(field);
         Document doc = new Document(docType, "id:ns:my_type::");
-        PredicateFieldValue predicate = Mockito.mock(PredicateFieldValue.class);
+        var predicate = new PredicateFieldValue("gender in ['male']");
         doc.setFieldValue("my_predicate", predicate);
 
-        DocumentSerializerFactory.createHead(new GrowableByteBuffer()).write(doc);
-        Mockito.verify(predicate, Mockito.times(1)).serialize(Mockito.same(field), Mockito.any(FieldWriter.class));
+        GrowableByteBuffer buf = new GrowableByteBuffer();
+        doc.serialize(buf);
+        assertEquals(buf.position(), VespaDocumentSerializerHead.getSerializedSize(doc));
     }
 
 }

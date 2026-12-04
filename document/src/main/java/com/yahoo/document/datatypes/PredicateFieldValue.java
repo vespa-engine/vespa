@@ -106,18 +106,10 @@ public class PredicateFieldValue extends FieldValue {
     }
 
     @Override
-    public boolean equals(Object obj) {
-        if (obj == this) {
-            return true;
-        }
-        if (!(obj instanceof PredicateFieldValue)) {
-            return false;
-        }
-        PredicateFieldValue rhs = (PredicateFieldValue)obj;
-        if (!Objects.equals(predicate, rhs.predicate)) {
-            return false;
-        }
-        return true;
+    public boolean equals(Object o) {
+        if (o == this) return true;
+        if (!(o instanceof PredicateFieldValue other)) return false;
+        return Objects.equals(predicate, other.predicate);
     }
 
     @Override
@@ -128,8 +120,10 @@ public class PredicateFieldValue extends FieldValue {
     public static PrimitiveDataType.Factory getFactory() {
         return new Factory();
     }
+
     private static class Factory extends PrimitiveDataType.Factory {
         @Override public FieldValue create() { return new PredicateFieldValue(); }
         @Override public FieldValue create(String value) { return new PredicateFieldValue(value); }
     }
+
 }
