@@ -11,8 +11,9 @@ import java.util.logging.Level;
 
 /**
  * Validates the options of GGUF embedders.
- * Fails the deployment if llama.cpp would fail to load the multimodal projector with the options, or if a GGUF embedder
- * that runs in Triton has options that Triton's llama.cpp backend does not accept.
+ * Fails the deployment if a GGUF embedder has more than one multimodal projector, or image token options
+ * with which llama.cpp would fail to load the projector.
+ * Also fails it if a GGUF embedder that runs in Triton has options that Triton's llama.cpp backend does not accept.
  * Without this check, the GGUF embedder would fail later, when it loads the model or embeds.
  * Warns about image options without effect: without a multimodal projector, and in a cluster that does not
  * run GGUF embedders in Triton, since only Triton's llama.cpp backend loads a projector.
@@ -39,6 +40,9 @@ public class GgufEmbedderValidator implements Validator {
                 var config = context.model().getConfig(GgufEmbedderConfig.class, component.getConfigId());
                 var embedder = "GGUF embedder '" + component.getComponentId() + "' in cluster '" + cluster.getName() + "'";
 
+                if (config.multimodalProjector().size() > 1)
+                    context.illegal(embedder + " takes at most one multimodal projector, but has " +
+                                    config.multimodalProjector().size());
                 invalidImageTokens(config).ifPresent(problem -> context.illegal(embedder + ": " + problem));
                 unusedImageOptions(config).ifPresent(warning -> logger.logApplicationPackage(Level.WARNING, embedder + ": " + warning));
 
@@ -61,11 +65,13 @@ public class GgufEmbedderValidator implements Validator {
     }
 
     /**
-     * Returns why the image token options are invalid, empty if they are valid.
+     * Returns why the image token options of a GGUF embedder with a multimodal projector are invalid,
+     * empty if they are valid or have no effect.
      * llama.cpp fails to load a multimodal projector with a minimum above the maximum.
      * The config does not have the projector's default maximum, so the check needs a maximum in the options.
      */
     static Optional<String> invalidImageTokens(GgufEmbedderConfig config) {
+        if (config.multimodalProjector().isEmpty()) return Optional.empty();
         if (config.imageMaxTokens() <= 0 || config.imageMinTokens() <= config.imageMaxTokens()) return Optional.empty();
 
         return Optional.of("image-min-tokens " + config.imageMinTokens() + " is above image-max-tokens " + config.imageMaxTokens());

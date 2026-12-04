@@ -32,6 +32,7 @@ import com.yahoo.vespa.model.container.component.HuggingFaceEmbedder;
 import com.yahoo.vespa.model.container.component.HuggingFaceTokenizer;
 import com.yahoo.vespa.model.container.component.SpladeEmbedder;
 import com.yahoo.vespa.model.test.utils.VespaModelCreatorWithFilePkg;
+import com.yahoo.vespa.model.test.utils.VespaModelCreatorWithMockPkg;
 import com.yahoo.yolean.Exceptions;
 import org.junit.jupiter.api.Test;
 import org.w3c.dom.Document;
@@ -431,6 +432,26 @@ public class EmbedderTestCase {
                                      () -> new VespaModelCreatorWithFilePkg("src/test/cfg/application/embed_gguf_rank_pooling/").create());
         assertTrue(exception.getMessage().startsWith("Invalid XML according to XML schema"), exception.getMessage());
         assertTrue(exception.getMessage().contains("<pooling-strategy>rank</pooling-strategy>"), exception.getMessage());
+    }
+
+    @Test
+    void ggufEmbedder_rejects_model_id_of_multimodal_projector() {
+        var services = """
+                <services version="1.0">
+                  <container id="container" version="1.0">
+                    <component id="gguf" type="gguf-embedder">
+                      <transformer-model url="https://example.invalid/model.gguf"/>
+                      <multimodal-projector model-id="llama-3.2-1b" url="https://example.invalid/mmproj.gguf"/>
+                    </component>
+                  </container>
+                </services>
+                """;
+
+        var exception = assertThrows(IllegalArgumentException.class,
+                                     () -> new VespaModelCreatorWithMockPkg(null, services).create());
+
+        assertTrue(exception.getMessage().startsWith("Invalid XML according to XML schema"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("model-id"), exception.getMessage());
     }
 
     @Test

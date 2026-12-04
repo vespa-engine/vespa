@@ -60,7 +60,7 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
             log.warning("The llama.cpp runtime of this container does not load the multimodal projector of " + modelPath +
                         ", so the embedder embeds text only");
 
-        // The helper downloads a projector given by a URL with a secret-ref, which is only needed if the runtime loads it.
+        // A projector can be a large download, so the embedder resolves it only for a runtime which loads it.
         var mmprojPath = config.multimodalProjector().stream()
                                .filter(__ -> runtime.loadsMmproj())
                                .map(projector -> helper.getModelPathResolvingIfNecessary(projector.modelReference()).toString())
@@ -141,7 +141,6 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
      */
     @Override
     public Tensor embed(Input input, Context context, TensorType tensorType) {
-        // Embedder's default embeds a text alone, and rejects any image
         if (input.image().isEmpty() || ! supportedModalities.contains(input.modalities()))
             return Embedder.super.embed(input, context, tensorType);
 

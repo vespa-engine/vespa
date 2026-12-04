@@ -109,6 +109,7 @@ class GgufEmbedderValidatorTest {
         assertEquals(Optional.empty(), GgufEmbedderValidator.invalidImageTokens(
                 withMultimodalProjector().imageMinTokens(200).imageMaxTokens(200).build()));
         assertEquals(Optional.empty(), GgufEmbedderValidator.invalidImageTokens(withMultimodalProjector().imageMinTokens(300).build()));
+        assertEquals(Optional.empty(), GgufEmbedderValidator.invalidImageTokens(config().imageMinTokens(300).imageMaxTokens(200).build()));
     }
 
     @Test
@@ -230,6 +231,45 @@ class GgufEmbedderValidatorTest {
         var exception = assertThrows(IllegalArgumentException.class, () -> validateSelfHosted(services, new DeployLoggerStub()));
 
         assertEquals("GGUF embedder 'gguf' in cluster 'container': image-min-tokens 300 is above image-max-tokens 200",
+                     exception.getMessage());
+    }
+
+    @Test
+    void accepts_minimum_image_tokens_above_the_maximum_without_a_projector() {
+        var services = selfHostedServices("""
+                <component id="gguf" type="gguf-embedder">
+                  <transformer-model url="https://example.invalid/model.gguf"/>
+                  <image-min-tokens>300</image-min-tokens>
+                  <image-max-tokens>200</image-max-tokens>
+                </component>
+                """);
+        var warning = new DeployLoggerStub.LogEntry(
+                Level.WARNING, "GGUF embedder 'gguf' in cluster 'container': " +
+                               "image-min-tokens, image-max-tokens have no effect without a multimodal-projector");
+        var logger = new DeployLoggerStub();
+
+        validateSelfHosted(services, logger);
+
+        assertTrue(logger.entries.contains(warning), logger.entries.toString());
+    }
+
+    @Test
+    void rejects_several_projectors_of_gguf_embedder_class() {
+        var services = selfHostedServices("""
+                <component id="gguf" class="ai.vespa.embedding.GgufEmbedder" bundle="model-integration">
+                  <config name="ai.vespa.embedding.config.gguf-embedder">
+                    <embeddingModel url="https://example.invalid/model.gguf"/>
+                    <multimodalProjector>
+                      <item><model url="https://example.invalid/mmproj-1.gguf"/></item>
+                      <item><model url="https://example.invalid/mmproj-2.gguf"/></item>
+                    </multimodalProjector>
+                  </config>
+                </component>
+                """);
+
+        var exception = assertThrows(IllegalArgumentException.class, () -> validateSelfHosted(services, new DeployLoggerStub()));
+
+        assertEquals("GGUF embedder 'gguf' in cluster 'container' takes at most one multimodal projector, but has 2",
                      exception.getMessage());
     }
 
