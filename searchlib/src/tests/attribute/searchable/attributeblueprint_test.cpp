@@ -439,7 +439,7 @@ TEST(AttributeBlueprintTest, negative_sparse_tensor_wand_score_threshold_with_la
     EXPECT_TRUE(dynamic_cast<EmptyBlueprint*>(result.get()) != nullptr);
     ASSERT_EQ(1u, issues.list.size());
     EXPECT_EQ("SparseTensorWandTerm(field, query_tensor): Score threshold (-1) must not be negative for attribute "
-              "with label posting lists. Returning empty blueprint",
+              "with 'searchable-labels'. Returning empty blueprint",
               issues.list[0]);
     // negative threshold is fine without label postings
     result = make_sparse_tensor_wand_blueprint(make_tensor_attribute(field, "tensor(x{})"), &sparse_x, -1.0);

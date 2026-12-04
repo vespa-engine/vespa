@@ -111,7 +111,7 @@ schema attributes {
       indexing: attribute
       attribute {
         fast-rank
-        label-postings
+        searchable-labels
       }
     }
 

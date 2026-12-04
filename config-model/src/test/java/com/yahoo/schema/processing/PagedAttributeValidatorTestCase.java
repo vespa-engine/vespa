@@ -84,14 +84,14 @@ public class PagedAttributeValidatorTestCase {
     }
 
     @Test
-    void label_postings_tensor_attribute_does_not_support_paged_setting() throws ParseException {
+    void searchable_labels_tensor_attribute_does_not_support_paged_setting() throws ParseException {
         var sd = joinLines("schema test {",
                 "  document test {",
                 "    field foo type tensor(x{}) {",
                 "      indexing: attribute",
                 "      attribute {",
                 "        fast-rank",
-                "        label-postings",
+                "        searchable-labels",
                 "        paged",
                 "      }",
                 "    }",
@@ -101,7 +101,7 @@ public class PagedAttributeValidatorTestCase {
             createFromString(sd);
             fail("Expected exception");
         } catch (IllegalArgumentException e) {
-            assertEquals("For schema 'test', field 'foo': The 'paged' attribute setting is not supported together with 'label-postings'",
+            assertEquals("For schema 'test', field 'foo': The 'paged' attribute setting is not supported together with 'searchable-labels'",
                     e.getMessage());
         }
     }

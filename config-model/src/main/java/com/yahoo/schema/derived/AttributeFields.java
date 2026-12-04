@@ -218,7 +218,7 @@ public class AttributeFields extends Derived {
         if (attribute.isPaged()) {
             aaB.paged(true);
         }
-        if (attribute.isLabelPostings()) {
+        if (attribute.isSearchableLabels()) {
             aaB.labelpostings(true);
         }
         if (attribute.getSorting().isDescending()) {

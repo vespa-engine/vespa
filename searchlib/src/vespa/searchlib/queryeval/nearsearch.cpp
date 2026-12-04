@@ -207,9 +207,15 @@ NearSearch::~NearSearch() = default;
 namespace {
 
 struct PosIter {
-    TermFieldMatchData::PositionsIterator curPos;
-    TermFieldMatchData::PositionsIterator endPos;
-    TermFieldMatchData::PositionsIterator lookahead;
+    using Positions = std::span<const TermFieldMatchDataPosition>;
+    using Iterator = Positions::iterator;
+
+    Iterator curPos;
+    Iterator endPos;
+    Iterator lookahead;
+
+    explicit PosIter(Positions positions) noexcept
+        : curPos(positions.begin()), endPos(positions.end()), lookahead(positions.begin()) {}
 
     bool operator<(const PosIter& other) const {
         // assumes none is at end
@@ -244,8 +250,11 @@ public:
     bool setup(const TermFieldMatchDataArray& input, size_t num_positive_terms, uint32_t docid) {
         for (size_t i = num_positive_terms; i < input.size(); ++i) {
             const TermFieldMatchData* term = input[i];
-            if (term->has_data(docid) && term->begin() != term->end()) {
-                _queue.push({term->begin(), term->end(), term->begin()});
+            if (term->has_data(docid)) {
+                auto positions = term->match_view();
+                if (!positions.empty()) {
+                    _queue.push(PosIter(positions));
+                }
             }
         }
         return !_queue.empty();
@@ -332,10 +341,7 @@ struct Iterators {
     }
 
     void add(const TermFieldMatchData* term) {
-        PosIter iter;
-        iter.curPos = term->begin();
-        iter.endPos = term->end();
-        iter.lookahead = iter.curPos;
+        PosIter iter(term->match_view());
         LOG_ASSERT(iter.curPos != iter.endPos);
         _queue.push(iter);
         update(*iter.curPos);
@@ -388,7 +394,7 @@ template <typename MatchResult> void NearSearch::Matcher::match(uint32_t docId, 
     uint32_t  num_positive_terms = inputs().size() - num_negative_terms();
     for (uint32_t i = 0; i < num_positive_terms; ++i) {
         const TermFieldMatchData* term = inputs()[i];
-        if (!term->has_data(docId) || term->begin() == term->end()) {
+        if (!term->has_data(docId) || term->match_view().empty()) {
             LOG(debug, "No occurrences found for term %d.", i);
             return;
         }
