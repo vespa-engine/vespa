@@ -119,6 +119,8 @@ public class TensorFieldValue extends FieldValue {
                && tensorValue.get().type().isAssignableTo(dataType.get().getTensorType(), true);
     }
 
+    /** For internal use only. */
+    // NOTE: No type checking, may be used to assign a tensor of an incorrect type.
     public void assignSerializedTensor(byte[] data) {
         serializedTensor = Optional.of(data);
         tensor = Optional.empty();
