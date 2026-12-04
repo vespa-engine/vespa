@@ -9,7 +9,18 @@ vespa_add_executable(vespalib_hwaccelerated_test_app TEST
     vespa_hwaccelerated
     GTest::gtest
 )
-vespa_add_test(NAME vespalib_hwaccelerated_test_app COMMAND vespalib_hwaccelerated_test_app)
+if(VALGRIND_UNIT_TESTS)
+    foreach(SHARD_INDEX RANGE 0 3)
+        vespa_add_test(
+            NAME vespalib_hwaccelerated_test_app_shard_${SHARD_INDEX}
+            COMMAND vespalib_hwaccelerated_test_app
+            ENVIRONMENT "GTEST_SHARD_INDEX=${SHARD_INDEX};GTEST_TOTAL_SHARDS=4"
+            COST 150
+        )
+    endforeach()
+else()
+    vespa_add_test(NAME vespalib_hwaccelerated_test_app COMMAND vespalib_hwaccelerated_test_app)
+endif()
 
 vespa_add_executable(vespalib_hwaccelerated_bench_app
     SOURCES
