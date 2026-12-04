@@ -133,6 +133,10 @@ public class TensorFieldValue extends FieldValue {
         return serializedTensor;
     }
 
+    public void assignTensor(Optional<Tensor> tensor) {
+        assignTensor(tensor, Optional.empty(), false);
+    }
+
     /**
      * Assigns the given tensor to this field value.
      * The tensor type is also set from the given tensor if it was not set before.
@@ -141,7 +145,7 @@ public class TensorFieldValue extends FieldValue {
      * @param serializedTensor the serialized form of the given tensor, or empty if not available
      * @param autocast whether the tensor may be cast'ed to the wanted type if needed and permissible
      */
-    public void assignTensor(Optional<Tensor> tensor, Optional<byte[]> serializedTensor, boolean autocast) {
+    private void assignTensor(Optional<Tensor> tensor, Optional<byte[]> serializedTensor, boolean autocast) {
         if (autocast && shouldCast(tensor)) {
             this.tensor = Optional.of(tensor.get().cellCast(dataType.get().getTensorType().valueType()));
             this.serializedTensor = Optional.empty(); // Throw away uncasted serialized form
