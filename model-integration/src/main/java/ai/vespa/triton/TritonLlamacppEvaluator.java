@@ -3,6 +3,7 @@ package ai.vespa.triton;
 
 import ai.vespa.modelintegration.llamacpp.LlamacppEvaluator;
 import com.yahoo.jdisc.ResourceReference;
+import com.yahoo.language.process.Embedder;
 import com.yahoo.language.process.TimeoutException;
 
 import java.time.Instant;
@@ -34,6 +35,11 @@ class TritonLlamacppEvaluator implements LlamacppEvaluator {
         this.llamacppClient = llamacppClient;
         this.repositoryClient = repositoryClient;
         this.isModelControlExplicit = isModelControlExplicit;
+    }
+
+    @Override
+    public float[] embed(String textBefore, Embedder.Image image, String textAfter, Optional<Instant> deadline) {
+        return withReload(() -> llamacppClient.embed(modelName, textBefore, image, textAfter, deadline));
     }
 
     @Override

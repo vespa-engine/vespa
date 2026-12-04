@@ -7,6 +7,7 @@ import com.yahoo.tensor.TensorType;
 
 import java.nio.ByteBuffer;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
@@ -185,6 +186,14 @@ public interface Embedder {
 
         /** Returns the media type of this image, detected from its first bytes, e.g. "image/jpeg". */
         public String mediaType() { return mediaTypeOf(data).get(); }
+
+        /** Returns this image as a base64 data URL of its media type, e.g. "data:image/jpeg;base64,/9j/...". */
+        public String dataUrl() {
+            var buffer = data();
+            var bytes = new byte[buffer.remaining()];
+            buffer.get(bytes);
+            return "data:" + mediaType() + ";base64," + Base64.getEncoder().encodeToString(bytes);
+        }
 
         private static Optional<String> mediaTypeOf(ByteBuffer data) {
             if (startsWith(data, 0xFF, 0xD8, 0xFF)) return Optional.of("image/jpeg");

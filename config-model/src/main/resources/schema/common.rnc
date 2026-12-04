@@ -107,6 +107,15 @@ PrependResources = element prepend {
 GgufEmbedder =
    attribute type { "gguf-embedder" } &
    element transformer-model { ModelReference } &
+   # A projector belongs to its transformer-model, so it has no model-id of its own.
+   element multimodal-projector {
+       attribute path { xsd:string }? &
+       attribute url { xsd:string }? &
+       attribute secret-ref { xsd:string }?
+   }? &
+   element image-first { xsd:boolean }? &
+   element image-min-tokens { xsd:positiveInteger }? &
+   element image-max-tokens { xsd:positiveInteger }? &
    element max-tokens { xsd:positiveInteger }? &
    element normalize { xsd:boolean }? &
    EmbedderPoolingStrategy &
