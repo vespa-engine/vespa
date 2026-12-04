@@ -112,8 +112,8 @@ public class AttributeChangeValidatorTest {
 
     @Test
     void changing_searchable_labels_require_restart() {
-        new Fixture("field f1 type tensor(x{}) { indexing: attribute \n attribute: fast-rank }",
-                "field f1 type tensor(x{}) { indexing: attribute \n attribute { fast-rank \n searchable-labels } }").
+        new Fixture("field f1 type tensor<float>(x{}) { indexing: attribute \n attribute: fast-rank }",
+                "field f1 type tensor<float>(x{}) { indexing: attribute \n attribute { fast-rank \n searchable-labels } }").
                 assertValidation(newRestartAction(ClusterSpec.Id.from("test"),
                 "Field 'f1' changed: add attribute 'searchable-labels'"));
     }

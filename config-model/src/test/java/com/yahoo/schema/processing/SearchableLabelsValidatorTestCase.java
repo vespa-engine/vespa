@@ -14,7 +14,7 @@ public class SearchableLabelsValidatorTestCase {
     private static String schema(String rankSetting) {
         return joinLines("schema test {",
                 "  document test {",
-                "    field foo type tensor(x{}) {",
+                "    field foo type tensor<float>(x{}) {",
                 "      indexing: attribute",
                 "      attribute {",
                 "        fast-rank",
