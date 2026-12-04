@@ -244,7 +244,7 @@ public class NodesSpecificationTest {
 
     private NodesSpecification nodesSpecification(String nodesElement) {
         Document nodesXml = XML.getDocument(nodesElement);
-        return NodesSpecification.create(false, false, Version.emptyVersion,
+        return NodesSpecification.create(false, Version.emptyVersion,
                                          new ModelElement(nodesXml.getDocumentElement()),
                                          Optional.empty(), CloudAccount.unspecified(),
                                          CloudResourceTags.empty(), List.of());
