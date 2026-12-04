@@ -178,6 +178,15 @@ public class VespaSerializerTestCase {
     }
 
     @Test
+    void testSparseTensorDotProduct() {
+        parseAndConfirm("sparseTensorDotProduct(sparse_embedding, {\"a\": 1.5, \"b\": -0.25, \"c\": 3.0})");
+        parseAndConfirm("{label: \"foo\"}sparseTensorDotProduct(sparse_embedding, {\"a\": 1.0E-5, \"b\": 1.0E20})");
+        parseAndConfirm("sparseTensorDotProduct(sparse_embedding, {\"a\": 2.0})",
+                        "sparseTensorDotProduct(sparse_embedding, {\"a\": 2})");
+        parseAndConfirm("sparseTensorDotProduct(sparse_embedding, {\"with\\\"quote\": 2.0})");
+    }
+
+    @Test
     void testSparseTensorWand() {
         parseAndConfirm("sparseTensorWand(sparse_embedding, my_property)");
         parseAndConfirm("{targetHits: 42}sparseTensorWand(sparse_embedding, my_property)");

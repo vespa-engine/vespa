@@ -428,6 +428,48 @@ public class UserInputTestCase {
     }
 
     @Test
+    void testReferenceInSparseTensorDotProduct() {
+        URIBuilder builder = searchUri();
+        builder.setParameter("labels", "{a:1.5, 'b':-2, \"c d\":3e2}");
+        builder.setParameter("yql", "select * from sources * where sparseTensorDotProduct(sv, @labels)");
+        Query query = searchAndAssertNoErrors(builder);
+        assertEquals("select * from sources * where sparseTensorDotProduct(sv, {\"a\": 1.5, \"b\": -2.0, \"c d\": 300.0})",
+                     query.yqlRepresentation());
+    }
+
+    @Test
+    void testJsonObjectReferenceInSparseTensorDotProduct() {
+        URIBuilder builder = searchUri();
+        builder.setParameter("labels.a", "1.5");
+        builder.setParameter("labels.b", "-2");
+        builder.setParameter("yql", "select * from sources * where sparseTensorDotProduct(sv, @labels)");
+        Query query = searchAndAssertNoErrors(builder);
+        assertEquals("select * from sources * where sparseTensorDotProduct(sv, {\"a\": 1.5, \"b\": -2.0})",
+                     query.yqlRepresentation());
+    }
+
+    @Test
+    void testInvalidReferenceInSparseTensorDotProduct() {
+        URIBuilder builder = searchUri();
+        builder.setParameter("yql", "select * from sources * where sparseTensorDotProduct(sv, @labels)");
+        assertQueryFails(builder); // missing
+        builder.setParameter("labels", "{a:x}");
+        assertQueryFails(builder);
+        builder.setParameter("labels", "[[1,2]]");
+        assertQueryFails(builder);
+        URIBuilder subProperties = searchUri();
+        subProperties.setParameter("yql", "select * from sources * where sparseTensorDotProduct(sv, @labels)");
+        subProperties.setParameter("labels.a", "notANumber");
+        assertQueryFails(subProperties);
+        for (String nonFinite : new String[] { "NaN", "Infinity", "-Infinity" }) {
+            builder.setParameter("labels", "{a:" + nonFinite + "}");
+            assertQueryFails(builder);
+            subProperties.setParameter("labels.a", nonFinite);
+            assertQueryFails(subProperties);
+        }
+    }
+
+    @Test
     void testMissingReferenceInWand() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql", "select * from sources * where wand(terms, @q_terms)");

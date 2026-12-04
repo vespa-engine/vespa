@@ -6,6 +6,7 @@ import com.yahoo.prelude.query.StringInItem;
 import com.yahoo.prelude.query.WeightedSetItem;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -29,6 +30,27 @@ public class ParameterListParserTestCase {
         assertParsed("  { a:12, b:13} ", Map.of("a", 12, "b", 13));
         assertParsed("{a:12, 'b':13} ", Map.of("a", 12, "b", 13));
         assertParsed("{a:12,'b':13, \"c,}\": 14}", Map.of("a", 12, "b", 13, "c,}", 14));
+    }
+
+    @Test
+    void testDoubleMapParsing() {
+        assertDoubleMapParsed("{}", Map.of());
+        assertDoubleMapParsed("{a:1.5}", Map.of("a", 1.5));
+        assertDoubleMapParsed("{'a':-2, \"b c\": 3e2, d : 0.25 }", Map.of("a", -2.0, "b c", 300.0, "d", 0.25));
+        assertDoubleMapParsed("{a:1, a:2}", Map.of("a", 2.0));
+        assertThrows(IllegalArgumentException.class, () -> parseDoubleMap("{a:x}"));
+        assertThrows(IllegalArgumentException.class, () -> parseDoubleMap("[[1,2]]"));
+        assertThrows(IllegalArgumentException.class, () -> parseDoubleMap("{a:1"));
+    }
+
+    private static Map<String, Double> parseDoubleMap(String string) {
+        Map<String, Double> result = new LinkedHashMap<>();
+        ParameterListParser.addDoubleMapItemsFromString(string, result::put);
+        return result;
+    }
+
+    private static void assertDoubleMapParsed(String string, Map<String, Double> expected) {
+        assertEquals(expected, parseDoubleMap(string));
     }
 
     @Test

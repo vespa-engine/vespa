@@ -8,6 +8,7 @@ import com.yahoo.prelude.query.WeightedSetItem;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 /**
  * Parser of parameter lists on the form {key:value, key:value} or [[key,value], [key,value], ...],
@@ -45,18 +46,7 @@ public class ParameterListParser {
     private static void addMapItems(ParsableString s, WeightedSetItem out) {
         s.pass('{');
         while (s.peek() != '}') {
-            String key;
-            if (s.passOptional('\'')) {
-                key = s.stringTo(s.position('\''));
-                s.pass('\'');
-            }
-            else if (s.passOptional('"')) {
-                key = s.stringTo(s.position('"'));
-                s.pass('"');
-            }
-            else {
-                key = s.stringTo(s.position(':')).trim();
-            }
+            String key = mapKey(s);
             s.pass(':');
             int value = s.intTo(s.position(',','}'));
             out.addToken(key, value);
@@ -64,6 +54,41 @@ public class ParameterListParser {
             if (s.atEnd()) throw new IllegalArgumentException("Expected a map ending by '}'");
         }
         s.pass('}');
+    }
+
+    /**
+     * Parses a map on the form {key:value, key:value} where the values are floating point numbers,
+     * and passes each entry to the given consumer.
+     */
+    public static void addDoubleMapItemsFromString(String string, BiConsumer<String, Double> out) {
+        var s = new ParsableString(string);
+        s.pass('{');
+        while (s.peek() != '}') {
+            String key = mapKey(s);
+            s.pass(':');
+            double value = s.doubleTo(s.position(',','}'));
+            out.accept(key, value);
+            s.passOptional(',');
+            if (s.atEnd()) throw new IllegalArgumentException("Expected a map ending by '}'");
+        }
+        s.pass('}');
+    }
+
+    /** Parses a map key, which is optionally quoted by ' or ". */
+    private static String mapKey(ParsableString s) {
+        String key;
+        if (s.passOptional('\'')) {
+            key = s.stringTo(s.position('\''));
+            s.pass('\'');
+        }
+        else if (s.passOptional('"')) {
+            key = s.stringTo(s.position('"'));
+            s.pass('"');
+        }
+        else {
+            key = s.stringTo(s.position(':')).trim();
+        }
+        return key;
     }
 
     public static void addStringTokensFromString(String string, StringInItem out) {
@@ -246,6 +271,24 @@ public class ParameterListParser {
             }
             catch (NumberFormatException e) {
                 throw new IllegalArgumentException("Expected an integer between positions " + start + " and " + end +
+                                                   ", but got " + value);
+            }
+        }
+
+        /**
+         * Returns the double value from the current to the given position, and moves the current
+         * position to the next character.
+         *
+         * @throws IllegalArgumentException if the string cannot be parsed to a double or end is larger than the string
+         */
+        double doubleTo(int end) {
+            int start = position;
+            String value = stringTo(end);
+            try {
+                return Double.parseDouble(value.trim());
+            }
+            catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Expected a number between positions " + start + " and " + end +
                                                    ", but got " + value);
             }
         }

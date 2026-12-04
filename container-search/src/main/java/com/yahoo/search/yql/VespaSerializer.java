@@ -45,6 +45,7 @@ import static com.yahoo.search.yql.YqlParser.RANKED;
 import static com.yahoo.search.yql.YqlParser.SAME_ELEMENT;
 import static com.yahoo.search.yql.YqlParser.SCORE_THRESHOLD;
 import static com.yahoo.search.yql.YqlParser.SIGNIFICANCE;
+import static com.yahoo.search.yql.YqlParser.SPARSE_TENSOR_DOT_PRODUCT;
 import static com.yahoo.search.yql.YqlParser.SPARSE_TENSOR_WAND;
 import static com.yahoo.search.yql.YqlParser.START_ANCHOR;
 import static com.yahoo.search.yql.YqlParser.STEM;
@@ -110,6 +111,7 @@ import com.yahoo.prelude.query.RegExpItem;
 import com.yahoo.prelude.query.SameElementItem;
 import com.yahoo.prelude.query.SegmentItem;
 import com.yahoo.prelude.query.SegmentingRule;
+import com.yahoo.prelude.query.SparseTensorDotProductItem;
 import com.yahoo.prelude.query.SparseTensorWandItem;
 import com.yahoo.prelude.query.StringInItem;
 import com.yahoo.prelude.query.StringRangeItem;
@@ -881,6 +883,31 @@ public class VespaSerializer {
 
     }
 
+    private static class SparseTensorDotProductSerializer extends Serializer<SparseTensorDotProductItem> {
+
+        @Override
+        void onExit(StringBuilder destination, SparseTensorDotProductItem item) { }
+
+        @Override
+        boolean serialize(StringBuilder destination, SparseTensorDotProductItem item, Scope scope) {
+            String annotations = leafAnnotations(item);
+            if ( ! annotations.isEmpty())
+                destination.append("{").append(annotations).append("}");
+            destination.append(SPARSE_TENSOR_DOT_PRODUCT).append('(');
+            destination.append(item.getIndexName()).append(", {");
+            int initLen = destination.length();
+            for (var entry : item.getLabels().entrySet()) {
+                comma(destination, initLen);
+                destination.append('"');
+                escape(entry.getKey(), destination);
+                destination.append("\": ").append(entry.getValue());
+            }
+            destination.append("})");
+            return false;
+        }
+
+    }
+
     private static class SparseTensorWandSerializer extends Serializer<SparseTensorWandItem> {
 
         @Override
@@ -1475,6 +1502,7 @@ public class VespaSerializer {
         dispatchBuilder.put(NearItem.class, new NearSerializer());
         dispatchBuilder.put(NearestNeighborItem.class, new NearestNeighborSerializer());
         dispatchBuilder.put(SparseTensorWandItem.class, new SparseTensorWandSerializer());
+        dispatchBuilder.put(SparseTensorDotProductItem.class, new SparseTensorDotProductSerializer());
         dispatchBuilder.put(NotItem.class, new NotSerializer());
         dispatchBuilder.put(NullItem.class, new NullSerializer());
         dispatchBuilder.put(ONearItem.class, new ONearSerializer());

@@ -771,6 +771,18 @@ public class SelectTestCase {
     }
 
     @Test
+    void testSparseTensorDotProduct() {
+        assertParse("{ \"sparseTensorDotProduct\": [ \"f1field\", { \"a\": 1.5, \"b\": -2, \"c\": 3 } ] }",
+                    "SPARSE_TENSOR_DOT_PRODUCT {field=f1field,labels={a=1.5, b=-2.0, c=3.0}}");
+        assertParse("{ \"sparseTensorDotProduct\": { \"children\" : [ \"f3field\", { \"a\": 0.25 } ], \"attributes\" : { \"label\": \"foo\" } } }",
+                    "SPARSE_TENSOR_DOT_PRODUCT {field=f3field,labels={a=0.25}}");
+        assertParseFail("{ \"sparseTensorDotProduct\": [ \"f1field\", { \"a\": \"x\" } ] }",
+                        new IllegalArgumentException("Expected a numeric weight for label 'a', but got STRING"));
+        assertParseFail("{ \"sparseTensorDotProduct\": [ \"f1field\", { \"a\": 1e400 } ] }",
+                        new IllegalArgumentException("The weight of label 'a' must be a finite number, but was Infinity"));
+    }
+
+    @Test
     void testSparseTensorWand() {
         assertParse("{ \"sparseTensorWand\": [ \"f1field\", \"q2prop\" ] }",
                     "SPARSE_TENSOR_WAND {field=f1field,queryTensorName=q2prop}");

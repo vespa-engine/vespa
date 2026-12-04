@@ -354,6 +354,14 @@ public class YqlJsonQueryFeatureParityTest {
     }
 
     @Test
+    void testSparseTensorDotProduct() {
+        assertWhereParity("sparseTensorDotProduct(f1field, {'a': 1.5, 'b': -2, 'c': 3})",
+                "{ 'sparseTensorDotProduct' : ['f1field', { 'a' : 1.5, 'b' : -2, 'c' : 3 }] }");
+        assertWhereParity("{label: 'foo', ranked: false}sparseTensorDotProduct(f1field, {'a': 1.5})",
+                "{ 'sparseTensorDotProduct' : { 'children' : ['f1field', { 'a' : 1.5 }], 'attributes' : { 'label' : 'foo', 'ranked' : false } } }");
+    }
+
+    @Test
     void testSparseTensorWand() {
         assertWhereParity("sparseTensorWand(f1field, q2prop)",
                 "{ 'sparseTensorWand' : ['f1field', 'q2prop'] }");

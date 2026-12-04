@@ -5,6 +5,7 @@ package com.yahoo.search.searchers;
 import com.yahoo.component.chain.dependencies.Before;
 import com.yahoo.prelude.query.Item;
 import com.yahoo.prelude.query.NearestNeighborItem;
+import com.yahoo.prelude.query.SparseTensorDotProductItem;
 import com.yahoo.prelude.query.SparseTensorWandItem;
 import com.yahoo.prelude.query.ToolBox;
 import com.yahoo.search.Query;
@@ -25,7 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Validates any NearestNeighborItem and SparseTensorWandItem query items.
+ * Validates any NearestNeighborItem, SparseTensorWandItem and SparseTensorDotProductItem query items.
  *
  * @author arnej
  */
@@ -77,6 +78,8 @@ public class ValidateNearestNeighborSearcher extends Searcher {
                 error = validate(nnItem);
             else if (item instanceof SparseTensorWandItem wandItem)
                 error = validate(wandItem);
+            else if (item instanceof SparseTensorDotProductItem dotProductItem)
+                error = validate(dotProductItem);
             if (error != null)
                 errorMessage = Optional.of(ErrorMessage.createIllegalQuery(error));
             return true;
@@ -196,6 +199,19 @@ public class ValidateNearestNeighborSearcher extends Searcher {
                                                  .findFirst()
                                                  .orElse(allTensorTypes.get(0));
             return item + " field type " + fieldType + " does not match query type " + queryType;
+        }
+
+        /** Returns an error message if this is invalid, or null if it is valid */
+        private String validate(SparseTensorDotProductItem item) {
+            if ( ! validAttributes.containsKey(item.getIndexName()))
+                return item + " field is not an attribute";
+
+            List<TensorType> allTensorTypes = validAttributes.get(item.getIndexName());
+            if (allTensorTypes.isEmpty())
+                return item + " field is not a tensor";
+            if (allTensorTypes.stream().anyMatch(NNVisitor::isSparseWithOneMappedDimension))
+                return null;
+            return item + " field type " + allTensorTypes.get(0) + " is not a sparse tensor with exactly 1, mapped dimension";
         }
 
     }
