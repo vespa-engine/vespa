@@ -15,6 +15,8 @@
 
 #include <limits>
 #include <optional>
+#include <utility>
+#include <vector>
 
 namespace search::query {
 
@@ -207,6 +209,29 @@ public:
     const std::string& get_query_tensor_name() const { return _query_tensor_name; }
     uint32_t get_target_num_hits() const { return _target_num_hits; }
     double get_score_threshold() const { return _score_threshold; }
+};
+
+/**
+ * Term matching the documents having at least one of the given labels in a sparse document tensor
+ * with exactly one mapped dimension, like DotProduct does for the tokens of a weighted set.
+ * The raw score is the dot product between the document tensor and the labels with their weights.
+ *
+ * The field name is the name of a tensor attribute with a sparse tensor type with one mapped dimension.
+ */
+class SparseTensorDotProductTerm : public QueryNodeMixin<SparseTensorDotProductTerm, TermNode> {
+public:
+    using LabelAndWeight = std::pair<std::string, double>;
+    using Labels = std::vector<LabelAndWeight>;
+
+private:
+    Labels _labels;
+
+public:
+    SparseTensorDotProductTerm(Labels labels, std::string field_name, int32_t id, Weight weight)
+        : QueryNodeMixinType(std::move(field_name), id, weight), _labels(std::move(labels)) {}
+    ~SparseTensorDotProductTerm() override;
+    const Labels& get_labels() const noexcept { return _labels; }
+    uint32_t num_labels() const noexcept { return _labels.size(); }
 };
 
 class MultiTerm : public Node {

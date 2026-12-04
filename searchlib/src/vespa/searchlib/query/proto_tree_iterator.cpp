@@ -567,6 +567,9 @@ bool ProtoTreeIterator::handle_item(const QueryTreeItem& qsi) {
         return handle(qsi.item_geo_location_term(), _d, _serialized_term);
     case IC::kItemSparseTensorWand:
         return handle(qsi.item_sparse_tensor_wand(), _d);
+    case IC::kItemSparseTensorDotProduct:
+        // not supported by streaming search
+        return false;
 
     case IC::ITEM_NOT_SET:
         return false;

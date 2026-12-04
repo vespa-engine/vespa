@@ -313,6 +313,10 @@ class QueryNodeConverter : public QueryVisitor {
         throw vespalib::IllegalArgumentException("SparseTensorWandTerm cannot be serialized as a stack dump");
     }
 
+    void visit(SparseTensorDotProductTerm&) override {
+        throw vespalib::IllegalArgumentException("SparseTensorDotProductTerm cannot be serialized as a stack dump");
+    }
+
     void visit(InTerm& node) override {
         bool is_string = (node.getType() == MultiTerm::Type::STRING);
         auto item_type = is_string ? ParseItem::ITEM_STRING_IN : ParseItem::ITEM_NUMERIC_IN;

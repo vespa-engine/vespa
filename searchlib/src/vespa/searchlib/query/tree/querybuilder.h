@@ -242,6 +242,13 @@ create_sparse_tensor_wand_term(std::string_view query_tensor_name, std::string f
 }
 
 template <class NodeTypes>
+typename NodeTypes::SparseTensorDotProductTerm*
+create_sparse_tensor_dot_product_term(SparseTensorDotProductTerm::Labels labels, std::string field_name, int32_t id,
+                                      Weight weight) {
+    return new typename NodeTypes::SparseTensorDotProductTerm(std::move(labels), std::move(field_name), id, weight);
+}
+
+template <class NodeTypes>
 typename NodeTypes::FuzzyTerm* createFuzzyTerm(std::string_view term, const std::string& view, int32_t id,
                                                Weight weight, uint32_t max_edit_distance, uint32_t prefix_lock_length,
                                                bool prefix_match) {
@@ -439,6 +446,13 @@ public:
         adjustWeight(weight);
         return addTerm(create_sparse_tensor_wand_term<NodeTypes>(query_tensor_name, field_name, id, weight,
                                                                  target_num_hits, score_threshold));
+    }
+    typename NodeTypes::SparseTensorDotProductTerm&
+    add_sparse_tensor_dot_product_term(SparseTensorDotProductTerm::Labels labels, string field_name, int32_t id,
+                                       Weight weight) {
+        adjustWeight(weight);
+        return addTerm(
+            create_sparse_tensor_dot_product_term<NodeTypes>(std::move(labels), std::move(field_name), id, weight));
     }
     typename NodeTypes::TrueQueryNode& add_true_node() { return addTerm(create_true<NodeTypes>()); }
     typename NodeTypes::FalseQueryNode& add_false_node() { return addTerm(create_false<NodeTypes>()); }

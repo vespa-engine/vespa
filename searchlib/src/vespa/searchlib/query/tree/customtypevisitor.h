@@ -52,6 +52,7 @@ public:
     virtual void visit(typename NodeTypes::RegExpTerm&) = 0;
     virtual void visit(typename NodeTypes::NearestNeighborTerm&) = 0;
     virtual void visit(typename NodeTypes::SparseTensorWandTerm&) = 0;
+    virtual void visit(typename NodeTypes::SparseTensorDotProductTerm&) = 0;
     virtual void visit(typename NodeTypes::TrueQueryNode&) = 0;
     virtual void visit(typename NodeTypes::FalseQueryNode&) = 0;
     virtual void visit(typename NodeTypes::FuzzyTerm&) = 0;
@@ -87,6 +88,7 @@ private:
     using TRegExpTerm = typename NodeTypes::RegExpTerm;
     using TNearestNeighborTerm = typename NodeTypes::NearestNeighborTerm;
     using TSparseTensorWandTerm = typename NodeTypes::SparseTensorWandTerm;
+    using TSparseTensorDotProductTerm = typename NodeTypes::SparseTensorDotProductTerm;
     using TTrueQueryNode = typename NodeTypes::TrueQueryNode;
     using TFalseQueryNode = typename NodeTypes::FalseQueryNode;
     using TFuzzyTerm = typename NodeTypes::FuzzyTerm;
@@ -119,6 +121,7 @@ private:
     void visit(RegExpTerm& n) override { visit(static_cast<TRegExpTerm&>(n)); }
     void visit(NearestNeighborTerm& n) override { visit(static_cast<TNearestNeighborTerm&>(n)); }
     void visit(SparseTensorWandTerm& n) override { visit(static_cast<TSparseTensorWandTerm&>(n)); }
+    void visit(SparseTensorDotProductTerm& n) override { visit(static_cast<TSparseTensorDotProductTerm&>(n)); }
     void visit(TrueQueryNode& n) override { visit(static_cast<TTrueQueryNode&>(n)); }
     void visit(FalseQueryNode& n) override { visit(static_cast<TFalseQueryNode&>(n)); }
     void visit(FuzzyTerm& n) override { visit(static_cast<TFuzzyTerm&>(n)); }

@@ -36,6 +36,7 @@ using search::query::RangeTerm;
 using search::query::Rank;
 using search::query::RegExpTerm;
 using search::query::SameElement;
+using search::query::SparseTensorDotProductTerm;
 using search::query::SparseTensorWandTerm;
 using search::query::StringRangeTerm;
 using search::query::StringTerm;
@@ -116,6 +117,7 @@ struct TermAsStringVisitor : public QueryVisitor {
     void visit(PredicateQuery&) override { illegalVisit(); }
     void visit(NearestNeighborTerm&) override { illegalVisit(); }
     void visit(SparseTensorWandTerm&) override { illegalVisit(); }
+    void visit(SparseTensorDotProductTerm&) override { illegalVisit(); }
     void visit(TrueQueryNode&) override { illegalVisit(); }
     void visit(FalseQueryNode&) override { illegalVisit(); }
 };
