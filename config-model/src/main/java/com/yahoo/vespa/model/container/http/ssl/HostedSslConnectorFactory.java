@@ -28,6 +28,7 @@ public class HostedSslConnectorFactory extends ConnectorFactory {
     private final SslClientAuth clientAuth;
     private final boolean proxyProtocolEnabled;
     private final boolean tokenEndpoint;
+    private final boolean tls13;
     private final Duration endpointConnectionTtl;
     private final List<String> remoteAddressHeaders;
     private final List<String> remotePortHeaders;
@@ -42,6 +43,7 @@ public class HostedSslConnectorFactory extends ConnectorFactory {
         this.clientAuth = builder.clientAuth;
         this.proxyProtocolEnabled = builder.proxyProtocolEnabled;
         this.tokenEndpoint = builder.tokenEndpoint;
+        this.tls13 = builder.tls13;
         this.endpointConnectionTtl = builder.endpointConnectionTtl;
         this.remoteAddressHeaders = List.copyOf(builder.remoteAddressHeaders);
         this.remotePortHeaders = List.copyOf(builder.remotePortHeaders);
@@ -82,8 +84,8 @@ public class HostedSslConnectorFactory extends ConnectorFactory {
                     new ConnectorConfig.TlsClientAuthEnforcer.Builder()
                             .pathWhitelist(List.of("/status.html")).enable(true));
         }
-        // Disables TLSv1.3 as it causes some browsers to prompt user for client certificate (when connector has 'want' auth)
-        connectorBuilder.ssl.enabledProtocols(List.of("TLSv1.2"));
+        // TLSv1.3 was disabled as it caused some browsers to prompt user for client certificate (when connector has 'want' auth)
+        connectorBuilder.ssl.enabledProtocols(tls13 ? List.of("TLSv1.2", "TLSv1.3") : List.of("TLSv1.2"));
         connectorBuilder.ssl.enabledCipherSuites(TlsContext.ALLOWED_CIPHER_SUITES.stream().sorted().toList());
         connectorBuilder
                 .proxyProtocol(new ConnectorConfig.ProxyProtocol.Builder()
@@ -118,6 +120,7 @@ public class HostedSslConnectorFactory extends ConnectorFactory {
         String tlsCaCertificatesPem;
         String tlsCaCertificatesPath;
         boolean tokenEndpoint;
+        boolean tls13;
         Set<String> knownServerNames = Set.of();
         Set<String> requestPrefixForLoggingContent = Set.of();
         Set<String> httpComplianceViolations = Set.of();
@@ -130,6 +133,7 @@ public class HostedSslConnectorFactory extends ConnectorFactory {
         public Builder tlsCaCertificatesPath(String path) { this.tlsCaCertificatesPath = path; return this; }
         public Builder tlsCaCertificatesPem(String pem) { this.tlsCaCertificatesPem = pem; return this; }
         public Builder tokenEndpoint(boolean enable) { this.tokenEndpoint = enable; return this; }
+        public Builder tls13(boolean enable) { this.tls13 = enable; return this; }
         public Builder remoteAddressHeader(String header) { this.remoteAddressHeaders.add(header); return this; }
         public Builder remotePortHeader(String header) { this.remotePortHeaders.add(header); return this; }
         public Builder knownServerNames(Set<String> knownServerNames) { this.knownServerNames = Set.copyOf(knownServerNames); return this; }

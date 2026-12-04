@@ -743,6 +743,7 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         var builder = HostedSslConnectorFactory.builder(serverName, getMtlsDataplanePort(state, cluster))
                 .proxyProtocol(state.zone().cloud().useProxyProtocol() || enableTokenSupport(state, cluster))
                 .endpointConnectionTtl(state.getProperties().endpointConnectionTtl())
+                .tls13(state.featureFlags().hostedEndpointTls13())
                 .requestPrefixForLoggingContent(state.getProperties().requestPrefixForLoggingContent())
                 .httpComplianceViolations(state.getProperties().jdiscHttpComplianceViolations());
         var endpointCert = state.endpointCertificateSecrets().orElse(null);

@@ -151,6 +151,7 @@ public interface ModelContext {
         @ModelFeatureFlag(owners = {"bragehk"}) default boolean rejectPredicateFeedOutsideBounds() { return false; }
         @ModelFeatureFlag(owners = {"hmusum"}) default boolean useMlModelImportCache() { return true; }
         @ModelFeatureFlag(owners = {"hmusum"}) default boolean summaryCacheSizePerDocumentType() { return false; }
+        @ModelFeatureFlag(owners = {"andreer"}) default boolean hostedEndpointTls13() { return false; }
     }
 
     /** Warning: As elsewhere in this package, do not make backwards incompatible changes that will break old config models! */

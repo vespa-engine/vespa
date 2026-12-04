@@ -1559,7 +1559,8 @@
       "public boolean productDiscovery()",
       "public boolean rejectPredicateFeedOutsideBounds()",
       "public boolean useMlModelImportCache()",
-      "public boolean summaryCacheSizePerDocumentType()"
+      "public boolean summaryCacheSizePerDocumentType()",
+      "public boolean hostedEndpointTls13()"
     ],
     "fields" : [ ]
   },
