@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -45,6 +46,9 @@ public class OnnxModelInfo {
     private final Map<String, OnnxTypeInfo> inputs;
     private final Map<String, OnnxTypeInfo> outputs;
     private final Map<String, TensorType> vespaTypes = new HashMap<>();
+    /** Probed output types, keyed by output name and input types. Also holds empty (failed) results */
+    private final Map<String, TensorType> probedTypes = new ConcurrentHashMap<>();
+    private Prober prober = OnnxModelProbe::probeModel;
     private final Set<String> initializers;
     private final boolean enableLandlock;
 
@@ -95,7 +99,7 @@ public class OnnxModelInfo {
 
             TensorType type = TensorType.empty;
             if (!inputTypes.isEmpty() && onnxTypeInfo.needModelProbe(symbolicSizes)) {
-                type = OnnxModelProbe.probeModel(app, Path.fromString(modelPath), onnxName, inputTypes, enableLandlock);
+                type = probe(onnxName, inputTypes);
             }
             if (type.equals(TensorType.empty)) {
                 type = onnxTypeInfo.toVespaTensorType(symbolicSizes, unboundSizes);
@@ -103,6 +107,29 @@ public class OnnxModelInfo {
             return type;
         }
         return vespaTypes.computeIfAbsent(onnxName, v -> onnxTypeInfo.toVespaTensorType());
+    }
+
+    /**
+     * Probing runs an external binary, which is expensive, and the same output type is requested
+     * many times while building a model, so results (also empty ones) are cached.
+     */
+    private TensorType probe(String onnxName, Map<String, TensorType> inputTypes) {
+        String key = OnnxModelProbe.createContextKey(onnxName, inputTypes);
+        TensorType type = probedTypes.get(key);
+        if (type == null) {
+            type = prober.probe(app, Path.fromString(modelPath), onnxName, inputTypes, enableLandlock);
+            probedTypes.put(key, type);
+        }
+        return type;
+    }
+
+    /** For testing */
+    void setProber(Prober prober) { this.prober = prober; }
+
+    @FunctionalInterface
+    interface Prober {
+        TensorType probe(ApplicationPackage app, Path modelPath, String outputName,
+                         Map<String, TensorType> inputTypes, boolean enableLandlock);
     }
 
     private void resolveUnknownDimensionSizes(Map<String, TensorType> inputTypes,
