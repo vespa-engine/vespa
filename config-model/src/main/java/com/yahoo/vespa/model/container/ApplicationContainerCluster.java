@@ -110,6 +110,7 @@ public final class ApplicationContainerCluster extends ContainerCluster<Applicat
     private final int transport_connections_per_target;
     private final boolean tritonShareOnnxSession;
     private final boolean tritonOnnxPooling;
+    private final double tritonOnnxModelCostFactor;
     private boolean usesTritonForOnnx = false;
     private boolean usesTritonForLlamacpp = false;
     private int maxDocumentOperationRequestSizeMib = new DocumentOperationExecutorConfig.Builder().build().maxDocumentOperationRequestSizeMib();
@@ -163,6 +164,10 @@ public final class ApplicationContainerCluster extends ContainerCluster<Applicat
                                        .withClusterType(ClusterSpec.Type.container)
                                        .withClusterId(id())
                                        .value();
+        tritonOnnxModelCostFactor = deployState.featureFlags().tritonOnnxModelCostFactorFlag()
+                                               .withClusterType(ClusterSpec.Type.container)
+                                               .withClusterId(id())
+                                               .value();
         var heapSizeFromFlag = deployState.featureFlags().heapSizePercentage(Optional.of(getName()));
         heapSizePercentageOfAvailableMemory = heapSizeFromFlag > 0
                 ? Math.min(99, heapSizeFromFlag)
@@ -270,7 +275,7 @@ public final class ApplicationContainerCluster extends ContainerCluster<Applicat
             double totalMemoryGb = getContainers().stream().mapToDouble(c -> c.getHostResource().realResources().memoryGiB()).min().orElseThrow();
             double totalMemoryMinusOverhead = Math.max(0, totalMemoryGb - Host.memoryOverheadGiB);
             // Use configured inference memory if set, otherwise use automatic ONNX model cost estimation
-            double onnxModelCostGb = inferenceMemoryBytes.orElseGet(() -> onnxModelCostCalculator.aggregatedModelCostInBytes()) / (1024D * 1024 * 1024);
+            double onnxModelCostGb = inferenceMemoryBytes.orElseGet(this::estimatedOnnxModelCostInBytes) / (1024D * 1024 * 1024);
             double availableMemoryGb = Math.max(0, totalMemoryMinusOverhead - onnxModelCostGb);
             int memoryPercentageOfAvailable = (int) (heapSizePercentageOfAvailable * availableMemoryGb / totalMemoryMinusOverhead);
             int memoryPercentageOfTotal = (int) (heapSizePercentageOfAvailable * availableMemoryGb / totalMemoryGb);
@@ -462,6 +467,12 @@ public final class ApplicationContainerCluster extends ContainerCluster<Applicat
     public OnnxModelCost onnxModelCost() { return onnxModelCost; }
 
     public OnnxModelCost.Calculator onnxModelCostCalculator() { return onnxModelCostCalculator; }
+
+    /** Returns the estimated memory cost of the ONNX models in this cluster, in bytes, scaled by a factor for models that run in Triton. */
+    public long estimatedOnnxModelCostInBytes() {
+        long cost = onnxModelCostCalculator.aggregatedModelCostInBytes();
+        return usesTritonForOnnx ? (long) (cost * tritonOnnxModelCostFactor) : cost;
+    }
 
     /** Returns whether the deployment in given deploy state should have endpoints */
     private static boolean configureEndpoints(DeployState deployState) {

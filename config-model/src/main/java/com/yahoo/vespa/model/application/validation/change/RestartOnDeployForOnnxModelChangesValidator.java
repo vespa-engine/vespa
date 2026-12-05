@@ -131,7 +131,7 @@ public class RestartOnDeployForOnnxModelChangesValidator implements ChangeValida
     }
 
     private static double onnxModelCostInGb(ApplicationContainerCluster clusterInCurrentModel) {
-        return (double) clusterInCurrentModel.onnxModelCostCalculator().aggregatedModelCostInBytes() / 1024 / 1024 / 1024;
+        return (double) clusterInCurrentModel.estimatedOnnxModelCostInBytes() / 1024 / 1024 / 1024;
     }
 
 }
