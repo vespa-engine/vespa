@@ -86,6 +86,8 @@ RankSetup::RankSetup(const BlueprintFactory& factory, const IIndexEnvironment& i
       _filter_first_upper_limit(0.2),
       _filter_first_exploration(0.01),
       _exploration_slack(0.0),
+      _prefetch_tensors(false),
+      _quantize_query(false),
       _target_hits_max_adjustment_factor(20.0),
       _weakand_stop_word_adjust_limit(matching::WeakAndStopWordAdjustLimit::DEFAULT_VALUE),
       _weakand_stop_word_drop_limit(matching::WeakAndStopWordDropLimit::DEFAULT_VALUE),
@@ -152,6 +154,7 @@ void RankSetup::configure() {
     set_filter_first_exploration(matching::FilterFirstExploration::lookup(_indexEnv.getProperties()));
     set_exploration_slack(matching::ExplorationSlack::lookup(_indexEnv.getProperties()));
     set_prefetch_tensors(matching::TensorsPrefetch::lookup(_indexEnv.getProperties()));
+    set_quantize_query(matching::QuantizeQuery::lookup(_indexEnv.getProperties()));
     set_target_hits_max_adjustment_factor(matching::TargetHitsMaxAdjustmentFactor::lookup(_indexEnv.getProperties()));
     set_fuzzy_matching_algorithm(matching::FuzzyAlgorithm::lookup(_indexEnv.getProperties()));
     set_weakand_stop_word_adjust_limit(matching::WeakAndStopWordAdjustLimit::lookup(_indexEnv.getProperties()));

@@ -60,6 +60,7 @@ private:
     uint32_t                                                    _target_hits;
     uint32_t                                                    _adjusted_target_hits;
     bool                                                        _approximate;
+    bool                                                        _quantize_query;
     const HnswParams                                            _hnsw_params;
     mutable NearestNeighborDistanceHeap                         _distance_heap;
     std::vector<search::tensor::NearestNeighborIndex::Neighbor> _found_hits;
@@ -84,7 +85,7 @@ private:
 public:
     NearestNeighborBlueprint(const queryeval::FieldSpec&                         field,
                              std::unique_ptr<search::tensor::DistanceCalculator> distance_calc, uint32_t target_hits,
-                             bool approximate, const HnswParams& hnsw_params);
+                             bool approximate, bool quantize_query, const HnswParams& hnsw_params);
     NearestNeighborBlueprint(const NearestNeighborBlueprint&) = delete;
     NearestNeighborBlueprint& operator=(const NearestNeighborBlueprint&) = delete;
     ~NearestNeighborBlueprint() override = default;
@@ -107,6 +108,7 @@ public:
     Algorithm get_algorithm() const { return _algorithm; }
     double get_distance_threshold() const { return _hnsw_params.distance_threshold; }
     const HnswParams& get_hnsw_params() const { return _hnsw_params; }
+    [[nodiscard]] bool get_quantize_query() const noexcept { return _quantize_query; }
 
     double sort(InFlow in_flow) override;
     FlowStats calculate_flow_stats(uint32_t docid_limit) const override {

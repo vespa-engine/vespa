@@ -53,7 +53,6 @@ import static com.yahoo.search.yql.YqlParser.SUBSTRING;
 import static com.yahoo.search.yql.YqlParser.SUFFIX;
 import static com.yahoo.search.yql.YqlParser.TARGET_HITS;
 import static com.yahoo.search.yql.YqlParser.TOTAL_TARGET_HITS;
-import static com.yahoo.search.yql.YqlParser.MIN_TARGET_HITS;
 import static com.yahoo.search.yql.YqlParser.THRESHOLD_BOOST_FACTOR;
 import static com.yahoo.search.yql.YqlParser.UNIQUE_ID;
 import static com.yahoo.search.yql.YqlParser.URI;
@@ -842,7 +841,12 @@ public class VespaSerializer {
             boolean allow_approx = item.getAllowApproximate();
             if (! allow_approx) {
                 comma(destination, initLen);
-                annotationKey(destination, "approximate").append(allow_approx);
+                annotationKey(destination, YqlParser.APPROXIMATE).append(allow_approx);
+            }
+            Boolean quantizeQuery = item.getQuantizeQuery();
+            if (quantizeQuery != null) {
+                comma(destination, initLen);
+                annotationKey(destination, YqlParser.QUANTIZE_QUERY).append(quantizeQuery);
             }
             Double approximateThreshold = item.getHnswApproximateThreshold();
             if (approximateThreshold != null) {

@@ -125,7 +125,8 @@ template <class NodeTypes> Node::UP createQueryTree() {
         NearestNeighborTerm::HnswParams hnsw_params;
         hnsw_params.distance_threshold = 100100.25;
         hnsw_params.explore_additional_hits = 33;
-        builder.add_nearest_neighbor_term("query_tensor", "doc_tensor", id[3], weight[5], 7, true, hnsw_params);
+        builder.add_nearest_neighbor_term("query_tensor", "doc_tensor", id[3], weight[5], 7, true, std::nullopt,
+                                          hnsw_params);
         builder.addAndNot(2);
         {
             builder.add_true_node();
@@ -519,8 +520,9 @@ struct MyRegExpTerm : RegExpTerm {
 
 struct MyNearestNeighborTerm : NearestNeighborTerm {
     MyNearestNeighborTerm(std::string_view query_tensor_name, const string& field_name, int32_t i, Weight w,
-                          uint32_t target_num_hits, bool allow_approximate, HnswParams hnsw_params = HnswParams())
-        : NearestNeighborTerm(query_tensor_name, field_name, i, w, target_num_hits, allow_approximate,
+                          uint32_t target_num_hits, bool allow_approximate, std::optional<bool> quantize_query,
+                          HnswParams hnsw_params = HnswParams())
+        : NearestNeighborTerm(query_tensor_name, field_name, i, w, target_num_hits, allow_approximate, quantize_query,
                               std::move(hnsw_params)) {}
     ~MyNearestNeighborTerm() override;
 };

@@ -172,4 +172,44 @@ struct QuantizedLhsAndRhs {
 // is needed.
 using QuantizedLhsAndRhsVectorAccess = QuantizedDistanceFunctionVectorAccess<QuantizedLhsAndRhs>;
 
+// Wrapper for comparing distances as-if the query was a _pre-quantized_ tensor, i.e. all
+// distance comparisons are quantized vs. quantized. Doing this necessarily requires that
+// we actually quantize the query, so this is done at construction time. If the query has
+// a non-float32 cell type, quantization will be done on a temporary float32 converted
+// representation of the query vector.
+class ImplicitQuantizedLhsDistanceFunctionVectorAccess {
+    using LhsVectorStoreType = MutableSingleTemporaryVectorStore<vespalib::eval::Int8Float>;
+
+    vespalib::quant::EdenQuantizer                   _quantizer;
+    LhsVectorStoreType                               _tmp_space;
+    const std::span<const vespalib::eval::Int8Float> _lhs;
+
+public:
+    ImplicitQuantizedLhsDistanceFunctionVectorAccess(vespalib::eval::TypedCells lhs, size_t dimensions, uint8_t bits,
+                                                     uint64_t seed, vespalib::quant::QuantMode quant_mode);
+    ~ImplicitQuantizedLhsDistanceFunctionVectorAccess();
+
+    [[nodiscard]] size_t dimensions() const noexcept { return _quantizer.dimensions(); }
+    [[nodiscard]] size_t quantized_size() const noexcept { return _quantizer.quantized_size(); }
+    [[nodiscard]] std::span<const vespalib::eval::Int8Float> lhs() const noexcept { return _lhs; }
+    // Rhs is always a quantized i8 vector
+    [[nodiscard]] std::span<const vespalib::eval::Int8Float>
+    convert_rhs(vespalib::eval::TypedCells rhs) const noexcept {
+        CHECK(rhs.size == quantized_size());
+        return rhs.typify<vespalib::eval::Int8Float>();
+    }
+    [[nodiscard]] float dot_product(const int8_t* lhs, const int8_t* rhs) const noexcept {
+        return _quantizer.quantized_lhs_rhs_dot_product(as_quantized_u8_vec(lhs), as_quantized_u8_vec(rhs));
+    }
+    [[nodiscard]] float squared_euclidean_distance(const int8_t* lhs, const int8_t* rhs) const noexcept {
+        return _quantizer.quantized_lhs_rhs_squared_euclidean_distance(as_quantized_u8_vec(lhs),
+                                                                       as_quantized_u8_vec(rhs));
+    }
+
+private:
+    [[nodiscard]] std::span<const uint8_t> as_quantized_u8_vec(const int8_t* buf) const noexcept {
+        return {reinterpret_cast<const uint8_t*>(buf), quantized_size()};
+    }
+};
+
 } // namespace search::tensor

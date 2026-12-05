@@ -110,6 +110,22 @@ void check_quantized_distance_function(const DistanceFunctionFactory& dff, Typed
     EXPECT_THAT(d_i->calc(retype_to_i8f(b_q)), DoubleNear(expected_result, max_result_delta));
     // reverse (f32 `b` vs quantized `a`):
     EXPECT_THAT(d_r->calc(retype_to_i8f(a_q)), DoubleNear(expected_result, max_result_delta));
+
+    auto d_qa = dff.for_query_vector_with_quantization(a);
+    EXPECT_THAT(d_qa->calc(retype_to_i8f(b_q)), DoubleNear(expected_result, max_result_delta));
+
+    // Pre-quantized query distance calculations should be semantically identical to
+    // first quantizing the f32 query, then dequantizing the result back to f32, followed
+    // by running this as the query for a regular mixed-precision distance calculation.
+    // Rationale: `a_dq` represents the inverse rotation of the centroids of `a_q` multiplied
+    // by the correction scale factor per dimension. This means subsequently _forward_
+    // rotating `a_dq` (done by `for_query_vector(a_dq)`) gives us back these scaled centroid
+    // values, which gives us the same result as if computing on a quantized vector. Although
+    // in that case the scales are multiplied in after the fact, with the same result.
+    std::vector<float> a_dq(a.size);
+    quantizer.dequantize(a_q, a_dq);
+    auto d_dqa = dff.for_query_vector(TypedCells(a_dq));
+    EXPECT_THAT(d_qa->calc(retype_to_i8f(b_q)), DoubleNear(d_dqa->calc(retype_to_i8f(b_q)), 0.00001));
 }
 
 double computeEuclideanChecked(TypedCells a, TypedCells b) {

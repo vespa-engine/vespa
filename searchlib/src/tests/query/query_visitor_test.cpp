@@ -93,7 +93,7 @@ TEST(QueryVisitorTest, requireThatAllNodesCanBeVisited) {
     hnsw_params.distance_threshold = 100100.25;
     hnsw_params.explore_additional_hits = 321;
     checkVisit<NearestNeighborTerm>(
-        new SimpleNearestNeighborTerm("query_tensor", "doc_tensor", 0, Weight(0), 123, true, hnsw_params));
+        new SimpleNearestNeighborTerm("query_tensor", "doc_tensor", 0, Weight(0), 123, true, std::nullopt, hnsw_params));
     checkVisit<SparseTensorWandTerm>(
         new SimpleSparseTensorWandTerm("query_tensor", "doc_tensor", 0, Weight(0), 123, 0.5));
     checkVisit<SparseTensorDotProductTerm>(

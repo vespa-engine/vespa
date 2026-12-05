@@ -78,7 +78,6 @@ import com.yahoo.slime.SlimeUtils;
 import com.yahoo.slime.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -88,6 +87,7 @@ import java.util.function.Function;
 
 import static com.yahoo.search.yql.YqlParser.MAX_EDIT_DISTANCE;
 import static com.yahoo.search.yql.YqlParser.PREFIX_LENGTH;
+import static com.yahoo.search.yql.YqlParser.QUANTIZE_QUERY;
 import static com.yahoo.slime.Type.ARRAY;
 import static com.yahoo.slime.Type.BOOL;
 import static com.yahoo.slime.Type.DOUBLE;
@@ -714,6 +714,10 @@ public class SelectParser implements Parser {
                 if (APPROXIMATE.equals(annotation_name)) {
                     boolean allowApproximate = annotation_value.asBool();
                     item.setAllowApproximate(allowApproximate);
+                }
+                if (QUANTIZE_QUERY.equals(annotation_name)) {
+                    boolean quantizeQueryTensor = annotation_value.asBool();
+                    item.setQuantizeQuery(quantizeQueryTensor);
                 }
                 if (LABEL.equals(annotation_name)) {
                     item.setLabel(annotation_value.asString());
