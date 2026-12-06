@@ -53,6 +53,7 @@ public enum ContainerMetrics implements VespaMetrics {
     JDISC_HTTP_SSL_HANDSHAKE_FAILURE_INCOMPATIBLE_CHIFERS("jdisc.http.ssl.handshake.failure.incompatible_chifers", Unit.OPERATION, "JDISC HTTP SSL Handshake failures due to incompatible chifers"),
     JDISC_HTTP_SSL_HANDSHAKE_FAILURE_CONNECTION_CLOSED("jdisc.http.ssl.handshake.failure.connection_closed", Unit.OPERATION, "JDISC HTTP SSL Handshake failures due to connection closed"),
     JDISC_HTTP_SSL_HANDSHAKE_FAILURE_UNKNOWN("jdisc.http.ssl.handshake.failure.unknown", Unit.OPERATION, "JDISC HTTP SSL Handshake failures for unknown reason"),
+    JDISC_HTTP_SSL_HANDSHAKE_SUCCESS("jdisc.http.ssl.handshake.success", Unit.OPERATION, "JDISC HTTP SSL Handshakes completed successfully, by TLS version and cipher suite"),
 
     JDISC_HTTP_LATENCY("jdisc.http.latency", Unit.MILLISECOND, "Request latency including the HTTP layer"),
     JDISC_HTTP_TIME_TO_FIRST_BYTE("jdisc.http.time_to_first_byte", Unit.MILLISECOND, "Time from request has been received by the server until the first byte is returned to the client"),

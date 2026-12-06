@@ -2,6 +2,7 @@
 package com.yahoo.jdisc.http.server.jetty;
 
 import com.yahoo.container.logging.ConnectionLogEntry;
+import com.yahoo.jdisc.Metric;
 import com.yahoo.security.SslContextBuilder;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -155,6 +157,59 @@ class SslHandshakeMetricsIT {
         assertEquals(1, connectionLog.logEntries().size());
     }
 
+    @Test
+    void requireThatMetricIsIncrementedOnSuccessfulTlsv13Handshake() throws IOException {
+        var metricConsumer = MetricConsumerMock.withDimensionContexts();
+        InMemoryConnectionLog connectionLog = new InMemoryConnectionLog();
+        JettyTestDriver driver = createSslTestDriver(certificateFile, privateKeyFile, metricConsumer, connectionLog);
+
+        SSLContext clientCtx = new SslContextBuilder()
+                .withTrustStore(certificateFile)
+                .withKeyStore(privateKeyFile, certificateFile)
+                .build();
+
+        assertHttpsRequestSucceeds(driver, clientCtx, "TLSv1.3", "TLS_AES_128_GCM_SHA256");
+        verify(metricConsumer.mockitoMock(), atLeast(1))
+                .add(MetricDefinitions.SSL_HANDSHAKE_SUCCESS, 1L, successContext("TLSv1.3", "TLS_AES_128_GCM_SHA256"));
+        assertTrue(driver.close());
+        assertEquals(1, connectionLog.logEntries().size());
+        assertTrue(connectionLog.logEntries().get(0).sslHandshakeFailure().isEmpty());
+    }
+
+    @Test
+    void requireThatMetricIsIncrementedOnSuccessfulTlsv12Handshake() throws IOException {
+        var metricConsumer = MetricConsumerMock.withDimensionContexts();
+        InMemoryConnectionLog connectionLog = new InMemoryConnectionLog();
+        JettyTestDriver driver = createSslTestDriver(certificateFile, privateKeyFile, metricConsumer, connectionLog);
+
+        SSLContext clientCtx = new SslContextBuilder()
+                .withTrustStore(certificateFile)
+                .withKeyStore(privateKeyFile, certificateFile)
+                .build();
+
+        assertHttpsRequestSucceeds(driver, clientCtx, "TLSv1.2", "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256");
+        verify(metricConsumer.mockitoMock(), atLeast(1))
+                .add(MetricDefinitions.SSL_HANDSHAKE_SUCCESS, 1L, successContext("TLSv1.2", "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"));
+        assertTrue(driver.close());
+        assertEquals(1, connectionLog.logEntries().size());
+        assertTrue(connectionLog.logEntries().get(0).sslHandshakeFailure().isEmpty());
+    }
+
+    private static void assertHttpsRequestSucceeds(
+            JettyTestDriver testDriver, SSLContext sslContext, String protocol, String cipher) throws IOException {
+        try (var client = new SimpleHttpClient(
+                sslContext, List.of(protocol), List.of(cipher), testDriver.server().getListenPort(), false)) {
+            client.get("/status.html");
+        }
+    }
+
+    private static Metric.Context successContext(String tlsVersion, String cipherSuite) {
+        return new MetricConsumerMock.DimensionContext(Map.of(
+                MetricDefinitions.NAME_DIMENSION, "default",
+                MetricDefinitions.PORT_DIMENSION, 0, // configured listen port; the test driver uses an ephemeral port
+                MetricDefinitions.TLS_VERSION_DIMENSION, tlsVersion,
+                MetricDefinitions.CIPHER_SUITE_DIMENSION, cipherSuite));
+    }
 
     private static void assertHttpsRequestTriggersSslHandshakeException(
             JettyTestDriver testDriver,
