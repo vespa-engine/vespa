@@ -2,15 +2,12 @@ name: Link checker
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - master
+  schedule:
+    - cron: "0 2 * * 1-5"
   pull_request:
     branches:
       - master
     types: [opened, synchronize, reopened, labeled]
-  schedule:
-    - cron: "0 2 * * 1-5"
 
 defaults:
   run:
@@ -21,9 +18,11 @@ permissions:
 
 jobs:
   test:
+    # Run on PRs with run-link-check. Adding another label does not start a check.
     if: >-
       github.event_name != 'pull_request' ||
-      contains(github.event.pull_request.labels.*.name, 'run-link-check')
+      (contains(github.event.pull_request.labels.*.name, 'run-link-check') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'run-link-check'))
     name: htmlproofer
     runs-on: ubuntu-latest
 
