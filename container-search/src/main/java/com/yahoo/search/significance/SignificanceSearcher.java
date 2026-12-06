@@ -183,13 +183,15 @@ public class SignificanceSearcher extends Searcher {
         } else if (root instanceof WordAlternativesItem wai) {
             if (wai.getDocumentFrequency().isPresent() || wai.hasExplicitSignificance())
                 return;
-            long best_freq = Long.MAX_VALUE;
+            // The item matches a document holding any of its alternatives, so its document
+            // frequency is at least that of the most common one.
+            long best_freq = 0;
             long best_count = 0;
             for (var alternative : wai.getAlternatives()) {
                 var documentFrequency = model.documentFrequency(alternative.word.toLowerCase(Locale.ROOT));
                 long N                = documentFrequency.corpusSize();
                 long nq_i             = documentFrequency.frequency();
-                if (nq_i < best_freq) {
+                if (nq_i > best_freq) {
                     best_freq = nq_i;
                     best_count = N;
                 }
