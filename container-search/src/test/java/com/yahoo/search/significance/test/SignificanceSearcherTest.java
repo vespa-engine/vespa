@@ -265,6 +265,27 @@ public class SignificanceSearcherTest {
     }
 
     @Test
+    void testWordAlternativesGetTheirSharedEntrysDocumentFrequency() {
+        Query q = new Query();
+        q.getRanking().setProfile("significance-ranking");
+        // "hello" is in 3 documents of the model and "world" in 5. The model also holds an entry
+        // for the two together, 7 documents holding either, under "hello" and "world" joined by
+        // U+001F. The item's words are neither sorted nor in lower case.
+        var alternatives = new WordAlternativesItem("", true, null,
+                                                    List.of(new WordAlternativesItem.Alternative("World", 1.0),
+                                                            new WordAlternativesItem.Alternative("hello", 1.0)));
+        q.getModel().getQueryTree().setRoot(alternatives);
+
+        SignificanceModel model = significanceModelRegistry.getModel(Language.ENGLISH).get();
+        long documents = model.documentFrequency("hello").corpusSize();
+
+        Result r = createExecution(searcher).search(q);
+
+        var item = (WordAlternativesItem) r.getQuery().getModel().getQueryTree().getRoot();
+        assertEquals(Optional.of(new DocumentFrequency(7, documents)), item.getDocumentFrequency());
+    }
+
+    @Test
     void testSignificanceValueOnRecursiveQuery() {
         Query q = new Query();
         q.getRanking().setProfile("significance-ranking");
