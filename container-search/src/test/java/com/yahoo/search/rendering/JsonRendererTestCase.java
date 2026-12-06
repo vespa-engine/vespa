@@ -444,6 +444,50 @@ public class JsonRendererTestCase {
 
     @Test
     @Timeout(300)
+    void testDoublesAreRenderedInShortestForm() throws ExecutionException, InterruptedException {
+        // Double.toString in JDK 17 renders this value as 2.82879384806159008E17
+        double value = 2.82879384806159E17;
+        Slime slime = new Slime();
+        Cursor features = slime.setObject();
+        features.setDouble("scalar", value);
+        features.setData("tensor", TypedBinaryFormat.encode(Tensor.from("tensor(x[1]):[" + value + "]")));
+        Hit h = new Hit("doubles");
+        h.setField("double", value);
+        h.setField("matchfeatures", new FeatureData(new SlimeAdapter(slime.get())));
+        Result r = newEmptyResult();
+        r.hits().add(h);
+        r.setTotalHitCount(1L);
+
+        String rendered = render(r);
+
+        assertTrue(rendered.contains("\"double\":2.82879384806159E17"), rendered);
+        assertTrue(rendered.contains("\"scalar\":2.82879384806159E17"), rendered);
+        assertTrue(rendered.contains("\"values\":[2.82879384806159E17]"), rendered);
+    }
+
+    @Test
+    @Timeout(300)
+    void testRenderedDoublesParseBackToTheSameValues() throws ExecutionException, InterruptedException, IOException {
+        double[] values = { 0.0, -0.0, 0.1, 1.0 / 3, 1.0E-7, 1.0E7, 1.0E23, 2.82879384806159E17, -123.456,
+                            Double.MIN_VALUE, Double.MIN_NORMAL, Double.MAX_VALUE, -Double.MAX_VALUE };
+        Slime slime = new Slime();
+        Cursor features = slime.setObject();
+        for (int i = 0; i < values.length; i++)
+            features.setDouble("f" + i, values[i]);
+        Hit h = new Hit("doubles");
+        h.setField("matchfeatures", new FeatureData(new SlimeAdapter(slime.get())));
+        Result r = newEmptyResult();
+        r.hits().add(h);
+        r.setTotalHitCount(1L);
+
+        var rendered = Jackson.mapper().readTree(render(r)).get("root").get("children").get(0).get("fields").get("matchfeatures");
+
+        for (int i = 0; i < values.length; i++)
+            assertEquals(values[i], rendered.get("f" + i).doubleValue(), "f" + i);
+    }
+
+    @Test
+    @Timeout(300)
     void testDataTypes() throws IOException, InterruptedException, ExecutionException {
         String expected = "{"
                 + "    \"root\": {"
