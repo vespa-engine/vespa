@@ -427,6 +427,32 @@ public class RankingExpressionTestCase {
     }
 
     @Test
+    public void testDottedTaggedArgumentNames() throws ParseException {
+        assertParse("labeled(bm25,\"fields:field\",\"elements:elem\",\"label.1:clause\",\"label.2:variant\")",
+                    "labeled(bm25, fields: field, elements: elem, label.1: clause, label.2: variant)");
+        assertParse("foo(\"a.12:x\")", "foo(a.12: x)");
+        // a feature with an output is still an expression argument
+        assertParse("foo(fieldMatch(title).completeness)", "foo(fieldMatch(title).completeness)");
+
+        ReferenceNode parsed = (ReferenceNode)new RankingExpression("labeled(item, label.2: variant)").getRoot();
+        ConstantNode argument = (ConstantNode)parsed.getArguments().expressions().get(1);
+        NamedStringValue value = (NamedStringValue)argument.getValue();
+        assertEquals("label.2", value.name());
+        assertEquals("variant", value.value());
+
+        // only a single dot followed by digits is allowed after the identifier
+        assertParseFails("foo(a.b: x)");
+        assertParseFails("foo(a.b.c: x)");
+        assertParseFails("foo(label.: x)");
+        assertParseFails("foo(label.1.2: x)");
+        assertParseFails("foo(label.1.5: x)");
+        assertParseFails("foo(label.1L: x)");
+        assertParseFails("foo(label.0x1: x)");
+        assertParseFails("foo(label.1x: x)");
+        assertParseFails("foo(label.-1: x)");
+    }
+
+    @Test
     public void testBm25TaggedArguments() throws ParseException {
         assertParse("bm25(\"field:myfield\",\"label:mylabel\")", "bm25(field: myfield, label: mylabel)");
         assertParse("bm25(myfield,\"label:mylabel\")", "bm25(myfield, label: mylabel)");
