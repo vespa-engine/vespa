@@ -253,23 +253,23 @@ bool BTreeAggregationTest::assertAggregated(const MockTree& m, const TreeStore& 
 
 TEST_F(BTreeAggregationTest, require_that_node_insert_works) {
     MyTree t;
-    t.insert(20, 102);
+    EXPECT_TRUE(t.insert(20, 102));
     EXPECT_TRUE(assertTree("{{20:102[min=102,max=102]}}", t));
-    t.insert(10, 101);
+    EXPECT_TRUE(t.insert(10, 101));
     EXPECT_TRUE(assertTree("{{10:101,20:102[min=101,max=102]}}", t));
-    t.insert(30, 103);
-    t.insert(40, 104);
+    EXPECT_TRUE(t.insert(30, 103));
+    EXPECT_TRUE(t.insert(40, 104));
     EXPECT_TRUE(assertTree("{{10:101,20:102,30:103,40:104[min=101,max=104]}}", t));
 }
 
 TEST_F(BTreeAggregationTest, keys_are_aggregated_correctly_on_node_insertions) {
     MyKeyAggrTree t;
-    t.insert(20, 102);
+    EXPECT_TRUE(t.insert(20, 102));
     EXPECT_TRUE(assertTree("{{20:102[min=20,max=20]}}", t));
-    t.insert(10, 101);
+    EXPECT_TRUE(t.insert(10, 101));
     EXPECT_TRUE(assertTree("{{10:101,20:102[min=10,max=20]}}", t));
-    t.insert(30, 103);
-    t.insert(40, 104);
+    EXPECT_TRUE(t.insert(30, 103));
+    EXPECT_TRUE(t.insert(40, 104));
     EXPECT_TRUE(assertTree("{{10:101,20:102,30:103,40:104[min=10,max=40]}}", t));
 }
 
@@ -277,7 +277,7 @@ template <typename Tree> void populateTree(Tree& t, uint32_t count, uint32_t del
     uint32_t key = 1;
     int32_t  value = 101;
     for (uint32_t i = 0; i < count; ++i) {
-        t.insert(key, value);
+        EXPECT_TRUE(t.insert(key, value));
         key += delta;
         value += delta;
     }
@@ -291,7 +291,7 @@ TEST_F(BTreeAggregationTest, require_that_node_split_insert_works) {
     { // new entry in current node
         MyTree t;
         populateLeafNode(t);
-        t.insert(4, 104);
+        EXPECT_TRUE(t.insert(4, 104));
         EXPECT_TRUE(assertTree("{{4,7[min=101,max=107]}} -> "
                                "{{1:101,3:103,4:104[min=101,max=104]},"
                                "{5:105,7:107[min=105,max=107]}}",
@@ -300,7 +300,7 @@ TEST_F(BTreeAggregationTest, require_that_node_split_insert_works) {
     { // new entry in split node
         MyTree t;
         populateLeafNode(t);
-        t.insert(6, 106);
+        EXPECT_TRUE(t.insert(6, 106));
         EXPECT_TRUE(assertTree("{{5,7[min=101,max=107]}} -> "
                                "{{1:101,3:103,5:105[min=101,max=105]},"
                                "{6:106,7:107[min=106,max=107]}}",
@@ -309,7 +309,7 @@ TEST_F(BTreeAggregationTest, require_that_node_split_insert_works) {
     { // new entry at end
         MyTree t;
         populateLeafNode(t);
-        t.insert(8, 108);
+        EXPECT_TRUE(t.insert(8, 108));
         EXPECT_TRUE(assertTree("{{5,8[min=101,max=108]}} -> "
                                "{{1:101,3:103,5:105[min=101,max=105]},"
                                "{7:107,8:108[min=107,max=108]}}",
@@ -321,7 +321,7 @@ TEST_F(BTreeAggregationTest, keys_are_aggregated_correctly_when_node_split_on_in
     { // new entry in current node
         MyKeyAggrTree t;
         populateLeafNode(t);
-        t.insert(4, 104);
+        EXPECT_TRUE(t.insert(4, 104));
         EXPECT_TRUE(assertTree("{{4,7[min=1,max=7]}} -> "
                                "{{1:101,3:103,4:104[min=1,max=4]},"
                                "{5:105,7:107[min=5,max=7]}}",
@@ -330,7 +330,7 @@ TEST_F(BTreeAggregationTest, keys_are_aggregated_correctly_when_node_split_on_in
     { // new entry in split node
         MyKeyAggrTree t;
         populateLeafNode(t);
-        t.insert(6, 106);
+        EXPECT_TRUE(t.insert(6, 106));
         EXPECT_TRUE(assertTree("{{5,7[min=1,max=7]}} -> "
                                "{{1:101,3:103,5:105[min=1,max=5]},"
                                "{6:106,7:107[min=6,max=7]}}",
@@ -339,7 +339,7 @@ TEST_F(BTreeAggregationTest, keys_are_aggregated_correctly_when_node_split_on_in
     { // new entry at end
         MyKeyAggrTree t;
         populateLeafNode(t);
-        t.insert(8, 108);
+        EXPECT_TRUE(t.insert(8, 108));
         EXPECT_TRUE(assertTree("{{5,8[min=1,max=8]}} -> "
                                "{{1:101,3:103,5:105[min=1,max=5]},"
                                "{7:107,8:108[min=7,max=8]}}",
@@ -357,7 +357,7 @@ TEST_F(BTreeAggregationTest, require_that_tree_insert_works) {
                                "{17:117,19:119,21:121,23:123[min=117,max=123]},"
                                "{25:125,27:127,29:129,31:131[min=125,max=131]}}",
                                t));
-        t.insert(33, 133);
+        EXPECT_TRUE(t.insert(33, 133));
         EXPECT_TRUE(assertTree("{{23,33[min=101,max=133]}} -> "
                                "{{7,15,23[min=101,max=123]},{29,33[min=125,max=133]}} -> "
                                "{{1:101,3:103,5:105,7:107[min=101,max=107]},"
@@ -370,12 +370,12 @@ TEST_F(BTreeAggregationTest, require_that_tree_insert_works) {
     { // give to left node to avoid split
         MyTree t;
         populateTree(t, 8, 2);
-        t.remove(5);
+        EXPECT_TRUE(t.remove(5));
         EXPECT_TRUE(assertTree("{{7,15[min=101,max=115]}} -> "
                                "{{1:101,3:103,7:107[min=101,max=107]},"
                                "{9:109,11:111,13:113,15:115[min=109,max=115]}}",
                                t));
-        t.insert(10, 110);
+        EXPECT_TRUE(t.insert(10, 110));
         EXPECT_TRUE(assertTree("{{9,15[min=101,max=115]}} -> "
                                "{{1:101,3:103,7:107,9:109[min=101,max=109]},"
                                "{10:110,11:111,13:113,15:115[min=110,max=115]}}",
@@ -384,13 +384,13 @@ TEST_F(BTreeAggregationTest, require_that_tree_insert_works) {
     { // give to left node to avoid split, and move to left node
         MyTree t;
         populateTree(t, 8, 2);
-        t.remove(3);
-        t.remove(5);
+        EXPECT_TRUE(t.remove(3));
+        EXPECT_TRUE(t.remove(5));
         EXPECT_TRUE(assertTree("{{7,15[min=101,max=115]}} -> "
                                "{{1:101,7:107[min=101,max=107]},"
                                "{9:109,11:111,13:113,15:115[min=109,max=115]}}",
                                t));
-        t.insert(8, 108);
+        EXPECT_TRUE(t.insert(8, 108));
         EXPECT_TRUE(assertTree("{{9,15[min=101,max=115]}} -> "
                                "{{1:101,7:107,8:108,9:109[min=101,max=109]},"
                                "{11:111,13:113,15:115[min=111,max=115]}}",
@@ -399,12 +399,12 @@ TEST_F(BTreeAggregationTest, require_that_tree_insert_works) {
     { // not give to left node to avoid split, but insert at end at left node
         MyTree t;
         populateTree(t, 8, 2);
-        t.remove(5);
+        EXPECT_TRUE(t.remove(5));
         EXPECT_TRUE(assertTree("{{7,15[min=101,max=115]}} -> "
                                "{{1:101,3:103,7:107[min=101,max=107]},"
                                "{9:109,11:111,13:113,15:115[min=109,max=115]}}",
                                t));
-        t.insert(8, 108);
+        EXPECT_TRUE(t.insert(8, 108));
         EXPECT_TRUE(assertTree("{{8,15[min=101,max=115]}} -> "
                                "{{1:101,3:103,7:107,8:108[min=101,max=108]},"
                                "{9:109,11:111,13:113,15:115[min=109,max=115]}}",
@@ -413,12 +413,12 @@ TEST_F(BTreeAggregationTest, require_that_tree_insert_works) {
     { // give to right node to avoid split
         MyTree t;
         populateTree(t, 8, 2);
-        t.remove(13);
+        EXPECT_TRUE(t.remove(13));
         EXPECT_TRUE(assertTree("{{7,15[min=101,max=115]}} -> "
                                "{{1:101,3:103,5:105,7:107[min=101,max=107]},"
                                "{9:109,11:111,15:115[min=109,max=115]}}",
                                t));
-        t.insert(4, 104);
+        EXPECT_TRUE(t.insert(4, 104));
         EXPECT_TRUE(assertTree("{{5,15[min=101,max=115]}} -> "
                                "{{1:101,3:103,4:104,5:105[min=101,max=105]},"
                                "{7:107,9:109,11:111,15:115[min=107,max=115]}}",
@@ -430,14 +430,14 @@ TEST_F(BTreeAggregationTest, require_that_tree_insert_works) {
 
         Tree6 t;
         populateTree(t, 12, 2);
-        t.remove(19);
-        t.remove(21);
-        t.remove(23);
+        EXPECT_TRUE(t.remove(19));
+        EXPECT_TRUE(t.remove(21));
+        EXPECT_TRUE(t.remove(23));
         EXPECT_TRUE(assertTree("{{11,17[min=101,max=117]}} -> "
                                "{{1:101,3:103,5:105,7:107,9:109,11:111[min=101,max=111]},"
                                "{13:113,15:115,17:117[min=113,max=117]}}",
                                t));
-        t.insert(10, 110);
+        EXPECT_TRUE(t.insert(10, 110));
         EXPECT_TRUE(assertTree("{{7,17[min=101,max=117]}} -> "
                                "{{1:101,3:103,5:105,7:107[min=101,max=107]},"
                                "{9:109,10:110,11:111,13:113,15:115,17:117[min=109,max=117]}}",
@@ -460,53 +460,53 @@ TEST_F(BTreeAggregationTest, require_that_node_steal_works) {
     typedef BTree<MyKey, int32_t, btree::MinMaxAggregated, MyComp, BTreeStealTraits, MinMaxAggrCalc> MyStealTree;
     { // steal all from left
         MyStealTree t;
-        t.insert(10, 110);
-        t.insert(20, 120);
-        t.insert(30, 130);
-        t.insert(40, 140);
-        t.insert(50, 150);
-        t.insert(60, 160);
-        t.insert(35, 135);
-        t.remove(35);
+        EXPECT_TRUE(t.insert(10, 110));
+        EXPECT_TRUE(t.insert(20, 120));
+        EXPECT_TRUE(t.insert(30, 130));
+        EXPECT_TRUE(t.insert(40, 140));
+        EXPECT_TRUE(t.insert(50, 150));
+        EXPECT_TRUE(t.insert(60, 160));
+        EXPECT_TRUE(t.insert(35, 135));
+        EXPECT_TRUE(t.remove(35));
         EXPECT_TRUE(assertTree("{{30,60[min=110,max=160]}} -> "
                                "{{10:110,20:120,30:130[min=110,max=130]},"
                                "{40:140,50:150,60:160[min=140,max=160]}}",
                                t));
-        t.remove(50);
+        EXPECT_TRUE(t.remove(50));
         EXPECT_TRUE(assertTree("{{10:110,20:120,30:130,40:140,60:160[min=110,max=160]}}", t));
     }
     { // steal all from right
         MyStealTree t;
-        t.insert(10, 110);
-        t.insert(20, 120);
-        t.insert(30, 130);
-        t.insert(40, 140);
-        t.insert(50, 150);
-        t.insert(60, 160);
-        t.insert(35, 135);
-        t.remove(35);
+        EXPECT_TRUE(t.insert(10, 110));
+        EXPECT_TRUE(t.insert(20, 120));
+        EXPECT_TRUE(t.insert(30, 130));
+        EXPECT_TRUE(t.insert(40, 140));
+        EXPECT_TRUE(t.insert(50, 150));
+        EXPECT_TRUE(t.insert(60, 160));
+        EXPECT_TRUE(t.insert(35, 135));
+        EXPECT_TRUE(t.remove(35));
         EXPECT_TRUE(assertTree("{{30,60[min=110,max=160]}} -> "
                                "{{10:110,20:120,30:130[min=110,max=130]},"
                                "{40:140,50:150,60:160[min=140,max=160]}}",
                                t));
-        t.remove(20);
+        EXPECT_TRUE(t.remove(20));
         EXPECT_TRUE(assertTree("{{10:110,30:130,40:140,50:150,60:160[min=110,max=160]}}", t));
     }
     { // steal some from left
         MyStealTree t;
-        t.insert(10, 110);
-        t.insert(20, 120);
-        t.insert(30, 130);
-        t.insert(60, 160);
-        t.insert(70, 170);
-        t.insert(80, 180);
-        t.insert(50, 150);
-        t.insert(40, 140);
+        EXPECT_TRUE(t.insert(10, 110));
+        EXPECT_TRUE(t.insert(20, 120));
+        EXPECT_TRUE(t.insert(30, 130));
+        EXPECT_TRUE(t.insert(60, 160));
+        EXPECT_TRUE(t.insert(70, 170));
+        EXPECT_TRUE(t.insert(80, 180));
+        EXPECT_TRUE(t.insert(50, 150));
+        EXPECT_TRUE(t.insert(40, 140));
         EXPECT_TRUE(assertTree("{{50,80[min=110,max=180]}} -> "
                                "{{10:110,20:120,30:130,40:140,50:150[min=110,max=150]},"
                                "{60:160,70:170,80:180[min=160,max=180]}}",
                                t));
-        t.remove(60);
+        EXPECT_TRUE(t.remove(60));
         EXPECT_TRUE(assertTree("{{30,80[min=110,max=180]}} -> "
                                "{{10:110,20:120,30:130[min=110,max=130]},"
                                "{40:140,50:150,70:170,80:180[min=140,max=180]}}",
@@ -514,21 +514,21 @@ TEST_F(BTreeAggregationTest, require_that_node_steal_works) {
     }
     { // steal some from right
         MyStealTree t;
-        t.insert(10, 110);
-        t.insert(20, 120);
-        t.insert(30, 130);
-        t.insert(40, 140);
-        t.insert(50, 150);
-        t.insert(60, 160);
-        t.insert(70, 170);
-        t.insert(80, 180);
-        t.insert(90, 190);
-        t.remove(40);
+        EXPECT_TRUE(t.insert(10, 110));
+        EXPECT_TRUE(t.insert(20, 120));
+        EXPECT_TRUE(t.insert(30, 130));
+        EXPECT_TRUE(t.insert(40, 140));
+        EXPECT_TRUE(t.insert(50, 150));
+        EXPECT_TRUE(t.insert(60, 160));
+        EXPECT_TRUE(t.insert(70, 170));
+        EXPECT_TRUE(t.insert(80, 180));
+        EXPECT_TRUE(t.insert(90, 190));
+        EXPECT_TRUE(t.remove(40));
         EXPECT_TRUE(assertTree("{{30,90[min=110,max=190]}} -> "
                                "{{10:110,20:120,30:130[min=110,max=130]},"
                                "{50:150,60:160,70:170,80:180,90:190[min=150,max=190]}}",
                                t));
-        t.remove(20);
+        EXPECT_TRUE(t.remove(20));
         EXPECT_TRUE(assertTree("{{60,90[min=110,max=190]}} -> "
                                "{{10:110,30:130,50:150,60:160[min=110,max=160]},"
                                "{70:170,80:180,90:190[min=170,max=190]}}",
@@ -539,22 +539,22 @@ TEST_F(BTreeAggregationTest, require_that_node_steal_works) {
 TEST_F(BTreeAggregationTest, require_that_node_remove_works) {
     MyTree t;
     populateLeafNode(t);
-    t.remove(3);
+    EXPECT_TRUE(t.remove(3));
     EXPECT_TRUE(assertTree("{{1:101,5:105,7:107[min=101,max=107]}}", t));
-    t.remove(1);
+    EXPECT_TRUE(t.remove(1));
     EXPECT_TRUE(assertTree("{{5:105,7:107[min=105,max=107]}}", t));
-    t.remove(7);
+    EXPECT_TRUE(t.remove(7));
     EXPECT_TRUE(assertTree("{{5:105[min=105,max=105]}}", t));
 }
 
 TEST_F(BTreeAggregationTest, keys_are_aggregated_correctly_on_node_removal) {
     MyKeyAggrTree t;
     populateLeafNode(t);
-    t.remove(3);
+    EXPECT_TRUE(t.remove(3));
     EXPECT_TRUE(assertTree("{{1:101,5:105,7:107[min=1,max=7]}}", t));
-    t.remove(1);
+    EXPECT_TRUE(t.remove(1));
     EXPECT_TRUE(assertTree("{{5:105,7:107[min=5,max=7]}}", t));
-    t.remove(7);
+    EXPECT_TRUE(t.remove(7));
     EXPECT_TRUE(assertTree("{{5:105[min=5,max=5]}}", t));
 }
 
@@ -790,7 +790,7 @@ TEST_F(BTreeAggregationTest, require_that_corner_case_tree_find_works) {
     GenerationHandler g;
     MyTree            tree;
     for (int i = 1; i < 100; ++i) {
-        tree.insert(i, toVal(i));
+        EXPECT_TRUE(tree.insert(i, toVal(i)));
     }
     EXPECT_TRUE(!tree.find(0).valid());    // lower than lowest
     EXPECT_TRUE(!tree.find(1000).valid()); // higher than highest
@@ -804,7 +804,7 @@ TEST_F(BTreeAggregationTest, require_that_basic_tree_iterator_works) {
     size_t                numEntries = 1000;
     generateData(exp, numEntries);
     for (size_t i = 0; i < numEntries; ++i) {
-        tree.insert(exp[i].first, exp[i].second);
+        EXPECT_TRUE(tree.insert(exp[i].first, exp[i].second));
     }
     std::sort(exp.begin(), exp.end(), LeafPairLess());
     size_t           ei = 0;
@@ -831,7 +831,7 @@ TEST_F(BTreeAggregationTest, require_that_tree_iterator_assign_works) {
     GenerationHandler g;
     MyTree            tree;
     for (int i = 0; i < 1000; ++i) {
-        tree.insert(i, toVal(i));
+        EXPECT_TRUE(tree.insert(i, toVal(i)));
     }
     for (int i = 0; i < 1000; ++i) {
         MyTree::Iterator itr = tree.find(i);
@@ -1013,10 +1013,10 @@ TEST_F(BTreeAggregationTest, require_that_small_nodes_works) {
 
 TEST_F(BTreeAggregationTest, require_that_frozen_view_provides_aggregated_values) {
     MyTree t;
-    t.insert(20, 102);
-    t.insert(10, 101);
-    t.insert(30, 103);
-    t.insert(40, 104);
+    EXPECT_TRUE(t.insert(20, 102));
+    EXPECT_TRUE(t.insert(10, 101));
+    EXPECT_TRUE(t.insert(30, 103));
+    EXPECT_TRUE(t.insert(40, 104));
     auto old_view = t.getFrozenView();
     t.getAllocator().freeze();
     auto new_view = t.getFrozenView();

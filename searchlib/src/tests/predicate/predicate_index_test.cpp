@@ -104,6 +104,7 @@ TEST(PredicateIndexTest, require_that_indexing_the_same_empty_document_multiple_
     index.indexEmptyDocument(2);
     index.commit();
     EXPECT_EQ(1u, index.getZeroConstraintDocs().size());
+    index.removeDocument(2);
     index.indexEmptyDocument(2);
     index.commit();
     EXPECT_EQ(1u, index.getZeroConstraintDocs().size());

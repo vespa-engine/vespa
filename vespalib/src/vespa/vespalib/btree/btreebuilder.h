@@ -16,16 +16,16 @@ template <typename KeyT, typename DataT, typename AggrT, size_t INTERNAL_SLOTS, 
 class BTreeBuilder {
 public:
     using NodeAllocatorType = BTreeNodeAllocator<KeyT, DataT, AggrT, INTERNAL_SLOTS, LEAF_SLOTS>;
-    using BTreeRootBaseType = typename NodeAllocatorType::BTreeRootBaseType;
-    using InternalNodeType = typename NodeAllocatorType::InternalNodeType;
-    using LeafNodeType = typename NodeAllocatorType::LeafNodeType;
+    using BTreeRootBaseType = NodeAllocatorType::BTreeRootBaseType;
+    using InternalNodeType = NodeAllocatorType::InternalNodeType;
+    using LeafNodeType = NodeAllocatorType::LeafNodeType;
     using Aggregator = BTreeAggregator<KeyT, DataT, AggrT, INTERNAL_SLOTS, LEAF_SLOTS, AggrCalcT>;
 
 private:
     using KeyType = KeyT;
-    using DataType = DataT;
-    using InternalNodeTypeRefPair = typename InternalNodeType::RefPair;
-    using LeafNodeTypeRefPair = typename LeafNodeType::RefPair;
+    using DataType = LeafNodeType::DataType;
+    using InternalNodeTypeRefPair = InternalNodeType::RefPair;
+    using LeafNodeTypeRefPair = LeafNodeType::RefPair;
     using NodeRef = BTreeNode::Ref;
 
     NodeAllocatorType&                   _allocator;
@@ -39,7 +39,7 @@ private:
 
     void normalize();
     void allocNewLeafNode();
-    InternalNodeType* createInternalNode();
+    [[nodiscard]] InternalNodeType* createInternalNode();
 
 public:
     BTreeBuilder(NodeAllocatorType& allocator);
@@ -47,8 +47,8 @@ public:
     ~BTreeBuilder();
 
     void recursiveDelete(NodeRef node);
-    void insert(const KeyT& key, const DataT& data);
-    NodeRef handover();
+    void insert(const KeyType& key, const DataType& data);
+    [[nodiscard]] NodeRef handover();
     void reuse();
     void clear();
 };

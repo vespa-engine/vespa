@@ -151,7 +151,7 @@ void PredicateIndex::indexDocument(uint32_t doc_id, const PredicateTreeAnnotatio
 }
 
 void PredicateIndex::indexEmptyDocument(uint32_t doc_id) {
-    _zero_constraint_docs.insert(doc_id, vespalib::btree::BTreeNoLeafData::_instance);
+    CHECK(_zero_constraint_docs.insert(doc_id, vespalib::btree::BTreeNoLeafData::_instance));
 }
 
 namespace {
@@ -186,7 +186,7 @@ private:
 } // namespace
 
 void PredicateIndex::removeDocument(uint32_t doc_id) {
-    _zero_constraint_docs.remove(doc_id);
+    (void)_zero_constraint_docs.remove(doc_id);
 
     auto features = _features_store.get(doc_id);
     if (!features.empty()) {

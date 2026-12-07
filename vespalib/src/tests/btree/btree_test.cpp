@@ -162,7 +162,7 @@ template <typename Tree> void populateTree(Tree& t, uint32_t count, uint32_t del
     uint32_t key = 1;
     int32_t  value = 101;
     for (uint32_t i = 0; i < count; ++i) {
-        t.insert(key, value);
+        EXPECT_TRUE(t.insert(key, value));
         key += delta;
         value += delta;
     }
@@ -279,18 +279,18 @@ TEST_F(BTreeTest, require_that_tree_insert_works) {
     {
         Tree t;
         EXPECT_TRUE(assertTree("{}", t));
-        t.insert(20, 102);
+        EXPECT_TRUE(t.insert(20, 102));
         EXPECT_TRUE(assertTree("{{20:102}}", t));
-        t.insert(10, 101);
+        EXPECT_TRUE(t.insert(10, 101));
         EXPECT_TRUE(assertTree("{{10:101,20:102}}", t));
-        t.insert(30, 103);
-        t.insert(40, 104);
+        EXPECT_TRUE(t.insert(30, 103));
+        EXPECT_TRUE(t.insert(40, 104));
         EXPECT_TRUE(assertTree("{{10:101,20:102,30:103,40:104}}", t));
     }
     { // new entry in current node
         Tree t;
         populateLeafNode(t);
-        t.insert(4, 104);
+        EXPECT_TRUE(t.insert(4, 104));
         EXPECT_TRUE(assertTree("{{4,7}} -> "
                                "{{1:101,3:103,4:104},"
                                "{5:105,7:107}}",
@@ -299,7 +299,7 @@ TEST_F(BTreeTest, require_that_tree_insert_works) {
     { // new entry in split node
         Tree t;
         populateLeafNode(t);
-        t.insert(6, 106);
+        EXPECT_TRUE(t.insert(6, 106));
         EXPECT_TRUE(assertTree("{{5,7}} -> "
                                "{{1:101,3:103,5:105},"
                                "{6:106,7:107}}",
@@ -308,7 +308,7 @@ TEST_F(BTreeTest, require_that_tree_insert_works) {
     { // new entry at end
         Tree t;
         populateLeafNode(t);
-        t.insert(8, 108);
+        EXPECT_TRUE(t.insert(8, 108));
         EXPECT_TRUE(assertTree("{{5,8}} -> "
                                "{{1:101,3:103,5:105},"
                                "{7:107,8:108}}",
@@ -323,7 +323,7 @@ TEST_F(BTreeTest, require_that_tree_insert_works) {
                                "{17:117,19:119,21:121,23:123},"
                                "{25:125,27:127,29:129,31:131}}",
                                t));
-        t.insert(33, 133);
+        EXPECT_TRUE(t.insert(33, 133));
         EXPECT_TRUE(assertTree("{{23,33}} -> "
                                "{{7,15,23},{29,33}} -> "
                                "{{1:101,3:103,5:105,7:107},"
@@ -336,12 +336,12 @@ TEST_F(BTreeTest, require_that_tree_insert_works) {
     { // give to left node to avoid split
         Tree t;
         populateTree(t, 8, 2);
-        t.remove(5);
+        EXPECT_TRUE(t.remove(5));
         EXPECT_TRUE(assertTree("{{7,15}} -> "
                                "{{1:101,3:103,7:107},"
                                "{9:109,11:111,13:113,15:115}}",
                                t));
-        t.insert(10, 110);
+        EXPECT_TRUE(t.insert(10, 110));
         EXPECT_TRUE(assertTree("{{9,15}} -> "
                                "{{1:101,3:103,7:107,9:109},"
                                "{10:110,11:111,13:113,15:115}}",
@@ -350,13 +350,13 @@ TEST_F(BTreeTest, require_that_tree_insert_works) {
     { // give to left node to avoid split, and move to left node
         Tree t;
         populateTree(t, 8, 2);
-        t.remove(3);
-        t.remove(5);
+        EXPECT_TRUE(t.remove(3));
+        EXPECT_TRUE(t.remove(5));
         EXPECT_TRUE(assertTree("{{7,15}} -> "
                                "{{1:101,7:107},"
                                "{9:109,11:111,13:113,15:115}}",
                                t));
-        t.insert(8, 108);
+        EXPECT_TRUE(t.insert(8, 108));
         EXPECT_TRUE(assertTree("{{9,15}} -> "
                                "{{1:101,7:107,8:108,9:109},"
                                "{11:111,13:113,15:115}}",
@@ -365,12 +365,12 @@ TEST_F(BTreeTest, require_that_tree_insert_works) {
     { // not give to left node to avoid split, but insert at end at left node
         Tree t;
         populateTree(t, 8, 2);
-        t.remove(5);
+        EXPECT_TRUE(t.remove(5));
         EXPECT_TRUE(assertTree("{{7,15}} -> "
                                "{{1:101,3:103,7:107},"
                                "{9:109,11:111,13:113,15:115}}",
                                t));
-        t.insert(8, 108);
+        EXPECT_TRUE(t.insert(8, 108));
         EXPECT_TRUE(assertTree("{{8,15}} -> "
                                "{{1:101,3:103,7:107,8:108},"
                                "{9:109,11:111,13:113,15:115}}",
@@ -379,12 +379,12 @@ TEST_F(BTreeTest, require_that_tree_insert_works) {
     { // give to right node to avoid split
         Tree t;
         populateTree(t, 8, 2);
-        t.remove(13);
+        EXPECT_TRUE(t.remove(13));
         EXPECT_TRUE(assertTree("{{7,15}} -> "
                                "{{1:101,3:103,5:105,7:107},"
                                "{9:109,11:111,15:115}}",
                                t));
-        t.insert(4, 104);
+        EXPECT_TRUE(t.insert(4, 104));
         EXPECT_TRUE(assertTree("{{5,15}} -> "
                                "{{1:101,3:103,4:104,5:105},"
                                "{7:107,9:109,11:111,15:115}}",
@@ -396,14 +396,14 @@ TEST_F(BTreeTest, require_that_tree_insert_works) {
 
         Tree6 t;
         populateTree(t, 12, 2);
-        t.remove(19);
-        t.remove(21);
-        t.remove(23);
+        EXPECT_TRUE(t.remove(19));
+        EXPECT_TRUE(t.remove(21));
+        EXPECT_TRUE(t.remove(23));
         EXPECT_TRUE(assertTree("{{11,17}} -> "
                                "{{1:101,3:103,5:105,7:107,9:109,11:111},"
                                "{13:113,15:115,17:117}}",
                                t));
-        t.insert(10, 110);
+        EXPECT_TRUE(t.insert(10, 110));
         EXPECT_TRUE(assertTree("{{7,17}} -> "
                                "{{1:101,3:103,5:105,7:107},"
                                "{9:109,10:110,11:111,13:113,15:115,17:117}}",
@@ -560,53 +560,53 @@ TEST_F(BTreeTest, require_that_tree_remove_steal_works) {
     using MyStealTree = BTree<MyKey, int32_t, btree::NoAggregated, MyComp, BTreeStealTraits, NoAggrCalc>;
     { // steal all from left
         MyStealTree t;
-        t.insert(10, 110);
-        t.insert(20, 120);
-        t.insert(30, 130);
-        t.insert(40, 140);
-        t.insert(50, 150);
-        t.insert(60, 160);
-        t.insert(35, 135);
-        t.remove(35);
+        EXPECT_TRUE(t.insert(10, 110));
+        EXPECT_TRUE(t.insert(20, 120));
+        EXPECT_TRUE(t.insert(30, 130));
+        EXPECT_TRUE(t.insert(40, 140));
+        EXPECT_TRUE(t.insert(50, 150));
+        EXPECT_TRUE(t.insert(60, 160));
+        EXPECT_TRUE(t.insert(35, 135));
+        EXPECT_TRUE(t.remove(35));
         EXPECT_TRUE(assertTree("{{30,60}} -> "
                                "{{10:110,20:120,30:130},"
                                "{40:140,50:150,60:160}}",
                                t));
-        t.remove(50);
+        EXPECT_TRUE(t.remove(50));
         EXPECT_TRUE(assertTree("{{10:110,20:120,30:130,40:140,60:160}}", t));
     }
     { // steal all from right
         MyStealTree t;
-        t.insert(10, 110);
-        t.insert(20, 120);
-        t.insert(30, 130);
-        t.insert(40, 140);
-        t.insert(50, 150);
-        t.insert(60, 160);
-        t.insert(35, 135);
-        t.remove(35);
+        EXPECT_TRUE(t.insert(10, 110));
+        EXPECT_TRUE(t.insert(20, 120));
+        EXPECT_TRUE(t.insert(30, 130));
+        EXPECT_TRUE(t.insert(40, 140));
+        EXPECT_TRUE(t.insert(50, 150));
+        EXPECT_TRUE(t.insert(60, 160));
+        EXPECT_TRUE(t.insert(35, 135));
+        EXPECT_TRUE(t.remove(35));
         EXPECT_TRUE(assertTree("{{30,60}} -> "
                                "{{10:110,20:120,30:130},"
                                "{40:140,50:150,60:160}}",
                                t));
-        t.remove(20);
+        EXPECT_TRUE(t.remove(20));
         EXPECT_TRUE(assertTree("{{10:110,30:130,40:140,50:150,60:160}}", t));
     }
     { // steal some from left
         MyStealTree t;
-        t.insert(10, 110);
-        t.insert(20, 120);
-        t.insert(30, 130);
-        t.insert(60, 160);
-        t.insert(70, 170);
-        t.insert(80, 180);
-        t.insert(50, 150);
-        t.insert(40, 140);
+        EXPECT_TRUE(t.insert(10, 110));
+        EXPECT_TRUE(t.insert(20, 120));
+        EXPECT_TRUE(t.insert(30, 130));
+        EXPECT_TRUE(t.insert(60, 160));
+        EXPECT_TRUE(t.insert(70, 170));
+        EXPECT_TRUE(t.insert(80, 180));
+        EXPECT_TRUE(t.insert(50, 150));
+        EXPECT_TRUE(t.insert(40, 140));
         EXPECT_TRUE(assertTree("{{50,80}} -> "
                                "{{10:110,20:120,30:130,40:140,50:150},"
                                "{60:160,70:170,80:180}}",
                                t));
-        t.remove(60);
+        EXPECT_TRUE(t.remove(60));
         EXPECT_TRUE(assertTree("{{30,80}} -> "
                                "{{10:110,20:120,30:130},"
                                "{40:140,50:150,70:170,80:180}}",
@@ -614,21 +614,21 @@ TEST_F(BTreeTest, require_that_tree_remove_steal_works) {
     }
     { // steal some from right
         MyStealTree t;
-        t.insert(10, 110);
-        t.insert(20, 120);
-        t.insert(30, 130);
-        t.insert(40, 140);
-        t.insert(50, 150);
-        t.insert(60, 160);
-        t.insert(70, 170);
-        t.insert(80, 180);
-        t.insert(90, 190);
-        t.remove(40);
+        EXPECT_TRUE(t.insert(10, 110));
+        EXPECT_TRUE(t.insert(20, 120));
+        EXPECT_TRUE(t.insert(30, 130));
+        EXPECT_TRUE(t.insert(40, 140));
+        EXPECT_TRUE(t.insert(50, 150));
+        EXPECT_TRUE(t.insert(60, 160));
+        EXPECT_TRUE(t.insert(70, 170));
+        EXPECT_TRUE(t.insert(80, 180));
+        EXPECT_TRUE(t.insert(90, 190));
+        EXPECT_TRUE(t.remove(40));
         EXPECT_TRUE(assertTree("{{30,90}} -> "
                                "{{10:110,20:120,30:130},"
                                "{50:150,60:160,70:170,80:180,90:190}}",
                                t));
-        t.remove(20);
+        EXPECT_TRUE(t.remove(20));
         EXPECT_TRUE(assertTree("{{60,90}} -> "
                                "{{10:110,30:130,50:150,60:160},"
                                "{70:170,80:180,90:190}}",
@@ -879,7 +879,7 @@ TEST_F(BTreeTest, require_that_corner_case_tree_find_works) {
     GenerationHandler g;
     MyTree            tree;
     for (int i = 1; i < 100; ++i) {
-        tree.insert(i, toStr(i));
+        EXPECT_TRUE(tree.insert(i, toStr(i)));
     }
     EXPECT_TRUE(!tree.find(0).valid());    // lower than lowest
     EXPECT_TRUE(!tree.find(1000).valid()); // higher than highest
@@ -893,7 +893,7 @@ TEST_F(BTreeTest, require_that_basic_tree_iterator_works) {
     size_t                numEntries = 1000;
     generateData(exp, numEntries);
     for (size_t i = 0; i < numEntries; ++i) {
-        tree.insert(exp[i].first, exp[i].second);
+        EXPECT_TRUE(tree.insert(exp[i].first, exp[i].second));
     }
     std::sort(exp.begin(), exp.end(), LeafPairLess());
     size_t           ei = 0;
@@ -920,7 +920,7 @@ TEST_F(BTreeTest, require_that_tree_iterator_seek_works) {
     GenerationHandler g;
     MyTree            tree;
     for (int i = 0; i < 40; i += 2) {
-        tree.insert(i, toStr(i));
+        EXPECT_TRUE(tree.insert(i, toStr(i)));
     }
     // std::cout << tree.toString() << std::endl;
     EXPECT_TRUE(assertSeek(2, 2, tree));   // next key
@@ -968,9 +968,9 @@ TEST_F(BTreeTest, require_that_tree_iterator_seek_works) {
     }
     GenerationHandler g2;
     MyTree            tree2; // only leaf node
-    tree2.insert(0, "0");
-    tree2.insert(2, "2");
-    tree2.insert(4, "4");
+    EXPECT_TRUE(tree2.insert(0, "0"));
+    EXPECT_TRUE(tree2.insert(2, "2"));
+    EXPECT_TRUE(tree2.insert(4, "4"));
     EXPECT_TRUE(assertSeek(1, 2, tree2));
     EXPECT_TRUE(assertSeek(2, 2, tree2));
     {
@@ -987,7 +987,7 @@ TEST_F(BTreeTest, require_that_tree_iterator_assign_works) {
     GenerationHandler g;
     MyTree            tree;
     for (int i = 0; i < 1000; ++i) {
-        tree.insert(i, toStr(i));
+        EXPECT_TRUE(tree.insert(i, toStr(i)));
     }
     for (int i = 0; i < 1000; ++i) {
         MyTree::Iterator itr = tree.find(i);
@@ -1361,7 +1361,7 @@ void BTreeTest::requireThatIteratorDistanceWorks(int numEntries) {
     MyTree            tree;
     using Iterator = MyTree::Iterator;
     for (int i = 0; i < numEntries; ++i) {
-        tree.insert(i, toStr(i));
+        EXPECT_TRUE(tree.insert(i, toStr(i)));
     }
     MyTreeTestIterator tit = tree.begin();
     LOG(info, "numEntries=%d, iterator pathSize=%d", numEntries, tit.getPathSize());
@@ -1435,7 +1435,7 @@ void BTreeTest::test_step_forward(int num_entries) {
     GenerationHandler g;
     MyTree            tree;
     for (int i = 0; i < num_entries; ++i) {
-        tree.insert(i, toStr(i));
+        EXPECT_TRUE(tree.insert(i, toStr(i)));
     }
     auto it = tree.begin();
     auto ite = it;
@@ -1461,7 +1461,7 @@ void BTreeTest::test_step_backward(int num_entries) {
     GenerationHandler g;
     MyTree            tree;
     for (int i = 0; i < num_entries; ++i) {
-        tree.insert(i, toStr(i));
+        EXPECT_TRUE(tree.insert(i, toStr(i)));
     }
     auto it = tree.begin();
     for (int i = 0; i <= num_entries; ++i) {
@@ -1579,10 +1579,10 @@ TEST_F(BTreeTest, require_that_compaction_works) {
     std::vector<int>                          after_list;
     std::vector<typename Tree::ConstIterator> after_iterators;
     for (uint32_t i = 1; i < 256; ++i) {
-        t.insert(i, 101);
+        EXPECT_TRUE(t.insert(i, 101));
     }
     for (uint32_t i = 50; i < 100; ++i) {
-        t.remove(i);
+        EXPECT_TRUE(t.remove(i));
     }
     inc_generation(g, t);
     auto guard = g.takeGuard();

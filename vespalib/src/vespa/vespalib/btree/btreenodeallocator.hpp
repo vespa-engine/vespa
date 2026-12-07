@@ -249,7 +249,7 @@ BTreeNodeAllocator<KeyT, DataT, AggrT, INTERNAL_SLOTS, LEAF_SLOTS>::getLevel(BTr
 }
 
 template <typename KeyT, typename DataT, typename AggrT, size_t INTERNAL_SLOTS, size_t LEAF_SLOTS>
-const KeyT&
+const BTreeNodeAllocator<KeyT, DataT, AggrT, INTERNAL_SLOTS, LEAF_SLOTS>::KeyType&
 BTreeNodeAllocator<KeyT, DataT, AggrT, INTERNAL_SLOTS, LEAF_SLOTS>::getLastKey(BTreeNode::Ref node) const noexcept {
     return isLeafRef(node) ? mapLeafRef(node)->getLastKey() : mapInternalRef(node)->getLastKey();
 }
