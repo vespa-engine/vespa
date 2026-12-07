@@ -11,8 +11,6 @@
 #include <vespa/log/log.h>
 LOG_SETUP(".queryeval.parallel_weak_and_search");
 
-using vespalib::make_string;
-
 namespace search::queryeval {
 
 using MatchParams = ParallelWeakAndSearch::MatchParams;
@@ -126,7 +124,7 @@ wand::Terms insertMonitoringSearchIterator(const wand::Terms& terms) {
     for (size_t i = 0; i < terms.size(); ++i) {
         wand::Term& t = retval[i];
         t.search = new MonitoringSearchIterator(
-            make_string("w%d:e%u:m%" PRId64 "", t.weight, t.estHits, DotProductScorer::calculateMaxScore(t)),
+            std::format("w{}:e{}:m{}", t.weight, t.estHits, DotProductScorer::calculateMaxScore(t)),
             SearchIterator::UP(t.search), true);
     }
     return retval;
@@ -139,13 +137,13 @@ SearchIterator::UP createWand(const wand::Terms& terms, const ParallelWeakAndSea
     if (should_monitor_wand()) {
         wand::Terms termsWithMonitoring = insertMonitoringSearchIterator(terms);
         auto        monitoringIterator = std::make_unique<MonitoringSearchIterator>(
-            make_string("PWAND(%u,%" PRId64 "),strict=%u", matchParams.scores.getScoresToTrack(),
-                               matchParams.scoreThreshold, IS_STRICT),
+            std::format("PWAND({},{}),strict={}", matchParams.scores.getScoresToTrack(), matchParams.scoreThreshold,
+                        IS_STRICT),
             std::make_unique<WandType>(rankParams.rootMatchData,
-                                              VectorizedIteratorTerms(termsWithMonitoring, DotProductScorer(),
-                                                                      matchParams.docid_limit,
-                                                                      std::move(rankParams.childrenMatchData)),
-                                              matchParams, readonly_scores_heap),
+                                       VectorizedIteratorTerms(termsWithMonitoring, DotProductScorer(),
+                                                               matchParams.docid_limit,
+                                                               std::move(rankParams.childrenMatchData)),
+                                       matchParams, readonly_scores_heap),
             false);
         return std::make_unique<MonitoringDumpIterator>(std::move(monitoringIterator));
     }
