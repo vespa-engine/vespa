@@ -21,23 +21,21 @@
 #include <vespa/searchlib/util/posting_priority_queue_merger.hpp>
 
 #include <filesystem>
+#include <format>
 #include <system_error>
 
 #include <vespa/log/log.h>
 
 LOG_SETUP(".diskindex.field_merger");
 
-using search::FileKit;
 using search::bitcompression::PosOccFieldParams;
 using search::bitcompression::PosOccFieldsParams;
-using search::common::FileHeaderContext;
 using search::index::FieldLengthInfo;
 using search::index::PostingListParams;
 using search::index::Schema;
 using search::index::SchemaUtil;
 using search::index::schema::DataType;
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 
 namespace search::diskindex {
 
@@ -305,8 +303,7 @@ bool FieldMerger::open_field_writer() {
                        _fusion_out_index.get_tune_file_indexing()._write,
                        _fusion_out_index.get_file_header_context()))
     {
-        throw IllegalArgumentException(
-            make_string("Could not open output posocc + dictionary in %s", _field_dir.c_str()));
+        throw IllegalArgumentException(std::format("Could not open output posocc + dictionary in {}", _field_dir));
     }
     return true;
 }
@@ -422,8 +419,7 @@ bool FieldMerger::merge_postings_finish() {
     _readers.clear();
     _word_num_mappings.clear();
     if (!_writer->close()) {
-        throw IllegalArgumentException(
-            make_string("Could not close output posocc + dictionary in %s", _field_dir.c_str()));
+        throw IllegalArgumentException(std::format("Could not close output posocc + dictionary in {}", _field_dir));
     }
     _writer.reset();
     return true;
@@ -435,7 +431,7 @@ void FieldMerger::merge_postings_failed() {
         return;
     }
     throw IllegalArgumentException(
-        make_string("Could not merge field postings for field %s dir %s", _field_name.c_str(), _field_dir.c_str()));
+        std::format("Could not merge field postings for field {} dir {}", _field_name, _field_dir));
 }
 
 void FieldMerger::merge_field_start() {
