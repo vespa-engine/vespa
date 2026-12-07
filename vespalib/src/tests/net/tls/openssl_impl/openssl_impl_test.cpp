@@ -475,7 +475,7 @@ struct CertFixture : Fixture {
                       .organizational_unit("ACME Root CA")
                       .add_common_name("acme.example.com");
         auto subject = X509Certificate::SubjectInfo(std::move(dn));
-        auto key = PrivateKey::generate_p256_ec_key();
+        auto key = PrivateKey::generate_p384_ec_key();
         auto params = X509Certificate::Params::self_signed(std::move(subject), key);
         auto cert = X509Certificate::generate_from(std::move(params));
         return {std::move(cert), std::move(key)};
@@ -505,7 +505,7 @@ struct CertFixture : Fixture {
     CertKeyWrapper create_ca_issued_peer_cert(const std::vector<std::string>& common_names,
                                               const std::vector<std::string>& sans) const {
         auto subject = make_subject_info(common_names, sans);
-        auto key = PrivateKey::generate_p256_ec_key();
+        auto key = PrivateKey::generate_p384_ec_key();
         auto params = X509Certificate::Params::issued_by(std::move(subject), key, root_ca.cert, root_ca.key);
         auto cert = X509Certificate::generate_from(std::move(params));
         return {std::move(cert), std::move(key)};
@@ -514,7 +514,7 @@ struct CertFixture : Fixture {
     CertKeyWrapper create_self_signed_peer_cert(const std::vector<std::string>& common_names,
                                                 const std::vector<std::string>& sans) const {
         auto subject = make_subject_info(common_names, sans);
-        auto key = PrivateKey::generate_p256_ec_key();
+        auto key = PrivateKey::generate_p384_ec_key();
         auto params = X509Certificate::Params::self_signed(std::move(subject), key);
         auto cert = X509Certificate::generate_from(std::move(params));
         return {std::move(cert), std::move(key)};

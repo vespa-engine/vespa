@@ -30,7 +30,7 @@ struct TransientCryptoCredentials {
                       .organizational_unit("ACME Root CA")
                       .add_common_name("acme.example.com");
         auto subject = X509Certificate::SubjectInfo(std::move(dn));
-        auto key = PrivateKey::generate_p256_ec_key();
+        auto key = PrivateKey::generate_p384_ec_key();
         auto params = X509Certificate::Params::self_signed(std::move(subject), key);
         auto cert = X509Certificate::generate_from(std::move(params));
         return {std::move(cert), std::move(key)};
@@ -46,7 +46,7 @@ struct TransientCryptoCredentials {
                       .add_common_name("localhost"); // Should technically not be needed, but including it anyway.
         auto subject = X509Certificate::SubjectInfo(std::move(dn));
         subject.add_subject_alt_name("DNS:localhost").add_subject_alt_name(extra_san_entry);
-        auto key = PrivateKey::generate_p256_ec_key();
+        auto key = PrivateKey::generate_p384_ec_key();
         auto params =
             X509Certificate::Params::issued_by(std::move(subject), key, root_ca_creds.cert, root_ca_creds.key);
         params.valid_for = std::chrono::hours(1);
