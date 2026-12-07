@@ -4,11 +4,10 @@
 
 #include "computer.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <format>
 
 namespace search::features::fieldmatch {
 
@@ -289,7 +288,7 @@ void Metrics::onNewSegment(uint32_t, uint32_t j, uint32_t) {
 }
 
 std::string Metrics::toString() const {
-    return vespalib::make_string("Metrics(match %f)", getMatch());
+    return std::format("Metrics(match {})", getMatch());
 }
 
 } // namespace search::features::fieldmatch

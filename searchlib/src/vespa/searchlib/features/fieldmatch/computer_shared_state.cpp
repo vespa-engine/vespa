@@ -6,8 +6,8 @@
 #include <vespa/searchlib/fef/phrase_splitter_query_env.h>
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/locale/c.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <set>
 
 using namespace search::fef;
@@ -40,13 +40,12 @@ ComputerSharedState::ComputerSharedState(const std::string&            propertyN
 
     _total_term_weight = atoi(splitter_query_env.getProperties()
                                   .lookup(propertyNamespace, "totalTermWeight")
-                                  .get(vespalib::make_string("%d", _total_term_weight))
+                                  .get(std::format("{}", _total_term_weight))
                                   .c_str());
-    _total_term_significance =
-        vespalib::locale::c::atof(splitter_query_env.getProperties()
-                                      .lookup(propertyNamespace, "totalTermSignificance")
-                                      .get(vespalib::make_string("%f", _total_term_significance))
-                                      .c_str());
+    _total_term_significance = vespalib::locale::c::atof(splitter_query_env.getProperties()
+                                                             .lookup(propertyNamespace, "totalTermSignificance")
+                                                             .get(std::format("{}", _total_term_significance))
+                                                             .c_str());
     if (splitter_query_env.getProperties().lookup(propertyNamespace, "totalTermWeight").found()) {
         _simple_metrics.setTotalWeightInQuery(_total_term_weight);
     }
