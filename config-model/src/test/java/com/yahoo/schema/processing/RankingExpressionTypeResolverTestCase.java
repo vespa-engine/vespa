@@ -740,6 +740,172 @@ public class RankingExpressionTypeResolverTestCase {
                      summaryFeatures(profile).get("elementwise(bm25(chunks),x)").type(context));
     }
 
+    private static ApplicationBuilder buildLabeled(String... features) throws Exception {
+        ApplicationBuilder builder = new ApplicationBuilder();
+        builder.addSchema(joinLines(
+                "schema test {",
+                "  document test { ",
+                "    field title type string {",
+                "      indexing: index | summary",
+                "    }",
+                "  }",
+                "  rank-profile my_rank_profile {",
+                "    summary-features {",
+                "      " + String.join("\n      ", features),
+                "    }",
+                "  }",
+                "}"));
+        builder.build(true);
+        return builder;
+    }
+
+    private static String labeledFailureMessage(String feature) throws Exception {
+        try {
+            buildLabeled(feature);
+            fail("Expected exception for " + feature);
+            return null;
+        }
+        catch (IllegalArgumentException expected) {
+            return Exceptions.toMessageString(expected);
+        }
+    }
+
+    private static void assertLabeledFails(String expectedMessage, String feature) throws Exception {
+        String message = labeledFailureMessage(feature);
+        assertTrue(message.endsWith(expectedMessage), "'" + message + "' should end with '" + expectedMessage + "'");
+    }
+
+    private static void assertLabeledFailsContaining(String expectedMessagePart, String feature) throws Exception {
+        String message = labeledFailureMessage(feature);
+        assertTrue(message.contains(expectedMessagePart), "'" + message + "' should contain '" + expectedMessagePart + "'");
+    }
+
+    @Test
+    void labeledHasTypeGivenByItsArguments() throws Exception {
+        ApplicationBuilder builder = buildLabeled("labeled(item, label: l)",
+                                                  "labeled(bm25, label: l, field: title)",
+                                                  "labeled(bm25, fields: f, elements: e, label.1: c, label.2: v, celltype: double)",
+                                                  "labeled(item, label.4: d, label.3: c, label.2: b, label.1: a, celltype: int8)",
+                                                  "labeled(item, label: l, celltype: bfloat16)",
+                                                  "labeled(item, field: \"-\", label: l)",
+                                                  "labeled(item, \" label : m \")",
+                                                  "labeled(item, label: o).out");
+        RankProfile profile = builder.getRankProfileRegistry().get(builder.getSchema(), "my_rank_profile");
+        var context = profile.typeContext(builder.getQueryProfileRegistry());
+        var features = summaryFeatures(profile);
+        assertEquals(TensorType.fromSpec("tensor<float>(l{})"),
+                     features.get("labeled(item,\"label:l\")").type(context));
+        assertEquals(TensorType.fromSpec("tensor<float>(l{})"),
+                     features.get("labeled(bm25,\"label:l\",\"field:title\")").type(context));
+        assertEquals(TensorType.fromSpec("tensor(c{},e{},f{},v{})"),
+                     features.get("labeled(bm25,\"fields:f\",\"elements:e\",\"label.1:c\",\"label.2:v\",\"celltype:double\")").type(context));
+        assertEquals(TensorType.fromSpec("tensor<int8>(a{},b{},c{},d{})"),
+                     features.get("labeled(item,\"label.4:d\",\"label.3:c\",\"label.2:b\",\"label.1:a\",\"celltype:int8\")").type(context));
+        assertEquals(TensorType.fromSpec("tensor<bfloat16>(l{})"),
+                     features.get("labeled(item,\"label:l\",\"celltype:bfloat16\")").type(context));
+        assertEquals(TensorType.fromSpec("tensor<float>(l{})"),
+                     features.get("labeled(item,\"field:-\",\"label:l\")").type(context));
+        // whitespace around the name and value of a quoted named argument is removed
+        assertEquals(TensorType.fromSpec("tensor<float>(m{})"),
+                     features.get("labeled(item,\" label : m \")").type(context));
+        // the default output may be named
+        assertEquals(TensorType.fromSpec("tensor<float>(o{})"),
+                     features.get("labeled(item,\"label:o\").out").type(context));
+    }
+
+    @Test
+    void labeledWithInvalidArgumentsIsRejected() throws Exception {
+        assertLabeledFails("labeled must have the variant ('bm25' or 'item') as its first argument",
+                           "labeled()");
+        assertLabeledFails("The first argument of labeled(matches,\"label:l\") must be 'bm25' or 'item', not 'matches'",
+                           "labeled(matches, label: l)");
+        // the variant must be given without quotes
+        assertLabeledFails("The first argument of labeled(\"bm25\",\"label:l\") must be 'bm25' or 'item' without quotes, not \"bm25\"",
+                           "labeled(\"bm25\", label: l)");
+        assertLabeledFails("The first argument of labeled(\"item\",\"label:l\") must be 'bm25' or 'item' without quotes, not \"item\"",
+                           "labeled(\"item\", label: l)");
+        // the only output is 'out'
+        assertLabeledFails("labeled(item,\"label:l\").foo has no output 'foo': the only output of labeled is 'out'",
+                           "labeled(item, label: l).foo");
+        // a named first argument is not a quoted variant
+        assertLabeledFails("The first argument of labeled(\"variant:bm25\",\"label:l\") must be 'bm25' or 'item', not '\"variant:bm25\"'",
+                           "labeled(variant: bm25, label: l)");
+        assertLabeledFails("labeled(item) must have one of the arguments 'label' or 'label.1'",
+                           "labeled(item)");
+        assertLabeledFails("labeled(item,\"fields:f\") must have one of the arguments 'label' or 'label.1'",
+                           "labeled(item, fields: f)");
+        assertLabeledFails("Arguments 'label' and 'label.N' of labeled(item,\"label:l\",\"label.1:a\") cannot be combined",
+                           "labeled(item, label: l, label.1: a)");
+        assertLabeledFails("Argument 'label.2' of labeled(item,\"label.2:b\") requires 'label.1'",
+                           "labeled(item, label.2: b)");
+        assertLabeledFails("Argument 'label.3' of labeled(item,\"label.1:a\",\"label.3:c\") requires 'label.2'",
+                           "labeled(item, label.1: a, label.3: c)");
+        assertLabeledFails("Argument 'label.4' of labeled(item,\"label.1:a\",\"label.2:b\",\"label.4:d\") requires 'label.3'",
+                           "labeled(item, label.1: a, label.2: b, label.4: d)");
+        assertLabeledFails("Arguments 'label' and 'label.N' of labeled(item,\"label.2:b\",\"label:l\",\"label.1:a\") cannot be combined",
+                           "labeled(item, label.2: b, label: l, label.1: a)");
+        assertLabeledFails("Unknown argument 'label.5' of labeled(item,\"label.5:a\")",
+                           "labeled(item, label.5: a)");
+        assertLabeledFails("Unknown argument 'label.0' of labeled(item,\"label.0:a\")",
+                           "labeled(item, label.0: a)");
+        assertLabeledFails("Unknown argument 'label.12' of labeled(item,\"label.12:a\")",
+                           "labeled(item, label.12: a)");
+        assertLabeledFails("Unknown argument 'foo' of labeled(item,\"label:l\",\"foo:bar\")",
+                           "labeled(item, label: l, foo: bar)");
+        assertLabeledFails("Argument 'label' of labeled(item,\"label:l\",\"label:m\") is given more than once",
+                           "labeled(item, label: l, label: m)");
+        assertLabeledFails("Dimension name 'l' is used more than once in labeled(item,\"label:l\",\"fields:l\")",
+                           "labeled(item, label: l, fields: l)");
+        assertLabeledFails("The 'bm25' variant of labeled(bm25,\"field:-\",\"label:l\") has no scores for field '-' (the labeled() query item wrappers)",
+                           "labeled(bm25, field: \"-\", label: l)");
+        assertLabeledFails("Argument 'celltype' of labeled(item,\"label:l\",\"celltype:complex\") is invalid: " +
+                           "Value type must be either 'double', 'float', 'bfloat16', or 'int8' but was 'complex'",
+                           "labeled(item, label: l, celltype: complex)");
+        // a string without a colon
+        assertLabeledFails("Argument 2 of labeled(item,\"label\") must be of the form name: value, not \"label\"",
+                           "labeled(item, \"label\")");
+        // not a constant
+        assertLabeledFails("Argument 3 of labeled(item,\"label:l\",title) must be of the form name: value, not title",
+                           "labeled(item, label: l, title)");
+        // no name or no value
+        assertLabeledFails("Argument 2 of labeled(item,\":l\") must be of the form name: value, not \":l\"",
+                           "labeled(item, \":l\")");
+        assertLabeledFails("Argument 2 of labeled(item,\"label:\") must be of the form name: value, not \"label:\"",
+                           "labeled(item, \"label:\")");
+        // the rest of the message comes from TensorType
+        assertLabeledFailsContaining("Invalid dimension name 'a b' in labeled(item,\"label:a b\")",
+                                     "labeled(item, \"label:a b\")");
+    }
+
+    @Test
+    void constantNamedLabeledIsResolvedAsConstant() throws Exception {
+        // A bare identifier with the name of the labeled feature is not that feature
+        ApplicationBuilder builder = new ApplicationBuilder();
+        builder.addSchema(joinLines(
+                "schema test {",
+                "  document test { ",
+                "    field title type string {",
+                "      indexing: index | summary",
+                "    }",
+                "  }",
+                "  rank-profile my_rank_profile {",
+                "    first-phase {",
+                "      expression: reduce(labeled, sum)",
+                "    }",
+                "    summary-features {",
+                "      labeled",
+                "    }",
+                "    constants {",
+                "      labeled tensor(y{}):{{y:bar}:2}",
+                "    }",
+                "  }",
+                "}"));
+        builder.build(true);
+        RankProfile profile = builder.getRankProfileRegistry().get(builder.getSchema(), "my_rank_profile");
+        assertEquals(TensorType.fromSpec("tensor(y{})"),
+                     summaryFeatures(profile).get("labeled").type(profile.typeContext(builder.getQueryProfileRegistry())));
+    }
+
     private Map<String, ReferenceNode> summaryFeatures(RankProfile profile) {
         return profile.getSummaryFeatures().stream().collect(Collectors.toMap(f -> f.toString(), f -> f));
     }
