@@ -19,8 +19,8 @@ public:
     using Aggregator = BTreeAggregator<KeyT, DataT, AggrT, INTERNAL_SLOTS, LEAF_SLOTS, AggrCalcT>;
     using InternalNodeType = BTreeInternalNode<KeyT, AggrT, INTERNAL_SLOTS>;
     using LeafNodeType = BTreeLeafNode<KeyT, DataT, AggrT, LEAF_SLOTS>;
-    using InternalNodeTypeRefPair = typename InternalNodeType::RefPair;
-    using LeafNodeTypeRefPair = typename LeafNodeType::RefPair;
+    using InternalNodeTypeRefPair = InternalNodeType::RefPair;
+    using LeafNodeTypeRefPair = LeafNodeType::RefPair;
 
     template <typename NodeType, typename NodeTypeRefPair, class Iterator>
     static void steal(InternalNodeType* pNode, BTreeNode::Ref sNodeRef, NodeType* sNode, uint32_t idx,
@@ -40,9 +40,9 @@ public:
     using InternalNodeType = BTreeInternalNode<KeyT, AggrT, TraitsT::INTERNAL_SLOTS>;
     using LeafNodeType = BTreeLeafNode<KeyT, DataT, AggrT, TraitsT::LEAF_SLOTS>;
     using KeyType = KeyT;
-    using DataType = DataT;
-    using InternalNodeTypeRefPair = typename InternalNodeType::RefPair;
-    using LeafNodeTypeRefPair = typename LeafNodeType::RefPair;
+    using DataType = LeafNodeType::DataType;
+    using InternalNodeTypeRefPair = InternalNodeType::RefPair;
+    using LeafNodeTypeRefPair = LeafNodeType::RefPair;
     using Iterator = BTreeIterator<KeyT, DataT, AggrT, CompareT, TraitsT>;
 
     static void remove(BTreeNode::Ref& root, Iterator& itr, const AggrCalcT& aggrCalc);

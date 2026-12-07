@@ -217,7 +217,7 @@ void SimpleIndex<Posting, Key, DocId>::createVectorIfOverThreshold(vespalib::dat
         auto vector = new vespalib::TypeStableVectorBase<Posting>(_config.grow_strategy, _generation_holder);
         vector->unsafe_resize(doc_id_limit);
         _btree_posting_lists.foreach_unfrozen(ref, [&](DocId d, const Posting& p) { (*vector)[d] = p; });
-        _vector_posting_lists.insert(key, std::shared_ptr<PostingVector>(vector));
+        CHECK(_vector_posting_lists.insert(key, std::shared_ptr<PostingVector>(vector)));
         logVector("Created", key, size, ratio, vector->size());
     }
 }

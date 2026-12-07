@@ -26,8 +26,8 @@ template <class NodeT> class NodeElement {
     template <typename, typename, typename, typename, typename> friend class BTreeIterator;
 
     using NodeType = NodeT;
-    using KeyType = typename NodeType::KeyType;
-    using DataType = typename NodeType::DataType;
+    using KeyType = NodeType::KeyType;
+    using DataType = NodeType::DataType;
     uint64_t _nodeAndIdx;
 
     NodeType* getWNode() const noexcept { return const_cast<NodeType*>(getNode()); }
@@ -47,9 +47,11 @@ public:
 
     void invalidate() noexcept { _nodeAndIdx = 0; }
     void setNode(const NodeType* node) noexcept { _nodeAndIdx = (_nodeAndIdx & ~NODE_MASK) | uint64_t(node); }
-    const NodeType* getNode() const noexcept { return reinterpret_cast<const NodeType*>(_nodeAndIdx & NODE_MASK); }
+    [[nodiscard]] const NodeType* getNode() const noexcept {
+        return reinterpret_cast<const NodeType*>(_nodeAndIdx & NODE_MASK);
+    }
     void setIdx(uint32_t idx) noexcept { _nodeAndIdx = (_nodeAndIdx & NODE_MASK) | (uint64_t(idx) << IDX_SHIFT); }
-    uint32_t getIdx() const noexcept { return _nodeAndIdx >> IDX_SHIFT; }
+    [[nodiscard]] uint32_t getIdx() const noexcept { return _nodeAndIdx >> IDX_SHIFT; }
     void incIdx() noexcept { _nodeAndIdx += IDX_ONE; }
     void decIdx() noexcept { _nodeAndIdx -= IDX_ONE; }
 
@@ -57,11 +59,11 @@ public:
         _nodeAndIdx = uint64_t(node) | uint64_t(idx) << IDX_SHIFT;
     }
 
-    const KeyType& getKey() const noexcept { return getNode()->getKey(getIdx()); }
-    const DataType& getData() const noexcept { return getNode()->getData(getIdx()); }
+    [[nodiscard]] const KeyType& getKey() const noexcept { return getNode()->getKey(getIdx()); }
+    [[nodiscard]] const DataType& getData() const noexcept { return getNode()->getData(getIdx()); }
     // Only use during compaction when changing reference to moved value
-    DataType& getWData() noexcept { return getWNode()->getWData(getIdx()); }
-    bool valid() const noexcept { return _nodeAndIdx != 0; }
+    [[nodiscard]] DataType& getWData() noexcept { return getWNode()->getWData(getIdx()); }
+    [[nodiscard]] bool valid() const noexcept { return _nodeAndIdx != 0; }
     void adjustLeftVictimKilled() noexcept {
         CHECK(getIdx() > 0);
         decIdx();
@@ -78,7 +80,7 @@ public:
         }
     }
 
-    bool adjustSplit(bool inRightSplit, const NodeType* splitNode) noexcept {
+    [[nodiscard]] bool adjustSplit(bool inRightSplit, const NodeType* splitNode) noexcept {
         adjustSplit(inRightSplit);
         if (getIdx() >= getNode()->validSlots()) {
             setNodeAndIdx(splitNode, getIdx() - getNode()->validSlots());
@@ -87,7 +89,7 @@ public:
         return false;
     }
 
-    bool operator!=(const NodeElement& rhs) const noexcept { return _nodeAndIdx != rhs._nodeAndIdx; }
+    [[nodiscard]] bool operator!=(const NodeElement& rhs) const noexcept { return _nodeAndIdx != rhs._nodeAndIdx; }
 };
 
 /**
@@ -101,12 +103,12 @@ protected:
     using NodeAllocatorType = BTreeNodeAllocator<KeyT, DataT, AggrT, INTERNAL_SLOTS, LEAF_SLOTS>;
     using InternalNodeType = BTreeInternalNode<KeyT, AggrT, INTERNAL_SLOTS>;
     using LeafNodeType = BTreeLeafNode<KeyT, DataT, AggrT, LEAF_SLOTS>;
-    using InternalNodeTypeRefPair = typename InternalNodeType::RefPair;
-    using LeafNodeTypeRefPair = typename LeafNodeType::RefPair;
+    using InternalNodeTypeRefPair = InternalNodeType::RefPair;
+    using LeafNodeTypeRefPair = LeafNodeType::RefPair;
     using LeafNodeTempType = BTreeLeafNodeTemp<KeyT, DataT, AggrT, LEAF_SLOTS>;
     using KeyDataType = BTreeKeyData<KeyT, DataT>;
     using KeyType = KeyT;
-    using DataType = DataT;
+    using DataType = LeafNodeType::DataType;
     template <typename, typename, typename, typename, typename, class> friend class BTreeInserter;
     template <typename, typename, typename, size_t, size_t, class> friend class BTreeRemoverBase;
     template <typename, typename, typename, typename, typename, class> friend class BTreeRemover;
@@ -153,7 +155,7 @@ protected:
      *
      * @param pidx    Number of levels above leaf nodes to take into account.
      */
-    size_t position(uint32_t pidx) const noexcept;
+    [[nodiscard]] size_t position(uint32_t pidx) const noexcept;
 
     /**
      * Create iterator pointing to first element in the tree referenced
@@ -269,7 +271,7 @@ protected:
     }
 
 public:
-    bool operator==(const BTreeIteratorBase& rhs) const {
+    [[nodiscard]] bool operator==(const BTreeIteratorBase& rhs) const {
         if (_leaf.getIdx() != rhs._leaf.getIdx()) {
             return false;
         }
@@ -287,7 +289,7 @@ public:
         return true;
     }
 
-    bool operator!=(const BTreeIteratorBase& rhs) const { return !operator==(rhs); }
+    [[nodiscard]] bool operator!=(const BTreeIteratorBase& rhs) const { return !operator==(rhs); }
 
     /**
      * Swap iterator with the other.
@@ -299,37 +301,37 @@ public:
     /**
      * Get key at current iterator location.
      */
-    const KeyType& getKey() const noexcept { return _leaf.getKey(); }
+    [[nodiscard]] const KeyType& getKey() const noexcept { return _leaf.getKey(); }
 
     /**
      * Get data at current iterator location.
      */
-    const DataType& getData() const noexcept { return _leaf.getData(); }
+    [[nodiscard]] const DataType& getData() const noexcept { return _leaf.getData(); }
 
     /**
      * Check if iterator is at a valid element, i.e. not at end.
      */
-    bool valid() const noexcept { return _leaf.valid(); }
+    [[nodiscard]] bool valid() const noexcept { return _leaf.valid(); }
 
     /**
      * Return the number of elements in the tree.
      */
-    size_t size() const noexcept;
+    [[nodiscard]] size_t size() const noexcept;
 
     /**
      * Return the current position in the tree.
      */
-    size_t position() const noexcept { return position(_pathSize); }
+    [[nodiscard]] size_t position() const noexcept { return position(_pathSize); }
 
     /**
      * Return the distance between two positions in the tree.
      */
-    ssize_t operator-(const BTreeIteratorBase& rhs) const noexcept;
+    [[nodiscard]] ssize_t operator-(const BTreeIteratorBase& rhs) const noexcept;
 
     /**
      * Return if the tree has data or not (e.g. keys and data or only keys).
      */
-    static bool hasData() noexcept { return LeafNodeType::hasData(); }
+    [[nodiscard]] static constexpr bool hasData() noexcept { return LeafNodeType::hasData(); }
 
     /**
      * Move the iterator directly to end.  Used by findHelper method in BTree.
@@ -377,9 +379,9 @@ public:
     /*
      * Get aggregated values for the current tree.
      */
-    const AggrT& getAggregated() const noexcept;
+    [[nodiscard]] const AggrT& getAggregated() const noexcept;
 
-    bool identical(const BTreeIteratorBase& rhs) const noexcept;
+    [[nodiscard]] bool identical(const BTreeIteratorBase& rhs) const noexcept;
 
     template <typename FunctionType> void foreach_key(FunctionType func) const noexcept {
         if (_pathSize > 0) {
@@ -461,16 +463,16 @@ class BTreeConstIterator
 protected:
     using ParentType =
         BTreeIteratorBase<KeyT, DataT, AggrT, TraitsT::INTERNAL_SLOTS, TraitsT::LEAF_SLOTS, TraitsT::PATH_SIZE>;
-    using NodeAllocatorType = typename ParentType::NodeAllocatorType;
-    using InternalNodeType = typename ParentType::InternalNodeType;
-    using LeafNodeType = typename ParentType::LeafNodeType;
-    using InternalNodeTypeRefPair = typename ParentType::InternalNodeTypeRefPair;
-    using LeafNodeTypeRefPair = typename ParentType::LeafNodeTypeRefPair;
-    using LeafNodeTempType = typename ParentType::LeafNodeTempType;
-    using KeyDataType = typename ParentType::KeyDataType;
-    using KeyType = typename ParentType::KeyType;
-    using DataType = typename ParentType::DataType;
-    using PathElement = typename ParentType::PathElement;
+    using NodeAllocatorType = ParentType::NodeAllocatorType;
+    using InternalNodeType = ParentType::InternalNodeType;
+    using LeafNodeType = ParentType::LeafNodeType;
+    using InternalNodeTypeRefPair = ParentType::InternalNodeTypeRefPair;
+    using LeafNodeTypeRefPair = ParentType::LeafNodeTypeRefPair;
+    using LeafNodeTempType = ParentType::LeafNodeTempType;
+    using KeyDataType = ParentType::KeyDataType;
+    using KeyType = ParentType::KeyType;
+    using DataType = ParentType::DataType;
+    using PathElement = ParentType::PathElement;
 
     using ParentType::_allocator;
     using ParentType::_compatLeafNode;
@@ -660,16 +662,16 @@ template <typename KeyT, typename DataT, typename AggrT = NoAggregated, typename
 class BTreeIterator : public BTreeConstIterator<KeyT, DataT, AggrT, CompareT, TraitsT> {
 public:
     using ParentType = BTreeConstIterator<KeyT, DataT, AggrT, CompareT, TraitsT>;
-    using NodeAllocatorType = typename ParentType::NodeAllocatorType;
-    using InternalNodeType = typename ParentType::InternalNodeType;
-    using LeafNodeType = typename ParentType::LeafNodeType;
-    using InternalNodeTypeRefPair = typename ParentType::InternalNodeTypeRefPair;
-    using LeafNodeTypeRefPair = typename ParentType::LeafNodeTypeRefPair;
-    using LeafNodeTempType = typename ParentType::LeafNodeTempType;
-    using KeyDataType = typename ParentType::KeyDataType;
-    using KeyType = typename ParentType::KeyType;
-    using DataType = typename ParentType::DataType;
-    using PathElement = typename ParentType::PathElement;
+    using NodeAllocatorType = ParentType::NodeAllocatorType;
+    using InternalNodeType = ParentType::InternalNodeType;
+    using LeafNodeType = ParentType::LeafNodeType;
+    using InternalNodeTypeRefPair = ParentType::InternalNodeTypeRefPair;
+    using LeafNodeTypeRefPair = ParentType::LeafNodeTypeRefPair;
+    using LeafNodeTempType = ParentType::LeafNodeTempType;
+    using KeyDataType = ParentType::KeyDataType;
+    using KeyType = ParentType::KeyType;
+    using DataType = ParentType::DataType;
+    using PathElement = ParentType::PathElement;
     template <typename, typename, typename, typename, typename, class> friend class BTreeInserter;
     template <typename, typename, typename, size_t, size_t, class> friend class BTreeRemoverBase;
     template <typename, typename, typename, typename, typename, class> friend class BTreeRemover;
@@ -714,16 +716,18 @@ public:
         return *this;
     }
 
-    NodeAllocatorType& getAllocator() const noexcept { return const_cast<NodeAllocatorType&>(*_allocator); }
+    [[nodiscard]] NodeAllocatorType& getAllocator() const noexcept {
+        return const_cast<NodeAllocatorType&>(*_allocator);
+    }
 
-    BTreeNode::Ref moveFirstLeafNode(BTreeNode::Ref rootRef);
+    [[nodiscard]] BTreeNode::Ref moveFirstLeafNode(BTreeNode::Ref rootRef);
 
     void moveNextLeafNode();
 
     void writeData(const DataType& data) noexcept { _leaf.getWNode()->writeData(_leaf.getIdx(), data); }
 
     // Only use during compaction when changing reference to moved value
-    DataType& getWData() noexcept { return _leaf.getWData(); }
+    [[nodiscard]] DataType& getWData() noexcept { return _leaf.getWData(); }
 
     /**
      * Set a new key for the current iterator position.
@@ -746,24 +750,24 @@ public:
      * the current tree, allowing for updates to be performed without
      * disturbing the frozen version of the tree.
      */
-    BTreeNode::Ref thaw(BTreeNode::Ref rootRef);
+    [[nodiscard]] BTreeNode::Ref thaw(BTreeNode::Ref rootRef);
 
 private:
     /* Insert into empty tree */
     template <class AggrCalcT>
-    BTreeNode::Ref insertFirst(const KeyType& key, const DataType& data, const AggrCalcT& aggrCalc);
-    LeafNodeType* getLeafNode() const noexcept { return _leaf.getWNode(); }
-    bool setLeafNodeIdx(uint32_t idx, const LeafNodeType* splitLeafNode) noexcept;
+    [[nodiscard]] BTreeNode::Ref insertFirst(const KeyType& key, const DataType& data, const AggrCalcT& aggrCalc);
+    [[nodiscard]] LeafNodeType* getLeafNode() const noexcept { return _leaf.getWNode(); }
+    [[nodiscard]] bool setLeafNodeIdx(uint32_t idx, const LeafNodeType* splitLeafNode) noexcept;
     void setLeafNodeIdx(uint32_t idx) noexcept { _leaf.setIdx(idx); }
-    uint32_t getLeafNodeIdx() const noexcept { return _leaf.getIdx(); }
-    uint32_t getPathSize() const noexcept { return _pathSize; }
-    PathElement& getPath(uint32_t pidx) noexcept { return _path[pidx]; }
+    [[nodiscard]] uint32_t getLeafNodeIdx() const noexcept { return _leaf.getIdx(); }
+    [[nodiscard]] uint32_t getPathSize() const noexcept { return _pathSize; }
+    [[nodiscard]] PathElement& getPath(uint32_t pidx) noexcept { return _path[pidx]; }
 
     template <class AggrCalcT>
-    BTreeNode::Ref addLevel(BTreeNode::Ref rootRef, BTreeNode::Ref splitNodeRef, bool inRightSplit,
-                            const AggrCalcT& aggrCalc);
+    [[nodiscard]] BTreeNode::Ref addLevel(BTreeNode::Ref rootRef, BTreeNode::Ref splitNodeRef, bool inRightSplit,
+                                          const AggrCalcT& aggrCalc);
 
-    BTreeNode::Ref removeLevel(BTreeNode::Ref rootRef, InternalNodeType* rootNode);
+    [[nodiscard]] BTreeNode::Ref removeLevel(BTreeNode::Ref rootRef, InternalNodeType* rootNode);
     void removeLast(BTreeNode::Ref rootRef);
 
     void adjustSteal(uint32_t level, bool leftVictimKilled, uint32_t stolen) {

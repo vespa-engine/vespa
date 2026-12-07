@@ -21,21 +21,21 @@ public:
     using KeyType = KeyT;
     using DataType = DataT;
 
-    KeyT  _key;
-    DataT _data;
+    KeyType  _key;
+    DataType _data;
 
     BTreeKeyData() noexcept : _key(), _data() {}
 
-    BTreeKeyData(const KeyT& key, const DataT& data) noexcept : _key(key), _data(data) {}
+    BTreeKeyData(const KeyType& key, const DataType& data) noexcept : _key(key), _data(data) {}
 
-    void setData(const DataT& data) { _data = data; }
-    const DataT& getData() const { return _data; }
+    void setData(const DataType& data) { _data = data; }
+    [[nodiscard]] const DataType& getData() const { return _data; }
 
     /**
      * This operator only works when using direct keys.  References to
      * externally stored keys will not be properly sorted.
      */
-    bool operator<(const BTreeKeyData& rhs) const noexcept { return _key < rhs._key; }
+    [[nodiscard]] bool operator<(const BTreeKeyData& rhs) const noexcept { return _key < rhs._key; }
 };
 
 template <typename KeyT> class BTreeKeyData<KeyT, BTreeNoLeafData> {
@@ -43,20 +43,20 @@ public:
     using KeyType = KeyT;
     using DataType = BTreeNoLeafData;
 
-    KeyT _key;
+    KeyType _key;
 
     BTreeKeyData() noexcept : _key() {}
 
-    BTreeKeyData(const KeyT& key, const BTreeNoLeafData&) noexcept : _key(key) {}
+    BTreeKeyData(const KeyType& key, const DataType&) noexcept : _key(key) {}
 
-    void setData(const BTreeNoLeafData&) {}
-    const BTreeNoLeafData& getData() const { return BTreeNoLeafData::_instance; }
+    void setData(const DataType&) {}
+    const DataType& getData() const { return BTreeNoLeafData::_instance; }
 
     /**
      * This operator only works when using direct keys.  References to
      * externally stored keys will not be properly sorted.
      */
-    bool operator<(const BTreeKeyData& rhs) const noexcept { return _key < rhs._key; }
+    [[nodiscard]] bool operator<(const BTreeKeyData& rhs) const noexcept { return _key < rhs._key; }
 };
 
 extern template class BTreeKeyData<uint32_t, uint32_t>;

@@ -39,27 +39,30 @@ public:
 
 template <typename KeyT, uint32_t NumSlots>
 template <typename CompareT>
-uint32_t BTreeNodeT<KeyT, NumSlots>::lower_bound(uint32_t sidx, const KeyT& key, CompareT comp) const noexcept {
-    const KeyT* itr = std::lower_bound<const KeyT*, KeyT, CompareT>(_keys + sidx, _keys + validSlots(), key, comp);
+uint32_t BTreeNodeT<KeyT, NumSlots>::lower_bound(uint32_t sidx, const KeyType& key, CompareT comp) const noexcept {
+    const KeyType* itr =
+        std::lower_bound<const KeyType*, KeyType, CompareT>(_keys + sidx, _keys + validSlots(), key, comp);
     return itr - _keys;
 }
 
 template <typename KeyT, uint32_t NumSlots>
 template <typename CompareT>
-uint32_t BTreeNodeT<KeyT, NumSlots>::lower_bound(const KeyT& key, CompareT comp) const noexcept {
-    const KeyT* itr = std::lower_bound<const KeyT*, KeyT, CompareT>(_keys, _keys + validSlots(), key, comp);
+uint32_t BTreeNodeT<KeyT, NumSlots>::lower_bound(const KeyType& key, CompareT comp) const noexcept {
+    const KeyType* itr = std::lower_bound<const KeyType*, KeyType, CompareT>(_keys, _keys + validSlots(), key, comp);
     return itr - _keys;
 }
 
 template <typename KeyT, uint32_t NumSlots>
 template <typename CompareT>
-uint32_t BTreeNodeT<KeyT, NumSlots>::upper_bound(uint32_t sidx, const KeyT& key, CompareT comp) const noexcept {
-    const KeyT* itr = std::upper_bound<const KeyT*, KeyT, CompareT>(_keys + sidx, _keys + validSlots(), key, comp);
+uint32_t BTreeNodeT<KeyT, NumSlots>::upper_bound(uint32_t sidx, const KeyType& key, CompareT comp) const noexcept {
+    const KeyType* itr =
+        std::upper_bound<const KeyType*, KeyType, CompareT>(_keys + sidx, _keys + validSlots(), key, comp);
     return itr - _keys;
 }
 
 template <typename KeyT, typename DataT, typename AggrT, uint32_t NumSlots>
-void BTreeNodeTT<KeyT, DataT, AggrT, NumSlots>::insert(uint32_t idx, const KeyT& key, const DataT& data) noexcept {
+void BTreeNodeTT<KeyT, DataT, AggrT, NumSlots>::insert(uint32_t idx, const KeyType& key,
+                                                       const DataType& data) noexcept {
     CHECK(validSlots() < NodeType::maxSlots());
     CHECK(!getFrozen());
     for (uint32_t i = validSlots(); i > idx; --i) {
@@ -72,8 +75,8 @@ void BTreeNodeTT<KeyT, DataT, AggrT, NumSlots>::insert(uint32_t idx, const KeyT&
 }
 
 template <typename KeyT, typename DataT, typename AggrT, uint32_t NumSlots>
-void BTreeNodeTT<KeyT, DataT, AggrT, NumSlots>::splitInsert(NodeType* splitNode, uint32_t idx, const KeyT& key,
-                                                            const DataT& data) noexcept {
+void BTreeNodeTT<KeyT, DataT, AggrT, NumSlots>::splitInsert(NodeType* splitNode, uint32_t idx, const KeyType& key,
+                                                            const DataType& data) noexcept {
     CHECK(!getFrozen());
     CHECK(!splitNode->getFrozen());
     SplitInsertHelper sih(idx, validSlots());
@@ -99,8 +102,10 @@ void BTreeNodeTT<KeyT, DataT, AggrT, NumSlots>::remove(uint32_t idx) noexcept {
         setData(i - 1, getData(i));
     }
     _validSlots--;
-    _keys[validSlots()] = KeyT();
-    setData(validSlots(), DataT());
+    _keys[validSlots()] = KeyType{};
+    if constexpr (hasData()) {
+        setData(validSlots(), DataType{});
+    }
 }
 
 template <typename KeyT, typename DataT, typename AggrT, uint32_t NumSlots>
@@ -175,13 +180,15 @@ void BTreeNodeTT<KeyT, DataT, AggrT, NumSlots>::cleanRange(uint32_t from, uint32
     CHECK(to <= validSlots());
     CHECK(validSlots() <= NodeType::maxSlots());
     CHECK(!getFrozen());
-    KeyT emptyKey = KeyT();
-    for (KeyT *k = _keys + from, *ke = _keys + to; k != ke; ++k) {
+    KeyType emptyKey{};
+    for (KeyType *k = _keys + from, *ke = _keys + to; k != ke; ++k) {
         *k = emptyKey;
     }
-    DataT emptyData = DataT();
-    for (uint32_t i = from; i != to; ++i) {
-        setData(i, emptyData);
+    if constexpr (hasData()) {
+        DataType emptyData{};
+        for (uint32_t i = from; i != to; ++i) {
+            setData(i, emptyData);
+        }
     }
 }
 
@@ -201,13 +208,15 @@ void BTreeNodeTT<KeyT, DataT, AggrT, NumSlots>::cleanFrozen() noexcept {
     if (validSlots() == 0) {
         return;
     }
-    KeyT emptyKey = KeyT();
-    for (KeyT *k = _keys, *ke = _keys + validSlots(); k != ke; ++k) {
+    KeyType emptyKey{};
+    for (KeyType *k = _keys, *ke = _keys + validSlots(); k != ke; ++k) {
         *k = emptyKey;
     }
-    DataT emptyData = DataT();
-    for (uint32_t i = 0, ie = validSlots(); i != ie; ++i) {
-        setData(i, emptyData);
+    if constexpr (hasData()) {
+        DataType emptyData{};
+        for (uint32_t i = 0, ie = validSlots(); i != ie; ++i) {
+            setData(i, emptyData);
+        }
     }
     _validSlots = 0;
 }
@@ -215,7 +224,7 @@ void BTreeNodeTT<KeyT, DataT, AggrT, NumSlots>::cleanFrozen() noexcept {
 template <typename KeyT, typename AggrT, uint32_t NumSlots>
 template <typename NodeAllocatorType>
 void BTreeInternalNode<KeyT, AggrT, NumSlots>::splitInsert(BTreeInternalNode* splitNode, uint32_t idx,
-                                                           const KeyT& key, const BTreeNode::Ref& data,
+                                                           const KeyType& key, const BTreeNode::Ref& data,
                                                            NodeAllocatorType& allocator) noexcept {
     CHECK(!getFrozen());
     CHECK(!splitNode->getFrozen());
@@ -369,8 +378,8 @@ BTreeLeafNode<KeyT, DataT, AggrT, NumSlots>::BTreeLeafNode(const KeyDataType* sm
 template <typename KeyT, typename DataT, typename AggrT, uint32_t NumSlots>
 template <typename FunctionType>
 void BTreeLeafNode<KeyT, DataT, AggrT, NumSlots>::foreach_key(FunctionType func) const noexcept {
-    const KeyT* it = _keys;
-    const KeyT* ite = it + _validSlots;
+    const KeyType* it = _keys;
+    const KeyType* ite = it + _validSlots;
     for (; it != ite; ++it) {
         func(*it);
     }
@@ -383,8 +392,8 @@ template <typename KeyT, typename DataT, typename AggrT, uint32_t NumSlots>
 template <typename FunctionType>
 void BTreeLeafNode<KeyT, DataT, AggrT, NumSlots>::foreach_key_range(uint32_t start_idx, uint32_t end_idx,
                                                                     FunctionType func) const noexcept {
-    const KeyT* it = _keys;
-    const KeyT* ite = it + end_idx;
+    const KeyType* it = _keys;
+    const KeyType* ite = it + end_idx;
     it += start_idx;
     for (; it != ite; ++it) {
         func(*it);
@@ -394,9 +403,9 @@ void BTreeLeafNode<KeyT, DataT, AggrT, NumSlots>::foreach_key_range(uint32_t sta
 template <typename KeyT, typename DataT, typename AggrT, uint32_t NumSlots>
 template <typename FunctionType>
 void BTreeLeafNode<KeyT, DataT, AggrT, NumSlots>::foreach(FunctionType func) const noexcept {
-    const KeyT* it = _keys;
-    const KeyT* ite = it + _validSlots;
-    uint32_t    idx = 0;
+    const KeyType* it = _keys;
+    const KeyType* ite = it + _validSlots;
+    uint32_t       idx = 0;
     for (; it != ite; ++it) {
         func(*it, this->getData(idx++));
     }

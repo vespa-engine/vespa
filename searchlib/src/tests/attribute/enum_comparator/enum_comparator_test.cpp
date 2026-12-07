@@ -157,7 +157,7 @@ TEST(EnumComparatorTest, require_that_comparator_with_tree_is_working) {
         auto cmp = es.make_comparator(v);
         EXPECT_FALSE(t.find(AtomicEntryRef(), m, cmp).valid());
         EnumIndex idx = es.insert(v);
-        t.insert(AtomicEntryRef(idx), BTreeNoLeafData(), m, cmp);
+        EXPECT_TRUE(t.insert(AtomicEntryRef(idx), BTreeNoLeafData(), m, cmp));
     }
     EXPECT_EQ(100u, t.size(m));
     int32_t exp = 1;
