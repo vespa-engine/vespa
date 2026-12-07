@@ -679,7 +679,7 @@ template <typename VectorType, typename BufferType> void AttributeTest::testMemo
     auto                      b = createAttribute(replace_suffix(*a, "2ms"), a->getConfig());
     AttributeMemorySaveTarget saveTarget;
     EXPECT_TRUE(a->save(saveTarget, b->getBaseFileName()));
-    auto datFile = std::format("{}.dat", b->getBaseFileName());
+    auto datFile = std::format("{}.dat", b->getBaseFileName().c_str());
     EXPECT_FALSE(fs::exists(fs::path(datFile)));
     EXPECT_TRUE(saveTarget.writeToFile(TuneFileAttributes(), DummyFileHeaderContext()));
     EXPECT_TRUE(fs::exists(fs::path(datFile)));
