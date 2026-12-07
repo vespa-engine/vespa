@@ -10,11 +10,15 @@ vespa_add_executable(vespalib_hwaccelerated_test_app TEST
     GTest::gtest
 )
 if(VALGRIND_UNIT_TESTS)
-    foreach(SHARD_INDEX RANGE 0 3)
+    # Valgrind makes this group slow, so split its checks across parallel processes.
+    set(TOTAL_SHARDS 4)
+    math(EXPR MAX_SHARD_INDEX "${TOTAL_SHARDS} - 1")
+    foreach(SHARD_INDEX RANGE ${MAX_SHARD_INDEX})
         vespa_add_test(
             NAME vespalib_hwaccelerated_test_app_shard_${SHARD_INDEX}
             COMMAND vespalib_hwaccelerated_test_app
-            ENVIRONMENT "GTEST_SHARD_INDEX=${SHARD_INDEX};GTEST_TOTAL_SHARDS=4"
+            ENVIRONMENT "GTEST_SHARD_INDEX=${SHARD_INDEX};GTEST_TOTAL_SHARDS=${TOTAL_SHARDS}"
+            # A high scheduling cost helps CTest start these slow jobs early.
             COST 150
         )
     endforeach()
