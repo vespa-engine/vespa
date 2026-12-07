@@ -321,7 +321,7 @@ bool AttributeVector::hasLoadData() const {
 }
 
 bool AttributeVector::isEnumeratedSaveFormat() const {
-    auto                 datName = std::format("{}.dat", getBaseFileName());
+    auto                 datName = std::format("{}.dat", getBaseFileName().c_str());
     Fast_BufferedFile    datFile(16_Ki);
     vespalib::FileHeader datHeader(FileSettings::DIRECTIO_ALIGNMENT);
     if (!datFile.OpenReadOnly(datName.c_str())) {
