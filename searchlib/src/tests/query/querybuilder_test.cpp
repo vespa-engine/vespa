@@ -342,6 +342,7 @@ template <class NodeTypes> void checkQueryTreeTypes(Node* node, bool skip_negati
     EXPECT_EQ(id[3], nearest_neighbor->getId());
     EXPECT_EQ(weight[5].percent(), nearest_neighbor->getWeight().percent());
     EXPECT_EQ(7u, nearest_neighbor->get_target_num_hits());
+    EXPECT_FALSE(nearest_neighbor->get_quantize_query().has_value());
 
     and_not = as_node<AndNot>(and_node->getChildren()[11]);
     EXPECT_EQ(2u, and_not->getChildren().size());
@@ -958,15 +959,56 @@ template <typename NodeType> void check_sparse_tensor_wand_term(Node* node) {
     EXPECT_FALSE(term->isRanked());
 }
 
+Node::UP make_nearest_neighbor_query() {
+    QueryBuilder<SimpleQueryNodeTypes> builder;
+    NearestNeighborTerm::HnswParams    hnsw_params;
+    hnsw_params.distance_threshold = 100100.25;
+    hnsw_params.approximate_threshold = 33.0;
+    hnsw_params.exploration_slack = 44.0;
+    // `hnsw_params.prefetch_tensors` is not part of the Protobuf schema, and is not included here.
+    hnsw_params.filter_first_exploration = 55.0;
+    hnsw_params.filter_first_threshold = 66.0;
+    hnsw_params.post_filter_threshold = 77.0;
+    hnsw_params.target_hits_max_adjustment_factor = 88.0;
+    hnsw_params.explore_additional_hits = 99;
+    builder.add_nearest_neighbor_term("query_tensor", "doc_tensor", id[3], weight[5], 7, true, true, hnsw_params);
+    return builder.build();
+}
+
+template <typename NodeType> void check_nearest_neighbor_term(Node* node) {
+    auto* term = as_node<NodeType>(node);
+    ASSERT_TRUE(term != nullptr);
+    EXPECT_EQ(term->get_query_tensor_name(), "query_tensor");
+    EXPECT_EQ(term->getView(), "doc_tensor");
+    EXPECT_EQ(term->getId(), id[3]);
+    EXPECT_EQ(term->getWeight().percent(), weight[5].percent());
+    EXPECT_EQ(term->get_target_num_hits(), 7);
+    EXPECT_EQ(term->get_distance_threshold(), 100100.25);
+    EXPECT_EQ(term->get_explore_additional_hits(), 99);
+    EXPECT_TRUE(term->get_allow_approximate());
+    EXPECT_EQ(term->get_quantize_query(), std::optional{true});
+    const auto& hnsw_params = term->get_hnsw_params();
+    EXPECT_EQ(hnsw_params.distance_threshold, std::optional{100100.25});
+    EXPECT_EQ(hnsw_params.approximate_threshold, std::optional{33.0});
+    EXPECT_EQ(hnsw_params.exploration_slack, std::optional{44.0});
+    EXPECT_EQ(hnsw_params.filter_first_exploration, std::optional{55.0});
+    EXPECT_EQ(hnsw_params.filter_first_threshold, std::optional{66.0});
+    EXPECT_EQ(hnsw_params.post_filter_threshold, std::optional{77.0});
+    EXPECT_EQ(hnsw_params.target_hits_max_adjustment_factor, std::optional{88.0});
+}
+
+Node::UP roundtrip_via_protobuf_converter(Node::UP in_node) {
+    QueryToProtobuf converter;
+    auto            proto_query_tree = converter.serialize(*in_node);
+    auto            serialized_query_tree =
+        SerializedQueryTree::fromProtobuf(std::make_unique<decltype(proto_query_tree)>(proto_query_tree));
+    return serialized_query_tree->apply(QueryTreeCreator<SimpleQueryNodeTypes>());
+}
+
 } // namespace
 
 TEST(QueryBuilderTest, sparse_tensor_wand_node_survives_protobuf_round_trip) {
-    Node::UP        node = make_sparse_tensor_wand_query();
-    QueryToProtobuf converter;
-    auto            proto_query_tree = converter.serialize(*node);
-    auto            serialized_query_tree =
-        SerializedQueryTree::fromProtobuf(std::make_unique<decltype(proto_query_tree)>(proto_query_tree));
-    auto new_node = serialized_query_tree->apply(QueryTreeCreator<SimpleQueryNodeTypes>());
+    auto new_node = roundtrip_via_protobuf_converter(make_sparse_tensor_wand_query());
     check_sparse_tensor_wand_term<SparseTensorWandTerm>(new_node.get());
 }
 
@@ -979,6 +1021,11 @@ TEST(QueryBuilderTest, sparse_tensor_wand_node_can_be_replicated) {
 TEST(QueryBuilderTest, sparse_tensor_wand_node_cannot_be_stack_dumped) {
     Node::UP node = make_sparse_tensor_wand_query();
     EXPECT_THROW(StackDumpCreator::create(*node), vespalib::IllegalArgumentException);
+}
+
+TEST(QueryBuilderTest, nearest_neighbor_node_survives_protobuf_round_trip) {
+    auto new_node = roundtrip_via_protobuf_converter(make_nearest_neighbor_query());
+    check_nearest_neighbor_term<NearestNeighborTerm>(new_node.get());
 }
 
 namespace {
