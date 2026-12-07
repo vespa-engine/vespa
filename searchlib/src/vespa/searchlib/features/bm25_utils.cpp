@@ -5,6 +5,10 @@
 #include "utils.h"
 
 #include <vespa/searchlib/fef/document_frequency.h>
+#include <vespa/searchlib/fef/iqueryenvironment.h>
+#include <vespa/searchlib/fef/itermdata.h>
+#include <vespa/searchlib/fef/itermfielddata.h>
+#include <vespa/searchlib/fef/objectstore.h>
 #include <vespa/searchlib/fef/properties.h>
 
 #include <algorithm>
@@ -14,24 +18,93 @@
 #include <vespa/log/log.h>
 LOG_SETUP(".features.bm25_utils");
 
+using search::fef::AnyWrapper;
 using search::fef::DocumentFrequency;
+using search::fef::IObjectStore;
 using search::fef::IQueryEnvironment;
 using search::fef::ITermData;
 using search::fef::ITermFieldData;
+using search::fef::MatchDataDetails;
+using search::index::FieldLengthInfo;
 using vespalib::Trinary;
 
 namespace search::features {
 
-std::string Bm25Utils::_average_element_length("averageElementLength");
-std::string Bm25Utils::_average_field_length("averageFieldLength");
-std::string Bm25Utils::_b("b");
-std::string Bm25Utils::_k1("k1");
+namespace {
+
+// Selects the average field length or the average element length of a field.
+using AverageLengthGetter = double (FieldLengthInfo::*)() const noexcept;
+
+double average_length(const IQueryEnvironment& env, const std::string& field_name,
+                      const std::optional<double>& configured, AverageLengthGetter getter) {
+    if (configured.has_value()) {
+        return configured.value();
+    }
+    return (env.get_field_length_info(field_name).*getter)();
+}
+
+void share_average_length(const IQueryEnvironment& env, IObjectStore& store, const std::string& key,
+                          const std::string& field_name, const std::optional<double>& configured,
+                          AverageLengthGetter getter) {
+    if (store.get(key) == nullptr) {
+        store.add(key, std::make_unique<AnyWrapper<double>>(average_length(env, field_name, configured, getter)));
+    }
+}
+
+double lookup_average_length(const IQueryEnvironment& env, const std::string& key, const std::string& field_name,
+                             const std::optional<double>& configured, AverageLengthGetter getter) {
+    const auto* shared = env.getObjectStore().get(key);
+    if (shared != nullptr) {
+        return search::fef::objectstore::as_value<double>(*shared);
+    }
+    return average_length(env, field_name, configured, getter);
+}
+
+} // namespace
+
+const std::string Bm25Utils::_feature_base_name("bm25");
+const std::string Bm25Utils::_average_element_length("averageElementLength");
+const std::string Bm25Utils::_average_field_length("averageFieldLength");
+const std::string Bm25Utils::_b("b");
+const std::string Bm25Utils::_k1("k1");
 
 Bm25Utils::Bm25Utils(const std::string& property_key_prefix, const fef::Properties& properties)
     : _property_key_prefix(property_key_prefix), _properties(properties) {
 }
 
 Bm25Utils::~Bm25Utils() = default;
+
+std::string Bm25Utils::average_field_length_key(const std::string& field_name) {
+    return _feature_base_name + ".afl." + field_name;
+}
+
+std::string Bm25Utils::average_element_length_key(const std::string& field_name) {
+    return _feature_base_name + ".ael." + field_name;
+}
+
+void Bm25Utils::share_average_field_length(const IQueryEnvironment& env, IObjectStore& store,
+                                           const std::string& field_name, const std::optional<double>& configured) {
+    share_average_length(env, store, average_field_length_key(field_name), field_name, configured,
+                         &FieldLengthInfo::get_average_field_length);
+}
+
+void Bm25Utils::share_average_element_length(const IQueryEnvironment& env, IObjectStore& store,
+                                             const std::string& field_name, const std::optional<double>& configured) {
+    share_average_length(env, store, average_element_length_key(field_name), field_name, configured,
+                         &FieldLengthInfo::get_average_element_length);
+}
+
+double Bm25Utils::lookup_average_field_length(const IQueryEnvironment& env, const std::string& field_name,
+                                              const std::optional<double>& configured) {
+    return lookup_average_length(env, average_field_length_key(field_name), field_name, configured,
+                                 &FieldLengthInfo::get_average_field_length);
+}
+
+double Bm25Utils::lookup_average_element_length(const IQueryEnvironment& env, const std::string& field_name,
+                                                const std::optional<double>& configured) {
+    return lookup_average_length(env, average_element_length_key(field_name), field_name, configured,
+                                 &FieldLengthInfo::get_average_element_length);
+}
 
 Trinary Bm25Utils::lookup_param(const std::string& param, double& result) const {
     std::string key = _property_key_prefix + param;
@@ -74,6 +147,17 @@ double Bm25Utils::get_inverse_document_frequency(const ITermFieldData& term_fiel
     }
     double fallback = calculate_inverse_document_frequency(term_field.get_doc_freq());
     return util::lookupSignificance(env, term, fallback);
+}
+
+void Bm25Utils::add_field_terms(std::vector<QueryTerm>& terms, const ITermData& term, uint32_t field_id,
+                                MatchDataDetails details, const IQueryEnvironment& env, double k1_param) {
+    for (size_t i = 0; i < term.numFields(); ++i) {
+        const ITermFieldData& term_field = term.field(i);
+        if (field_id == term_field.getFieldId()) {
+            terms.emplace_back(term_field.getHandle(details), get_inverse_document_frequency(term_field, env, term),
+                               k1_param);
+        }
+    }
 }
 
 } // namespace search::features
