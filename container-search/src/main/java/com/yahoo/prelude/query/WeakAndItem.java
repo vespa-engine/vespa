@@ -96,7 +96,8 @@ public final class WeakAndItem extends NonReducibleCompositeItem {
             buffer.append("totalTargetHits=").append(totalTargetHits);
             buffer.append("}");
         }
-        buffer.append(" ");
+        if (getItemCount() > 0)
+            buffer.append(" ");
     }
 
     /** Returns the number of hits to produce per node, or null if not set. */

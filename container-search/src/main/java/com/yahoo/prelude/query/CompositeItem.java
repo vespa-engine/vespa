@@ -197,6 +197,13 @@ public abstract class CompositeItem extends Item {
         return subitems.size();
     }
 
+    @Override
+    protected void appendHeadingString(StringBuilder buffer) {
+        buffer.append(getName());
+        if ( ! subitems.isEmpty())
+            buffer.append(" ");
+    }
+
     protected void appendBodyString(StringBuilder buffer) {
         for (Iterator<Item> i = getItemIterator(); i.hasNext();) {
             Item item = i.next();
