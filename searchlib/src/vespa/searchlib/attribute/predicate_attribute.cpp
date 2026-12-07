@@ -234,7 +234,7 @@ bool PredicateAttribute::onLoad(vespalib::Executor*) {
     if (buffer.getDataLen() != 0) {
         throw IllegalStateException(
             std::format("Deserialize error when loading predicate attribute '{}', {} bytes remaining in buffer",
-                        getName(), buffer.getDataLen()));
+                        getName(), static_cast<int64_t>(buffer.getDataLen())));
     }
     _index->adjustDocIdLimit(highest_doc_id);
     setNumDocs(highest_doc_id + 1);
