@@ -16,12 +16,11 @@
 #include <vespa/searchlib/tensor/i_tensor_attribute.h>
 #include <vespa/vespalib/objects/objectvisitor.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <algorithm>
+#include <format>
 
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 
 namespace search::queryeval {
 
@@ -68,13 +67,12 @@ const tensor::ITensorAttribute& SparseTensorDotProductBlueprint::validate(const 
     }
     const auto& at_type = attr_tensor->getTensorType();
     if (!SparseTensorWandSearch::is_supported_type(at_type)) {
-        throw IllegalArgumentException(
-            make_string("Attribute tensor type (%s) is not a sparse tensor with one mapped dimension",
-                        at_type.to_spec().c_str()));
+        throw IllegalArgumentException(std::format(
+            "Attribute tensor type ({}) is not a sparse tensor with one mapped dimension", at_type.to_spec()));
     }
     if (!attr_tensor->supports_get_serialized_tensor_ref() && !attr_tensor->supports_get_tensor_ref()) {
-        throw IllegalArgumentException(make_string("Attribute tensor type (%s) does not support access by reference",
-                                                   at_type.to_spec().c_str()));
+        throw IllegalArgumentException(
+            std::format("Attribute tensor type ({}) does not support access by reference", at_type.to_spec()));
     }
     return *attr_tensor;
 }

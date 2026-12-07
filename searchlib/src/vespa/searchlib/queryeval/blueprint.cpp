@@ -21,7 +21,6 @@
 #include <vespa/vespalib/util/classname.h>
 #include <vespa/vespalib/util/execution_profiler.h>
 #include <vespa/vespalib/util/require.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/tls_linkage.h>
 
 #include <vespa/vespalib/objects/visit.hpp>
@@ -404,7 +403,7 @@ void Blueprint::visitMembers(vespalib::ObjectVisitor& visitor) const {
         visitor.openStruct("fields", "FieldList");
         for (size_t i = 0; i < state.numFields(); ++i) {
             const FieldSpecBase& spec = state.field(i);
-            visitor.openStruct(vespalib::make_string("[%zu]", i), "Field");
+            visitor.openStruct(std::format("[{}]", i), "Field");
             visitor.visitInt("fieldId", spec.getFieldId());
             visitor.visitInt("handle", spec.getHandle());
             visitor.visitBool("isFilter", spec.isFilter());

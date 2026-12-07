@@ -2,12 +2,10 @@
 
 #include "monitoring_search_iterator.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".queryeval.monitoring_search_iterator");
-
-using vespalib::make_string;
 
 namespace search::queryeval {
 
@@ -26,15 +24,15 @@ void MonitoringSearchIterator::Dumper::addText(std::string_view value) {
     addIndent();
     _str.append(value);
     uint32_t extraSpaces = value.size() < _textFormatWidth ? _textFormatWidth - value.size() : 0;
-    _str.append(make_string(":%s ", std::string(extraSpaces, ' ').c_str()));
+    _str.append(std::format(":{} ", std::string(extraSpaces, ' ')));
 }
 
 void MonitoringSearchIterator::Dumper::addInt(int64_t value, const std::string& desc) {
-    _str.append(make_string("%*" PRId64 " %s", _intFormatWidth, value, desc.c_str()));
+    _str.append(std::format("{:>{}} {}", value, _intFormatWidth, desc));
 }
 
 void MonitoringSearchIterator::Dumper::addFloat(double value, const std::string& desc) {
-    _str.append(make_string("%*.*f %s", _floatFormatWidth, _floatFormatPrecision, value, desc.c_str()));
+    _str.append(std::format("{:{}.{}f} {}", value, _floatFormatWidth, _floatFormatPrecision, desc));
 }
 
 void MonitoringSearchIterator::Dumper::openScope() {
