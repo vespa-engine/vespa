@@ -1,0 +1,17 @@
+schema labeledbm25wrapperbad {
+    document labeledbm25wrapperbad {
+        field title type string {
+            indexing: index
+            index: enable-bm25
+        }
+        field tags type array<string> {
+            indexing: attribute
+        }
+    }
+
+    rank-profile myprofile {
+        first-phase {
+            expression: reduce(labeled(bm25, field: "-", label: lbl), max)
+        }
+    }
+}
