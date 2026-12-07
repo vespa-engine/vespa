@@ -22,7 +22,7 @@ import java.util.OptionalInt;
  * @param livenessProbe Health check to determine if the sidecar container is running correctly.
  * @param hasImageMirror Whether a mirrored copy of the image exists in a private registry.
  * @param shmSizeMiB Size of /dev/shm in the sidecar container in MiB, or empty for the container runtime's default.
- * @param memoryEstimateGiB Approximate memory use of the sidecar container in GiB, or empty if there is no estimate.
+ * @param memoryEstimateGiB Estimate for the memory use of the sidecar container in GiB, or empty if there is no estimate.
  *                          Unlike {@code resources.memoryGiB()}, it does not limit the sidecar container.
  *
  * @author glebashnik
@@ -225,11 +225,6 @@ public record SidecarSpec(
 
         public Builder memoryEstimateGiB(double memoryEstimateGiB) {
             this.memoryEstimateGiB = OptionalDouble.of(memoryEstimateGiB);
-            return this;
-        }
-
-        public Builder memoryEstimateGiB(OptionalDouble memoryEstimateGiB) {
-            this.memoryEstimateGiB = memoryEstimateGiB;
             return this;
         }
 

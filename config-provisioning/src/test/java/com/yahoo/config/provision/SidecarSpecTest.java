@@ -52,15 +52,6 @@ public class SidecarSpecTest {
     }
 
     @Test
-    void memory_estimate_can_be_removed_by_the_builder() {
-        var spec = builder().memoryEstimateGiB(2.5).build();
-
-        var specWithoutEstimate = spec.toBuilder().memoryEstimateGiB(OptionalDouble.empty()).build();
-
-        assertEquals(OptionalDouble.empty(), specWithoutEstimate.memoryEstimateGiB());
-    }
-
-    @Test
     void memory_estimate_may_be_zero() {
         assertEquals(OptionalDouble.of(0), builder().memoryEstimateGiB(0).build().memoryEstimateGiB());
     }

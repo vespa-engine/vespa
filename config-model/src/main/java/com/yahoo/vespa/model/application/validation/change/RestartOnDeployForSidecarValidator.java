@@ -12,7 +12,6 @@ import com.yahoo.vespa.model.container.ApplicationContainerCluster;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.stream.Collectors;
 
@@ -44,7 +43,7 @@ public class RestartOnDeployForSidecarValidator implements ChangeValidator {
 
             var changedSidecars = nextSidecars.stream().filter(nextSidecar -> previousSidecars.stream().anyMatch(
                     sidecar -> sidecar.matchesByIdOrName(nextSidecar)
-                            && !withoutMemoryEstimate(sidecar).equals(withoutMemoryEstimate(nextSidecar)))).toList();
+                            && !equalsIgnoringMemoryEstimate(sidecar, nextSidecar))).toList();
 
             var messageBuilder = new StringBuilder(Text.format("Need to restart services in %s due to", clusterId));
 
@@ -82,8 +81,8 @@ public class RestartOnDeployForSidecarValidator implements ChangeValidator {
     }
 
     // The memory estimate does not change the sidecar container.
-    private static SidecarSpec withoutMemoryEstimate(SidecarSpec sidecar) {
-        return sidecar.toBuilder().memoryEstimateGiB(OptionalDouble.empty()).build();
+    private static boolean equalsIgnoringMemoryEstimate(SidecarSpec a, SidecarSpec b) {
+        return a.toBuilder().memoryEstimateGiB(0).build().equals(b.toBuilder().memoryEstimateGiB(0).build());
     }
 
     private String joinSidecarNames(List<SidecarSpec> sidecars) {
