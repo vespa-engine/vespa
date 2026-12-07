@@ -39,9 +39,7 @@ public class Field implements FieldInfo {
         this.matchType = builder.matchType;
         this.inputExpression = Optional.ofNullable(builder.inputExpression);
         this.explanation = Optional.ofNullable(builder.explanation);
-        this.predicateBounds = type.kind() == Type.Kind.PREDICATE
-                               ? Optional.of(builder.predicateBounds != null ? builder.predicateBounds : PredicateBounds.unbounded)
-                               : Optional.empty();
+        this.predicateBounds = resolvePredicateBounds(type, builder);
     }
 
     @Override
@@ -430,6 +428,18 @@ public class Field implements FieldInfo {
         /** The bounds of a predicate field which does not set them: the full long range. */
         public static final PredicateBounds unbounded = new PredicateBounds(Long.MIN_VALUE, Long.MAX_VALUE);
 
+    }
+
+    private static Optional<PredicateBounds> resolvePredicateBounds(Type type, Builder builder) {
+        if (type.kind() == Type.Kind.PREDICATE) {
+            if (builder.predicateBounds != null) {
+                return Optional.of(builder.predicateBounds);
+            } else {
+                return Optional.of(PredicateBounds.unbounded);
+            }
+        }
+
+        return Optional.empty();
     }
 
     /**
