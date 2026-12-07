@@ -17,6 +17,7 @@
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
 #include <filesystem>
+#include <format>
 #include <thread>
 
 #include <vespa/log/log.h>
