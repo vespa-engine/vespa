@@ -105,6 +105,11 @@ public class NotItem extends CompositeItem {
         return removed;
     }
 
+    @Override
+    Item replacementForRemovedItem(int index) {
+        return index == 0 ? new TrueItem() : null; // Don't make the first negative the positive
+    }
+
     private void insertTrueFirstItem() {
         addItem(0, new TrueItem());
     }
