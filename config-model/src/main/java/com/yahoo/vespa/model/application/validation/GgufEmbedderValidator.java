@@ -11,17 +11,20 @@ import java.util.logging.Level;
 
 /**
  * Validates the options of GGUF embedders.
- * Fails the deployment if a GGUF embedder has more than one multimodal projector, or image token options
- * with which llama.cpp would fail to load the projector.
- * Also fails it if a GGUF embedder that runs in Triton has options that Triton's llama.cpp backend does not accept.
- * Without this check, the GGUF embedder would fail later, when it loads the model or embeds.
- * Warns about image options without effect: without a multimodal projector, and in a cluster that does not
- * run GGUF embedders in Triton, since only Triton's llama.cpp backend loads a projector.
- * Also warns about image token options that llama-server may lower.
+ * Fails the deployment for:
+ * - more than one multimodal projector
+ * - image-min-tokens above image-max-tokens, since llama.cpp then fails to load the projector
+ * - options which Triton's llama.cpp backend does not accept, for a GGUF embedder in Triton
+ * Without these checks, the GGUF embedder would fail later, when it loads the model or embeds.
+ * Warns about:
+ * - image options without a projector, since they have no effect
+ * - a projector in a cluster which does not run GGUF embedders in Triton, since only Triton's llama.cpp backend
+ *   loads a projector
+ * - image token options which llama-server may lower
  * Validates the generated GgufEmbedderConfig, so that it covers embedders declared with type="gguf-embedder"
  * as well as those declared with the GgufEmbedder class.
  * The messages name the options by the elements of type="gguf-embedder" in services.xml.
- * They name Vespa Cloud instead of Triton, since application owners do not configure Triton.
+ * The messages name Vespa Cloud instead of Triton, since application owners do not configure Triton.
  *
  * @author ingridhabrekke
  * @author glebashnik
@@ -65,9 +68,9 @@ public class GgufEmbedderValidator implements Validator {
     }
 
     /**
-     * Returns why the image token options of a GGUF embedder with a multimodal projector are invalid,
-     * empty if they are valid or have no effect.
+     * Returns the problem with the image token options, or empty if there is none.
      * llama.cpp fails to load a multimodal projector with a minimum above the maximum.
+     * Without a projector, the options have no effect, and this method returns empty.
      * The config does not have the projector's default maximum, so the check needs a maximum in the options.
      */
     static Optional<String> invalidImageTokens(GgufEmbedderConfig config) {
@@ -78,9 +81,10 @@ public class GgufEmbedderValidator implements Validator {
     }
 
     /**
-     * Image options have no effect without a multimodal projector.
-     * Returns the image options that the config gives without a projector, empty if it gives none.
-     * The config does not tell whether image-first is given as false, so the check covers it only when it is true.
+     * Returns a warning about the image options of a config without a multimodal projector, or empty if it has none.
+     * Image options have no effect without a projector.
+     * image-first is false by default, and the config cannot show an explicit false.
+     * So the check covers image-first only when it is true.
      */
     static Optional<String> unusedImageOptions(GgufEmbedderConfig config) {
         if ( ! config.multimodalProjector().isEmpty()) return Optional.empty();
@@ -96,13 +100,13 @@ public class GgufEmbedderValidator implements Validator {
     }
 
     /**
-     * Returns why llama-server may use fewer image tokens than the options give, empty if it uses them.
-     * llama-server lowers the image tokens without an error: to half the micro-batch for a model which reads
-     * the prompt in one micro-batch, such as a non-causal model, and to the micro-batch for a projector which
-     * needs non-causal attention.
+     * Returns a warning if llama-server may use fewer image tokens than the options give, or empty if it uses them all.
+     * llama-server lowers the image tokens without an error:
+     * - to half the micro-batch, for a model which reads the prompt in one micro-batch, such as a non-causal model
+     * - to the micro-batch, for a projector which needs non-causal attention
      * llama-server compares the maximum with these limits, and lowers the minimum together with the maximum.
      * The config does not have the projector's default maximum, so the check takes it to be at least the minimum.
-     * This is a warning, since the config does not tell which kind of model and projector it has.
+     * The config does not show the kind of model and projector, so this is a warning and not an error.
      */
     static Optional<String> loweredImageTokens(GgufEmbedderConfig config) {
         if (config.multimodalProjector().isEmpty()) return Optional.empty();
@@ -120,10 +124,12 @@ public class GgufEmbedderValidator implements Validator {
     }
 
     /**
-     * Returns why the llama.cpp backend of Triton would refuse the options, empty if it accepts them.
+     * Returns the problems with the options of a GGUF embedder in Triton, or empty if there are none.
      * A GGUF embedder in Triton runs parallel model instances, each with contextSize / parallel of the context.
-     * Triton's llama.cpp backend refuses an embedding model whose context per instance is smaller than the
-     * micro-batch, or whose instance count does not divide the micro-batch.
+     * Triton's llama.cpp backend refuses an embedding model in these cases:
+     * - the context per instance is smaller than the micro-batch
+     * - the instance count does not divide the micro-batch
+     * The backend also returns only pooled embeddings, so pooling type NONE does not work.
      */
     static List<String> unsupportedOptions(GgufEmbedderConfig config) {
         var problems = new ArrayList<String>();

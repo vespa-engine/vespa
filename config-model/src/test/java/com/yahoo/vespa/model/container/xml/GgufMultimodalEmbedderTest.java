@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests which input a GGUF embedder with a multimodal projector accepts, by where its cluster runs GGUF embedders.
+ * Tests the modalities which a GGUF embedder with a multimodal projector accepts, with and without Triton.
  *
  * @author glebashnik
  */

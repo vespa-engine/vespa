@@ -57,7 +57,7 @@ public class TritonLlamacppRuntime extends AbstractComponent implements Llamacpp
 
     static final String BACKEND = "llamacpp";
     private static final String MODEL_FILE_NAME = "model.gguf";
-    // The name of the multimodal projector file which the llama.cpp backend looks for beside the model file.
+    // The name of the multimodal projector file which Triton's llama.cpp backend looks for beside the model file.
     private static final String MMPROJ_FILE_NAME = "mmproj.gguf";
     private static final String CONFIG_FILE_NAME = "config.pbtxt";
     // Each llamacpp.<flag> parameter sets the llama.cpp option --<flag>, an empty value a switch.
@@ -210,7 +210,11 @@ public class TritonLlamacppRuntime extends AbstractComponent implements Llamacpp
         return generateModelName(modelPath, Optional.empty(), options);
     }
 
-    /** Hashes the contents of the model and its projector, and the options, so that each gets its own name. */
+    /**
+     * Returns the name of a model with its multimodal projector, if any.
+     * The name hashes the contents of the model and the projector, and the options,
+     * so that each combination of them gets its own name.
+     */
     static String generateModelName(String modelPath, Optional<String> mmprojPath, LlamacppOptions options) {
         var fileName = Paths.get(modelPath).getFileName().toString();
         var extensionIndex = fileName.lastIndexOf('.');

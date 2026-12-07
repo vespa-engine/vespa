@@ -16,7 +16,7 @@ public interface LlamacppRuntime {
     /** Returns an evaluator of the GGUF embedding model at the given path. The caller must close it. */
     LlamacppEvaluator evaluatorOf(String modelPath, LlamacppOptions options);
 
-    /** Returns whether this runtime loads a multimodal projector, which embedding images needs. */
+    /** Returns whether this runtime loads a multimodal projector, which a model needs to embed images. */
     default boolean loadsMmproj() { return false; }
 
     /**

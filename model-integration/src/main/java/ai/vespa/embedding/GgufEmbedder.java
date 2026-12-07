@@ -132,12 +132,13 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
 
     /**
      * Embeds a text, an image, or a text with an image, as one input.
-     * The input starts with the prefix.
-     * The image and the text follow in the order of imageFirst, with a space between them.
+     * The input has this layout:
+     * - the prefix
+     * - the image and the text, in the order of imageFirst, with a space between them
      * llama.cpp applies no template to embeddings, so the prefix and imageFirst must give the layout
      * the model was trained with.
-     * A blank text is left out, so that the model reads the image alone, without a space.
-     * The tokens of an image cannot be counted before the embedding, so maxPromptTokens truncates the text alone.
+     * The embedder leaves out a blank text, so that the model reads the image alone, without a space.
+     * llama.cpp cannot count the tokens of an image before the embedding, so maxPromptTokens truncates the text alone.
      */
     @Override
     public Tensor embed(Input input, Context context, TensorType tensorType) {
@@ -179,8 +180,8 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
     }
 
     /**
-     * Naive truncation of the prompt to the maximum number of tokens.
-     * Tokens are assumed to be independent and that the token sequence can be safely truncated at any position.
+     * Truncates the prompt naively to the maximum number of tokens.
+     * This method assumes that the tokens are independent, and that it can cut the token sequence at any position.
      */
     private String truncate(String prompt, Context context) {
         if (maxPromptTokens <= 0) return prompt;

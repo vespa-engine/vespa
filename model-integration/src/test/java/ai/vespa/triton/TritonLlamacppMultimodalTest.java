@@ -26,9 +26,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * Tests image embeddings of a GGUF model with a multimodal projector in Triton, given with
- * -DVESPA_USE_TRITON=true -DVESPA_TRITON_IMAGE=<image with llamacpp in its name>
- * -DVESPA_GGUF_MULTIMODAL_MODEL=<model .gguf file> -DVESPA_GGUF_MULTIMODAL_MMPROJ=<projector .gguf file>
+ * Tests image embeddings of a GGUF model with a multimodal projector in Triton.
+ * The tests run only with these system properties:
+ * - -DVESPA_USE_TRITON=true
+ * - -DVESPA_TRITON_IMAGE=<image with llamacpp in its name>
+ * - -DVESPA_GGUF_MULTIMODAL_MODEL=<model .gguf file>
+ * - -DVESPA_GGUF_MULTIMODAL_MMPROJ=<projector .gguf file>
  * An image takes minutes on a CPU.
  *
  * @author glebashnik
@@ -40,7 +43,7 @@ class TritonLlamacppMultimodalTest {
     private static final String MODEL_PROPERTY = "VESPA_GGUF_MULTIMODAL_MODEL";
     private static final String MMPROJ_PROPERTY = "VESPA_GGUF_MULTIMODAL_MMPROJ";
 
-    // A slot must hold a whole input.
+    // A llama-server slot must hold a whole input.
     // llama-server caps the tokens of an image at half the micro-batch for a model which reads the prompt
     // in one micro-batch, such as a non-causal model.
     private static final LlamacppOptions OPTIONS =

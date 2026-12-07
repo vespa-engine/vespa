@@ -92,7 +92,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
 
     /**
      * Images need the multimodal projector, and only Triton's llama.cpp backend loads one.
-     * The projector is assumed to have a vision encoder, since the deployment cannot read the projector file.
+     * This method assumes that the projector has a vision encoder, since the deployment cannot read the projector file.
      * llama.cpp puts an image into the model's token sequence, so a model which takes an image also takes it
      * with a text.
      */

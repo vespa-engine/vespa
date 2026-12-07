@@ -62,7 +62,8 @@ class TritonLlamacppClient implements AutoCloseable {
 
     /**
      * Returns the model's embedding of a text, an image and a text, as one input in llama-server's multimodal format.
-     * llama-server applies no template, so the model reads them in this order. An empty text is left out.
+     * llama-server applies no template, so the model reads them in this order.
+     * This method leaves out an empty text.
      */
     float[] embed(String modelName, String textBefore, Embedder.Image image, String textAfter, Optional<Instant> deadline) {
         var content = new ArrayList<Map<String, Object>>();

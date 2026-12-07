@@ -131,7 +131,7 @@ public class VoyageAIEmbedder extends AbstractHttpEmbedder implements Embedder {
     private static MultimodalInput toMultimodalInput(Input input) {
         List<MultimodalContentItem> items = new ArrayList<>();
         input.text().ifPresent(text -> items.add(MultimodalContentItem.of(text)));
-        // The multimodal API takes a base64 encoded image only as a data URL
+        // Voyage AI's multimodal embeddings API takes a base64-encoded image only as a data URL.
         input.image().ifPresent(image -> items.add(MultimodalContentItem.ofImage(image.dataUrl())));
         return new MultimodalInput(items);
     }
