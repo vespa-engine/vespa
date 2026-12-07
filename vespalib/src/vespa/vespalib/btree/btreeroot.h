@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include "btree_concepts.h"
 #include "btreeiterator.h"
 #include "btreenode.h"
 #include "btreenodeallocator.h"
@@ -157,9 +158,14 @@ public:
      */
     void assign(Builder& rhs, NodeAllocatorType& allocator);
 
+    [[nodiscard]] bool insert(const KeyType& key, NodeAllocatorType& allocator, CompareT comp = CompareT(),
+                              const AggrCalcT& aggrCalc = AggrCalcT())
+        requires(NoBTreeData<DataT>);
     [[nodiscard]] bool insert(const KeyType& key, const DataType& data, NodeAllocatorType& allocator,
                               CompareT comp = CompareT(), const AggrCalcT& aggrCalc = AggrCalcT());
 
+    void insert(Iterator& itr, const KeyType& key, const AggrCalcT& aggrCalc = AggrCalcT())
+        requires(NoBTreeData<DataT>);
     void insert(Iterator& itr, const KeyType& key, const DataType& data, const AggrCalcT& aggrCalc = AggrCalcT());
 
     [[nodiscard]] bool remove(const KeyType& key, NodeAllocatorType& allocator, CompareT comp = CompareT(),

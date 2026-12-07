@@ -320,6 +320,21 @@ void BTreeRoot<KeyT, DataT, AggrT, CompareT, TraitsT, AggrCalcT>::assign(Builder
 }
 
 template <typename KeyT, typename DataT, typename AggrT, typename CompareT, typename TraitsT, class AggrCalcT>
+bool BTreeRoot<KeyT, DataT, AggrT, CompareT, TraitsT, AggrCalcT>::insert(const KeyType&     key,
+                                                                         NodeAllocatorType& allocator, CompareT comp,
+                                                                         const AggrCalcT& aggrCalc)
+    requires(NoBTreeData<DataT>)
+{
+    Iterator itr(BTreeNode::Ref(), allocator);
+    itr.lower_bound(_root, key, comp);
+    if (itr.valid() && !comp(key, itr.getKey())) {
+        return false; // Element already exists
+    }
+    insert(itr, key, DataType(), aggrCalc);
+    return true;
+}
+
+template <typename KeyT, typename DataT, typename AggrT, typename CompareT, typename TraitsT, class AggrCalcT>
 bool BTreeRoot<KeyT, DataT, AggrT, CompareT, TraitsT, AggrCalcT>::insert(const KeyType& key, const DataType& data,
                                                                          NodeAllocatorType& allocator, CompareT comp,
                                                                          const AggrCalcT& aggrCalc) {
@@ -330,6 +345,19 @@ bool BTreeRoot<KeyT, DataT, AggrT, CompareT, TraitsT, AggrCalcT>::insert(const K
     }
     insert(itr, key, data, aggrCalc);
     return true;
+}
+
+template <typename KeyT, typename DataT, typename AggrT, typename CompareT, typename TraitsT, class AggrCalcT>
+void BTreeRoot<KeyT, DataT, AggrT, CompareT, TraitsT, AggrCalcT>::insert(Iterator& itr, const KeyType& key,
+                                                                         const AggrCalcT& aggrCalc)
+    requires(NoBTreeData<DataT>)
+{
+    using Inserter = BTreeInserter<KeyT, DataT, AggrT, CompareT, TraitsT, AggrCalcT>;
+    bool oldFrozen = isFrozen();
+    Inserter::insert(_root, itr, key, DataType(), aggrCalc);
+    if (oldFrozen && !isFrozen()) {
+        itr.getAllocator().needFreeze(this);
+    }
 }
 
 template <typename KeyT, typename DataT, typename AggrT, typename CompareT, typename TraitsT, class AggrCalcT>

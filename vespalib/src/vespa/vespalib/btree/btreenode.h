@@ -72,12 +72,9 @@ public:
     void setValidSlots(uint16_t validSlots_) noexcept { _validSlots = validSlots_; }
 };
 
-/**
- * Use of BTreeNoLeafData class triggers the below partial
- * specialization of BTreeNodeDataWrap to prevent unneeded storage
- * overhead.
- */
-template <class DataT, uint32_t NumSlots> class BTreeNodeDataWrap {
+template <typename DataT, uint32_t NumSlots> class BTreeNodeDataWrap;
+
+template <HasBTreeData DataT, uint32_t NumSlots> class BTreeNodeDataWrap<DataT, NumSlots> {
 public:
     using DataType = DataT;
     DataType _data[NumSlots];
@@ -101,7 +98,7 @@ public:
     [[nodiscard]] static constexpr bool hasData() noexcept { return true; }
 };
 
-template <uint32_t NumSlots> class BTreeNodeDataWrap<BTreeNoLeafData, NumSlots> {
+template <NoBTreeData DataT, uint32_t NumSlots> class BTreeNodeDataWrap<DataT, NumSlots> {
 public:
     using DataType = BTreeNoLeafData;
     BTreeNodeDataWrap() noexcept = default;
