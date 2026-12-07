@@ -39,6 +39,7 @@
 #include <vespa/vespalib/objects/deserializer.hpp>
 #include <vespa/vespalib/objects/serializer.hpp>
 
+#include <format>
 #include <map>
 
 namespace search::expression {
