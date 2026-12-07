@@ -114,13 +114,8 @@ public class OnnxModelInfo {
      * many times while building a model, so results (also empty ones) are cached.
      */
     private TensorType probe(String onnxName, Map<String, TensorType> inputTypes) {
-        String key = OnnxModelProbe.createContextKey(onnxName, inputTypes);
-        TensorType type = probedTypes.get(key);
-        if (type == null) {
-            type = prober.probe(app, Path.fromString(modelPath), onnxName, inputTypes, enableLandlock);
-            probedTypes.put(key, type);
-        }
-        return type;
+        return probedTypes.computeIfAbsent(OnnxModelProbe.createContextKey(onnxName, inputTypes),
+                                           key -> prober.probe(app, Path.fromString(modelPath), onnxName, inputTypes, enableLandlock));
     }
 
     /** For testing */
