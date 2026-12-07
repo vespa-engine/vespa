@@ -31,6 +31,7 @@
 #include <vespa/vespalib/util/size_literals.h>
 
 #include <filesystem>
+#include <format>
 #include <shared_mutex>
 #include <thread>
 
@@ -50,7 +51,6 @@ using vespalib::GenerationGuard;
 using vespalib::IllegalStateException;
 using vespalib::alloc::MmapFileAllocator;
 using vespalib::alloc::MmapFileAllocatorFactory;
-using namespace vespalib::make_string_short;
 namespace fs = std::filesystem;
 
 namespace search {
@@ -321,13 +321,13 @@ bool AttributeVector::hasLoadData() const {
 }
 
 bool AttributeVector::isEnumeratedSaveFormat() const {
-    std::string          datName(fmt("%s.dat", getBaseFileName().c_str()));
+    auto                 datName = std::format("{}.dat", getBaseFileName());
     Fast_BufferedFile    datFile(16_Ki);
     vespalib::FileHeader datHeader(FileSettings::DIRECTIO_ALIGNMENT);
     if (!datFile.OpenReadOnly(datName.c_str())) {
         LOG(error, "could not open %s: %s", datFile.GetFileName(), getLastErrorString().c_str());
         throw IllegalStateException(
-            fmt("Failed opening attribute data file '%s' for reading", datFile.GetFileName()));
+            std::format("Failed opening attribute data file '{}' for reading", datFile.GetFileName()));
     }
     datHeader.readFile(datFile);
 
@@ -587,7 +587,7 @@ uint64_t AttributeVector::getEstimatedSaveByteSize() const {
             udatFileSize = headerSize + fixedWidth * uniqueValueCount;
         } else {
             vespalib::MemoryUsage values_mem_usage = getEnumStoreValuesMemoryUsage();
-            size_t                unique_values_bytes = values_mem_usage.usedBytes() -
+            size_t unique_values_bytes = values_mem_usage.usedBytes() -
                                          (values_mem_usage.deadBytes() + values_mem_usage.allocatedBytesOnHold());
             size_t ref_count_mem_usage = sizeof(uint32_t) * uniqueValueCount;
             udatFileSize = headerSize + unique_values_bytes - ref_count_mem_usage;
@@ -685,7 +685,7 @@ void AttributeVector::logEnumStoreEvent(const char* reason, const char* stage) {
     jstr.beginObject();
     jstr.appendKey("path").appendString(getBaseFileName());
     jstr.endObject();
-    std::string eventName(fmt("%s.attribute.enumstore.%s", reason, stage));
+    auto eventName = std::format("{}.attribute.enumstore.{}", reason, stage);
     EV_STATE(eventName.c_str(), jstr.str().data());
 }
 

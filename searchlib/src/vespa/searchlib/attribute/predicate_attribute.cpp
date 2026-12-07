@@ -21,6 +21,7 @@
 #include <vespa/vespalib/util/size_literals.h>
 
 #include <algorithm>
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".searchlib.attribute.predicate_attribute");
@@ -30,7 +31,6 @@ using document::PredicateFieldValue;
 using vespalib::DataBuffer;
 using vespalib::Generation;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 using namespace search::predicate;
 
 namespace search {
@@ -232,9 +232,9 @@ bool PredicateAttribute::onLoad(vespalib::Executor*) {
     }
     _max_interval_range = version < 2 ? MAX_INTERVAL_RANGE : buffer.readInt16();
     if (buffer.getDataLen() != 0) {
-        throw IllegalStateException(make_string("Deserialize error when loading predicate attribute '%s', %" PRId64
-                                                " bytes remaining in buffer",
-                                                getName().c_str(), (int64_t)buffer.getDataLen()));
+        throw IllegalStateException(
+            std::format("Deserialize error when loading predicate attribute '{}', {} bytes remaining in buffer",
+                        getName(), buffer.getDataLen()));
     }
     _index->adjustDocIdLimit(highest_doc_id);
     setNumDocs(highest_doc_id + 1);
