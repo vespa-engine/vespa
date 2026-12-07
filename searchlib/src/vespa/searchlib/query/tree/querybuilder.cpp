@@ -6,11 +6,11 @@
 
 #include <vespa/check_require.h>
 #include <vespa/vespalib/util/classname.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using std::string;
 using vespalib::getClassName;
-using vespalib::make_string;
 
 using namespace search::query;
 
@@ -21,9 +21,9 @@ void QueryBuilderBase::reportError(const string& msg) {
 }
 
 void QueryBuilderBase::reportError(const string& msg, const Node& incomming, const Node& root) {
-    reportError(make_string(
-        "%s: QueryBuilder got invalid node structure. Incomming node is '%s', while root is non-null('%s')",
-        msg.c_str(), getClassName(incomming).c_str(), getClassName(root).c_str()));
+    reportError(std::format(
+        "{}: QueryBuilder got invalid node structure. Incomming node is '{}', while root is non-null('{}')", msg,
+        getClassName(incomming), getClassName(root)));
 }
 
 QueryBuilderBase::QueryBuilderBase() : _root(), _nodes(), _error_msg() {

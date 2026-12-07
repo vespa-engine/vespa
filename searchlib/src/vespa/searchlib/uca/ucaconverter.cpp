@@ -4,7 +4,6 @@
 
 #include <vespa/searchlib/common/sortspec.h>
 #include <vespa/vespalib/text/utf8.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <unicode/ustring.h>
 
@@ -18,7 +17,6 @@ namespace search {
 namespace uca {
 
 using vespalib::ConstBufferRef;
-using vespalib::make_string;
 
 namespace {
 std::mutex _GlobalDirtyICUThreadSafeLock;
