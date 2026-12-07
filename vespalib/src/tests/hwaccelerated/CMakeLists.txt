@@ -10,7 +10,7 @@ vespa_add_executable(vespalib_hwaccelerated_test_app TEST
     GTest::gtest
 )
 if(VALGRIND_UNIT_TESTS)
-    # Valgrind makes this group slow, so split its checks across parallel processes.
+    # Valgrind makes this test program slow, so split its checks across parallel processes.
     set(TOTAL_SHARDS 4)
     math(EXPR MAX_SHARD_INDEX "${TOTAL_SHARDS} - 1")
     foreach(SHARD_INDEX RANGE ${MAX_SHARD_INDEX})
