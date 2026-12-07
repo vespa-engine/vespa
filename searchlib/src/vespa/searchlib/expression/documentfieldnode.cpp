@@ -10,6 +10,8 @@
 #include <vespa/vespalib/encoding/base64.h>
 #include <vespa/vespalib/locale/c.h>
 
+#include <format>
+
 #include <vespa/log/log.h>
 LOG_SETUP(".searchlib.documentfieldnode");
 
@@ -111,14 +113,14 @@ std::unique_ptr<ResultNode> deduceResultNode(std::string_view fieldName, const F
         } else if (rInfo.inherits(RawResultNode::classId)) {
             value.reset(new RawResultNodeVector());
         } else {
-            throw std::runtime_error(make_string("Can not deduce correct resultclass for documentfield '%s' in based "
-                                                 "on class '%s'. It nests down to %s which is not expected",
-                                                 std::string(fieldName).c_str(), fv.className(), rInfo.name()));
+            throw std::runtime_error(std::format("Can not deduce correct resultclass for documentfield '{}' in based "
+                                                 "on class '{}'. It nests down to {} which is not expected",
+                                                 fieldName, fv.className(), rInfo.name()));
         }
     } else {
         throw std::runtime_error(
-            make_string("Can not deduce correct resultclass for documentfield '%s' in based on class '%s'",
-                        std::string(fieldName).c_str(), fv.className()));
+            std::format("Can not deduce correct resultclass for documentfield '{}' in based on class '{}'", fieldName,
+                        fv.className()));
     }
     return value;
 }
@@ -156,11 +158,10 @@ void DocumentFieldNode::onPrepare(bool preserveAccurateTypes) {
             }
         } else {
             if (endOfPath.getDataType().isStructured()) {
-                throw std::runtime_error(
-                    make_string("I am not able to access structured field '%s'", _fieldName.c_str()));
+                throw std::runtime_error(std::format("I am not able to access structured field '{}'", _fieldName));
             } else {
                 throw std::runtime_error(
-                    make_string("I am not able to access field '%s' for reasons I do not know", _fieldName.c_str()));
+                    std::format("I am not able to access field '{}' for reasons I do not know", _fieldName));
             }
         }
     }
@@ -171,8 +172,8 @@ void DocumentFieldNode::onDocType(const DocumentType& docType) {
     _fieldPath.clear();
     docType.buildFieldPath(_fieldPath, _fieldName);
     if (_fieldPath.empty()) {
-        throw std::runtime_error(make_string("Field %s could not be located in documenttype %s", _fieldName.c_str(),
-                                             docType.getName().c_str()));
+        throw std::runtime_error(
+            std::format("Field {} could not be located in documenttype {}", _fieldName, docType.getName()));
     }
 }
 

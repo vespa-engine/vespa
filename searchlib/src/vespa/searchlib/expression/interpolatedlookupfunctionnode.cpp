@@ -6,7 +6,6 @@
 
 #include <vespa/searchcommon/attribute/iattributecontext.h>
 #include <vespa/searchlib/common/converters.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 namespace search::expression {
 
