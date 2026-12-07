@@ -103,11 +103,6 @@ using LeafPair = std::pair<MyKey, int32_t>;
 using MyKeyData = MyTreeStore::KeyDataType;
 using MyKeyDataRefPair = MyTreeStore::KeyDataTypeRefPair;
 
-using SetTreeB = BTree<int, BTreeNoLeafData, btree::NoAggregated>;
-
-using LSeekTraits = BTreeTraits<16, 16, 10, false>;
-typedef BTree<int, BTreeNoLeafData, btree::NoAggregated, std::less<int>, LSeekTraits> SetTreeL;
-
 struct LeafPairLess {
     bool operator()(const LeafPair& lhs, const LeafPair& rhs) const { return UNWRAP(lhs.first) < UNWRAP(rhs.first); }
 };
@@ -843,43 +838,6 @@ TEST_F(BTreeAggregationTest, require_that_tree_iterator_assign_works) {
         }
         EXPECT_EQ(1000, expNum);
     }
-}
-
-struct UpdKeyComp {
-    int            _remainder;
-    mutable size_t _numErrors;
-    UpdKeyComp(int remainder) : _remainder(remainder), _numErrors(0) {}
-    bool operator()(const int& lhs, const int& rhs) const {
-        if (lhs % 2 != _remainder) {
-            ++_numErrors;
-        }
-        if (rhs % 2 != _remainder) {
-            ++_numErrors;
-        }
-        return lhs < rhs;
-    }
-};
-
-TEST_F(BTreeAggregationTest, require_that_update_of_key_works) {
-    using UpdKeyTree = BTree<int, BTreeNoLeafData, btree::NoAggregated, UpdKeyComp&>;
-    using UpdKeyTreeIterator = UpdKeyTree::Iterator;
-    GenerationHandler g;
-    UpdKeyTree        t;
-    UpdKeyComp        cmp1(0);
-    for (int i = 0; i < 1000; i += 2) {
-        EXPECT_TRUE(t.insert(i, BTreeNoLeafData(), cmp1));
-    }
-    EXPECT_EQ(0u, cmp1._numErrors);
-    for (int i = 0; i < 1000; i += 2) {
-        UpdKeyTreeIterator itr = t.find(i, cmp1);
-        itr.writeKey(i + 1);
-    }
-    UpdKeyComp cmp2(1);
-    for (int i = 1; i < 1000; i += 2) {
-        UpdKeyTreeIterator itr = t.find(i, cmp2);
-        EXPECT_TRUE(itr.valid());
-    }
-    EXPECT_EQ(0u, cmp2._numErrors);
 }
 
 TEST_F(BTreeAggregationTest, require_that_update_of_data_works) {

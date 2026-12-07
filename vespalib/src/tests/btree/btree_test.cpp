@@ -119,10 +119,10 @@ using LeafPair = std::pair<MyKey, std::string>;
 using MyKeyData = MyTreeStore::KeyDataType;
 using MyKeyDataRefPair = MyTreeStore::KeyDataTypeRefPair;
 
-using SetTreeB = BTree<int, BTreeNoLeafData, btree::NoAggregated>;
+using SetTreeB = BTree<int, void, btree::NoAggregated>;
 
 using LSeekTraits = BTreeTraits<16, 16, 10, false>;
-typedef BTree<int, BTreeNoLeafData, btree::NoAggregated, std::less<int>, LSeekTraits> SetTreeL;
+using SetTreeL = BTree<int, void, btree::NoAggregated, std::less<int>, LSeekTraits>;
 
 struct LeafPairLess {
     bool operator()(const LeafPair& lhs, const LeafPair& rhs) const { return UNWRAP(lhs.first) < UNWRAP(rhs.first); }
@@ -244,7 +244,7 @@ bool BTreeTest::assertMemoryUsage(const vespalib::MemoryUsage& exp, const vespal
 
 TEST_F(BTreeTest, control_iterator_size) {
     EXPECT_EQ(120u, sizeof(BTreeIteratorBase<uint32_t, uint32_t, NoAggregated>));
-    EXPECT_EQ(120u, sizeof(BTreeIteratorBase<uint32_t, BTreeNoLeafData, NoAggregated>));
+    EXPECT_EQ(120u, sizeof(BTreeIteratorBase<uint32_t, void, NoAggregated>));
     EXPECT_EQ(288u, sizeof(MyTree::Iterator));
 }
 
@@ -1072,16 +1072,16 @@ TEST_F(BTreeTest, require_that_memory_usage_is_calculated) {
 template <typename TreeType> void BTreeTest::requireThatLowerBoundWorksT() {
     GenerationHandler g;
     TreeType          t;
-    EXPECT_TRUE(t.insert(10, BTreeNoLeafData()));
-    EXPECT_TRUE(t.insert(20, BTreeNoLeafData()));
-    EXPECT_TRUE(t.insert(30, BTreeNoLeafData()));
+    EXPECT_TRUE(t.insert(10));
+    EXPECT_TRUE(t.insert(20));
+    EXPECT_TRUE(t.insert(30));
     EXPECT_EQ(10, t.lowerBound(9).getKey());
     EXPECT_EQ(20, t.lowerBound(20).getKey());
     EXPECT_EQ(30, t.lowerBound(21).getKey());
     EXPECT_EQ(30, t.lowerBound(30).getKey());
     EXPECT_TRUE(!t.lowerBound(31).valid());
     for (int i = 40; i < 1000; i += 10) {
-        EXPECT_TRUE(t.insert(i, BTreeNoLeafData()));
+        EXPECT_TRUE(t.insert(i));
     }
     for (int i = 9; i < 990; i += 10) {
         EXPECT_EQ(i + 1, t.lowerBound(i).getKey());
@@ -1098,15 +1098,15 @@ TEST_F(BTreeTest, require_that_lower_bound_works) {
 template <typename TreeType> void BTreeTest::requireThatUpperBoundWorksT() {
     GenerationHandler g;
     TreeType          t;
-    EXPECT_TRUE(t.insert(10, BTreeNoLeafData()));
-    EXPECT_TRUE(t.insert(20, BTreeNoLeafData()));
-    EXPECT_TRUE(t.insert(30, BTreeNoLeafData()));
+    EXPECT_TRUE(t.insert(10));
+    EXPECT_TRUE(t.insert(20));
+    EXPECT_TRUE(t.insert(30));
     EXPECT_EQ(10, t.upperBound(9).getKey());
     EXPECT_EQ(30, t.upperBound(20).getKey());
     EXPECT_EQ(30, t.upperBound(21).getKey());
     EXPECT_TRUE(!t.upperBound(30).valid());
     for (int i = 40; i < 1000; i += 10) {
-        EXPECT_TRUE(t.insert(i, BTreeNoLeafData()));
+        EXPECT_TRUE(t.insert(i));
     }
     for (int i = 9; i < 980; i += 10) {
         EXPECT_EQ(i + 1, t.upperBound(i).getKey());
@@ -1136,13 +1136,13 @@ struct UpdKeyComp {
 };
 
 TEST_F(BTreeTest, require_that_update_of_key_works) {
-    typedef BTree<int, BTreeNoLeafData, btree::NoAggregated, UpdKeyComp&> UpdKeyTree;
+    typedef BTree<int, void, btree::NoAggregated, UpdKeyComp&> UpdKeyTree;
     using UpdKeyTreeIterator = UpdKeyTree::Iterator;
     GenerationHandler g;
     UpdKeyTree        t;
     UpdKeyComp        cmp1(0);
     for (int i = 0; i < 1000; i += 2) {
-        EXPECT_TRUE(t.insert(i, BTreeNoLeafData(), cmp1));
+        EXPECT_TRUE(t.insert(i, cmp1));
     }
     EXPECT_EQ(0u, cmp1._numErrors);
     for (int i = 0; i < 1000; i += 2) {

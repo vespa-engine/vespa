@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "btree_concepts.h"
+
 #include <cstdint>
 
 namespace vespalib::btree {
@@ -38,7 +40,7 @@ public:
     [[nodiscard]] bool operator<(const BTreeKeyData& rhs) const noexcept { return _key < rhs._key; }
 };
 
-template <typename KeyT> class BTreeKeyData<KeyT, BTreeNoLeafData> {
+template <typename KeyT, NoBTreeData DataT> class BTreeKeyData<KeyT, DataT> {
 public:
     using KeyType = KeyT;
     using DataType = BTreeNoLeafData;

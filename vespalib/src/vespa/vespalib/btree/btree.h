@@ -44,8 +44,18 @@ public:
     void disable_entry_hold_list() noexcept { _alloc.disable_entry_hold_list(); }
     void clear() { _tree.clear(_alloc); }
     void assign(Builder& rhs) { _tree.assign(rhs, _alloc); }
+    [[nodiscard]] bool insert(const KeyType& key, CompareT comp = CompareT())
+        requires(NoBTreeData<DataT>)
+    {
+        return _tree.insert(key, _alloc, comp);
+    }
     [[nodiscard]] bool insert(const KeyType& key, const DataType& data, CompareT comp = CompareT()) {
         return _tree.insert(key, data, _alloc, comp);
+    }
+    void insert(Iterator& itr, const KeyType& key)
+        requires(NoBTreeData<DataT>)
+    {
+        _tree.insert(itr, key);
     }
     void insert(Iterator& itr, const KeyType& key, const DataType& data) { _tree.insert(itr, key, data); }
 
