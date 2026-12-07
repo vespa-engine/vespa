@@ -5,8 +5,8 @@
 
 namespace vespalib::crypto {
 
-std::shared_ptr<PrivateKey> PrivateKey::generate_p256_ec_key() {
-    return openssl_impl::PrivateKeyImpl::generate_openssl_p256_ec_key();
+std::shared_ptr<PrivateKey> PrivateKey::generate_p384_ec_key() {
+    return openssl_impl::PrivateKeyImpl::generate_openssl_p384_ec_key();
 }
 
 } // namespace vespalib::crypto

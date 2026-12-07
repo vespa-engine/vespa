@@ -73,7 +73,7 @@ std::string PrivateKeyImpl::private_to_pem() const {
     return bio_to_string(*bio);
 }
 
-std::shared_ptr<PrivateKeyImpl> PrivateKeyImpl::generate_openssl_p256_ec_key() {
+std::shared_ptr<PrivateKeyImpl> PrivateKeyImpl::generate_openssl_p384_ec_key() {
     // We first have to generate an EVP context for the keygen _parameters_...
     EvpPkeyCtxPtr params_ctx(::EVP_PKEY_CTX_new_id(EVP_PKEY_EC, nullptr));
     if (!params_ctx) {
@@ -82,9 +82,9 @@ std::shared_ptr<PrivateKeyImpl> PrivateKeyImpl::generate_openssl_p256_ec_key() {
     if (::EVP_PKEY_paramgen_init(params_ctx.get()) != 1) {
         throw CryptoException("EVP_PKEY_paramgen_init");
     }
-    // Set EC keygen parameters to use prime256v1, which is the same as P-256
-    if (EVP_PKEY_CTX_set_ec_paramgen_curve_nid(params_ctx.get(), NID_X9_62_prime256v1) <= 0) {
-        throw CryptoException("EVP_PKEY_CTX_set_ec_paramgen_curve_nid");
+    // Set EC keygen parameters to use secp384r1, which is the same as P-384
+    if (EVP_PKEY_CTX_set_ec_paramgen_curve_nid(params_ctx.get(), NID_secp384r1) <= 0) {
+        throw CryptoException("EVP_PKEY_CTX_set_ec_paramgen_curve_nid(NID_secp384r1)");
     }
 #if (OPENSSL_VERSION_NUMBER >= 0x10100000L)
     // Must tag _explicitly_ as a named curve or many won't accept our pretty keys.
