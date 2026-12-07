@@ -68,7 +68,7 @@ public class LinguisticsParserTester {
     }
 
     public void assertCompositeOfWords(Item root, Class<? extends CompositeItem> expectedType,
-                                               String expectedField, int expectedChildren) {
+                                       String expectedField, int expectedChildren) {
         assertInstanceOf(expectedType, root);
         CompositeItem composite = (CompositeItem) root;
         assertEquals(expectedChildren, composite.getItemCount());
@@ -124,6 +124,7 @@ public class LinguisticsParserTester {
 
         @Override
         public Iterable<Token> tokenize(String input, LinguisticsParameters parameters) {
+            if (input.equals("empty output")) return List.of();
             invocations.add(parameters);
             var profileTokens = tokensPerProfile.get(parameters.profile());
             if (profileTokens != null) {

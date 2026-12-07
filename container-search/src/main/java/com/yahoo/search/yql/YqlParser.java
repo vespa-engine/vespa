@@ -150,6 +150,7 @@ public class YqlParser implements Parser {
     private static final String MAX_EDIT_DISTANCE_DESCRIPTION = "setting for an inclusive upper bound for a fuzzy edit-distance search";
     private static final String PREFIX_LENGTH_DESCRIPTION = "setting for a prefix length that is considered frozen for a fuzzy search";
     private static final String USER_INPUT_ALLOW_EMPTY = "allowEmpty";
+    private static final String USER_INPUT_MATCH_EMPTY = "matchEmpty";
     private static final String USER_INPUT_DEFAULT_INDEX = "defaultIndex";
     private static final String USER_INPUT_GRAMMAR = "grammar";
     private static final String USER_INPUT_GRAMMAR_COMPOSITE = "grammar." + QueryType.COMPOSITE;
@@ -1336,6 +1337,10 @@ public class YqlParser implements Parser {
             Item item = Items.text(field, text, queryType, language, docTypes, Set.of(), environment);
             if ( ! allowEmpty && (item == null || item instanceof NullItem))
                 throw new IllegalArgumentException("Parsing '" + text + "' only resulted in NullItem.");
+            Boolean matchEmpty = getAnnotation(ast, USER_INPUT_MATCH_EMPTY, Boolean.class,
+                                               Boolean.TRUE, "flag for whether an empty parsing result should be kept, or replaced by FALSE");
+            if ( ! matchEmpty && item instanceof CompositeItem composite && composite.getItemCount() == 0)
+                return new FalseItem();
 
             // Mark the language used if it was explicitly set or is not the default
             if (explicitLanguage || language != Language.ENGLISH)

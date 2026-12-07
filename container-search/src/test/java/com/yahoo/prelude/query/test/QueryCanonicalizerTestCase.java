@@ -324,6 +324,21 @@ public class QueryCanonicalizerTestCase {
 
     @Test
     void testNegativeOnly() {
+        NotItem not = new NotItem();
+        not.addNegativeItem(new WordItem("negative"));
+        assertCanonicalized("-negative", null, not);
+    }
+
+    @Test
+    void testEmptyPositiveAndNegative() {
+        NotItem not = new NotItem();
+        not.addPositiveItem(new WeakAndItem());
+        not.addNegativeItem(new WordItem("negative"));
+        assertCanonicalized("-negative", null, not);
+    }
+
+    @Test
+    void testNegativeOnlyChild() {
         CompositeItem root = new AndItem();
         NotItem not = new NotItem();
 

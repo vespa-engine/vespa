@@ -421,6 +421,7 @@
       "public int encode(java.nio.ByteBuffer, com.yahoo.prelude.query.SerializationContext)",
       "protected void encodeThis(java.nio.ByteBuffer, com.yahoo.prelude.query.SerializationContext)",
       "protected int encodingArity()",
+      "protected void appendHeadingString(java.lang.StringBuilder)",
       "protected void appendBodyString(java.lang.StringBuilder)",
       "protected boolean shouldParenthesize()",
       "public com.yahoo.prelude.query.CompositeItem clone()",
