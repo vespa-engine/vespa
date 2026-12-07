@@ -14,12 +14,15 @@
 #include <vespa/vespalib/test/peer_policy_utils.h>
 #include <vespa/vespalib/util/size_literals.h>
 
+#include <gmock/gmock.h>
+
 #include <stdexcept>
 
 using namespace vespalib;
 using namespace vespalib::crypto;
 using namespace vespalib::net::tls;
 using namespace vespalib::net::tls::impl;
+using namespace ::testing;
 
 const char* decode_state_to_str(DecodeResult::State state) noexcept {
     switch (state) {
@@ -442,6 +445,22 @@ TEST(OpensslImplTest, can_specify_multiple_trusted_CA_certs_in_transport_options
     f.client = f.create_openssl_codec(multi_ca_using_ca_1, CryptoCodec::Mode::Client);
     f.server = f.create_openssl_codec(multi_ca_using_ca_2, CryptoCodec::Mode::Server);
     EXPECT_TRUE(f.handshake());
+}
+
+// Disclaimer: for whatever "PQC safe" implied at the time of writing (Dec 7 2026, around noon...)
+TEST(OpensllImplTest, handshake_has_pqc_safe_parameters) {
+    Fixture f;
+    ASSERT_TRUE(f.handshake());
+    for (const auto* impl : {f.client.get(), f.server.get()}) {
+        // Always want TLSv1.3 for handshakes between OpenSSL-enjoying processes.
+        EXPECT_EQ(impl->tls_version_string(), "TLSv1.3");
+        // AES-256 should be preferred over AES-128 (listed in preference order in cipher list)
+        EXPECT_THAT(impl->cipher_suites(), ContainsRegex("TLS_AES_256_GCM_SHA384.*TLS_AES_128_GCM_SHA256"));
+        // The key agreement group name will usually be X25519MLKEM768, but we intentionally
+        // leave off the exact ECDH curve identifier and ML-KEM key size in case they have to
+        // suddenly change for Some Particular Reason(tm).
+        EXPECT_THAT(impl->key_agreement_group_name(), HasSubstr("MLKEM"));
+    }
 }
 
 struct CertFixture : Fixture {

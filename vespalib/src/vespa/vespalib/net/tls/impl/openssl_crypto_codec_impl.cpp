@@ -283,6 +283,36 @@ std::optional<std::string> OpenSslCryptoCodecImpl::client_provided_sni_extension
     return std::string(sni_host_raw);
 }
 
+std::string OpenSslCryptoCodecImpl::cipher_suites() const {
+    std::string suite;
+    for (int priority = 0;; ++priority) {
+        // From https://docs.openssl.org/master/man3/SSL_get_ciphers/ :
+        // "Call SSL_get_cipher_list() with priority starting from 0 to obtain the sorted list
+        //  of available ciphers, until NULL is returned."
+        const char* ciphers = SSL_get_cipher_list(_ssl.get(), priority);
+        if (ciphers == nullptr) {
+            break;
+        }
+        if (!suite.empty()) {
+            suite += ':';
+        }
+        suite += ciphers;
+    }
+    return suite;
+}
+
+std::string OpenSslCryptoCodecImpl::tls_version_string() const {
+    return {SSL_get_version(_ssl.get())};
+}
+
+std::string OpenSslCryptoCodecImpl::key_agreement_group_name() const {
+    const char* grp = SSL_get0_group_name(_ssl.get());
+    if (grp) {
+        return {grp};
+    }
+    return {};
+}
+
 HandshakeResult OpenSslCryptoCodecImpl::handshake(const char* from_peer, size_t from_peer_buf_size, char* to_peer,
                                                   size_t to_peer_buf_size) noexcept {
     LOG_ASSERT(verify_buf(from_peer, from_peer_buf_size) && verify_buf(to_peer, to_peer_buf_size));
