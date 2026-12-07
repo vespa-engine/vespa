@@ -141,7 +141,7 @@ struct MySparseTensorDotProductTerm : SparseTensorDotProductTerm {
 };
 
 struct MyNearestNeighborTerm : NearestNeighborTerm {
-    MyNearestNeighborTerm() : NearestNeighborTerm("qt", "fn", 0, Weight(42), 10, true, make_hnsw_params()) {}
+    MyNearestNeighborTerm() : NearestNeighborTerm("qt", "fn", 0, Weight(42), 10, true, false, make_hnsw_params()) {}
     ~MyNearestNeighborTerm() override;
 
 private:

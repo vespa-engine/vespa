@@ -75,6 +75,12 @@ BoundDistanceFunction::UP QuantizedEuclideanDistanceFunctionFactory::for_query_v
     return std::make_unique<DFT>(lhs, _dimensions, _bits, _seed);
 }
 
+BoundDistanceFunction::UP
+QuantizedEuclideanDistanceFunctionFactory::for_query_vector_with_quantization(TypedCells lhs) const {
+    using DFT = BoundEuclideanDistance<ImplicitQuantizedLhsDistanceFunctionVectorAccess>;
+    return std::make_unique<DFT>(lhs, _dimensions, _bits, _seed, vespalib::quant::QuantMode::MSE);
+}
+
 BoundDistanceFunction::UP QuantizedEuclideanDistanceFunctionFactory::for_insertion_vector(TypedCells lhs) const {
     using DFT = BoundEuclideanDistance<QuantizedLhsAndRhsVectorAccess>;
     return std::make_unique<DFT>(lhs, _dimensions, _bits, _seed);

@@ -505,6 +505,13 @@ struct AnnTimeBudget {
     static bool is_present(const Properties& props);
 };
 
+struct QuantizeQuery {
+    static const std::string NAME;
+    static const bool        DEFAULT_VALUE;
+    static bool lookup(const Properties& props);
+    static bool lookup(const Properties& props, bool defaultValue);
+};
+
 namespace anntimeout {
 /**
  * Enables or disables the ANN timeout.

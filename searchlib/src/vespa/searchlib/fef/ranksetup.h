@@ -56,65 +56,66 @@ public:
     };
 
 private:
-    const BlueprintFactory&                      _factory;
-    const IIndexEnvironment&                     _indexEnv;
-    BlueprintResolver::SP                        _first_phase_resolver;
-    BlueprintResolver::SP                        _second_phase_resolver;
-    BlueprintResolver::SP                        _match_resolver;
-    BlueprintResolver::SP                        _summary_resolver;
-    BlueprintResolver::SP                        _dumpResolver;
-    std::string                                  _firstPhaseRankFeature;
-    std::string                                  _secondPhaseRankFeature;
-    std::string                                  _degradationAttribute;
-    double                                       _termwise_limit;
-    uint32_t                                     _numThreads;
-    uint32_t                                     _minHitsPerThread;
-    uint32_t                                     _numSearchPartitions;
-    uint32_t                                     _heapSize;
-    uint32_t                                     _arraySize;
-    uint32_t                                     _estimatePoint;
-    uint32_t                                     _estimateLimit;
-    uint32_t                                     _degradationMaxHits;
-    double                                       _degradationMaxFilterCoverage;
-    double                                       _degradationSamplePercentage;
-    double                                       _degradationPostFilterMultiplier;
-    std::optional<feature_t>                     _first_phase_rank_score_drop_limit;
-    std::optional<feature_t>                     _second_phase_rank_score_drop_limit;
-    std::vector<std::string>                     _match_features;
-    std::vector<std::string>                     _summaryFeatures;
-    std::vector<std::string>                     _dumpFeatures;
-    std::vector<std::string>                     _sort_features;
-    BlueprintResolver::SP                        _sort_resolver;
-    std::map<std::string, std::string>           _sort_seed_by_public;
-    Warnings                                     _warnings;
-    StringStringMap                              _feature_rename_map;
-    bool                                         _sort_blueprints_by_cost;
-    bool                                         _ignoreDefaultRankFeatures;
-    bool                                         _compiled;
-    bool                                         _compileError;
-    bool                                         _degradationAscendingOrder;
-    std::string                                  _diversityAttribute;
-    uint32_t                                     _diversityMinGroups;
-    double                                       _diversityCutoffFactor;
-    std::string                                  _diversityCutoffStrategy;
-    bool                                         _softTimeoutEnabled;
-    double                                       _softTimeoutTailCost;
-    double                                       _global_filter_lower_limit;
-    double                                       _global_filter_upper_limit;
-    double                                       _filter_first_upper_limit;
-    double                                       _filter_first_exploration;
-    double                                       _exploration_slack;
-    bool                                         _prefetch_tensors;
-    double                                       _target_hits_max_adjustment_factor;
-    double                                       _weakand_stop_word_adjust_limit;
-    double                                       _weakand_stop_word_drop_limit;
-    bool                                         _weakand_allow_drop_all;
-    vespalib::FuzzyMatchingAlgorithm             _fuzzy_matching_algorithm;
-    MutateOperation                              _mutateOnMatch;
-    MutateOperation                              _mutateOnFirstPhase;
-    MutateOperation                              _mutateOnSecondPhase;
-    MutateOperation                              _mutateOnSummary;
-    bool                                         _mutateAllowQueryOverride;
+    const BlueprintFactory&            _factory;
+    const IIndexEnvironment&           _indexEnv;
+    BlueprintResolver::SP              _first_phase_resolver;
+    BlueprintResolver::SP              _second_phase_resolver;
+    BlueprintResolver::SP              _match_resolver;
+    BlueprintResolver::SP              _summary_resolver;
+    BlueprintResolver::SP              _dumpResolver;
+    std::string                        _firstPhaseRankFeature;
+    std::string                        _secondPhaseRankFeature;
+    std::string                        _degradationAttribute;
+    double                             _termwise_limit;
+    uint32_t                           _numThreads;
+    uint32_t                           _minHitsPerThread;
+    uint32_t                           _numSearchPartitions;
+    uint32_t                           _heapSize;
+    uint32_t                           _arraySize;
+    uint32_t                           _estimatePoint;
+    uint32_t                           _estimateLimit;
+    uint32_t                           _degradationMaxHits;
+    double                             _degradationMaxFilterCoverage;
+    double                             _degradationSamplePercentage;
+    double                             _degradationPostFilterMultiplier;
+    std::optional<feature_t>           _first_phase_rank_score_drop_limit;
+    std::optional<feature_t>           _second_phase_rank_score_drop_limit;
+    std::vector<std::string>           _match_features;
+    std::vector<std::string>           _summaryFeatures;
+    std::vector<std::string>           _dumpFeatures;
+    std::vector<std::string>           _sort_features;
+    BlueprintResolver::SP              _sort_resolver;
+    std::map<std::string, std::string> _sort_seed_by_public;
+    Warnings                           _warnings;
+    StringStringMap                    _feature_rename_map;
+    bool                               _sort_blueprints_by_cost;
+    bool                               _ignoreDefaultRankFeatures;
+    bool                               _compiled;
+    bool                               _compileError;
+    bool                               _degradationAscendingOrder;
+    std::string                        _diversityAttribute;
+    uint32_t                           _diversityMinGroups;
+    double                             _diversityCutoffFactor;
+    std::string                        _diversityCutoffStrategy;
+    bool                               _softTimeoutEnabled;
+    double                             _softTimeoutTailCost;
+    double                             _global_filter_lower_limit;
+    double                             _global_filter_upper_limit;
+    double                             _filter_first_upper_limit;
+    double                             _filter_first_exploration;
+    double                             _exploration_slack;
+    bool                               _prefetch_tensors;
+    bool                               _quantize_query;
+    double                             _target_hits_max_adjustment_factor;
+    double                             _weakand_stop_word_adjust_limit;
+    double                             _weakand_stop_word_drop_limit;
+    bool                               _weakand_allow_drop_all;
+    vespalib::FuzzyMatchingAlgorithm   _fuzzy_matching_algorithm;
+    MutateOperation                    _mutateOnMatch;
+    MutateOperation                    _mutateOnFirstPhase;
+    MutateOperation                    _mutateOnSecondPhase;
+    MutateOperation                    _mutateOnSummary;
+    bool                               _mutateAllowQueryOverride;
 
     void compileAndCheckForErrors(BlueprintResolver& bp);
     void check_sort_features();
@@ -414,6 +415,8 @@ public:
     double get_exploration_slack() const { return _exploration_slack; }
     void set_prefetch_tensors(bool v) { _prefetch_tensors = v; };
     bool get_prefetch_tensors() const { return _prefetch_tensors; }
+    void set_quantize_query(bool v) noexcept { _quantize_query = v; }
+    [[nodiscard]] bool get_quantize_query() const noexcept { return _quantize_query; }
     void set_target_hits_max_adjustment_factor(double v) { _target_hits_max_adjustment_factor = v; }
     double get_target_hits_max_adjustment_factor() const { return _target_hits_max_adjustment_factor; }
     void set_fuzzy_matching_algorithm(vespalib::FuzzyMatchingAlgorithm v) { _fuzzy_matching_algorithm = v; }
@@ -480,9 +483,7 @@ public:
     RankProgram::UP create_summary_program() const { return std::make_unique<RankProgram>(_summary_resolver); }
     RankProgram::UP create_dump_program() const { return std::make_unique<RankProgram>(_dumpResolver); }
 
-    bool has_sort_feature(const std::string& public_name) const {
-        return _sort_seed_by_public.contains(public_name);
-    }
+    bool has_sort_feature(const std::string& public_name) const { return _sort_seed_by_public.contains(public_name); }
 
     /**
      * Selects the named sort features for one query. Returns an invalid
