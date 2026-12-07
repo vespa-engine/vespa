@@ -9,6 +9,10 @@
 #include <vespa/searchlib/fef/termfieldmatchdataarray.h>
 #include <vespa/vespalib/util/priority_queue.h>
 
+#include <functional>
+#include <variant>
+#include <vector>
+
 namespace search::fef {
 class TermFieldMatchData;
 }
@@ -28,22 +32,24 @@ protected:
 
 public:
     static constexpr bool filter_search = false;
-    static constexpr bool require_btree_iterators = true;
+    static constexpr bool require_btree_iterators = false;
     static constexpr bool supports_hash_filter = false;
 
     // TODO: use MultiSearch::Children to pass ownership
     static SearchIterator::UP create(const std::vector<SearchIterator*>& children,
-                                     search::fef::TermFieldMatchData& tmd, bool field_is_filter,
+                                     search::fef::TermFieldMatchData& tmd, bool act_as_filter,
                                      const std::vector<fef::TermFieldMatchData*>& childMatch,
                                      const std::vector<int32_t>& weights, fef::MatchData::UP md);
 
-    static SearchIterator::UP create(search::fef::TermFieldMatchData& tmd, bool field_is_filter,
-                                     const std::vector<int32_t>&            weights,
-                                     std::vector<DocidWithWeightIterator>&& iterators);
+    // The weights vector must outlive the returned iterator, unless ownership is passed.
+    static SearchIterator::UP
+    create(search::fef::TermFieldMatchData& tmd, bool act_as_filter,
+           std::variant<std::reference_wrapper<const std::vector<int32_t>>, std::vector<int32_t>> weights,
+           std::vector<DocidWithWeightIterator>&&                                                 iterators);
 
     // Posting lists with float weights (label postings of a tensor attribute) and double query weights.
     // The weights vector must outlive the returned iterator.
-    static SearchIterator::UP create(search::fef::TermFieldMatchData& tmd, bool field_is_filter,
+    static SearchIterator::UP create(search::fef::TermFieldMatchData& tmd, bool act_as_filter,
                                      const std::vector<double>&                  weights,
                                      std::vector<DocidWithFloatWeightIterator>&& iterators);
 };
