@@ -7,6 +7,7 @@
 #include <vespa/searchlib/attribute/integerbase.h>
 #include <vespa/searchlib/attribute/stringbase.h>
 #include <vespa/searchlib/fef/termfieldmatchdata.h>
+#include <vespa/searchlib/queryeval/dot_product_search.h>
 #include <vespa/searchlib/queryeval/orsearch.h>
 #include <vespa/searchlib/queryeval/searchiterator.h>
 #include <vespa/searchlib/queryeval/simpleresult.h>
@@ -429,6 +430,120 @@ TEST_P(DirectMultiTermBlueprintTest, supports_more_than_64k_btree_iterators) {
     auto itr = create_leaf_search();
     EXPECT_THAT(itr->asString(), StartsWith(resolve_iterator_with_unpack()));
     expect_hits({30, 31}, *itr);
+}
+
+using DotProductBlueprintType = DirectMultiTermBlueprint<IDocidWithWeightPostingStore, DotProductSearch>;
+
+const std::string dot_product_iterator = "search::queryeval::DotProductSearchImpl<";
+
+using DocidAndScore = std::vector<std::pair<uint32_t, double>>;
+
+class DirectDotProductBlueprintTest : public ::testing::TestWithParam<BasicType> {
+public:
+    std::shared_ptr<AttributeVector>         attr;
+    std::shared_ptr<DotProductBlueprintType> blueprint;
+    Blueprint::HitEstimate                   estimate;
+    fef::TermFieldMatchData                  tfmd;
+    fef::TermFieldMatchDataArray             tfmda;
+    DirectDotProductBlueprintTest() : attr(), blueprint(), estimate(), tfmd(), tfmda() {
+        tfmda.add(&tfmd);
+        // DotProduct uses DirectMultiTermBlueprint only for non-filter attributes,
+        // where btree posting lists are always present (see AttributeBlueprintFactory).
+        attr = make_attribute(CollectionType::WSET, GetParam(), false);
+        FieldSpec spec(field_name, field_id, fef::TermFieldHandle(), false);
+        auto      store = attr->as_docid_with_weight_posting_store();
+        EXPECT_TRUE(store != nullptr);
+        EXPECT_TRUE(store->has_always_btree_iterator());
+        if (GetParam() == BasicType::STRING) {
+            validate_posting_lists<StringKey>(*store);
+        } else {
+            validate_posting_lists<IntegerKey>(*store);
+        }
+        blueprint = std::make_shared<DotProductBlueprintType>(spec, *attr, *store, 4);
+        tfmd.needs_normal_features();
+    }
+    ~DirectDotProductBlueprintTest() override;
+    void add_term(int64_t value, int32_t weight) {
+        if (GetParam() == BasicType::STRING) {
+            blueprint->addTerm(StringKey(value), weight, estimate);
+        } else {
+            blueprint->addTerm(IntegerKey(value), weight, estimate);
+        }
+    }
+    std::unique_ptr<SearchIterator> create_leaf_search(bool strict = true) {
+        blueprint->basic_plan(strict, doc_id_limit);
+        return blueprint->createLeafSearch(tfmda);
+    }
+    std::unique_ptr<SearchIterator> create_filter(bool strict = true) {
+        blueprint->basic_plan(strict, doc_id_limit);
+        return blueprint->createFilterSearch(Blueprint::FilterConstraint::UPPER_BOUND);
+    }
+    DocidAndScore unpack_all(SearchIterator& itr) {
+        DocidAndScore result;
+        itr.initRange(1, doc_id_limit);
+        for (uint32_t docid = 1; docid < doc_id_limit; ++docid) {
+            if (itr.seek(docid)) {
+                itr.unpack(docid);
+                EXPECT_EQ(docid, tfmd.getDocId());
+                result.emplace_back(docid, tfmd.getRawScore());
+            }
+        }
+        return result;
+    }
+};
+
+DirectDotProductBlueprintTest::~DirectDotProductBlueprintTest() = default;
+
+INSTANTIATE_TEST_SUITE_P(DefaultInstantiation, DirectDotProductBlueprintTest,
+                         testing::Values(BasicType::INT64, BasicType::STRING),
+                         [](const testing::TestParamInfo<BasicType>& param_info) {
+                             return param_info.param.asString();
+                         });
+
+TEST_P(DirectDotProductBlueprintTest, btree_iterators_used_for_leaf_search_also_for_terms_with_bitvectors) {
+    add_term(1, 7);
+    add_term(100, 11);
+    auto itr = create_leaf_search();
+    EXPECT_THAT(itr->asString(), StartsWith(dot_product_iterator));
+    EXPECT_THAT(itr->asString(), Not(HasSubstr("BitVectorIterator")));
+    DocidAndScore expected;
+    expected.emplace_back(10, 7.0);
+    for (auto docid : range(100, 128)) {
+        expected.emplace_back(docid, 11.0);
+    }
+    EXPECT_EQ(expected, unpack_all(*itr));
+}
+
+TEST_P(DirectDotProductBlueprintTest, bitvectors_and_btree_iterators_used_for_filter_search) {
+    // Terms 100 and 300 have bitvectors, which are used by the filter search.
+    // The remaining btree iterators are combined with a dot product iterator acting as filter.
+    add_term(1, 7);
+    add_term(100, 11);
+    add_term(3, 13);
+    add_term(300, 17);
+    auto filter = create_filter();
+    EXPECT_THAT(filter->asString(), HasSubstr("wrapped_as_filter"));
+    EXPECT_THAT(filter->asString(), HasSubstr("BitVectorIterator"));
+    EXPECT_THAT(filter->asString(), HasSubstr(dot_product_iterator));
+    expect_hits(concat({10, 30, 31}, concat(range(100, 128), range(300, 128))), *filter);
+}
+
+TEST_P(DirectDotProductBlueprintTest, only_bitvectors_used_for_filter_search) {
+    add_term(100, 11);
+    add_term(300, 17);
+    auto filter = create_filter();
+    EXPECT_THAT(filter->asString(), HasSubstr("BitVectorIterator"));
+    EXPECT_THAT(filter->asString(), Not(HasSubstr(dot_product_iterator)));
+    expect_hits(concat(range(100, 128), range(300, 128)), *filter);
+}
+
+TEST_P(DirectDotProductBlueprintTest, only_btree_iterators_used_for_filter_search_without_bitvectors) {
+    add_term(1, 7);
+    add_term(3, 13);
+    auto filter = create_filter();
+    EXPECT_THAT(filter->asString(), Not(HasSubstr("BitVectorIterator")));
+    EXPECT_THAT(filter->asString(), HasSubstr(dot_product_iterator));
+    expect_hits({10, 30, 31}, *filter);
 }
 
 GTEST_MAIN_RUN_ALL_TESTS()

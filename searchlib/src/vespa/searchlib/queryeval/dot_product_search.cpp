@@ -25,42 +25,44 @@ private:
         bool operator()(const ref_t& a, const ref_t& b) const noexcept { return (termPos[a] < termPos[b]); }
     };
 
-    TermFieldMatchData&   _tmd;
-    Weights               _weights;
-    std::vector<uint32_t> _termPos;
-    CmpDocId              _cmpDocId;
-    std::vector<ref_t>    _data_space;
-    ref_t*                _data_begin;
-    ref_t*                _data_stash;
-    ref_t*                _data_end;
-    IteratorPack          _children;
-    bool                  _field_is_filter;
+    TermFieldMatchData&     _tmd;
+    std::vector<WeightType> _weights_data;
+    Weights                 _weights;
+    std::vector<uint32_t>   _termPos;
+    CmpDocId                _cmpDocId;
+    std::vector<ref_t>      _data_space;
+    ref_t*                  _data_begin;
+    ref_t*                  _data_stash;
+    ref_t*                  _data_end;
+    IteratorPack            _children;
+    bool                    _act_as_filter;
 
     void seek_child(ref_t child, uint32_t docId) { _termPos[child] = _children.seek(child, docId); }
 
 public:
-    DotProductSearchImpl(TermFieldMatchData& tmd, bool field_is_filter, const std::vector<WeightType>& weights,
-                         IteratorPack&& iteratorPack)
+    DotProductSearchImpl(TermFieldMatchData& tmd, bool act_as_filter, Weights weights, IteratorPack&& iteratorPack,
+                         std::vector<WeightType> owned_weights = {})
         : _tmd(tmd),
-          _weights(weights),
-          _termPos(weights.size()),
+          _weights_data(std::move(owned_weights)),
+          _weights(_weights_data.empty() ? weights : Weights(_weights_data)),
+          _termPos(_weights.size()),
           _cmpDocId(&_termPos[0]),
           _data_space(),
           _data_begin(nullptr),
           _data_stash(nullptr),
           _data_end(nullptr),
           _children(std::move(iteratorPack)),
-          _field_is_filter(field_is_filter) {
+          _act_as_filter(act_as_filter) {
         HEAP::require_left_heap();
         CHECK(_weights.size() > 0);
         CHECK(_weights.size() == _children.size());
         _data_space.reserve(_weights.size());
-        for (size_t i = 0; i < weights.size(); ++i) {
+        for (size_t i = 0; i < _weights.size(); ++i) {
             _data_space.push_back(i);
         }
         _data_begin = &_data_space[0];
         _data_end = _data_begin + _data_space.size();
-        if (_field_is_filter || _tmd.isNotNeeded()) {
+        if (_act_as_filter || _tmd.isNotNeeded()) {
             _tmd.setRawScore(TermFieldMatchData::invalidId(), 0.0);
         }
     }
@@ -79,7 +81,7 @@ public:
     }
 
     void doUnpack(uint32_t docId) override {
-        if (!_field_is_filter && !_tmd.isNotNeeded()) {
+        if (!_act_as_filter && !_tmd.isNotNeeded()) {
             feature_t score = 0.0;
             while ((_data_begin < _data_stash) && _termPos[HEAP::front(_data_begin, _data_stash)] == docId) {
                 HEAP::pop(_data_begin, _data_stash--, _cmpDocId);
@@ -148,7 +150,7 @@ SingleTermDotProductSearch::~SingleTermDotProductSearch() = default;
 //-----------------------------------------------------------------------------
 
 SearchIterator::UP DotProductSearch::create(const std::vector<SearchIterator*>& children, TermFieldMatchData& tmd,
-                                            bool field_is_filter, const std::vector<TermFieldMatchData*>& childMatch,
+                                            bool act_as_filter, const std::vector<TermFieldMatchData*>& childMatch,
                                             const std::vector<int32_t>& weights, MatchData::UP md) {
     using ArrayHeapImpl = DotProductSearchImpl<vespalib::LeftArrayHeap, SearchIteratorPack>;
     using HeapImpl = DotProductSearchImpl<vespalib::LeftHeap, SearchIteratorPack>;
@@ -158,42 +160,51 @@ SearchIterator::UP DotProductSearch::create(const std::vector<SearchIterator*>& 
                                                             weights[0], std::move(md));
     }
     if (childMatch.size() < 128) {
-        return std::make_unique<ArrayHeapImpl>(tmd, field_is_filter, weights,
+        return std::make_unique<ArrayHeapImpl>(tmd, act_as_filter, weights,
                                                SearchIteratorPack(children, childMatch, std::move(md)));
     }
-    return std::make_unique<HeapImpl>(tmd, field_is_filter, weights,
+    return std::make_unique<HeapImpl>(tmd, act_as_filter, weights,
                                       SearchIteratorPack(children, childMatch, std::move(md)));
 }
 
 //-----------------------------------------------------------------------------
 
-SearchIterator::UP DotProductSearch::create(TermFieldMatchData& tmd, bool field_is_filter,
-                                            const std::vector<int32_t>&            weights,
-                                            std::vector<DocidWithWeightIterator>&& iterators) {
+SearchIterator::UP DotProductSearch::create(
+    TermFieldMatchData& tmd, bool act_as_filter,
+    std::variant<std::reference_wrapper<const std::vector<int32_t>>, std::vector<int32_t>> weights,
+    std::vector<DocidWithWeightIterator>&&                                                 iterators) {
     using ArrayHeapImpl = DotProductSearchImpl<vespalib::LeftArrayHeap, DocidWithWeightIteratorPack>;
     using HeapImpl = DotProductSearchImpl<vespalib::LeftHeap, DocidWithWeightIteratorPack>;
 
-    if (iterators.size() < 128) {
-        return std::make_unique<ArrayHeapImpl>(tmd, field_is_filter, weights,
-                                               DocidWithWeightIteratorPack(std::move(iterators)));
+    std::vector<int32_t>     owned_weights;
+    std::span<const int32_t> weights_ref;
+    if (weights.index() == 1) {
+        owned_weights = std::move(std::get<1>(weights));
+    } else {
+        weights_ref = std::get<0>(weights).get();
     }
-    return std::make_unique<HeapImpl>(tmd, field_is_filter, weights,
-                                      DocidWithWeightIteratorPack(std::move(iterators)));
+    if (iterators.size() < 128) {
+        return std::make_unique<ArrayHeapImpl>(tmd, act_as_filter, weights_ref,
+                                               DocidWithWeightIteratorPack(std::move(iterators)),
+                                               std::move(owned_weights));
+    }
+    return std::make_unique<HeapImpl>(tmd, act_as_filter, weights_ref,
+                                      DocidWithWeightIteratorPack(std::move(iterators)), std::move(owned_weights));
 }
 
 //-----------------------------------------------------------------------------
 
-SearchIterator::UP DotProductSearch::create(TermFieldMatchData& tmd, bool field_is_filter,
+SearchIterator::UP DotProductSearch::create(TermFieldMatchData& tmd, bool act_as_filter,
                                             const std::vector<double>&                  weights,
                                             std::vector<DocidWithFloatWeightIterator>&& iterators) {
     using ArrayHeapImpl = DotProductSearchImpl<vespalib::LeftArrayHeap, DocidWithFloatWeightIteratorPack, double>;
     using HeapImpl = DotProductSearchImpl<vespalib::LeftHeap, DocidWithFloatWeightIteratorPack, double>;
 
     if (iterators.size() < 128) {
-        return std::make_unique<ArrayHeapImpl>(tmd, field_is_filter, weights,
+        return std::make_unique<ArrayHeapImpl>(tmd, act_as_filter, weights,
                                                DocidWithFloatWeightIteratorPack(std::move(iterators)));
     }
-    return std::make_unique<HeapImpl>(tmd, field_is_filter, weights,
+    return std::make_unique<HeapImpl>(tmd, act_as_filter, weights,
                                       DocidWithFloatWeightIteratorPack(std::move(iterators)));
 }
 
