@@ -276,9 +276,7 @@ public class TritonLlamacppRuntime extends AbstractComponent implements Llamacpp
     /**
      * The kind does not decide whether llama.cpp uses a GPU; the GPU layers do.
      * A model that may use a GPU gets KIND_AUTO, which Triton resolves to KIND_GPU on a host with a GPU, and to
-     * KIND_CPU otherwise. The group cannot be pinned to GPU 0, since Triton rejects a GPU list when the kind
-     * resolves to KIND_CPU. As a consequence, on a host with several GPUs, Triton creates the instance count
-     * per GPU.
+     * KIND_CPU otherwise.
      */
     private static ModelInstanceGroup instanceGroup(LlamacppOptions options) {
         var group = ModelInstanceGroup.newBuilder().setCount(options.parallel());

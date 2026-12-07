@@ -124,7 +124,6 @@ public class GgufEmbedderValidator implements Validator {
      * A GGUF embedder in Triton runs parallel model instances, each with contextSize / parallel of the context.
      * Triton's llama.cpp backend refuses an embedding model whose context per instance is smaller than the
      * micro-batch, or whose instance count does not divide the micro-batch.
-     * On a host with several GPUs, Triton runs parallel instances per GPU, which this check does not cover.
      */
     static List<String> unsupportedOptions(GgufEmbedderConfig config) {
         var problems = new ArrayList<String>();
