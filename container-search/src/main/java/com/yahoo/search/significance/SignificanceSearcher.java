@@ -24,8 +24,10 @@ import com.yahoo.search.schema.Schema;
 import com.yahoo.search.schema.SchemaInfo;
 import com.yahoo.search.searchchain.Execution;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -44,6 +46,15 @@ public class SignificanceSearcher extends Searcher {
     public final static String SIGNIFICANCE = "Significance";
 
     private static final Logger log = Logger.getLogger(SignificanceSearcher.class.getName());
+
+    /**
+     * The character between the words of a word alternatives item in the key of their shared
+     * entry in a significance model. The key is the item's words in lower case, in their natural
+     * String order, joined by this character. It is the unit separator, a control character no
+     * document string can hold ({@link com.yahoo.text.Text#isTextCharacter}), so the key is no
+     * word's.
+     */
+    private static final String ALTERNATIVES_SEPARATOR = "\u001F";
 
     private final SignificanceModelRegistry significanceModelRegistry;
     private final SchemaInfo schemaInfo;
@@ -183,13 +194,23 @@ public class SignificanceSearcher extends Searcher {
         } else if (root instanceof WordAlternativesItem wai) {
             if (wai.getDocumentFrequency().isPresent() || wai.hasExplicitSignificance())
                 return;
-            long best_freq = Long.MAX_VALUE;
+            // The item matches a document holding any of its alternatives, so its document
+            // frequency is at least that of the most common one. A model may also hold the number
+            // of documents holding any of them, under the alternatives' shared key. That number is
+            // at least each alternative's, so the largest frequency found is the one kept.
+            var words = new TreeSet<String>();
+            for (var alternative : wai.getAlternatives())
+                words.add(alternative.word.toLowerCase(Locale.ROOT));
+            var keys = new ArrayList<>(words);
+            if (words.size() > 1)
+                keys.add(String.join(ALTERNATIVES_SEPARATOR, words));
+            long best_freq = 0;
             long best_count = 0;
-            for (var alternative : wai.getAlternatives()) {
-                var documentFrequency = model.documentFrequency(alternative.word.toLowerCase(Locale.ROOT));
+            for (var key : keys) {
+                var documentFrequency = model.documentFrequency(key);
                 long N                = documentFrequency.corpusSize();
                 long nq_i             = documentFrequency.frequency();
-                if (nq_i < best_freq) {
+                if (nq_i > best_freq) {
                     best_freq = nq_i;
                     best_count = N;
                 }
