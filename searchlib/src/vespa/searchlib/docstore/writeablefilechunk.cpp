@@ -17,6 +17,8 @@
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
+#include <format>
+
 #include <vespa/log/log.h>
 LOG_SETUP(".search.writeablefilechunk");
 
@@ -26,7 +28,6 @@ using vespalib::FileHeader;
 using vespalib::GenerationGuard;
 using vespalib::getLastErrorString;
 using vespalib::IllegalHeaderException;
-using vespalib::make_string;
 using vespalib::makeLambdaTask;
 using vespalib::nbostream;
 
@@ -361,11 +362,11 @@ size_t getAlignedStartPos(FastOS_File& file) {
                     file.SetPosition(align.getSize());
                     startPos = file.getPosition();
                 } else {
-                    throw SummaryException(make_string("Failed syncing dat file."), align, VESPA_STRLOC);
+                    throw SummaryException("Failed syncing dat file.", align, VESPA_STRLOC);
                 }
             } else {
                 throw SummaryException(
-                    make_string("Failed writing %ld bytes to dat file. Only %ld written", toWrite, written), align,
+                    std::format("Failed writing {} bytes to dat file. Only {} written", toWrite, written), align,
                     VESPA_STRLOC);
             }
         } else {
@@ -485,7 +486,7 @@ void WriteableFileChunk::writeData(const ProcessedChunkQ& chunks, size_t sz) {
     ssize_t         wlen = _dataFile.Write2(buf.getData(), buf.getDataLen());
     if (wlen != static_cast<ssize_t>(buf.getDataLen())) {
         throw SummaryException(
-            make_string("Failed writing %ld bytes to dat file. Only %ld written", buf.getDataLen(), wlen), _dataFile,
+            std::format("Failed writing {} bytes to dat file. Only {} written", buf.getDataLen(), wlen), _dataFile,
             VESPA_STRLOC);
     }
     std::lock_guard inner_guard(_lock);
@@ -912,7 +913,7 @@ vespalib::system_time WriteableFileChunk::unconditionallyFlushPendingChunks(cons
 
     if (wlen != static_cast<ssize_t>(os.size())) {
         throw SummaryException(
-            make_string("Failed writing %ld bytes to idx file. Only wrote %ld bytes ", os.size(), wlen), *idxFile,
+            std::format("Failed writing {} bytes to idx file. Only wrote {} bytes ", os.size(), wlen), *idxFile,
             VESPA_STRLOC);
     }
     if (!idxFile->Sync()) {

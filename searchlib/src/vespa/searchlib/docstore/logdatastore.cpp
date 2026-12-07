@@ -42,7 +42,6 @@ using vespalib::Generation;
 using vespalib::getErrorString;
 using vespalib::getLastErrorString;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 using vespalib::to_string;
 
 using CpuCategory = CpuUsage::Category;
@@ -323,7 +322,7 @@ void LogDataStore::remove(uint64_t serialNum, uint32_t lid) {
 namespace {
 
 std::string bloatMsg(size_t bloat, size_t usage) {
-    return make_string("Disk bloat is now at %ld of %ld at %2.2f percent", bloat, usage, (bloat * 100.0) / usage);
+    return std::format("Disk bloat is now at {} of {} at {:.2f} percent", bloat, usage, (bloat * 100.0) / usage);
 }
 
 } // namespace
@@ -732,8 +731,8 @@ namespace {
 
 std::string lsSingleFile(const std::string& fileName) {
     fs::path path(fileName);
-    return make_string("%s  %20" PRIu64 "  %12" PRIdMAX, fileName.c_str(),
-                       vespalib::count_ns(fs::last_write_time(path).time_since_epoch()), fs::file_size(path));
+    return std::format("{}  {:20}  {:12}", fileName, vespalib::count_ns(fs::last_write_time(path).time_since_epoch()),
+                       fs::file_size(path));
 }
 
 } // namespace
@@ -867,8 +866,7 @@ LogDataStore::NameIdSet LogDataStore::findIncompleteCompactedFiles(const NameIdS
         for (FileChunk::NameId prev = *it++; it != partList.end(); it++) {
             if (prev.next() == *it) {
                 if (!incomplete.empty() && (*incomplete.rbegin() == prev)) {
-                    throw IllegalStateException(make_string("3 consecutive files {%" PRIu64 ", %" PRIu64 ", %" PRIu64
-                                                            "}. Impossible",
+                    throw IllegalStateException(std::format("3 consecutive files {{{}, {}, {}}}. Impossible",
                                                             prev.getId() - 1, prev.getId(), it->getId()));
                 }
                 incomplete.insert(*it);
@@ -918,8 +916,7 @@ void LogDataStore::eraseDanglingDatFiles(const NameIdSet& partList, const NameId
         NameId dbase(di == die ? endMarker : *di);
         if (ibase < dbase) {
             std::string name(createFileName(ibase));
-            const char* s = name.c_str();
-            throw runtime_error(make_string("Missing file '%s.dat', found '%s.idx'", s, s));
+            throw runtime_error(std::format("Missing file '{}.dat', found '{}.idx'", name, name));
         } else if (dbase < ibase) {
             std::string fileName = createFileName(dbase);
             LOG(warning, "Removing dangling file '%s'", FileChunk::createDatFileName(fileName).c_str());
@@ -949,9 +946,9 @@ LogDataStore::NameIdSet LogDataStore::scanDir(const std::string& dir, const std:
                     CHECK(tmp == base);
                     baseFiles.insert(baseId);
                 } else {
-                    throw runtime_error(make_string(
-                        "Error converting '%s' to a unsigned integer number. Error occurred at '%s'. Error is '%s'",
-                        base.c_str(), err, getLastErrorString().c_str()));
+                    throw runtime_error(std::format(
+                        "Error converting '{}' to a unsigned integer number. Error occurred at '{}'. Error is '{}'",
+                        base, err, getLastErrorString()));
                 }
             } else {
                 LOG(debug, "Skipping '%s' since it does not end with '%s'", file.c_str(), suffix.c_str());
