@@ -10,7 +10,8 @@
 #include <vespa/searchlib/features/rankingexpression/feature_name_extractor.h>
 #include <vespa/searchlib/fef/indexproperties.h>
 #include <vespa/searchlib/fef/properties.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".features.rankingexpression");
@@ -36,7 +37,7 @@ namespace {
 std::string list_issues(const std::vector<std::string>& issues) {
     std::string result;
     for (const auto& issue : issues) {
-        result += vespalib::make_string("  issue: %s\n", issue.c_str());
+        result += std::format("  issue: {}\n", issue);
     }
     return result;
 }
