@@ -15,7 +15,6 @@
 #include <vespa/vespalib/util/destructor_callbacks.h>
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/size_literals.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <filesystem>
 #include <fstream>
@@ -31,7 +30,6 @@ using std::make_shared;
 using std::runtime_error;
 using vespalib::CpuUsage;
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 using vespalib::Regex;
 using namespace std::chrono_literals;
 
@@ -138,17 +136,15 @@ TransLogServer::TransLogServer(FNET_Transport& transport, const std::string& nam
             }
             if (!listenOk) {
                 throw std::runtime_error(
-                    make_string("Failed listening at port %s. Giving up. Requires manual intervention.", listenSpec));
+                    std::format("Failed listening at port {}. Giving up. Requires manual intervention.", listenSpec));
             }
         } else {
-            throw std::runtime_error(
-                make_string("Failed creating tls dir %s r(%d), e(%d). Requires manual intervention.", dir().c_str(),
-                            retval, errno));
+            throw std::runtime_error(std::format(
+                "Failed creating tls dir {} r({}), e({}). Requires manual intervention.", dir(), retval, errno));
         }
     } else {
-        throw std::runtime_error(
-            make_string("Failed creating tls base dir %s r(%d), e(%d). Requires manual intervention.",
-                        _baseDir.c_str(), retval, errno));
+        throw std::runtime_error(std::format(
+            "Failed creating tls base dir {} r({}), e({}). Requires manual intervention.", _baseDir, retval, errno));
     }
     _thread = std::thread([this]() { run(); });
 }
@@ -228,9 +224,9 @@ DomainStats TransLogServer::getDomainStats() const {
 uint64_t TransLogServer::get_size_on_disk() const {
     DiskSpaceCalculator calc;
     constexpr uint32_t  placeholder_domains_size = 1000;
-    auto     placeholder_name_dir_size = DiskSpaceCalculator::directory_placeholder_size(); // the "tls/tls" dir
-    uint64_t size_on_disk = DiskSpaceCalculator::directory_placeholder_size() + placeholder_name_dir_size +
-                            calc(placeholder_domains_size);
+    auto      placeholder_name_dir_size = DiskSpaceCalculator::directory_placeholder_size(); // the "tls/tls" dir
+    uint64_t  size_on_disk = DiskSpaceCalculator::directory_placeholder_size() + placeholder_name_dir_size +
+                             calc(placeholder_domains_size);
     ReadGuard domainGuard(_domainMutex);
     for (const auto& elem : _domains) {
         size_on_disk += elem.second->get_size_on_disk();
@@ -510,15 +506,13 @@ void TransLogServer::deleteDomain(FRT_RPCRequest* req) {
             ReadGuard domainGuard(_domainMutex);
             writeDomainDir(domainGuard, dir(), domainList(), _domains);
         } catch (const std::exception& e) {
-            msg = make_string("Failed deleting %s domain. Exception = %s", quoted_string(domain_name).c_str(),
-                              e.what());
+            msg = std::format("Failed deleting {} domain. Exception = {}", quoted_string(domain_name), e.what());
             retval = -1;
             LOG(warning, "%s", msg.c_str());
         }
     } else {
         retval = -2;
-        msg = vespalib::make_string("Domain '%s' is open. Can not delete open domains.",
-                                    quoted_string(domain_name).c_str());
+        msg = std::format("Domain '{}' is open. Can not delete open domains.", quoted_string(domain_name));
         LOG(warning, "%s", msg.c_str());
     }
     ret.AddInt32(retval);
@@ -605,12 +599,11 @@ void TransLogServer::domainCommit(FRT_RPCRequest* req) {
         } catch (const std::exception& e) {
             ret.AddInt32(-2);
             ret.AddString(
-                make_string("Exception during commit on %s : %s", quoted_string(domain_name).c_str(), e.what())
-                    .c_str());
+                std::format("Exception during commit on {} : {}", quoted_string(domain_name), e.what()).c_str());
         }
     } else {
         ret.AddInt32(-1);
-        ret.AddString(make_string("Could not find domain %s", quoted_string(domain_name).c_str()).c_str());
+        ret.AddString(std::format("Could not find domain {}", quoted_string(domain_name)).c_str());
     }
 }
 

@@ -5,8 +5,9 @@
 
 #include <vespa/fnet/frt/rpcrequest.h>
 #include <vespa/fnet/frt/supervisor.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <cinttypes>
+#include <format>
 #include <thread>
 
 #include <vespa/log/log.h>
@@ -52,12 +53,11 @@ bool Session::commit(const vespalib::ConstBufferRef& buf) {
             if (req->GetReturn() != nullptr) {
                 msg = req->GetReturn()->GetValue(1)._string._str;
             } else {
-                msg = vespalib::make_string("Clientside error %s: error(%d): %s", req->GetMethodName(),
-                                            req->GetErrorCode(), req->GetErrorMessage());
+                msg = std::format("Clientside error {}: error({}): {}", req->GetMethodName(), req->GetErrorCode(),
+                                  req->GetErrorMessage());
             }
             req->internal_subref();
-            throw std::runtime_error(
-                vespalib::make_string("commit failed with code %d. server says: %s", retcode, msg.c_str()));
+            throw std::runtime_error(std::format("commit failed with code {}. server says: {}", retcode, msg));
         }
     }
     return retval;
