@@ -14,6 +14,7 @@
 #include <vespa/vespalib/objects/visit.hpp>
 
 #include <cmath>
+#include <format>
 #include <limits>
 #include <stdexcept>
 
@@ -23,7 +24,6 @@ using vespalib::BufferRef;
 using vespalib::ConstBufferRef;
 using vespalib::Deserializer;
 using vespalib::Identifiable;
-using vespalib::make_string;
 using vespalib::nbo;
 using vespalib::Serializer;
 
@@ -76,7 +76,7 @@ void ResultNode::reverse() {
 }
 
 void ResultNode::negate() {
-    throw std::runtime_error(make_string("Class %s does not implement 'negate'", getClass().name()));
+    throw std::runtime_error(std::format("Class {} does not implement 'negate'", getClass().name()));
 }
 
 ResultSerializer& ResultNode::onSerializeResult(ResultSerializer& os) const {

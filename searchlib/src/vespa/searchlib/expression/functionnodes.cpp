@@ -48,7 +48,6 @@ using vespalib::BufferRef;
 using vespalib::ConstBufferRef;
 using vespalib::Deserializer;
 using vespalib::Identifiable;
-using vespalib::make_string;
 using vespalib::nbostream;
 using vespalib::Serializer;
 
@@ -89,7 +88,7 @@ void ExpressionNode::onArgument(const ResultNode& arg, ResultNode& result) const
     (void)arg;
     (void)result;
     throw std::runtime_error(
-        make_string("Class %s does not implement onArgument(const ResultNode & arg, ResultNode & result). Probably "
+        std::format("Class {} does not implement onArgument(const ResultNode & arg, ResultNode & result). Probably "
                     "an indication that it tries to take a multivalued argument, which it cannot.",
                     getClass().name()));
 }
