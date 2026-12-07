@@ -23,9 +23,9 @@
 #include <vespa/slobrok/sbmirror.h>
 #include <vespa/storage/storageserver/rpc/shared_rpc_resources.h>
 #include <vespa/vespalib/stllike/asciistream.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <filesystem>
+#include <format>
 #include <thread>
 
 #include <vespa/log/log.h>
@@ -54,7 +54,7 @@ int port_number(int base_port, PortBias bias) {
 
 void make_slobroks_config(SlobroksConfigBuilder& slobroks, int slobrok_port) {
     SlobroksConfigBuilder::Slobrok slobrok;
-    slobrok.connectionspec = vespalib::make_string("tcp/localhost:%d", slobrok_port);
+    slobrok.connectionspec = std::format("tcp/localhost:{}", slobrok_port);
     slobroks.slobrok.push_back(std::move(slobrok));
 }
 

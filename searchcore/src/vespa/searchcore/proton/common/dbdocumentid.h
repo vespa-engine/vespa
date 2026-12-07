@@ -3,7 +3,8 @@
 
 #include <vespa/searchlib/query/base.h>
 #include <vespa/vespalib/objects/nbostream.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 namespace proton {
 
@@ -26,7 +27,7 @@ public:
 
     bool operator==(const DbDocumentId& rhs) const { return _subDbId == rhs._subDbId && _lid == rhs._lid; }
 
-    std::string toString() const { return vespalib::make_string("subDbId=%u, lid=%u", _subDbId, _lid); }
+    std::string toString() const { return std::format("subDbId={}, lid={}", _subDbId, _lid); }
 
     friend vespalib::nbostream& operator<<(vespalib::nbostream& os, const DbDocumentId& dbdId);
 

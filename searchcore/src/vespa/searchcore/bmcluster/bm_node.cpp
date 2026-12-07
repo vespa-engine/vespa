@@ -66,6 +66,7 @@
 #include <vespa/vespalib/stllike/asciistream.h>
 
 #include <filesystem>
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".bmcluster.bm_node");
@@ -180,7 +181,7 @@ std::shared_ptr<DocumentDBConfig> make_document_db_config(std::shared_ptr<Docume
 
 void make_slobroks_config(SlobroksConfigBuilder& slobroks, int slobrok_port) {
     SlobroksConfigBuilder::Slobrok slobrok;
-    slobrok.connectionspec = vespalib::make_string("tcp/localhost:%d", slobrok_port);
+    slobrok.connectionspec = std::format("tcp/localhost:{}", slobrok_port);
     slobroks.slobrok.push_back(std::move(slobrok));
 }
 
@@ -457,7 +458,7 @@ MyBmNode::MyBmNode(const std::string& base_dir, int base_port, uint32_t node_idx
       _distributor_mbus_port(port_number(base_port, PortBias::DISTRIBUTOR_MBUS_PORT)),
       _distributor_rpc_port(port_number(base_port, PortBias::DISTRIBUTOR_RPC_PORT)),
       _distributor_status_port(port_number(base_port, PortBias::DISTRIBUTOR_STATUS_PORT)),
-      _tls_spec(vespalib::make_string("tcp/localhost:%d", _tls_listen_port)),
+      _tls_spec(std::format("tcp/localhost:{}", _tls_listen_port)),
       _query_limiter(),
       _metrics_wire_service(),
       _config_stores(),
