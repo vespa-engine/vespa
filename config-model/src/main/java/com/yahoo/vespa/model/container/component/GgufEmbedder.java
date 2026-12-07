@@ -4,10 +4,12 @@ package com.yahoo.vespa.model.container.component;
 import ai.vespa.embedding.config.GgufEmbedderConfig;
 import com.yahoo.config.ModelReference;
 import com.yahoo.config.model.deploy.DeployState;
+import com.yahoo.language.process.Embedder;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
 import org.w3c.dom.Element;
 
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 import static com.yahoo.text.XML.getChildValue;
@@ -17,14 +19,19 @@ import static com.yahoo.vespa.model.container.component.EmbedderPrependConfig.pa
 import static com.yahoo.vespa.model.container.xml.ModelIdResolver.GGUF_MODEL;
 
 /**
- * Configuration builder for the GGUF embedder component, which embeds text with a GGUF model through llama.cpp.
+ * Configuration builder for the GGUF embedder component, which embeds with a GGUF model through llama.cpp.
  *
  * @author ingridhabrekke
  * @author glebashnik
  */
-public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.Producer {
+public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.Producer, EmbedderComponent {
 
+    private final ApplicationContainerCluster cluster;
     private final ModelReference embeddingModel;
+    private final Optional<ModelReference> multimodalProjector;
+    private final Boolean imageFirst;
+    private final Integer imageMinTokens;
+    private final Integer imageMaxTokens;
     private final Integer maxPromptTokens;
     private final Boolean normalize;
     private final GgufEmbedderConfig.PoolingType.Enum poolingType;
@@ -40,7 +47,12 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
 
     public GgufEmbedder(ApplicationContainerCluster cluster, Element xml, DeployState state) {
         super(GGUF_EMBEDDER_CLASS, INTEGRATION_BUNDLE_NAME, xml);
+        this.cluster = cluster;
         embeddingModel = Model.fromXml(state, xml, "transformer-model", Set.of(GGUF_MODEL)).orElseThrow().modelReference();
+        multimodalProjector = Model.fromXml(state, xml, "multimodal-projector", Set.of(GGUF_MODEL)).map(Model::modelReference);
+        imageFirst = getChildValue(xml, "image-first").map(Boolean::parseBoolean).orElse(null);
+        imageMinTokens = getChildValue(xml, "image-min-tokens").map(Integer::parseInt).orElse(null);
+        imageMaxTokens = getChildValue(xml, "image-max-tokens").map(Integer::parseInt).orElse(null);
         maxPromptTokens = getChildValue(xml, "max-tokens").map(Integer::parseInt).orElse(null);
         normalize = getChildValue(xml, "normalize").map(Boolean::parseBoolean).orElse(null);
         poolingType = getChildValue(xml, "pooling-strategy")
@@ -60,6 +72,10 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
     @Override
     public void getConfig(GgufEmbedderConfig.Builder b) {
         b.embeddingModel(embeddingModel);
+        multimodalProjector.ifPresent(reference -> b.multimodalProjector(new GgufEmbedderConfig.MultimodalProjector.Builder().model(reference)));
+        if (imageFirst != null) b.imageFirst(imageFirst);
+        if (imageMinTokens != null) b.imageMinTokens(imageMinTokens);
+        if (imageMaxTokens != null) b.imageMaxTokens(imageMaxTokens);
         if (maxPromptTokens != null) b.maxPromptTokens(maxPromptTokens);
         if (normalize != null) b.normalize(normalize);
         if (poolingType != null) b.poolingType(poolingType);
@@ -72,6 +88,20 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         if (seed != null) b.seed(seed);
         if (threads != null) b.threads(threads);
         if (batchThreads != null) b.batchThreads(batchThreads);
+    }
+
+    /**
+     * Images need the multimodal projector, and only Triton's llama.cpp backend loads one.
+     * This method assumes that the projector has a vision encoder, since the deployment cannot read the projector file.
+     * llama.cpp puts an image into the model's token sequence, so a model which takes an image also takes it
+     * with a text.
+     */
+    @Override
+    public Set<Set<Embedder.Modality>> supportedModalities() {
+        if (multimodalProjector.isEmpty() || ! cluster.usesTritonForLlamacpp())
+            return Set.of(Set.of(Embedder.Modality.TEXT));
+        return Set.of(Set.of(Embedder.Modality.TEXT), Set.of(Embedder.Modality.IMAGE),
+                      Set.of(Embedder.Modality.TEXT, Embedder.Modality.IMAGE));
     }
 
 }
