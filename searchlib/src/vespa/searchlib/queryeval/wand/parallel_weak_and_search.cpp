@@ -8,6 +8,8 @@
 #include <vespa/searchlib/queryeval/monitoring_dump_iterator.h>
 #include <vespa/vespalib/objects/visit.h>
 
+#include <format>
+
 #include <vespa/log/log.h>
 LOG_SETUP(".queryeval.parallel_weak_and_search");
 
