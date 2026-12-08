@@ -473,7 +473,8 @@
     ],
     "methods" : [
       "public void <init>(long, long)",
-      "public final java.lang.String toString()",
+      "public java.lang.String toString()",
+      "public static com.yahoo.prelude.query.DocumentFrequency from(com.yahoo.language.significance.DocumentFrequency)",
       "public final int hashCode()",
       "public final boolean equals(java.lang.Object)",
       "public long frequency()",
