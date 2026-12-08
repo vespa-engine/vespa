@@ -27,6 +27,7 @@
 #include <vespa/vespalib/util/size_literals.h>
 
 #include <algorithm>
+#include <format>
 
 using document::TensorDataType;
 using document::TensorUpdate;
@@ -47,8 +48,8 @@ Value::UP createEmptyTensor(const ValueType& type) {
 }
 
 std::string makeWrongTensorTypeMsg(const ValueType& fieldTensorType, const ValueType& tensorType) {
-    return vespalib::make_string("Field tensor type is '%s' but other tensor type is '%s'",
-                                 fieldTensorType.to_spec().c_str(), tensorType.to_spec().c_str());
+    return std::format("Field tensor type is '{}' but other tensor type is '{}'", fieldTensorType.to_spec(),
+                       tensorType.to_spec());
 }
 
 vespalib::quant::QuantMode to_vespalib_quant_mode(attribute::QuantizationParams::QuantizationMode mode) noexcept {

@@ -690,7 +690,7 @@ TEST(QueryBuilderTest, require_that_Invalid_Trees_Cannot_Be_Built) {
     ASSERT_TRUE(!builder.build().get());
     EXPECT_EQ(
         "QueryBuilderBase::addCompleteNode: QueryBuilder got invalid node structure."
-        " Incomming node is 'search::query::SimpleStringTerm', while root is non-null('search::query::SimpleAnd')",
+        " Incoming node is 'search::query::SimpleStringTerm', while root is non-null('search::query::SimpleAnd')",
         builder.error());
 
     // Adding an intermediate node after build() is also a no-op.
@@ -698,7 +698,7 @@ TEST(QueryBuilderTest, require_that_Invalid_Trees_Cannot_Be_Built) {
     ASSERT_TRUE(!builder.build().get());
     EXPECT_EQ(
         "QueryBuilderBase::addCompleteNode: QueryBuilder got invalid node structure."
-        " Incomming node is 'search::query::SimpleStringTerm', while root is non-null('search::query::SimpleAnd')",
+        " Incoming node is 'search::query::SimpleStringTerm', while root is non-null('search::query::SimpleAnd')",
         builder.error());
 }
 

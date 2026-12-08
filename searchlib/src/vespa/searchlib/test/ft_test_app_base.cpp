@@ -3,7 +3,8 @@
 #include "ft_test_app_base.h"
 
 #include <vespa/searchlib/fef/test/dummy_dependency_handler.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".ft_test_app_base");
@@ -197,14 +198,14 @@ void FtTestAppBase::setupQueryEnv(FtQueryEnvironment& queryEnv, const FtQuery& q
         queryEnv.getTerms()[i].setUniqueId(i);
         queryEnv.getTerms()[i].setWeight(query[i].termWeight);
         if (i > 0) {
-            std::string from = vespalib::make_string("vespa.term.%u.connexity", i);
-            std::string to = vespalib::make_string("%u", i - 1);
-            std::string connexity = vespalib::make_string("%f", query[i].connexity);
+            auto from = std::format("vespa.term.{}.connexity", i);
+            auto to = std::format("{}", i - 1);
+            auto connexity = std::format("{}", query[i].connexity);
             queryEnv.getProperties().add(from, to);
             queryEnv.getProperties().add(from, connexity);
         }
-        std::string term = vespalib::make_string("vespa.term.%u.significance", i);
-        std::string significance = vespalib::make_string("%f", query[i].significance);
+        auto term = std::format("vespa.term.{}.significance", i);
+        auto significance = std::format("{}", query[i].significance);
         queryEnv.getProperties().add(term, significance);
         LOG(debug, "Add term node: '%s'", query[i].term.c_str());
     }
@@ -217,37 +218,35 @@ void FtTestAppBase::setupFieldMatch(FtFeatureTest& ft, const std::string& indexN
 
     if (params != nullptr) {
         Properties& p = ft.getIndexEnv().getProperties();
-        p.add("fieldMatch(" + indexName + ").proximityLimit",
-              vespalib::make_string("%u", params->getProximityLimit()));
+        p.add("fieldMatch(" + indexName + ").proximityLimit", std::format("{}", params->getProximityLimit()));
         p.add("fieldMatch(" + indexName + ").maxAlternativeSegmentations",
-              vespalib::make_string("%u", params->getMaxAlternativeSegmentations()));
-        p.add("fieldMatch(" + indexName + ").maxOccurrences",
-              vespalib::make_string("%u", params->getMaxOccurrences()));
+              std::format("{}", params->getMaxAlternativeSegmentations()));
+        p.add("fieldMatch(" + indexName + ").maxOccurrences", std::format("{}", params->getMaxOccurrences()));
         p.add("fieldMatch(" + indexName + ").proximityCompletenessImportance",
-              vespalib::make_string("%f", params->getProximityCompletenessImportance()));
+              std::format("{}", params->getProximityCompletenessImportance()));
         p.add("fieldMatch(" + indexName + ").relatednessImportance",
-              vespalib::make_string("%f", params->getRelatednessImportance()));
+              std::format("{}", params->getRelatednessImportance()));
         p.add("fieldMatch(" + indexName + ").earlinessImportance",
-              vespalib::make_string("%f", params->getEarlinessImportance()));
+              std::format("{}", params->getEarlinessImportance()));
         p.add("fieldMatch(" + indexName + ").segmentProximityImportance",
-              vespalib::make_string("%f", params->getSegmentProximityImportance()));
+              std::format("{}", params->getSegmentProximityImportance()));
         p.add("fieldMatch(" + indexName + ").occurrenceImportance",
-              vespalib::make_string("%f", params->getOccurrenceImportance()));
+              std::format("{}", params->getOccurrenceImportance()));
         p.add("fieldMatch(" + indexName + ").fieldCompletenessImportance",
-              vespalib::make_string("%f", params->getFieldCompletenessImportance()));
+              std::format("{}", params->getFieldCompletenessImportance()));
         for (double it : params->getProximityTable()) {
-            p.add("fieldMatch(" + indexName + ").proximityTable", vespalib::make_string("%f", it));
+            p.add("fieldMatch(" + indexName + ").proximityTable", std::format("{}", it));
         }
     }
 
     if (totalTermWeight > 0) {
         ft.getQueryEnv().getProperties().add("fieldMatch(" + indexName + ").totalTermWeight",
-                                             vespalib::make_string("%u", totalTermWeight));
+                                             std::format("{}", totalTermWeight));
     }
 
     if (totalSignificance > 0.0f) {
         ft.getQueryEnv().getProperties().add("fieldMatch(" + indexName + ").totalTermSignificance",
-                                             vespalib::make_string("%f", totalSignificance));
+                                             std::format("{}", totalSignificance));
     }
 
     std::map<std::string, std::vector<std::string>> index;

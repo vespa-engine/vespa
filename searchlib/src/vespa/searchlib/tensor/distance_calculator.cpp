@@ -9,10 +9,10 @@
 #include <vespa/eval/eval/fast_value.h>
 #include <vespa/searchcommon/attribute/iattributevector.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 using vespalib::eval::CellType;
 using vespalib::eval::FastValueBuilderFactory;
 using vespalib::eval::TypedCells;
@@ -64,18 +64,17 @@ DistanceCalculator::make_with_validation(const search::attribute::IAttributeVect
     }
     const auto& at_type = attr_tensor->unquantized_tensor_type();
     if (!supported_tensor_type(at_type)) {
-        throw IllegalArgumentException(
-            make_string("Attribute tensor type (%s) is not supported", at_type.to_spec().c_str()));
+        throw IllegalArgumentException(std::format("Attribute tensor type ({}) is not supported", at_type.to_spec()));
     }
     const auto& qt_type = query_tensor_in.type();
     if (!qt_type.is_dense()) {
         throw IllegalArgumentException(
-            make_string("Query tensor type (%s) is not a dense tensor", qt_type.to_spec().c_str()));
+            std::format("Query tensor type ({}) is not a dense tensor", qt_type.to_spec()));
     }
     if (!is_compatible(at_type, qt_type)) {
         throw IllegalArgumentException(
-            make_string("Attribute tensor type (%s) and query tensor type (%s) are not compatible",
-                        at_type.to_spec().c_str(), qt_type.to_spec().c_str()));
+            std::format("Attribute tensor type ({}) and query tensor type ({}) are not compatible", at_type.to_spec(),
+                        qt_type.to_spec()));
     }
     return std::make_unique<DistanceCalculator>(*attr_tensor, query_tensor_in, quantize_query_tensor);
 }
