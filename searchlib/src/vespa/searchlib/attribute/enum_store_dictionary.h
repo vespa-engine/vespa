@@ -78,74 +78,73 @@ extern template class BTreeNodeT<datastore::AtomicEntryRef, search::EnumTreeTrai
 extern template class BTreeNodeTT<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                   search::EnumTreeTraits::INTERNAL_SLOTS>;
 
-extern template class BTreeNodeTT<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
-                                  search::EnumTreeTraits::LEAF_SLOTS>;
+extern template class BTreeNodeTT<datastore::AtomicEntryRef, void, NoAggregated, search::EnumTreeTraits::LEAF_SLOTS>;
 
 extern template class BTreeInternalNode<datastore::AtomicEntryRef, NoAggregated,
                                         search::EnumTreeTraits::INTERNAL_SLOTS>;
 
-extern template class BTreeLeafNode<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
+extern template class BTreeLeafNode<datastore::AtomicEntryRef, void, NoAggregated,
                                     search::EnumTreeTraits::LEAF_SLOTS>;
 
 extern template class BTreeLeafNode<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                     search::EnumTreeTraits::LEAF_SLOTS>;
 
-extern template class BTreeLeafNodeTemp<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
+extern template class BTreeLeafNodeTemp<datastore::AtomicEntryRef, void, NoAggregated,
                                         search::EnumTreeTraits::LEAF_SLOTS>;
 
 extern template class BTreeLeafNodeTemp<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                         search::EnumTreeTraits::LEAF_SLOTS>;
 
-extern template class BTreeNodeStore<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
+extern template class BTreeNodeStore<datastore::AtomicEntryRef, void, NoAggregated,
                                      search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;
 
 extern template class BTreeNodeStore<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                      search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;
 
-extern template class BTreeRoot<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
+extern template class BTreeRoot<datastore::AtomicEntryRef, void, NoAggregated,
                                 const datastore::EntryComparatorWrapper, search::EnumTreeTraits>;
 
 extern template class BTreeRoot<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                 const datastore::EntryComparatorWrapper, search::EnumTreeTraits>;
 
-extern template class BTreeRootT<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
+extern template class BTreeRootT<datastore::AtomicEntryRef, void, NoAggregated,
                                  const datastore::EntryComparatorWrapper, search::EnumTreeTraits>;
 
 extern template class BTreeRootT<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                  const datastore::EntryComparatorWrapper, search::EnumTreeTraits>;
 
-extern template class BTreeRootBase<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
+extern template class BTreeRootBase<datastore::AtomicEntryRef, void, NoAggregated,
                                     search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;
 
 extern template class BTreeRootBase<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                     search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;
 
-extern template class BTreeNodeAllocator<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
+extern template class BTreeNodeAllocator<datastore::AtomicEntryRef, void, NoAggregated,
                                          search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;
 
 extern template class BTreeNodeAllocator<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                          search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;
 
-extern template class BTreeIteratorBase<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
+extern template class BTreeIteratorBase<datastore::AtomicEntryRef, void, NoAggregated,
                                         search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS,
                                         search::EnumTreeTraits::PATH_SIZE>;
 extern template class BTreeIteratorBase<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                         search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS,
                                         search::EnumTreeTraits::PATH_SIZE>;
 
-extern template class BTreeConstIterator<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
+extern template class BTreeConstIterator<datastore::AtomicEntryRef, void, NoAggregated,
                                          const datastore::EntryComparatorWrapper, search::EnumTreeTraits>;
 
 extern template class BTreeConstIterator<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                          const datastore::EntryComparatorWrapper, search::EnumTreeTraits>;
 
-extern template class BTreeIterator<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
+extern template class BTreeIterator<datastore::AtomicEntryRef, void, NoAggregated,
                                     const datastore::EntryComparatorWrapper, search::EnumTreeTraits>;
 extern template class BTreeIterator<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                     const datastore::EntryComparatorWrapper, search::EnumTreeTraits>;
 
-extern template class BTree<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
-                            const datastore::EntryComparatorWrapper, search::EnumTreeTraits>;
+extern template class BTree<datastore::AtomicEntryRef, void, NoAggregated, const datastore::EntryComparatorWrapper,
+                            search::EnumTreeTraits>;
 extern template class BTree<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                             const datastore::EntryComparatorWrapper, search::EnumTreeTraits>;
 
