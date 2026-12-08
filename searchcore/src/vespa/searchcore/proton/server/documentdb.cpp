@@ -49,6 +49,8 @@
 #include <vespa/vespalib/util/destructor_callbacks.h>
 #include <vespa/vespalib/util/exceptions.h>
 
+#include <format>
+
 #include <vespa/log/log.h>
 
 LOG_SETUP(".proton.server.documentdb");
@@ -58,7 +60,6 @@ using vespa::config::search::core::ProtonConfig;
 using vespalib::Executor;
 using vespalib::IllegalStateException;
 using vespalib::JSONStringer;
-using vespalib::make_string;
 using vespalib::StateExplorer;
 using namespace proton::matching;
 using namespace search;
@@ -780,9 +781,9 @@ StatusReport::UP DocumentDB::reportStatus() const {
         return StatusReport::create(
             params.state(StatusReport::PARTIAL).message("DocumentDB initializing components"));
     } else if (_feedHandler->isDoingReplay()) {
-        float       progress = _feedHandler->getReplayProgress() * 100.0f;
-        std::string msg = vespalib::make_string("DocumentDB replay transaction log on startup (%u%% done)",
-                                                static_cast<uint32_t>(progress));
+        float progress = _feedHandler->getReplayProgress() * 100.0f;
+        auto  msg =
+            std::format("DocumentDB replay transaction log on startup ({}% done)", static_cast<uint32_t>(progress));
         return StatusReport::create(params.state(StatusReport::PARTIAL).progress(progress).message(msg));
     } else if (rawState == DDBState::State::DOC_STORE_VALIDATION) {
         return StatusReport::create(
@@ -791,8 +792,8 @@ StatusReport::UP DocumentDB::reportStatus() const {
         return StatusReport::create(
             params.state(StatusReport::PARTIAL).message("DocumentDB apply live config on startup"));
     } else if (rawState == DDBState::State::REPROCESS || rawState == DDBState::State::REDO_REPROCESS) {
-        float       progress = _subDBs.getReprocessingProgress() * 100.0f;
-        std::string msg = make_string("DocumentDB reprocess on startup (%u%% done)", static_cast<uint32_t>(progress));
+        float progress = _subDBs.getReprocessingProgress() * 100.0f;
+        auto  msg = std::format("DocumentDB reprocess on startup ({}% done)", static_cast<uint32_t>(progress));
         return StatusReport::create(params.state(StatusReport::PARTIAL).progress(progress).message(msg));
     } else if (_state->getDelayedConfig()) {
         return StatusReport::create(

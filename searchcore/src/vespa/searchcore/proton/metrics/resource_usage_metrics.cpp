@@ -2,11 +2,7 @@
 
 #include "resource_usage_metrics.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
-
 #include <format>
-
-using vespalib::make_string;
 
 namespace proton {
 
@@ -23,20 +19,20 @@ ResourceUsageMetrics::CpuUtilMetrics::~CpuUtilMetrics() = default;
 
 ResourceUsageMetrics::DetailedResourceMetrics::DetailedResourceMetrics(const std::string&  resource_type,
                                                                        metrics::MetricSet* parent)
-    : MetricSet(make_string("%s_usage", resource_type.c_str()), {},
-                make_string("Detailed resource usage metrics for %s", resource_type.c_str()), parent),
+    : MetricSet(std::format("{}_usage", resource_type), {},
+                std::format("Detailed resource usage metrics for {}", resource_type), parent),
       total("total", {},
-            make_string("The total relative amount of %s used by this content node (value in the range [0, 1])",
-                        resource_type.c_str()),
+            std::format("The total relative amount of {} used by this content node (value in the range [0, 1])",
+                        resource_type),
             this),
       total_util("total_utilization", {},
-                 make_string("The relative amount of %s used compared to the content node %s resource limit",
-                             resource_type.c_str(), resource_type.c_str()),
+                 std::format("The relative amount of {} used compared to the content node {} resource limit",
+                             resource_type, resource_type),
                  this),
       transient(
           "transient", {},
-          make_string("The relative amount of transient %s used by this content node (value in the range [0, 1])",
-                      resource_type.c_str()),
+          std::format("The relative amount of transient {} used by this content node (value in the range [0, 1])",
+                      resource_type),
           this),
       reserved("reserved", {},
                std::format("The relative amount of reserved {} on this content node (value in the range [0, 1])",

@@ -8,7 +8,8 @@
 #include <vespa/vespalib/data/smart_buffer.h>
 #include <vespa/vespalib/util/cpu_usage.h>
 #include <vespa/vespalib/util/size_literals.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 
@@ -117,10 +118,10 @@ std::unique_ptr<SearchReply> MatchEngine::doSearch(const SearchRequest& searchRe
     searchRequest.setTraceLevel(
         trace::Level::lookup(searchRequest.propertiesMap.modelOverrides(), searchRequest.trace().getLevel()), 3);
     searchRequest.trace().addEvent(4,
-                                   vespalib::make_string("searching for %u hits at offset %u%s%s",
-                                                         searchRequest.maxhits, searchRequest.offset,
-                                                         searchRequest.sortSpec.empty() ? "" : " (with sorting)",
-                                                         searchRequest.groupSpec.empty() ? "" : " (with grouping)"),
+                                   std::format("searching for {} hits at offset {}{}{}", searchRequest.maxhits,
+                                               searchRequest.offset,
+                                               searchRequest.sortSpec.empty() ? "" : " (with sorting)",
+                                               searchRequest.groupSpec.empty() ? "" : " (with grouping)"),
                                    "query_start");
 
     ISearchHandler::SP searchHandler;
@@ -147,8 +148,7 @@ std::unique_ptr<SearchReply> MatchEngine::doSearch(const SearchRequest& searchRe
         vespalib::Issue::report("search request timed out; results may be incomplete");
     }
     searchRequest.trace().addEvent(
-        4, vespalib::make_string("returning %zu hits from total %" PRIu64, ret->hits.size(), ret->totalHitCount),
-        "query_reply");
+        4, std::format("returning {} hits from total {}", ret->hits.size(), ret->totalHitCount), "query_reply");
     return ret;
 }
 
