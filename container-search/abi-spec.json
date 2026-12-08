@@ -2893,6 +2893,7 @@
       "public java.util.List getArgs()",
       "public java.lang.String toString()",
       "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
       "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
@@ -3342,6 +3343,7 @@
       "public void <init>()",
       "public abstract java.lang.String toString()",
       "public abstract com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public abstract com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
       "public abstract void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
@@ -3526,6 +3528,7 @@
       "public java.util.List getArgs()",
       "public java.lang.String toString()",
       "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
       "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
@@ -3587,6 +3590,7 @@
       "public com.yahoo.search.grouping.request.GroupingExpression getExpression()",
       "public java.lang.String toString()",
       "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
       "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
@@ -4152,6 +4156,7 @@
       "public com.yahoo.search.grouping.request.FilterExpression getExpression()",
       "public java.lang.String toString()",
       "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
       "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
@@ -4194,6 +4199,7 @@
       "public java.util.List getArgs()",
       "public java.lang.String toString()",
       "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
       "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
@@ -4243,6 +4249,7 @@
       "public com.yahoo.search.grouping.request.GroupingExpression getExpression()",
       "public java.lang.String toString()",
       "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
       "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
@@ -4331,6 +4338,7 @@
       "public com.yahoo.search.grouping.request.GroupingExpression getExpression()",
       "public java.lang.String toString()",
       "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
       "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
