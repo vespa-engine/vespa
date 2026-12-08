@@ -219,6 +219,22 @@ public class Flags {
             "Takes effect at redeployment",
             TENANT_ID, APPLICATION, INSTANCE_ID);
 
+    public static final UnboundIntFlag CLUSTER_CONTROLLER_HEAP_MANY_NODES_THRESHOLD = defineIntFlag(
+            "cluster-controller-heap-many-nodes-threshold", 300,
+            List.of("hmusum"), "2026-12-08", "2027-04-01",
+            "Number of content nodes above which cluster-controller-heap-adjustment-factor-many-nodes " +
+                    "is used when calculating cluster controller JVM heap size",
+            "Takes effect at redeployment (requires restart)",
+            TENANT_ID, APPLICATION, INSTANCE_ID, VESPA_VERSION);
+
+    public static final UnboundDoubleFlag CLUSTER_CONTROLLER_HEAP_ADJUSTMENT_FACTOR_MANY_NODES = defineDoubleFlag(
+            "cluster-controller-heap-adjustment-factor-many-nodes", 0.75,
+            List.of("hmusum"), "2026-12-08", "2027-04-01",
+            "Extra JVM heap (in MiB) per content node for cluster controller when number of content nodes " +
+                    "is above cluster-controller-heap-many-nodes-threshold",
+            "Takes effect at redeployment (requires restart)",
+            TENANT_ID, APPLICATION, INSTANCE_ID, VESPA_VERSION);
+
     public static final UnboundDoubleFlag SEARCHNODE_RESERVED_MEMORY_FACTOR = defineDoubleFlag(
         "searchnode-reserved-memory-factor", 0.0,
         List.of("toregge"), "2026-06-09", "2027-02-10",

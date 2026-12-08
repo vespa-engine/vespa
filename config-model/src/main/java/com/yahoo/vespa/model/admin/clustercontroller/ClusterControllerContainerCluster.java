@@ -16,13 +16,15 @@ import java.util.Set;
  * Container cluster for cluster-controller containers.
  *
  * @author gjoranv
- * @author bjorncs
+ * @author Bjorn Seime
  */
 public class ClusterControllerContainerCluster extends ContainerCluster<ClusterControllerContainer> {
 
     private static final Set<Path> UNNECESSARY_BUNDLES = Set.copyOf(PlatformBundles.VESPA_SECURITY_BUNDLES);
 
     private final ReindexingContext reindexingContext;
+    private final int manyNodesThreshold;
+    private final double adjustmentFactorManyNodes;
 
     private int totalNumberOfContentNodes = 0;
 
@@ -31,6 +33,8 @@ public class ClusterControllerContainerCluster extends ContainerCluster<ClusterC
         super(parent, subId, name, deployState, false);
         addDefaultHandlersWithVip();
         this.reindexingContext = createReindexingContext(deployState);
+        this.manyNodesThreshold = deployState.featureFlags().clusterControllerHeapManyNodesThreshold();
+        this.adjustmentFactorManyNodes = deployState.featureFlags().clusterControllerHeapAdjustmentFactorManyNodes();
         setJvmGCOptions(deployState.getProperties().jvmGCOptionsFlag()
                                 .withClusterType(ClusterSpec.Type.admin)
                                 .withClusterId(ClusterSpec.Id.from(name))
@@ -59,14 +63,16 @@ public class ClusterControllerContainerCluster extends ContainerCluster<ClusterC
         int baseValue = 128;
         if (!isHostedVespa) return baseValue;
 
-        return Math.min(baseValue + calculateJvmHeapAdjustment(), 400);
+        var maxHeapSize = 500; // Don't go above 500 MiB no matter how many content nodes we have
+        return Math.min(baseValue + calculateJvmHeapAdjustment(), maxHeapSize);
     }
 
     private int calculateJvmHeapAdjustment() {
-        // Heuristic to set JVM heap size for cluster controller
-        // 300 nodes => need heap size of about 400 MiB, minimum heap should be 128 MiB
+        // Heuristic to set extra JVM heap size for cluster controller
+        // 300 nodes => need heap size of about 400 MiB
         // Increase in steps to avoid changes to heap size with small changes in node count.
-        double adjustmentFactor = 0.75; // 0.75 MiB per node
+        // Allow a larger factor (set by feature flag) for many nodes, since memory usage grows faster than linearly with node count
+        double adjustmentFactor = totalNumberOfContentNodes > manyNodesThreshold ? adjustmentFactorManyNodes : 0.75; // MiB per node
         var step = totalNumberOfContentNodes / 50;
         return  (int) (step * adjustmentFactor * 50);
     }
