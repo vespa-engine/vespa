@@ -2,13 +2,12 @@
 
 #include "sessionmanager_metrics.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
+#include <format>
 
 namespace proton {
 
 SessionManagerMetrics::SessionManagerMetrics(const std::string& name, metrics::MetricSet* parent)
-    : metrics::MetricSet(name, {}, vespalib::make_string("Session manager cache metrics for %s", name.c_str()),
-                         parent),
+    : metrics::MetricSet(name, {}, std::format("Session manager cache metrics for {}", name), parent),
       numInsert("num_insert", {}, "Number of inserted sessions", this),
       numPick("num_pick", {}, "Number of picked sessions", this),
       numDropped("num_dropped", {}, "Number of dropped cached sessions", this),
