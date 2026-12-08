@@ -5,12 +5,13 @@
 #include <vespa/check_require.h>
 #include <vespa/document/base/documentid.h>
 
+#include <format>
+
 using document::BucketId;
 using document::DocumentId;
 using document::DocumentTypeRepo;
 using document::GlobalId;
 using storage::spi::Timestamp;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -53,11 +54,10 @@ void DocumentOperation::assertValidBucketId(const document::GlobalId& gid) const
 }
 
 std::string DocumentOperation::docArgsToString() const {
-    return make_string("%s, timestamp=%" PRIu64 ", dbdId=(%s), prevDbdId=(%s), "
-                       "prevMarkedAsRemoved=%s, prevTimestamp=%" PRIu64 ", serialNum=%" PRIu64,
-                       _bucketId.toString().c_str(), _timestamp, _dbdId.toString().c_str(),
-                       _prevDbdId.toString().c_str(), (_prevMarkedAsRemoved ? "true" : "false"), _prevTimestamp,
-                       getSerialNum());
+    return std::format("{}, timestamp={}, dbdId=({}), prevDbdId=({}), "
+                       "prevMarkedAsRemoved={}, prevTimestamp={}, serialNum={}",
+                       _bucketId.toString(), _timestamp, _dbdId.toString(), _prevDbdId.toString(),
+                       (_prevMarkedAsRemoved ? "true" : "false"), _prevTimestamp, getSerialNum());
 }
 
 void DocumentOperation::serialize(vespalib::nbostream& os) const {
