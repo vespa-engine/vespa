@@ -380,6 +380,16 @@
         <artifactId>maven-compiler-plugin</artifactId>
       </plugin>
       <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <environmentVariables>
+            <!-- Use the CPU backend for reproducible GGUF embeddings across test hosts. -->
+            <LLAMA_ARG_DEVICE>none</LLAMA_ARG_DEVICE>
+          </environmentVariables>
+        </configuration>
+      </plugin>
+      <plugin>
         <groupId>com.yahoo.vespa</groupId>
         <artifactId>abi-check-plugin</artifactId>
       </plugin>
