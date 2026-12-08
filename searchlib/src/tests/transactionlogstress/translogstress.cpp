@@ -8,11 +8,12 @@
 #include <vespa/vespalib/util/rand48.h>
 #include <vespa/vespalib/util/signalhandler.h>
 #include <vespa/vespalib/util/size_literals.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/time.h>
 
 #include <unistd.h>
 
+#include <cinttypes>
+#include <format>
 #include <iostream>
 #include <sstream>
 #include <thread>
@@ -24,7 +25,6 @@ LOG_SETUP("translogstress");
 using search::index::DummyFileHeaderContext;
 using std::shared_ptr;
 using vespalib::ConstBufferRef;
-using vespalib::make_string;
 using vespalib::nbostream;
 
 namespace search::transactionlog {
@@ -226,8 +226,7 @@ FeederThread::~FeederThread() = default;
 void FeederThread::commitPacket() {
     const vespalib::nbostream& stream = _packet.getHandle();
     if (!_session->commit(ConstBufferRef(stream.data(), stream.size()))) {
-        throw std::runtime_error(
-            vespalib::make_string("FeederThread: Failed commiting %s", PacketPrinter::toStr(_packet).c_str()));
+        throw std::runtime_error(std::format("FeederThread: Failed commiting {}", PacketPrinter::toStr(_packet)));
     } else {
         LOG(info, "FeederThread: commited %s", PacketPrinter::toStr(_packet).c_str());
     }
@@ -246,8 +245,7 @@ bool FeederThread::addEntry(const Packet::Entry& e) {
 void FeederThread::doRun() {
     _session = _client.open(_domain);
     if (!_session) {
-        throw std::runtime_error(
-            vespalib::make_string("FeederThread: Could not open session to %s", _tlsSpec.c_str()));
+        throw std::runtime_error(std::format("FeederThread: Could not open session to {}", _tlsSpec));
     }
 
     while (!_done) {
@@ -258,8 +256,8 @@ void FeederThread::doRun() {
                 if (!addEntry(entry)) {
                     commitPacket();
                     if (!addEntry(entry)) {
-                        throw std::runtime_error(vespalib::make_string("FeederThread: Could not add %s",
-                                                                       EntryPrinter::toStr(entry).c_str()));
+                        throw std::runtime_error(
+                            std::format("FeederThread: Could not add {}", EntryPrinter::toStr(entry)));
                     }
                 }
             }
@@ -277,7 +275,7 @@ void FeederThread::doRun() {
                 commitPacket();
                 if (!addEntry(entry)) {
                     throw std::runtime_error(
-                        vespalib::make_string("FeederThread: Could not add %s", EntryPrinter::toStr(entry).c_str()));
+                        std::format("FeederThread: Could not add {}", EntryPrinter::toStr(entry)));
                 }
             }
         }
@@ -380,8 +378,8 @@ public:
 SerialNum VisitorAgent::getNext() {
     SerialNum retval = _next++;
     if (retval > _to) {
-        throw std::runtime_error(make_string("VisitorAgent[%u]: SerialNum (%" PRIu64 ") outside "
-                                             "expected range <%" PRIu64 ", %" PRIu64 "]",
+        throw std::runtime_error(std::format("VisitorAgent[{}]: SerialNum ({}) outside "
+                                             "expected range <{}, {}]",
                                              _id, retval, _from, _to));
     }
     return retval;
@@ -395,14 +393,12 @@ void VisitorAgent::start(SerialNum from, SerialNum to) {
     _next = from + 1;
     _visitor = _client.createVisitor(_domain, *this);
     if (!_visitor) {
-        throw std::runtime_error(
-            vespalib::make_string("VisitorAgent[%u]: Could not open visitor to %s", _id, _tlsSpec.c_str()));
+        throw std::runtime_error(std::format("VisitorAgent[{}]: Could not open visitor to {}", _id, _tlsSpec));
     }
     setState(RUNNING);
     if (!_visitor->visit(_from, _to)) {
         throw std::runtime_error(
-            vespalib::make_string("VisitorAgent[%u]: Could not visit from %s with range <%" PRIu64 ", %" PRIu64 "]",
-                                  _id, _tlsSpec.c_str(), _from, _to));
+            std::format("VisitorAgent[{}]: Could not visit from {} with range <{}, {}]", _id, _tlsSpec, _from, _to));
     }
 }
 
@@ -420,18 +416,15 @@ RPC::Result VisitorAgent::receive(const Packet& packet) {
         Packet::Entry expected = _generator.getRandomEntry(getNext());
         if (_validate) {
             if (!EntryComparator::cmp(entry, expected)) {
-                throw std::runtime_error(vespalib::make_string("VisitorAgent[%u]: Got %s, expected %s", _id,
-                                                               EntryPrinter::toStr(entry).c_str(),
-                                                               EntryPrinter::toStr(expected).c_str()));
+                throw std::runtime_error(std::format("VisitorAgent[{}]: Got {}, expected {}", _id,
+                                                     EntryPrinter::toStr(entry), EntryPrinter::toStr(expected)));
             }
         }
     }
 
     if (_next > _to + 1) {
-        throw std::runtime_error(vespalib::make_string("VisitorAgent[%u]: Visited range <%" PRIu64 ", %" PRIu64
-                                                       "], expected "
-                                                       "range <%" PRIu64 "u, %" PRIu64 "]",
-                                                       _id, _from, _next - 1, _from, _to));
+        throw std::runtime_error(std::format("VisitorAgent[{}]: Visited range <{}, {}], expected range <{}, {}]", _id,
+                                             _from, _next - 1, _from, _to));
     }
 
     return RPC::OK;
@@ -499,8 +492,7 @@ ControllerThread::~ControllerThread() = default;
 
 void ControllerThread::getStatus() {
     if (!_session->status(_begin, _end, _count)) {
-        throw std::runtime_error(
-            vespalib::make_string("ControllerThread: Could not get status from %s", _tlsSpec.c_str()));
+        throw std::runtime_error(std::format("ControllerThread: Could not get status from {}", _tlsSpec));
     }
 }
 
@@ -517,8 +509,7 @@ void ControllerThread::makeRandomVisitorVector() {
 void ControllerThread::doRun() {
     _session = _client.open(_domain);
     if (!_session) {
-        throw std::runtime_error(
-            vespalib::make_string("ControllerThread: Could not open session to %s", _tlsSpec.c_str()));
+        throw std::runtime_error(std::format("ControllerThread: Could not open session to {}", _tlsSpec));
     }
 
     _pruneTimer = vespalib::Timer();
@@ -553,8 +544,7 @@ void ControllerThread::doRun() {
                 _count);
             LOG(info, "ControllerThread: prune [%" PRIu64 ", %" PRIu64 ">", _begin, safePrune);
             if (!_session->erase(safePrune)) {
-                throw std::runtime_error(
-                    vespalib::make_string("ControllerThread: Could not erase up to %" PRIu64, safePrune));
+                throw std::runtime_error(std::format("ControllerThread: Could not erase up to {}", safePrune));
             }
             _pruneTimer = vespalib::Timer();
         }
