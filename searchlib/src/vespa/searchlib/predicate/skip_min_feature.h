@@ -20,7 +20,7 @@ public:
     using FeatureCounts = std::span<const uint8_t>;
 
     virtual ~SkipMinFeature() = default;
-    VESPA_DLL_LOCAL virtual uint32_t next() = 0;
+    virtual uint32_t next() = 0;
     static SkipMinFeature::UP create(const uint8_t* min_feature, FeatureCounts feature_counts);
 };
 
