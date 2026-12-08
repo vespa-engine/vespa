@@ -22,6 +22,7 @@
 #include <charconv>
 #include <exception>
 #include <filesystem>
+#include <format>
 #include <future>
 #include <system_error>
 
@@ -31,7 +32,6 @@ LOG_SETUP(".search.filechunk");
 using vespalib::CpuUsage;
 using vespalib::GenerationGuard;
 using vespalib::GenericHeader;
-using vespalib::getErrorString;
 
 namespace search {
 
@@ -42,8 +42,6 @@ constexpr size_t  ENTRY_BIAS_SIZE = 8;
 const std::string DOC_ID_LIMIT_KEY("docIdLimit");
 
 } // namespace
-
-using vespalib::make_string;
 
 FileChunk::ChunkInfo::ChunkInfo(uint64_t offset, uint32_t size, uint64_t lastSerial) noexcept
     : _lastSerial(lastSerial), _offset(offset), _size(size) {
@@ -248,7 +246,7 @@ void FileChunk::enableRead() {
     }
     _dataHeaderLen = readDataHeader(*_file);
     if (_dataHeaderLen == 0u) {
-        throw std::runtime_error(make_string("bad file header: %s", _dataFileName.c_str()));
+        throw std::runtime_error(std::format("bad file header: {}", _dataFileName));
     }
 }
 

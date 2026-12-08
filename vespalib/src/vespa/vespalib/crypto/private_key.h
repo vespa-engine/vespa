@@ -10,7 +10,7 @@ namespace vespalib::crypto {
  * Represents an asymmetric cryptographic private key.
  *
  * Can only be used for private/public key crypto, not for secret key (e.g. AES) crypto.
- * Currently only supports generating EC keys on the standard P-256 curve.
+ * Currently only supports generating EC keys on the standard P-384 curve.
  */
 class PrivateKey {
 public:
@@ -21,12 +21,12 @@ public:
 
     virtual ~PrivateKey() = default;
 
-    virtual Type type() const noexcept = 0;
+    [[nodiscard]] virtual Type type() const noexcept = 0;
     // TODO should have a wrapper for this that takes care to securely erase
     // string memory on destruction.
-    virtual std::string private_to_pem() const = 0;
+    [[nodiscard]] virtual std::string private_to_pem() const = 0;
 
-    static std::shared_ptr<PrivateKey> generate_p256_ec_key();
+    [[nodiscard]] static std::shared_ptr<PrivateKey> generate_p384_ec_key();
 
 protected:
     PrivateKey() = default;

@@ -1,8 +1,7 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 #include "aggregationrefnode.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
-
+#include <format>
 #include <stdexcept>
 
 namespace search {
@@ -34,7 +33,7 @@ void AggregationRefNode::locateExpression(ExpressionNodeArray& exprVec) const {
     if (_expressionNode == nullptr) {
         _expressionNode = static_cast<ExpressionNode*>(exprVec[_index].get());
         if (_expressionNode == nullptr) {
-            throw std::runtime_error(make_string("Failed locating expression for index '%d'", _index));
+            throw std::runtime_error(std::format("Failed locating expression for index '{}'", _index));
         }
     }
 }

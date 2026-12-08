@@ -9,8 +9,8 @@
 #include <vespa/searchlib/fef/phrasesplitter.h>
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/locale/c.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <set>
 
 #include <vespa/log/log.h>
@@ -209,8 +209,8 @@ int Computer::fieldIndexToSemanticDistance(int j, uint32_t zeroJ) const {
 }
 
 std::string Computer::toString() const {
-    return vespalib::make_string("Computer(%d query terms,%d field terms,%s)", getNumQueryTerms(), _fieldLength,
-                                 _currentMetrics.toString().c_str());
+    return std::format("Computer({} query terms,{} field terms,{})", getNumQueryTerms(), _fieldLength,
+                       _currentMetrics.toString());
 }
 
 void Computer::exploreSegments() {

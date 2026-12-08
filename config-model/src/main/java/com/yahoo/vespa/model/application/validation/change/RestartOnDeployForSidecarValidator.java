@@ -42,7 +42,8 @@ public class RestartOnDeployForSidecarValidator implements ChangeValidator {
                     sidecar -> sidecar.matchesByIdOrName(nextSidecar))).toList();
 
             var changedSidecars = nextSidecars.stream().filter(nextSidecar -> previousSidecars.stream().anyMatch(
-                    sidecar -> sidecar.matchesByIdOrName(nextSidecar) && !sidecar.equals(nextSidecar))).toList();
+                    sidecar -> sidecar.matchesByIdOrName(nextSidecar)
+                            && !equalsIgnoringMemoryEstimate(sidecar, nextSidecar))).toList();
 
             var messageBuilder = new StringBuilder(Text.format("Need to restart services in %s due to", clusterId));
 
@@ -77,6 +78,11 @@ public class RestartOnDeployForSidecarValidator implements ChangeValidator {
                 addRestartAction(context, nextCluster, messageBuilder.toString());
             }
         }
+    }
+
+    // The memory estimate does not change the sidecar container.
+    private static boolean equalsIgnoringMemoryEstimate(SidecarSpec a, SidecarSpec b) {
+        return a.toBuilder().memoryEstimateGiB(0).build().equals(b.toBuilder().memoryEstimateGiB(0).build());
     }
 
     private String joinSidecarNames(List<SidecarSpec> sidecars) {

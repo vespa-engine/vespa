@@ -9,7 +9,8 @@
 #include <vespa/searchlib/queryeval/flow_tuning.h>
 #include <vespa/searchlib/queryeval/intermediate_blueprints.h>
 #include <vespa/vespalib/objects/visit.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".diskindex.disktermblueprint");
@@ -32,7 +33,7 @@ namespace search::diskindex {
 namespace {
 
 std::string getName(uint32_t indexId) {
-    return vespalib::make_string("fieldId(%u)", indexId);
+    return std::format("fieldId({})", indexId);
 }
 
 } // namespace

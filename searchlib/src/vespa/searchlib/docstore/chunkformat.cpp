@@ -7,19 +7,20 @@
 #include <vespa/vespalib/util/compressor.h>
 #include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
+
 using vespalib::MemoryDataStore;
 
 namespace search {
 
 using vespalib::Exception;
-using vespalib::make_string;
 using vespalib::compression::compress;
 using vespalib::compression::CompressionConfig;
 using vespalib::compression::computeMaxCompressedsize;
 using vespalib::compression::decompress;
 
 ChunkException::ChunkException(const std::string& msg, std::string_view location)
-    : Exception(make_string("Illegal chunk: %s", msg.c_str()), location) {
+    : Exception(std::format("Illegal chunk: {}", msg), location) {
 }
 
 void ChunkFormat::pack(uint64_t lastSerial, vespalib::DataBuffer& compressed, CompressionConfig compression) {
@@ -60,7 +61,7 @@ size_t ChunkFormat::getMaxPackSize(CompressionConfig compression) const {
 
 void ChunkFormat::verifyCompression(uint8_t type) {
     if ((type != CompressionConfig::LZ4) && (type != CompressionConfig::ZSTD) && (type != CompressionConfig::NONE)) {
-        throw ChunkException(make_string("Unknown compressiontype %d", type), VESPA_STRLOC);
+        throw ChunkException(std::format("Unknown compressiontype {}", type), VESPA_STRLOC);
     }
 }
 
@@ -74,7 +75,7 @@ ChunkFormat::UP ChunkFormat::deserialize(std::span<const std::byte> buffer, Memo
     const uint32_t      minimumRequiredSpace(sizeof(uint8_t) * 2 + sizeof(uint32_t) * 2);
     if (raw.size() < minimumRequiredSpace) {
         throw ChunkException(
-            make_string("Available space (%ld) is less than required (%d)", raw.size(), minimumRequiredSpace),
+            std::format("Available space ({}) is less than required ({})", raw.size(), minimumRequiredSpace),
             VESPA_STRLOC);
     }
     raw >> version;
@@ -88,7 +89,7 @@ ChunkFormat::UP ChunkFormat::deserialize(std::span<const std::byte> buffer, Memo
     } else if (version == ChunkFormatV2::VERSION) {
         return std::make_unique<ChunkFormatV2>(raw, crc32, memory_data_store);
     } else {
-        throw ChunkException(make_string("Unknown version %d", version), VESPA_STRLOC);
+        throw ChunkException(std::format("Unknown version {}", version), VESPA_STRLOC);
     }
 }
 
@@ -103,7 +104,8 @@ void ChunkFormat::verifyCrc(const vespalib::nbostream& is, uint32_t expectedCrc)
     uint32_t computedCrc32 = computeCrc(is.peek() - 1, is.size() + 1 - sizeof(uint32_t));
     if (expectedCrc != computedCrc32) {
         throw ChunkException(
-            make_string("Crc32 mismatch. Expected (%0x), computed (%0x)", expectedCrc, computedCrc32), VESPA_STRLOC);
+            std::format("Crc32 mismatch. Expected ({:x}), computed ({:x})", expectedCrc, computedCrc32),
+            VESPA_STRLOC);
     }
 }
 
@@ -114,7 +116,7 @@ void ChunkFormat::deserializeBody(vespalib::nbostream& is, MemoryDataStore* memo
         const uint32_t alreadyRead(sizeof(uint8_t) + getHeaderSize() + sizeof(uint32_t));
         const uint32_t required(serializedSize - alreadyRead);
         if ((is.size() + alreadyRead) < serializedSize) {
-            throw ChunkException(make_string("Not enough data(%d) available in stream(%ld)", required, is.size()),
+            throw ChunkException(std::format("Not enough data({}) available in stream({})", required, is.size()),
                                  VESPA_STRLOC);
         }
     }

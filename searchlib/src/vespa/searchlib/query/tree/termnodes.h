@@ -158,23 +158,27 @@ public:
     };
 
 private:
-    std::string _query_tensor_name;
-    uint32_t    _target_num_hits;
-    bool        _allow_approximate;
-    HnswParams  _hnsw_params;
+    std::string         _query_tensor_name;
+    uint32_t            _target_num_hits;
+    bool                _allow_approximate;
+    std::optional<bool> _quantize_query;
+    HnswParams          _hnsw_params;
 
 public:
     NearestNeighborTerm(std::string_view query_tensor_name, std::string field_name, int32_t id, Weight weight,
-                        uint32_t target_num_hits, bool allow_approximate, HnswParams hnsw_params = HnswParams())
+                        uint32_t target_num_hits, bool allow_approximate, std::optional<bool> quantize_query,
+                        HnswParams hnsw_params = HnswParams())
         : QueryNodeMixinType(std::move(field_name), id, weight),
           _query_tensor_name(query_tensor_name),
           _target_num_hits(target_num_hits),
           _allow_approximate(allow_approximate),
+          _quantize_query(quantize_query),
           _hnsw_params(std::move(hnsw_params)) {}
     ~NearestNeighborTerm() override;
     const std::string& get_query_tensor_name() const { return _query_tensor_name; }
     uint32_t get_target_num_hits() const { return _target_num_hits; }
     bool get_allow_approximate() const { return _allow_approximate; }
+    [[nodiscard]] std::optional<bool> get_quantize_query() const noexcept { return _quantize_query; }
     uint32_t get_explore_additional_hits() const { return _hnsw_params.explore_additional_hits.value_or(0); }
     const HnswParams& get_hnsw_params() const { return _hnsw_params; }
     double get_distance_threshold() const {

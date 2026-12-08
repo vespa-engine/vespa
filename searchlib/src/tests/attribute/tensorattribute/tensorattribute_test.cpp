@@ -1591,6 +1591,7 @@ public:
     std::unique_ptr<NearestNeighborBlueprint> make_blueprint(bool   approximate = true,
                                                              double global_filter_lower_limit = 0.05,
                                                              double target_hits_max_adjustment_factor = 20.0) {
+        const bool                           quantize_query = false;
         search::queryeval::FieldSpec         field("foo", 0, 0);
         NearestNeighborBlueprint::HnswParams hnsw_params{.explore_additional_hits = 5,
                                                          .distance_threshold = 100100.25,
@@ -1604,7 +1605,7 @@ public:
                                                              target_hits_max_adjustment_factor};
         auto                                 bp = std::make_unique<NearestNeighborBlueprint>(
             field, std::make_unique<DistanceCalculator>(this->as_dense_tensor(), create_query_tensor(vec_2d(17, 42))),
-            3, approximate, hnsw_params);
+            3, approximate, quantize_query, hnsw_params);
         EXPECT_EQ(11u, bp->getState().estimate().estHits);
         EXPECT_EQ(100100.25 * 100100.25, bp->get_distance_threshold());
         return bp;

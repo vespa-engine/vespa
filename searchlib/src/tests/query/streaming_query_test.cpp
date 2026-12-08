@@ -770,7 +770,7 @@ TEST(StreamingQueryTest, test_nearest_neighbor_query_node) {
     hnsw_params.distance_threshold = distance_threshold;
     hnsw_params.explore_additional_hits = explore_additional_hits;
     builder.add_nearest_neighbor_term("qtensor", "field", id, Weight(weight), target_num_hits, allow_approximate,
-                                      hnsw_params);
+                                      false, hnsw_params);
     auto                   build_node = builder.build();
     auto                   serializedQueryTree = StackDumpCreator::createSerializedQueryTree(*build_node);
     QueryNodeResultFactory empty;

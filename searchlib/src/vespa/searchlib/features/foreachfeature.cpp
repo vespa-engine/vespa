@@ -8,7 +8,8 @@
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/stllike/replace_variable.h>
 #include <vespa/vespalib/util/stash.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".features.foreachfeature");
@@ -119,7 +120,7 @@ bool ForeachBlueprint::setup(const IIndexEnvironment& env, const ParameterList& 
     if (_dimension == TERMS) {
         uint32_t maxTerms = util::strToNum<uint32_t>(env.getProperties().lookup(getBaseName(), "maxTerms").get("16"));
         for (uint32_t i = 0; i < maxTerms; ++i) {
-            defineInput(vespalib::replace_variable(feature, variable, vespalib::make_string("%u", i)));
+            defineInput(vespalib::replace_variable(feature, variable, std::format("{}", i)));
             ++_num_inputs;
         }
     } else {

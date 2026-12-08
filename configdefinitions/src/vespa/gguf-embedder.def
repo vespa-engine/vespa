@@ -3,6 +3,21 @@ package=ai.vespa.embedding.config
 # GGUF embedding model
 embeddingModel model
 
+# The multimodal projector of the embedding model, which lets the model embed images.
+# llama.cpp calls it mmproj.
+# The projector must have a vision encoder: with a projector of audio only, llama.cpp rejects every image.
+# It is an array of at most one projector, since configgen supports no optional model field.
+# The array holds a struct, since configgen gives no model reference for the elements of a model array.
+multimodalProjector[].model model
+
+# True to put the image before the text, when an input has both.
+# llama.cpp applies no template to embeddings, so this order must match the order the model was trained with.
+imageFirst bool default=false
+
+# The minimum and maximum number of tokens an image becomes (default: 0 = the projector's default).
+imageMinTokens int default=0
+imageMaxTokens int default=0
+
 # Maximum number of model layers to run on GPU (default: -1 = llama.cpp default, 0 = no layers on GPU).
 # The default uses a GPU if there is one.
 gpuLayers int default=-1

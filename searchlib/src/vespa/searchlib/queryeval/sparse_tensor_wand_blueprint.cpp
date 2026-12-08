@@ -14,15 +14,14 @@
 #include <vespa/vespalib/objects/objectvisitor.h>
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/shared_string_repo.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/typify.h>
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <limits>
 
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 using vespalib::SharedStringRepo;
 using vespalib::string_id;
 using vespalib::typify_invoke;
@@ -35,8 +34,8 @@ namespace {
 
 void check_score_threshold(const IDocidWithFloatWeightPostingStore* posting_store, double score_threshold) {
     if (posting_store != nullptr && !(score_threshold >= 0.0)) {
-        throw IllegalArgumentException(make_string(
-            "Score threshold (%g) must not be negative for attribute with 'searchable-labels'", score_threshold));
+        throw IllegalArgumentException(std::format(
+            "Score threshold ({:g}) must not be negative for attribute with 'searchable-labels'", score_threshold));
     }
 }
 
@@ -137,18 +136,17 @@ const tensor::ITensorAttribute& SparseTensorWandBlueprint::validate(const attrib
     }
     const auto& at_type = attr_tensor->getTensorType();
     if (!SparseTensorWandSearch::is_supported_type(at_type)) {
-        throw IllegalArgumentException(
-            make_string("Attribute tensor type (%s) is not a sparse tensor with one mapped dimension",
-                        at_type.to_spec().c_str()));
+        throw IllegalArgumentException(std::format(
+            "Attribute tensor type ({}) is not a sparse tensor with one mapped dimension", at_type.to_spec()));
     }
     const auto& qt_type = query_tensor.type();
     if (qt_type != at_type) {
-        throw IllegalArgumentException(make_string("Attribute tensor type (%s) and query tensor type (%s) differ",
-                                                   at_type.to_spec().c_str(), qt_type.to_spec().c_str()));
+        throw IllegalArgumentException(std::format("Attribute tensor type ({}) and query tensor type ({}) differ",
+                                                   at_type.to_spec(), qt_type.to_spec()));
     }
     if (!attr_tensor->supports_get_serialized_tensor_ref() && !attr_tensor->supports_get_tensor_ref()) {
-        throw IllegalArgumentException(make_string("Attribute tensor type (%s) does not support access by reference",
-                                                   at_type.to_spec().c_str()));
+        throw IllegalArgumentException(
+            std::format("Attribute tensor type ({}) does not support access by reference", at_type.to_spec()));
     }
     check_score_threshold(attr_tensor->label_posting_store(), score_threshold);
     return *attr_tensor;

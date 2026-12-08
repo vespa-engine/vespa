@@ -13,7 +13,8 @@
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/locale/c.h>
 #include <vespa/vespalib/util/stash.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using namespace search::fef;
 using CollectionType = FieldInfo::CollectionType;
@@ -37,7 +38,7 @@ FieldMatchExecutorSharedState::FieldMatchExecutorSharedState(const IQueryEnviron
                                                              const FieldInfo& field, const fieldmatch::Params& params)
     : Anything(),
       _splitter_env(query_env, field.id()),
-      _cmp_shared_state(vespalib::make_string("fieldMatch(%s)", field.name().c_str()), _splitter_env, field, params) {
+      _cmp_shared_state(std::format("fieldMatch({})", field.name()), _splitter_env, field, params) {
 }
 
 FieldMatchExecutorSharedState::~FieldMatchExecutorSharedState() = default;

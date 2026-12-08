@@ -210,6 +210,7 @@ public class VespaSerializerTestCase {
         parseAndConfirm("{targetHits: 2, approximate: false}nearestNeighbor(semantic_embedding, my_property)");
         parseAndConfirm("{targetHits: 3, hnsw.exploreAdditionalHits: 67, approximate: false}nearestNeighbor(semantic_embedding, my_property)");
         parseAndConfirm("{targetHits: 4, distanceThreshold: 100100.25}nearestNeighbor(semantic_embedding, my_property)");
+        parseAndConfirm("{targetHits: 5, quantizeQuery: true}nearestNeighbor(semantic_embedding, my_property)");
     }
 
     @Test

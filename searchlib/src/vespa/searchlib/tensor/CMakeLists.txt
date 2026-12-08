@@ -13,6 +13,7 @@ vespa_add_library(searchlib_tensor OBJECT
     direct_tensor_store.cpp
     distance_calculator.cpp
     distance_function_factory.cpp
+    distance_function_vector_access.cpp
     empty_subspace.cpp
     euclidean_distance.cpp
     fast_value_view.cpp

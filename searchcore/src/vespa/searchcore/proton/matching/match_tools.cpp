@@ -404,6 +404,7 @@ CreateBlueprintParams MatchToolsFactory::extract_create_blueprint_params(const R
         FilterFirstExploration::lookup(rank_properties, rank_setup.get_filter_first_exploration());
     double exploration_slack = ExplorationSlack::lookup(rank_properties, rank_setup.get_exploration_slack());
     bool   prefetch_tensors = TensorsPrefetch::lookup(rank_properties, rank_setup.get_prefetch_tensors());
+    bool   quantize_query = QuantizeQuery::lookup(rank_properties, rank_setup.get_quantize_query());
     double target_hits_max_adjustment_factor =
         TargetHitsMaxAdjustmentFactor::lookup(rank_properties, rank_setup.get_target_hits_max_adjustment_factor());
     auto fuzzy_matching_algorithm =
@@ -426,6 +427,7 @@ CreateBlueprintParams MatchToolsFactory::extract_create_blueprint_params(const R
             filter_first_exploration,
             exploration_slack,
             prefetch_tensors,
+            quantize_query,
             target_hits_max_adjustment_factor,
             fuzzy_matching_algorithm,
             StopWordStrategy(weakand_stop_word_adjust_limit, weakand_stop_word_drop_limit, docid_limit,

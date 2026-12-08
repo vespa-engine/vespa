@@ -552,6 +552,15 @@ bool AnnTimeBudget::is_present(const Properties& props) {
     return props.lookup(NAME).found();
 }
 
+const std::string QuantizeQuery::NAME("vespa.matching.nns.quantize_query");
+const bool        QuantizeQuery::DEFAULT_VALUE = false;
+bool QuantizeQuery::lookup(const Properties& props) {
+    return lookup(props, DEFAULT_VALUE);
+}
+bool QuantizeQuery::lookup(const Properties& props, bool default_value) {
+    return lookupBool(props, NAME, default_value);
+}
+
 namespace anntimeout {
 
 const std::string Enabled::NAME("vespa.matching.nns.anntimeout.enable");

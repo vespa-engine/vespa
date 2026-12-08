@@ -469,6 +469,7 @@
       "public void <init>(byte[])",
       "public java.nio.ByteBuffer data()",
       "public java.lang.String mediaType()",
+      "public java.lang.String dataUrl()",
       "public java.lang.String toString()",
       "public final int hashCode()",
       "public final boolean equals(java.lang.Object)"

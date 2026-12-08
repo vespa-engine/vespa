@@ -22,7 +22,7 @@ public:
     Type type() const noexcept override { return _type; }
     std::string private_to_pem() const override;
 
-    static std::shared_ptr<PrivateKeyImpl> generate_openssl_p256_ec_key();
+    static std::shared_ptr<PrivateKeyImpl> generate_openssl_p384_ec_key();
 };
 
 class X509CertificateImpl : public X509Certificate {

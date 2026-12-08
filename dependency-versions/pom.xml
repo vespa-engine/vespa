@@ -34,7 +34,7 @@
         <!-- DO NOT UPGRADE THESE TO A NEW MAJOR VERSION WITHOUT CHECKING FOR BINARY COMPATIBILITY -->
         <aopalliance.vespa.version>1.0</aopalliance.vespa.version>
         <dev-smart-ubjson.vespa.version>0.1.8</dev-smart-ubjson.vespa.version>
-        <error-prone-annotations.vespa.version>2.51.0</error-prone-annotations.vespa.version>
+        <error-prone-annotations.vespa.version>2.53.0</error-prone-annotations.vespa.version>
         <guava.vespa.version>33.7.2-jre</guava.vespa.version>
         <guice.vespa.version>6.0.0</guice.vespa.version>
         <j2objc-annotations.vespa.version>3.1</j2objc-annotations.vespa.version>
@@ -120,7 +120,7 @@
         <jllama.vespa.version>4.7.10</jllama.vespa.version>
         <kotlin.vespa.version>2.4.21</kotlin.vespa.version>
         <kotlin-stdlib-common.vespa.version>1.9.25</kotlin-stdlib-common.vespa.version>
-        <luben.zstd.vespa.version>1.5.7-29</luben.zstd.vespa.version>
+        <luben.zstd.vespa.version>1.6.0-1</luben.zstd.vespa.version>
         <lucene.vespa.version>9.12.3</lucene.vespa.version>
         <maven-archiver.vespa.version>3.6.6</maven-archiver.vespa.version>
         <maven-api.vespa.version>4.0.0-rc-7</maven-api.vespa.version>
@@ -142,7 +142,7 @@
         <org.apache.datasketches.memory.vespa.version>4.1.0</org.apache.datasketches.memory.vespa.version>
         <org.json.vespa.version>20260814</org.json.vespa.version>
         <org.jspecify.vespa.version>1.0.1</org.jspecify.vespa.version>
-        <at.yawk.lz4.vespa.version>1.13.0</at.yawk.lz4.vespa.version>
+        <at.yawk.lz4.vespa.version>1.15.0</at.yawk.lz4.vespa.version>
         <prometheus.client.vespa.version>0.16.0</prometheus.client.vespa.version>
         <plexus-archiver.vespa.version>4.14.0</plexus-archiver.vespa.version>
         <plexus-component-annotations.vespa.version>2.2.0</plexus-component-annotations.vespa.version>

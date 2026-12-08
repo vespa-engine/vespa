@@ -21,6 +21,8 @@
  **/
 #define VESPA_STRLOC vespalib::make_string("%s in %s:%d", __func__, __FILE__, __LINE__)
 
+#define VESPA_STRLOC_F std::format("{} in {}:{}", __func__, __FILE__, __LINE__)
+
 /**
  * Create a new token by concatenating two tokens (token pasting)
  **/
