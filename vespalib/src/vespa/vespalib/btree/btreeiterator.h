@@ -487,6 +487,7 @@ protected:
 
 public:
     using ParentType::end;
+    using ValueDataType = ParentType::DataType;
 
 protected:
     /** Pointer to seek node and path index to the parent node **/
