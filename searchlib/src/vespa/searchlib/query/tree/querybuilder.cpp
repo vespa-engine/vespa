@@ -22,7 +22,7 @@ void QueryBuilderBase::reportError(const string& msg) {
 
 void QueryBuilderBase::reportError(const string& msg, const Node& incomming, const Node& root) {
     reportError(std::format(
-        "{}: QueryBuilder got invalid node structure. Incomming node is '{}', while root is non-null('{}')", msg,
+        "{}: QueryBuilder got invalid node structure. Incoming node is '{}', while root is non-null('{}')", msg,
         getClassName(incomming), getClassName(root)));
 }
 
