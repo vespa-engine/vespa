@@ -18,6 +18,8 @@
 #include <vespa/vespalib/util/lambdatask.h>
 #include <vespa/vespalib/util/shared_operation_throttler.h>
 
+#include <cinttypes>
+
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.server.feedstates");
 
@@ -27,7 +29,6 @@ using search::transactionlog::Packet;
 using search::transactionlog::client::RPC;
 using vespalib::Executor;
 using vespalib::IDestructorCallback;
-using vespalib::make_string;
 using vespalib::makeLambdaTask;
 using vespalib::SharedOperationThrottler;
 

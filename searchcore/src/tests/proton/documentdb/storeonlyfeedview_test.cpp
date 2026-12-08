@@ -33,7 +33,8 @@ using search::index::Schema;
 using search::test::DocBuilder;
 using storage::spi::Timestamp;
 using vespalib::IDestructorCallback;
-using vespalib::make_string;
+
+#include <format>
 
 namespace {
 
@@ -236,7 +237,7 @@ template <typename FeedViewType> struct FixtureBase {
 
     void addSingleDocToMetaStore(uint32_t expected_lid) {
         using Result = DocumentMetaStore::Result;
-        DocumentId id(make_string("id:test:foo:g=foo:%d", expected_lid));
+        DocumentId id(std::format("id:test:foo:g=foo:{}", expected_lid));
         Result     inspect = metaStore->inspect(id.getGlobalId(), 0u);
         uint32_t   docSize = 1;
         EXPECT_EQ(

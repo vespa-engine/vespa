@@ -4,10 +4,11 @@
 
 #include <vespa/document/fieldvalue/document.h>
 
+#include <format>
+
 using document::BucketId;
 using document::Document;
 using document::DocumentTypeRepo;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -43,8 +44,7 @@ void PutOperation::deserializeDocument(const DocumentTypeRepo& repo) {
 }
 
 std::string PutOperation::toString() const {
-    return make_string("Put(%s, %s)", _doc.get() ? _doc->getId().getScheme().toString().c_str() : "NULL",
-                       docArgsToString().c_str());
+    return std::format("Put({}, {})", _doc.get() ? _doc->getId().getScheme().toString() : "NULL", docArgsToString());
 }
 
 void PutOperation::assertValid() const {
