@@ -5,6 +5,7 @@ import com.yahoo.language.Language;
 import com.yahoo.prelude.query.AndItem;
 import com.yahoo.prelude.query.CompositeItem;
 import com.yahoo.prelude.query.ExactStringItem;
+import com.yahoo.prelude.query.FalseItem;
 import com.yahoo.prelude.query.Item;
 import com.yahoo.prelude.query.NearItem;
 import com.yahoo.prelude.query.NullItem;
@@ -140,6 +141,14 @@ public class SelectTextInputTestCase {
     void allowEmptyFalseEmptyThrows() {
         assertParseFail("{ \"contains\": [ \"f\", { \"text\": \"\" } ] }",
                 new IllegalArgumentException("text() requires a non-empty input string. Use allowEmpty annotation to allow empty input."));
+    }
+
+    @Test
+    void matchEmpty() {
+        assertInstanceOf(WeakAndItem.class,
+                         getRootItem("{ \"contains\": [ \"f\", { \"text\": { \"query\": \",,,\" } } ] }"));
+        assertInstanceOf(FalseItem.class,
+                         getRootItem("{ \"contains\": [ \"f\", { \"text\": { \"query\": \",,,\", \"attributes\": { \"matchEmpty\": false } } } ] }"));
     }
 
     @Test
