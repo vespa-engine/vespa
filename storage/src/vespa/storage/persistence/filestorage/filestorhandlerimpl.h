@@ -411,7 +411,7 @@ public:
 
     vespalib::SharedOperationThrottler& maintenance_throttler() const noexcept override {
         // See rationale in operation_throttler() for memory ordering.
-        return *_active_throttler.load(std::memory_order_acquire);
+        return *_active_maintenance_throttler.load(std::memory_order_acquire);
     }
 
     void reconfigure_dynamic_operation_throttler(
