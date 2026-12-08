@@ -9,6 +9,8 @@
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/objects/objectdumper.h>
 
+#include <format>
+
 #include <vespa/log/log.h>
 LOG_SETUP("attr_test");
 
@@ -210,7 +212,7 @@ TEST(AttrTest, testWithRelevance) {
     for (int i = 0; i < 12; i++) {
         double r = i - 1;
         r *= 0.1;
-        SCOPED_TRACE(vespalib::make_string("i=%d", i).c_str());
+        SCOPED_TRACE(std::format("i={}", i).c_str());
         ASSERT_NO_THROW(et.execute(0, HitRank(r)));
         EXPECT_EQ(et.getResult()->getFloat(), expect0[i]);
         ASSERT_NO_THROW(et.execute(1, HitRank(r)));

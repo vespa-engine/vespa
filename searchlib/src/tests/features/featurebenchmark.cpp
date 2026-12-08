@@ -12,12 +12,12 @@
 #include <vespa/searchlib/fef/test/plugin/setup.h>
 #include <vespa/searchlib/test/ft_test_app_base.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/searchlib/attribute/attributevector.hpp>
 
 #include <unistd.h>
 
+#include <format>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -81,10 +81,10 @@ public:
             return std::string(fallback);
         }
         uint32_t getAsUint32(const std::string& key, uint32_t fallback = 0) const {
-            return util::strToNum<uint32_t>(getAsStr(key, vespalib::make_string("%u", fallback)));
+            return util::strToNum<uint32_t>(getAsStr(key, std::format("{}", fallback)));
         }
         double getAsDouble(const std::string& key, double fallback = 0) const {
-            return util::strToNum<double>(getAsStr(key, vespalib::make_string("%f", fallback)));
+            return util::strToNum<double>(getAsStr(key, std::format("{}", fallback)));
         }
 
         KeyValueVector getUnknown() const;
@@ -407,7 +407,7 @@ void Benchmark::runDotProduct(Config& cfg) {
     if (dataType == "string") {
         StringList values;
         for (uint32_t i = 0; i < numValues; ++i) {
-            values.add(vespalib::make_string("str%u", i));
+            values.add(std::format("str{}", i));
         }
 
         ft.getIndexEnv().getAttributeMap().add(createStringAttributeVector("wsstr", collectionType, numDocs, values));
