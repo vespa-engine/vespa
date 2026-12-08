@@ -7,8 +7,6 @@
 
 #include <vespa/searchlib/fef/featurenamebuilder.h>
 #include <vespa/searchlib/fef/itermdata.h>
-#include <vespa/searchlib/fef/itermfielddata.h>
-#include <vespa/searchlib/fef/objectstore.h>
 #include <vespa/vespalib/util/stash.h>
 
 #include <cctype>
@@ -16,7 +14,6 @@
 
 namespace search::features {
 
-using fef::AnyWrapper;
 using fef::Blueprint;
 using fef::DocumentFrequency;
 using fef::FeatureExecutor;
@@ -24,44 +21,23 @@ using fef::FeatureNameBuilder;
 using fef::FieldInfo;
 using fef::FieldType;
 using fef::ITermData;
-using fef::ITermFieldData;
 using fef::MatchDataDetails;
-using fef::objectstore::as_value;
 using vespalib::Trinary;
-
-void Bm25Executor::add_term_fields(const fef::ITermData& term, uint32_t field_id, const fef::IQueryEnvironment& env,
-                                   double k1_param) {
-    for (size_t j = 0; j < term.numFields(); ++j) {
-        const ITermFieldData& term_field = term.field(j);
-        if (field_id == term_field.getFieldId()) {
-            _terms.emplace_back(term_field.getHandle(MatchDataDetails::Interleaved),
-                                Bm25Utils::get_inverse_document_frequency(term_field, env, term), k1_param);
-        }
-    }
-}
 
 Bm25Executor::Bm25Executor(const fef::FieldInfo& field, const fef::IQueryEnvironment& env, double avg_field_length,
                            double k1_param, double b_param)
-    : FeatureExecutor(),
-      _terms(),
-      _avg_field_length(avg_field_length),
-      _k1_mul_b(k1_param * b_param),
-      _k1_mul_one_minus_b(k1_param * (1 - b_param)) {
+    : FeatureExecutor(), _terms(), _scorer(avg_field_length, k1_param, b_param) {
     for (size_t i = 0; i < env.getNumTerms(); ++i) {
-        add_term_fields(*env.getTerm(i), field.id(), env, k1_param);
+        Bm25Utils::add_field_terms(_terms, *env.getTerm(i), field.id(), MatchDataDetails::Interleaved, env, k1_param);
     }
 }
 
 Bm25Executor::Bm25Executor(const fef::FieldInfo& field, const fef::IQueryEnvironment& env,
                            const std::vector<const fef::ITermData*>& terms, double avg_field_length, double k1_param,
                            double b_param)
-    : FeatureExecutor(),
-      _terms(),
-      _avg_field_length(avg_field_length),
-      _k1_mul_b(k1_param * b_param),
-      _k1_mul_one_minus_b(k1_param * (1 - b_param)) {
+    : FeatureExecutor(), _terms(), _scorer(avg_field_length, k1_param, b_param) {
     for (const ITermData* term : terms) {
-        add_term_fields(*term, field.id(), env, k1_param);
+        Bm25Utils::add_field_terms(_terms, *term, field.id(), MatchDataDetails::Interleaved, env, k1_param);
     }
 }
 
@@ -74,32 +50,16 @@ void Bm25Executor::handle_bind_match_data(const fef::MatchData& match_data) {
 void Bm25Executor::execute(uint32_t doc_id) {
     feature_t score = 0;
     for (const auto& term : _terms) {
-        if (term.tfmd->has_ranking_data(doc_id)) {
-            auto raw_num_occs = term.tfmd->getNumOccs();
-            if (raw_num_occs == 0) {
-                // Interleaved features are missing. Assume 1 occurrence and average field length.
-                score += term.degraded_score;
-            } else {
-                feature_t num_occs = raw_num_occs;
-                feature_t norm_field_length = ((feature_t)term.tfmd->getFieldLength()) / _avg_field_length;
-                feature_t numerator = num_occs * term.idf_mul_k1_plus_one;
-                feature_t denominator = num_occs + (_k1_mul_one_minus_b + _k1_mul_b * norm_field_length);
-
-                score += numerator / denominator;
-            }
-        }
+        score += _scorer.field_score(term, doc_id);
     }
     outputs().set_number(0, score);
 }
 
-double constexpr default_k1_param = 1.2;
-double constexpr default_b_param = 0.75;
-
 Bm25Blueprint::Bm25Blueprint()
     : Blueprint("bm25"),
       _field(nullptr),
-      _k1_param(default_k1_param),
-      _b_param(default_b_param),
+      _k1_param(Bm25Utils::default_k1),
+      _b_param(Bm25Utils::default_b),
       _avg_field_length(),
       _label() {
 }
@@ -229,32 +189,12 @@ bool Bm25Blueprint::setup(const fef::IIndexEnvironment& env, const fef::Paramete
     return true;
 }
 
-namespace {
-
-std::string make_avg_field_length_key(const std::string& base_name, const std::string& field_name) {
-    return base_name + ".afl." + field_name;
-}
-
-double get_average_field_length(const search::fef::IQueryEnvironment& env, const std::string& field_name) {
-    auto info = env.get_field_length_info(field_name);
-    return info.get_average_field_length();
-}
-
-} // namespace
-
 void Bm25Blueprint::prepareSharedState(const fef::IQueryEnvironment& env, fef::IObjectStore& store) const {
-    std::string key = make_avg_field_length_key(getBaseName(), _field->name());
-    if (store.get(key) == nullptr) {
-        double avg_field_length = _avg_field_length.value_or(get_average_field_length(env, _field->name()));
-        store.add(key, std::make_unique<AnyWrapper<double>>(avg_field_length));
-    }
+    Bm25Utils::share_average_field_length(env, store, _field->name(), _avg_field_length);
 }
 
 fef::FeatureExecutor& Bm25Blueprint::createExecutor(const fef::IQueryEnvironment& env, vespalib::Stash& stash) const {
-    const auto* lookup_result = env.getObjectStore().get(make_avg_field_length_key(getBaseName(), _field->name()));
-    double      avg_field_length = lookup_result != nullptr
-                                       ? as_value<double>(*lookup_result)
-                                       : _avg_field_length.value_or(get_average_field_length(env, _field->name()));
+    double avg_field_length = Bm25Utils::lookup_average_field_length(env, _field->name(), _avg_field_length);
     if (_label.empty()) {
         return stash.create<Bm25Executor>(*_field, env, avg_field_length, _k1_param, _b_param);
     }

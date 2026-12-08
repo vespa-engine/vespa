@@ -10,9 +10,7 @@
 #include <vespa/searchlib/fef/fieldinfo.h>
 #include <vespa/searchlib/fef/iqueryenvironment.h>
 #include <vespa/searchlib/fef/itermdata.h>
-#include <vespa/searchlib/fef/itermfielddata.h>
 #include <vespa/searchlib/fef/match_data_details.h>
-#include <vespa/searchlib/fef/objectstore.h>
 #include <vespa/searchlib/tensor/fast_value_view.h>
 #include <vespa/vespalib/util/shared_string_repo.h>
 #include <vespa/vespalib/util/stash.h>
@@ -21,14 +19,11 @@
 
 namespace search::features {
 
-using fef::AnyWrapper;
 using fef::Blueprint;
 using fef::FeatureExecutor;
 using fef::FeatureType;
 using fef::ITermData;
-using fef::ITermFieldData;
 using fef::MatchDataDetails;
-using fef::objectstore::as_value;
 using search::tensor::FastValueView;
 using vespalib::Trinary;
 using vespalib::eval::FastValueBuilderFactory;
@@ -46,21 +41,13 @@ class Bm25ForLabelsExecutor : public fef::FeatureExecutor {
     using QueryTerm = Bm25Utils::QueryTerm;
 
     std::vector<std::vector<QueryTerm>> _terms_per_label; // in label order
-    double                              _avg_field_length;
-
-    // The 'k1' param determines term frequency saturation characteristics.
-    // The 'b' param adjusts the effects of the field length of the document matched compared to the average field
-    // length.
-    double _k1_mul_b;
-    double _k1_mul_one_minus_b;
+    Bm25Utils::TermScorer               _scorer;
 
     vespalib::SharedStringRepo::Handles    _labels;       // every candidate label, resolved once
     vespalib::StringIdVector               _view_labels;  // per document scoring subset, non-owning
     std::vector<float>                     _view_cells;   // per document scores, parallel to _view_labels
     const vespalib::eval::Value&           _empty_output; // owned by the blueprint
     std::unique_ptr<vespalib::eval::Value> _output;
-
-    feature_t term_score(const QueryTerm& term, uint32_t doc_id) const;
 
 public:
     Bm25ForLabelsExecutor(std::vector<std::pair<std::string, std::vector<QueryTerm>>> labeled_terms,
@@ -72,35 +59,11 @@ public:
     void execute(uint32_t docId) override;
 };
 
-// keep in sync with default_k1_param / default_b_param in bm25_feature.cpp
-double constexpr default_k1_param = 1.2;
-double constexpr default_b_param = 0.75;
-
-// The tuning properties and the shared average field length are the ones of bm25(<field>).
-std::string bm25_feature_base_name("bm25");
-
-// keep in sync with make_avg_field_length_key in bm25_feature.cpp, which is the other writer of this key
-std::string make_avg_field_length_key(const std::string& base_name, const std::string& field_name) {
-    return base_name + ".afl." + field_name;
-}
-
-double get_average_field_length(const fef::IQueryEnvironment& env, const std::string& field_name) {
-    auto info = env.get_field_length_info(field_name);
-    return info.get_average_field_length();
-}
-
-// keep in sync with Bm25Executor::add_term_fields in bm25_feature.cpp
 std::vector<Bm25Utils::QueryTerm> collect_field_terms(const std::vector<const ITermData*>& terms, uint32_t field_id,
                                                       const fef::IQueryEnvironment& env, double k1_param) {
     std::vector<Bm25Utils::QueryTerm> field_terms;
     for (const ITermData* term : terms) {
-        for (size_t j = 0; j < term->numFields(); ++j) {
-            const ITermFieldData& term_field = term->field(j);
-            if (field_id == term_field.getFieldId()) {
-                field_terms.emplace_back(term_field.getHandle(MatchDataDetails::Interleaved),
-                                         Bm25Utils::get_inverse_document_frequency(term_field, env, *term), k1_param);
-            }
-        }
+        Bm25Utils::add_field_terms(field_terms, *term, field_id, MatchDataDetails::Interleaved, env, k1_param);
     }
     return field_terms;
 }
@@ -110,9 +73,7 @@ Bm25ForLabelsExecutor::Bm25ForLabelsExecutor(
     double k1_param, double b_param, const Value& empty_output)
     : FeatureExecutor(),
       _terms_per_label(),
-      _avg_field_length(avg_field_length),
-      _k1_mul_b(k1_param * b_param),
-      _k1_mul_one_minus_b(k1_param * (1 - b_param)),
+      _scorer(avg_field_length, k1_param, b_param),
       _labels(),
       _view_labels(),
       _view_cells(),
@@ -131,23 +92,6 @@ Bm25ForLabelsExecutor::Bm25ForLabelsExecutor(
 
 Bm25ForLabelsExecutor::~Bm25ForLabelsExecutor() = default;
 
-// keep in sync with the per term scoring in Bm25Executor::execute in bm25_feature.cpp
-feature_t Bm25ForLabelsExecutor::term_score(const QueryTerm& term, uint32_t doc_id) const {
-    if (!term.tfmd->has_ranking_data(doc_id)) {
-        return 0.0;
-    }
-    auto raw_num_occs = term.tfmd->getNumOccs();
-    if (raw_num_occs == 0) {
-        // Interleaved features are missing. Assume 1 occurrence and average field length.
-        return term.degraded_score;
-    }
-    feature_t num_occs = raw_num_occs;
-    feature_t norm_field_length = ((feature_t)term.tfmd->getFieldLength()) / _avg_field_length;
-    feature_t numerator = num_occs * term.idf_mul_k1_plus_one;
-    feature_t denominator = num_occs + (_k1_mul_one_minus_b + _k1_mul_b * norm_field_length);
-    return numerator / denominator;
-}
-
 void Bm25ForLabelsExecutor::handle_bind_match_data(const fef::MatchData& match_data) {
     for (auto& terms : _terms_per_label) {
         for (auto& term : terms) {
@@ -163,7 +107,7 @@ void Bm25ForLabelsExecutor::execute(uint32_t doc_id) {
     for (uint32_t i = 0, m = _terms_per_label.size(); i < m; ++i) {
         double score = 0;
         for (const auto& term : _terms_per_label[i]) {
-            score += term_score(term, doc_id);
+            score += _scorer.field_score(term, doc_id);
         }
         if (score != 0.0) {
             _view_labels.push_back(labels[i]);
@@ -184,8 +128,8 @@ void Bm25ForLabelsExecutor::execute(uint32_t doc_id) {
 Bm25ForLabelsBlueprint::Bm25ForLabelsBlueprint()
     : Blueprint("bm25_for_labels"),
       _field(nullptr),
-      _k1_param(default_k1_param),
-      _b_param(default_b_param),
+      _k1_param(Bm25Utils::default_k1),
+      _b_param(Bm25Utils::default_b),
       _avg_field_length(),
       _value_type(ValueType::from_spec("tensor<float>(label{})")),
       _empty_output() {
@@ -206,7 +150,8 @@ fef::ParameterDescriptions Bm25ForLabelsBlueprint::getDescriptions() const {
 
 bool Bm25ForLabelsBlueprint::setup(const fef::IIndexEnvironment& env, const fef::ParameterList& params) {
     _field = params[0].asField();
-    Bm25Utils bm25_utils(bm25_feature_base_name + "(" + _field->name() + ").", env.getProperties());
+    // The tuning properties and the shared average field length are the ones of bm25(<field>).
+    Bm25Utils bm25_utils(Bm25Utils::feature_base_name() + "(" + _field->name() + ").", env.getProperties());
     if (bm25_utils.lookup_param(Bm25Utils::k1(), _k1_param) == Trinary::Undefined) {
         return fail(bm25_utils.last_error());
     }
@@ -225,20 +170,12 @@ bool Bm25ForLabelsBlueprint::setup(const fef::IIndexEnvironment& env, const fef:
 }
 
 void Bm25ForLabelsBlueprint::prepareSharedState(const fef::IQueryEnvironment& env, fef::IObjectStore& store) const {
-    std::string key = make_avg_field_length_key(bm25_feature_base_name, _field->name());
-    if (store.get(key) == nullptr) {
-        double avg_field_length = _avg_field_length.value_or(get_average_field_length(env, _field->name()));
-        store.add(key, std::make_unique<AnyWrapper<double>>(avg_field_length));
-    }
+    Bm25Utils::share_average_field_length(env, store, _field->name(), _avg_field_length);
 }
 
 FeatureExecutor& Bm25ForLabelsBlueprint::createExecutor(const fef::IQueryEnvironment& env,
                                                         vespalib::Stash&              stash) const {
-    const auto* lookup_result =
-        env.getObjectStore().get(make_avg_field_length_key(bm25_feature_base_name, _field->name()));
-    double avg_field_length = lookup_result != nullptr
-                                  ? as_value<double>(*lookup_result)
-                                  : _avg_field_length.value_or(get_average_field_length(env, _field->name()));
+    double avg_field_length = Bm25Utils::lookup_average_field_length(env, _field->name(), _avg_field_length);
 
     std::vector<std::pair<std::string, std::vector<Bm25Utils::QueryTerm>>> labeled_terms;
     for (auto& labeled_term : util::getTermsByAllLabels(env)) {
