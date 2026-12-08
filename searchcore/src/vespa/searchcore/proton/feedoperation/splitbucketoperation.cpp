@@ -3,11 +3,11 @@
 #include "splitbucketoperation.h"
 
 #include <vespa/check_require.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using document::BucketId;
 using document::DocumentTypeRepo;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -50,10 +50,8 @@ void SplitBucketOperation::deserialize(vespalib::nbostream& is, const DocumentTy
 }
 
 std::string SplitBucketOperation::toString() const {
-    return make_string("SplitBucket(source=%s, target1=%s, target2=%s, "
-                       "serialNum=%" PRIu64 ")",
-                       _source.toString().c_str(), _target1.toString().c_str(), _target2.toString().c_str(),
-                       getSerialNum());
+    return std::format("SplitBucket(source={}, target1={}, target2={}, serialNum={})", _source.toString(),
+                       _target1.toString(), _target2.toString(), getSerialNum());
 }
 
 } // namespace proton
