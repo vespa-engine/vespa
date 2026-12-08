@@ -174,7 +174,7 @@ extern template class BTreeNodeAllocator<uint32_t, BTreeNoLeafData, NoAggregated
                                          BTreeDefaultTraits::LEAF_SLOTS>;
 extern template class BTreeNodeAllocator<uint32_t, int32_t, MinMaxAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
                                          BTreeDefaultTraits::LEAF_SLOTS>;
-extern template class BTreeNodeAllocator<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
+extern template class BTreeNodeAllocator<datastore::AtomicEntryRef, void, NoAggregated,
                                          BTreeDefaultTraits::INTERNAL_SLOTS, BTreeDefaultTraits::LEAF_SLOTS>;
 extern template class BTreeNodeAllocator<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                          BTreeDefaultTraits::INTERNAL_SLOTS, BTreeDefaultTraits::LEAF_SLOTS>;

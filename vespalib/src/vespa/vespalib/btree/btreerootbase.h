@@ -83,8 +83,8 @@ extern template class BTreeRootBase<uint32_t, BTreeNoLeafData, NoAggregated, BTr
                                     BTreeDefaultTraits::LEAF_SLOTS>;
 extern template class BTreeRootBase<uint32_t, int32_t, MinMaxAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
                                     BTreeDefaultTraits::LEAF_SLOTS>;
-extern template class BTreeRootBase<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
-                                    BTreeDefaultTraits::INTERNAL_SLOTS, BTreeDefaultTraits::LEAF_SLOTS>;
+extern template class BTreeRootBase<datastore::AtomicEntryRef, void, NoAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
+                                    BTreeDefaultTraits::LEAF_SLOTS>;
 extern template class BTreeRootBase<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                     BTreeDefaultTraits::INTERNAL_SLOTS, BTreeDefaultTraits::LEAF_SLOTS>;
 

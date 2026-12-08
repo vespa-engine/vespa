@@ -10,8 +10,8 @@ template class BTreeRootBase<uint32_t, BTreeNoLeafData, NoAggregated, BTreeDefau
                              BTreeDefaultTraits::LEAF_SLOTS>;
 template class BTreeRootBase<uint32_t, int32_t, MinMaxAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
                              BTreeDefaultTraits::LEAF_SLOTS>;
-template class BTreeRootBase<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
-                             BTreeDefaultTraits::INTERNAL_SLOTS, BTreeDefaultTraits::LEAF_SLOTS>;
+template class BTreeRootBase<datastore::AtomicEntryRef, void, NoAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
+                             BTreeDefaultTraits::LEAF_SLOTS>;
 template class BTreeRootBase<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                              BTreeDefaultTraits::INTERNAL_SLOTS, BTreeDefaultTraits::LEAF_SLOTS>;
 

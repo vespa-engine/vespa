@@ -14,8 +14,8 @@ template class BTreeNodeAllocator<uint32_t, BTreeNoLeafData, NoAggregated, BTree
                                   BTreeDefaultTraits::LEAF_SLOTS>;
 template class BTreeNodeAllocator<uint32_t, int32_t, MinMaxAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
                                   BTreeDefaultTraits::LEAF_SLOTS>;
-template class BTreeNodeAllocator<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated,
-                                  BTreeDefaultTraits::INTERNAL_SLOTS, BTreeDefaultTraits::LEAF_SLOTS>;
+template class BTreeNodeAllocator<datastore::AtomicEntryRef, void, NoAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
+                                  BTreeDefaultTraits::LEAF_SLOTS>;
 template class BTreeNodeAllocator<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                   BTreeDefaultTraits::INTERNAL_SLOTS, BTreeDefaultTraits::LEAF_SLOTS>;
 
