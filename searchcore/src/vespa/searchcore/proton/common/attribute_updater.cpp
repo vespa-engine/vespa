@@ -476,7 +476,7 @@ namespace {
 const std::string& getString(const search::StringAttribute& attr, uint32_t lid, const FieldValue& val) {
     if (!val.isLiteral()) {
         throw UpdateException(
-            std::format("Can not update a string attribute '{}' for lid=%d from a non-literal fieldvalue: {}",
+            std::format("Can not update a string attribute '{}' for lid={} from a non-literal fieldvalue: {}",
                         attr.getName(), lid, val.toString()));
     }
     return static_cast<const LiteralFieldValueB&>(val).getValue();
