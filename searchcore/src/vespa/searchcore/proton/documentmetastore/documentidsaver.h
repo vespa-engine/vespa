@@ -19,9 +19,8 @@ namespace proton {
 class DocumentIdSaver {
 public:
     using KeyComp = documentmetastore::LidGidKeyComparator;
-    using GidIterator =
-        vespalib::btree::BTreeConstIterator<documentmetastore::GidToLidMapKey, vespalib::btree::BTreeNoLeafData,
-                                            vespalib::btree::NoAggregated, const KeyComp&>;
+    using GidIterator = vespalib::btree::BTreeConstIterator<documentmetastore::GidToLidMapKey, void,
+                                                            vespalib::btree::NoAggregated, const KeyComp&>;
     using MetadataView = std::span<const RawDocumentMetadata>;
     using TypeMapper = vespalib::datastore::ArrayStoreDynamicTypeMapper<char>;
     using DocumentIdEntryRef = vespalib::datastore::EntryRefT<19>;
