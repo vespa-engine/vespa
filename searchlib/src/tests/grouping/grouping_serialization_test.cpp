@@ -31,6 +31,7 @@
 #include <vespa/vespalib/test/test_path.h>
 #include <vespa/vespalib/util/casts.h>
 
+#include <format>
 #include <fstream>
 
 #include <vespa/log/log.h>
@@ -46,7 +47,7 @@ using namespace search::expression;
 namespace {
 
 document::GlobalId getGlobalId(uint32_t docId) {
-    return document::DocumentId(vespalib::make_string("id:test:type::%u", docId)).getGlobalId();
+    return document::DocumentId(std::format("id:test:type::{}", docId)).getGlobalId();
 }
 
 #define MU std::make_unique

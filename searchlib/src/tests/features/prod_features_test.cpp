@@ -49,12 +49,12 @@
 #include <vespa/vespalib/geo/zcurve.h>
 #include <vespa/vespalib/util/rand48.h>
 #include <vespa/vespalib/util/string_hash.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/searchlib/features/array_parser.hpp>
 #include <vespa/searchlib/features/weighted_set_parser.hpp>
 
 #include <cmath>
+#include <format>
 #include <iomanip>
 #include <sstream>
 
@@ -171,8 +171,7 @@ void Test::assertAge(feature_t expAge, const std::string& attr, uint64_t now, ui
     std::string   feature = "age(" + attr + ")";
     FtFeatureTest ft(_factory, feature);
     setupForAgeTest(ft, docTime);
-    ft.getQueryEnv().getProperties().add(queryproperties::now::SystemTime::NAME,
-                                         vespalib::make_string("%" PRIu64, now));
+    ft.getQueryEnv().getProperties().add(queryproperties::now::SystemTime::NAME, std::format("{}", now));
     ASSERT_TRUE(ft.setup());
     ASSERT_TRUE(ft.execute(RankResult().addScore(feature, expAge)));
 }
@@ -488,10 +487,10 @@ void Test::assertCloseness(feature_t exp, const std::string& attr, double distan
     ft.getQueryEnv().addLocation(GeoLocationSpec{attr, p});
     if (maxDistance > 0) {
         ft.getIndexEnv().getProperties().add(feature + ".maxDistance",
-                                             vespalib::make_string("%u", (unsigned int)maxDistance));
+                                             std::format("{}", static_cast<unsigned int>(maxDistance)));
     }
     if (halfResponse > 0) {
-        ft.getIndexEnv().getProperties().add(feature + ".halfResponse", vespalib::make_string("%f", halfResponse));
+        ft.getIndexEnv().getProperties().add(feature + ".halfResponse", std::format("{}", halfResponse));
         feature.append(".logscale");
     }
     ASSERT_TRUE(ft.setup());
@@ -878,17 +877,16 @@ void Test::assertFreshness(feature_t expFreshness, const std::string& attr, uint
     FtFeatureTest ft(_factory, feature);
     setupForAgeTest(ft, 60); // time = 60
     if (maxAge > 0) {
-        ft.getIndexEnv().getProperties().add("freshness(" + attr + ").maxAge", vespalib::make_string("%u", maxAge));
+        ft.getIndexEnv().getProperties().add("freshness(" + attr + ").maxAge", std::format("{}", maxAge));
     }
     if (halfResponse > 0) {
-        ft.getIndexEnv().getProperties().add("freshness(" + attr + ").halfResponse",
-                                             vespalib::make_string("%f", halfResponse));
+        ft.getIndexEnv().getProperties().add("freshness(" + attr + ").halfResponse", std::format("{}", halfResponse));
     }
     if (logScale) {
         feature.append(".logscale");
     }
     ft.getQueryEnv().getProperties().add(queryproperties::now::SystemTime::NAME,
-                                         vespalib::make_string("%u", age + 60)); // now = age + 60
+                                         std::format("{}", age + 60)); // now = age + 60
     ASSERT_TRUE(ft.setup());
     ASSERT_TRUE(ft.execute(RankResult().addScore(feature, expFreshness).setEpsilon(EPS)));
 }
@@ -2121,7 +2119,7 @@ TEST_F(ProdFeaturesTest, test_term) {
         {
             StringList dump;
             for (uint32_t term = 0; term < 3; ++term) {
-                std::string bn = vespalib::make_string("term(%u)", term);
+                auto bn = std::format("term({})", term);
                 dump.add(bn + ".connectedness").add(bn + ".significance").add(bn + ".weight");
             }
             FtIndexEnvironment ie;
@@ -2129,7 +2127,7 @@ TEST_F(ProdFeaturesTest, test_term) {
             FT_DUMP(_factory, "term", ie, dump); // check override
 
             for (uint32_t term = 3; term < 5; ++term) {
-                std::string bn = vespalib::make_string("term(%u)", term);
+                auto bn = std::format("term({})", term);
                 dump.add(bn + ".connectedness").add(bn + ".significance").add(bn + ".weight");
             }
             FT_DUMP(_factory, "term", dump); // check default
