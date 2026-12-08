@@ -182,8 +182,12 @@ public:
     }
     ~DirectMultiTermBlueprintTest() override;
     void setup(bool field_is_filter_in, bool need_term_field_match_data) {
-        field_is_filter = field_is_filter_in;
-        attr = make_attribute(GetParam().col_type, GetParam().type, field_is_filter);
+        setup(field_is_filter_in, field_is_filter_in, need_term_field_match_data);
+    }
+    // The attribute config and the query field spec can disagree on whether the field is a filter.
+    void setup(bool attr_is_filter, bool query_field_is_filter, bool need_term_field_match_data) {
+        field_is_filter = query_field_is_filter;
+        attr = make_attribute(GetParam().col_type, GetParam().type, attr_is_filter);
         in_operator = GetParam().op_type == OperatorType::In;
         single_type = GetParam().col_type == CollectionType::SINGLE;
         integer_type = GetParam().type != BasicType::STRING;
@@ -379,6 +383,17 @@ TEST_P(DirectMultiTermBlueprintTest, only_bitvectors_used_for_filter_field_when_
     expect_hits(concat(range(100, 128), range(300, 128)), *itr);
 }
 
+TEST_P(DirectMultiTermBlueprintTest, bitvectors_and_btree_iterators_used_for_query_filter_on_non_filter_attribute) {
+    setup(false, true, true);
+    add_terms({1, 3, 100, 300});
+    auto itr = create_leaf_search();
+    expect_or_iterator(*itr, 3);
+    expect_or_child(*itr, 0, strict_bitvector_iterator_class_name_prefix);
+    expect_or_child(*itr, 1, strict_bitvector_iterator_class_name_prefix);
+    expect_or_child(*itr, 2, iterator_unpack_docid);
+    expect_hits(concat({10, 30, 31}, concat(range(100, 128), range(300, 128))), *itr);
+}
+
 TEST_P(DirectMultiTermBlueprintTest, hash_filter_used_for_non_strict_iterator_with_10_or_more_terms) {
     setup(true, true);
     if (!single_type) {
@@ -450,8 +465,7 @@ public:
         // DotProduct uses DirectMultiTermBlueprint only for non-filter attributes,
         // where btree posting lists are always present (see AttributeBlueprintFactory).
         attr = make_attribute(CollectionType::WSET, GetParam(), false);
-        FieldSpec spec(field_name, field_id, fef::TermFieldHandle(), false);
-        auto      store = attr->as_docid_with_weight_posting_store();
+        auto store = attr->as_docid_with_weight_posting_store();
         EXPECT_TRUE(store != nullptr);
         EXPECT_TRUE(store->has_always_btree_iterator());
         if (GetParam() == BasicType::STRING) {
@@ -459,8 +473,13 @@ public:
         } else {
             validate_posting_lists<IntegerKey>(*store);
         }
-        blueprint = std::make_shared<DotProductBlueprintType>(spec, *attr, *store, 4);
+        make_blueprint(false);
         tfmd.needs_normal_features();
+    }
+    void make_blueprint(bool query_field_is_filter) {
+        FieldSpec spec(field_name, field_id, fef::TermFieldHandle(), query_field_is_filter);
+        blueprint =
+            std::make_shared<DotProductBlueprintType>(spec, *attr, *attr->as_docid_with_weight_posting_store(), 4);
     }
     ~DirectDotProductBlueprintTest() override;
     void add_term(int64_t value, int32_t weight) {
@@ -512,6 +531,21 @@ TEST_P(DirectDotProductBlueprintTest, btree_iterators_used_for_leaf_search_also_
         expected.emplace_back(docid, 11.0);
     }
     EXPECT_EQ(expected, unpack_all(*itr));
+}
+
+TEST_P(DirectDotProductBlueprintTest, bitvectors_and_btree_iterators_used_for_leaf_search_with_query_filter) {
+    // The attribute is not a filter, but the query field spec is.
+    // No scores are needed, so terms with bitvectors use them.
+    make_blueprint(true);
+    add_term(1, 7);
+    add_term(100, 11);
+    add_term(3, 13);
+    add_term(300, 17);
+    auto itr = create_leaf_search();
+    expect_or_iterator(*itr, 3);
+    EXPECT_THAT(itr->asString(), HasSubstr("BitVectorIterator"));
+    EXPECT_THAT(itr->asString(), HasSubstr(dot_product_iterator));
+    expect_hits(concat({10, 30, 31}, concat(range(100, 128), range(300, 128))), *itr);
 }
 
 TEST_P(DirectDotProductBlueprintTest, bitvectors_and_btree_iterators_used_for_filter_search) {
