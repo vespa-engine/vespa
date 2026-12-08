@@ -1226,14 +1226,14 @@ vespalib::datastore::ArrayStoreConfig DocumentMetaStore::make_default_docid_arra
 
 namespace vespalib::btree {
 
-template class BTreeIteratorBase<proton::documentmetastore::GidToLidMapKey, BTreeNoLeafData, NoAggregated,
+template class BTreeIteratorBase<proton::documentmetastore::GidToLidMapKey, void, NoAggregated,
                                  BTreeDefaultTraits::INTERNAL_SLOTS, BTreeDefaultTraits::LEAF_SLOTS,
                                  BTreeDefaultTraits::PATH_SIZE>;
 
-template class BTreeConstIterator<proton::documentmetastore::GidToLidMapKey, BTreeNoLeafData, NoAggregated,
+template class BTreeConstIterator<proton::documentmetastore::GidToLidMapKey, void, NoAggregated,
                                   const proton::DocumentMetaStore::KeyComp&>;
 
-template class BTreeIterator<proton::documentmetastore::GidToLidMapKey, BTreeNoLeafData, NoAggregated,
+template class BTreeIterator<proton::documentmetastore::GidToLidMapKey, void, NoAggregated,
                              const proton::DocumentMetaStore::KeyComp&>;
 
 } // namespace vespalib::btree
