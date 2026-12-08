@@ -40,7 +40,6 @@ using document::StringFieldValue;
 using document::StructFieldValue;
 using search::attribute::getUndefined;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 
 namespace search {
 

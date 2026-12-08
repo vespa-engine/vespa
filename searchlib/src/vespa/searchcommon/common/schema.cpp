@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 #include <fstream>
 #include <limits>
 
@@ -25,7 +26,7 @@ template <typename T>
 void writeFields(vespalib::asciistream& os, std::string_view prefix, const std::vector<T>& fields) {
     os << prefix << "[" << fields.size() << "]\n";
     for (size_t i = 0; i < fields.size(); ++i) {
-        fields[i].write(os, vespalib::make_string("%s[%zu].", prefix.data(), i));
+        fields[i].write(os, std::format("{}[{}].", prefix, i));
     }
 }
 

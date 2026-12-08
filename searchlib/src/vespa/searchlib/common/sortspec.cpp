@@ -6,10 +6,10 @@
 
 #include <vespa/fastlib/text/normwordfolder.h>
 #include <vespa/vespalib/text/utf8.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <algorithm>
 #include <cstring>
+#include <format>
 #include <stdexcept>
 
 namespace search::common {
@@ -23,7 +23,6 @@ using sortspec::SortOrder;
 using sortspec::to_uca_strength;
 
 using vespalib::ConstBufferRef;
-using vespalib::make_string;
 
 ConstBufferRef PassThroughConverter::onConvert(const ConstBufferRef& src) const {
     return src;
@@ -243,11 +242,11 @@ std::string Tokenizer::spec() const noexcept {
 
 void Tokenizer::expect_char(char expected) {
     if (!valid()) {
-        throw std::runtime_error(make_string("Expected '%c', end of spec reached at %s", expected, spec().c_str()));
+        throw std::runtime_error(std::format("Expected '{}', end of spec reached at {}", expected, spec()));
     }
     auto act = peek();
     if (act != expected) {
-        throw std::runtime_error(make_string("Expected '%c', got '%c' at %s", expected, act, spec().c_str()));
+        throw std::runtime_error(std::format("Expected '{}', got '{}' at {}", expected, act, spec()));
     }
     step();
 }
@@ -255,12 +254,12 @@ void Tokenizer::expect_char(char expected) {
 char Tokenizer::expect_chars(char expected1, char expected2) {
     if (!valid()) {
         throw std::runtime_error(
-            make_string("Expected '%c' or '%c', end of spec reached at %s", expected1, expected2, spec().c_str()));
+            std::format("Expected '{}' or '{}', end of spec reached at {}", expected1, expected2, spec()));
     }
     auto act = peek();
     if (act != expected1 && act != expected2) {
         throw std::runtime_error(
-            make_string("Expected '%c' or '%c', got '%c' at %s", expected1, expected2, act, spec().c_str()));
+            std::format("Expected '{}' or '{}', got '{}' at {}", expected1, expected2, act, spec()));
     }
     step();
     return act;
@@ -304,7 +303,7 @@ MissingPolicy decode_missing_policy(Tokenizer& tokenizer) {
     } else {
         std::string missing_policy_copy(policy);
         throw std::runtime_error(
-            make_string("Unknown missing policy %s at %s", missing_policy_copy.c_str(), tokenizer.spec().c_str()));
+            std::format("Unknown missing policy {} at {}", missing_policy_copy, tokenizer.spec()));
     }
 }
 
@@ -324,7 +323,7 @@ ParsedSortSpecLevel parseBrackets(Tokenizer& tokenizer, SortOrder sort_order) {
     if (name == "[docid]") {
         return ParsedSortSpecLevel(LevelType::DOCID, name, sort_order);
     }
-    throw std::runtime_error(make_string("Bad bracketed name in sort spec: %s", std::string(name).c_str()));
+    throw std::runtime_error(std::format("Bad bracketed name in sort spec: {}", name));
 }
 
 ParsedSortSpecLevel parseMissing(ParsedSortSpecLevel nested, Tokenizer& tokenizer) {
@@ -344,7 +343,7 @@ ParsedSortSpecLevel parseMissing(ParsedSortSpecLevel nested, Tokenizer& tokenize
 ParsedSortSpecLevel parseFeature(Tokenizer& tokenizer, SortOrder sort_order) {
     std::string_view name = tokenizer.name();
     if (name.empty()) {
-        throw std::runtime_error(make_string("Missing feature name in sort spec at: %s", tokenizer.spec().c_str()));
+        throw std::runtime_error(std::format("Missing feature name in sort spec at: {}", tokenizer.spec()));
     }
     tokenizer.expect_char(')');
     return ParsedSortSpecLevel{LevelType::RANK_FEATURE, name, sort_order};
@@ -361,7 +360,7 @@ void parseMapKey(ParsedSortSpecLevel& level, Tokenizer& tokenizer) {
 ParsedSortSpecLevel parseFieldRef(Tokenizer& tokenizer, SortOrder sort_order) {
     ParsedSortSpecLevel result{tokenizer.dotted_name(), sort_order};
     if (result._field_or_name.empty()) {
-        throw std::runtime_error(make_string("Missing name in sort spec at: %s", tokenizer.spec().c_str()));
+        throw std::runtime_error(std::format("Missing name in sort spec at: {}", tokenizer.spec()));
     }
     if (tokenizer.peek() == '{') {
         parseMapKey(result, tokenizer);
@@ -403,7 +402,7 @@ ParsedSortSpecLevel parseLevel(Tokenizer& tokenizer, SortOrder sort_order, bool 
     }
     // Without this, uca{"k"}(title) would parse as uca(title) and the key would be dropped.
     if (level._map_key.has_value()) {
-        throw std::runtime_error(make_string("Map key is not allowed on sort function '%s'", name.c_str()));
+        throw std::runtime_error(std::format("Map key is not allowed on sort function '{}'", name));
     }
     tokenizer.step();
     if (name == "missing") {
@@ -439,9 +438,8 @@ ParsedSortSpec::ParsedSortSpec(const std::string& spec) : _spec(spec), _field_so
         _field_sort_specs.push_back(parseLevel(tokenizer));
         // Levels are separated by spaces. Without this check, +a-b would parse as +a -b.
         if (tokenizer.valid() && tokenizer.peek() != ' ') {
-            throw std::runtime_error(make_string("Unexpected '%s' after sort level in '%s'",
-                                                 std::string(tokenizer.word_at(tokenizer.pos())).c_str(),
-                                                 std::string(tokenizer.word_at(level_start)).c_str()));
+            throw std::runtime_error(std::format("Unexpected '{}' after sort level in '{}'",
+                                                 tokenizer.word_at(tokenizer.pos()), tokenizer.word_at(level_start)));
         }
     }
 }
