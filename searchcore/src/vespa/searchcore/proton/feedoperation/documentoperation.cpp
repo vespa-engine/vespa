@@ -57,7 +57,7 @@ std::string DocumentOperation::docArgsToString() const {
     return std::format("{}, timestamp={}, dbdId=({}), prevDbdId=({}), "
                        "prevMarkedAsRemoved={}, prevTimestamp={}, serialNum={}",
                        _bucketId.toString(), _timestamp, _dbdId.toString(), _prevDbdId.toString(),
-                       (_prevMarkedAsRemoved ? "true" : "false"), _prevTimestamp, getSerialNum());
+                       _prevMarkedAsRemoved, _prevTimestamp, getSerialNum());
 }
 
 void DocumentOperation::serialize(vespalib::nbostream& os) const {
