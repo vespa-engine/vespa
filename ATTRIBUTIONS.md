@@ -6,7 +6,7 @@ dependencies of Vespa detected by scanning package manifests.
 For the hand-maintained list of vendored C/C++ libraries (Boost, OpenSSL,
 ICU, etc.), see [`NOTICES`](NOTICES).
 
-Last updated: 2026-12-03
+Last updated: 2026-12-08
 
 ---
 
@@ -1365,13 +1365,6 @@ Last updated: 2026-12-03
 ## vscode-oniguruma 2.0.1 — MIT
 
 - Homepage: <https://github.com/microsoft/vscode-oniguruma#readme>
-- Copyright Microsoft Corporation
-
----
-
-## vscode-textmate 9.4.0 — MIT
-
-- Homepage: <https://github.com/microsoft/vscode-textmate#readme>
 - Copyright Microsoft Corporation
 
 ---
