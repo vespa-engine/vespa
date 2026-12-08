@@ -2,7 +2,10 @@
 package vespa
 
 import (
+	"crypto/elliptic"
+	"crypto/x509"
 	"encoding/base64"
+	"encoding/pem"
 	"math/rand"
 	"net/http"
 	"strings"
@@ -17,6 +20,16 @@ func TestCreateKeyPair(t *testing.T) {
 	assert.Nil(t, err)
 	assert.NotEmpty(t, kp.Certificate)
 	assert.NotEmpty(t, kp.PrivateKey)
+
+	privateKey, err := ECPrivateKeyFrom(kp.PrivateKey)
+	assert.Nil(t, err)
+	assert.Equal(t, elliptic.P384(), privateKey.Curve)
+
+	block, _ := pem.Decode(kp.Certificate)
+	assert.NotNil(t, block)
+	cert, err := x509.ParseCertificate(block.Bytes)
+	assert.Nil(t, err)
+	assert.Equal(t, x509.ECDSAWithSHA384, cert.SignatureAlgorithm)
 }
 
 func TestSignRequest(t *testing.T) {
