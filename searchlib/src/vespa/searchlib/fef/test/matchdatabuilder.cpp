@@ -4,7 +4,8 @@
 
 #include <vespa/searchlib/attribute/attributevector.h>
 #include <vespa/searchlib/attribute/stringbase.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".fef.matchdatabuilder");
@@ -119,7 +120,7 @@ bool MatchDataBuilder::apply(uint32_t docId) {
 
             // For log, attempt to lookup field name.
             const FieldInfo* info = _queryEnv.getIndexEnv()->getField(fieldId);
-            std::string      name = info != nullptr ? info->name() : vespalib::make_string("%d", fieldId).c_str();
+            std::string      name = info != nullptr ? info->name() : std::format("{}", fieldId);
 
             // For each occurence of that term, in that field, do
             for (const auto& occ : field_elem.second) {
