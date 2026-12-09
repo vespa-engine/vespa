@@ -25,11 +25,11 @@
 #include <vespa/searchvisitor/indexenvironment.h>
 #include <vespa/searchvisitor/rankmanager.h>
 #include <vespa/vespalib/stllike/asciistream.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vsm/config/config-vsmfields.h>
 
 #include <vespa/config/subscription/configsubscriber.hpp>
 
+#include <format>
 #include <functional>
 #include <optional>
 
@@ -56,7 +56,6 @@ using vespalib::eval::FastValueBuilderFactory;
 using vespalib::eval::SimpleConstantValue;
 using vespalib::eval::Value;
 using vespalib::eval::ValueType;
-using vespalib::make_string_short::fmt;
 
 std::optional<std::string> get_file(const std::string& ref, const VerifyRanksetupConfig& myCfg) {
     for (const auto& entry : myCfg.file) {
@@ -75,8 +74,8 @@ RankingExpressions make_expressions(const RankingExpressionsConfig& expressionsC
             expressions.add(entry.name, file.value());
         } else {
             messages.emplace_back(search::fef::Level::WARNING,
-                                  fmt("could not find file name for ranking expression '%s' (ref:'%s')",
-                                      entry.name.c_str(), entry.fileref.c_str()));
+                                  std::format("could not find file name for ranking expression '{}' (ref:'{}')",
+                                              entry.name, entry.fileref));
         }
     }
     return expressions;
@@ -90,9 +89,9 @@ OnnxModels make_models(const OnnxModelsConfig& modelsCfg, const VerifyRanksetupC
             model_list.emplace_back(entry.name, file.value());
             OnnxModels::configure(entry, model_list.back());
         } else {
-            messages.emplace_back(search::fef::Level::WARNING,
-                                  fmt("could not find file name for onnx model '%s' (ref:'%s')", entry.name.c_str(),
-                                      entry.fileref.c_str()));
+            messages.emplace_back(
+                search::fef::Level::WARNING,
+                std::format("could not find file name for onnx model '{}' (ref:'{}')", entry.name, entry.fileref));
         }
     }
     return OnnxModels(std::move(model_list));
@@ -226,9 +225,9 @@ bool VerifyRankSetup::verifyConfig(const VerifyRanksetupConfig& myCfg, const Vsm
         }
         auto indexEnvP = factory(properties);
         if (verifyIndexEnv(*indexEnvP)) {
-            _messages.emplace_back(search::fef::Level::INFO, fmt("rank profile '%s': pass", profile.name.c_str()));
+            _messages.emplace_back(search::fef::Level::INFO, std::format("rank profile '{}': pass", profile.name));
         } else {
-            _messages.emplace_back(search::fef::Level::ERROR, fmt("rank profile '%s': FAIL", profile.name.c_str()));
+            _messages.emplace_back(search::fef::Level::ERROR, std::format("rank profile '{}': FAIL", profile.name));
             ok = false;
         }
     }
@@ -265,9 +264,9 @@ bool VerifyRankSetup::verify(const std::string& configid) {
                           *expressionsHandle->getConfig(), *modelsHandle->getConfig());
     } catch (ConfigRuntimeException& e) {
         _messages.emplace_back(search::fef::Level::ERROR,
-                               fmt("Unable to subscribe to config: %s", e.getMessage().c_str()));
+                               std::format("Unable to subscribe to config: {}", e.getMessage()));
     } catch (InvalidConfigException& e) {
-        _messages.emplace_back(search::fef::Level::ERROR, fmt("Error getting config: %s", e.getMessage().c_str()));
+        _messages.emplace_back(search::fef::Level::ERROR, std::format("Error getting config: {}", e.getMessage()));
     }
     return ok;
 }

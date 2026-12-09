@@ -17,8 +17,8 @@
 #include <vespa/searchlib/test/mock_attribute_manager.h>
 #include <vespa/vespalib/data/slime/slime.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <utility>
 
 using namespace proton::matching;
@@ -36,7 +36,6 @@ using search::queryeval::Searchable;
 using search::queryeval::SearchIterator;
 using search::queryeval::SimpleLeafBlueprint;
 using search::queryeval::termAsString;
-using vespalib::make_string_short::fmt;
 
 //-----------------------------------------------------------------------------
 
@@ -478,7 +477,7 @@ RangeLimitFixture::~RangeLimitFixture() = default;
 void verifyLocateRange(const std::string& from, const std::string& to, const FieldSpec& fieldSpec,
                        RangeLimitFixture& f) {
     search::fef::MatchDataLayout    mdl;
-    search::query::SimpleNumberTerm term(fmt("[%s;%s]", from.c_str(), to.c_str()), fieldSpec.getName(), 0,
+    search::query::SimpleNumberTerm term(std::format("[{};{}]", from, to), fieldSpec.getName(), 0,
                                          search::query::Weight(1));
     Blueprint::UP                   bp = f.attrSearchable.createBlueprint(f.requestContext, fieldSpec, term, mdl);
     EXPECT_EQ(mdl.empty(), true);
@@ -506,7 +505,7 @@ TEST(MatchPhaseLimiterTest, require_that_RangeLocator_locates_range_from_attribu
 void verifyRangeIsReflectedInLimiter(const std::string& from, const std::string& to, const FieldSpec& fieldSpec,
                                      RangeLimitFixture& f) {
     search::fef::MatchDataLayout    mdl;
-    search::query::SimpleNumberTerm term(fmt("[%s;%s]", from.c_str(), to.c_str()), fieldSpec.getName(), 0,
+    search::query::SimpleNumberTerm term(std::format("[{};{}]", from, to), fieldSpec.getName(), 0,
                                          search::query::Weight(1));
     Blueprint::UP                   bp = f.attrSearchable.createBlueprint(f.requestContext, fieldSpec, term, mdl);
     EXPECT_TRUE(mdl.empty());
@@ -534,7 +533,7 @@ void verifyRangeIsReflectedInLimiter(const std::string& from, const std::string&
     ASSERT_TRUE(strict_and != nullptr);
     const auto* ms1 = dynamic_cast<const MockSearch*>(&strict_and->getFirst());
     ASSERT_TRUE(ms1 != nullptr);
-    EXPECT_EQ(fmt("[%s;%s;-5000]", from.c_str(), to.c_str()), ms1->term);
+    EXPECT_EQ(std::format("[{};{};-5000]", from, to), ms1->term);
 }
 TEST(MatchPhaseLimiterTest, require_that_range_term_is_used_to_adjust_limiter) {
     RangeLimitFixture f;

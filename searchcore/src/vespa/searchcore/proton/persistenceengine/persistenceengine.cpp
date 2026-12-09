@@ -15,6 +15,7 @@
 #include <vespa/persistence/spi/catchresult.h>
 #include <vespa/persistence/spi/doctype_gid_and_timestamp.h>
 
+#include <format>
 #include <thread>
 
 #include <vespa/log/log.h>
@@ -34,7 +35,6 @@ using storage::spi::OperationComplete;
 using storage::spi::Result;
 using vespalib::IllegalStateException;
 using vespalib::Sequence;
-using vespalib::make_string_short::fmt;
 
 using namespace std::chrono_literals;
 
@@ -327,10 +327,9 @@ void PersistenceEngine::putAsync(const Bucket& bucket, Timestamp ts, storage::sp
     if (!_writeFilter.acceptWriteOperation()) {
         IResourceWriteFilter::State state = _writeFilter.getAcceptState();
         if (!state.acceptWriteOperation()) {
-            return onComplete->onComplete(
-                std::make_unique<Result>(Result::ErrorType::RESOURCE_EXHAUSTED,
-                                         fmt("Put operation rejected for document '%s': '%s'",
-                                             doc->getId().toString().c_str(), state.message().c_str())));
+            return onComplete->onComplete(std::make_unique<Result>(
+                Result::ErrorType::RESOURCE_EXHAUSTED, std::format("Put operation rejected for document '{}': '{}'",
+                                                                   doc->getId().toString(), state.message())));
         }
     }
     auto        rguard(get_shared_lock());
@@ -340,13 +339,13 @@ void PersistenceEngine::putAsync(const Bucket& bucket, Timestamp ts, storage::sp
     if (!doc->getId().hasDocType()) {
         return onComplete->onComplete(std::make_unique<Result>(
             Result::ErrorType::PERMANENT_ERROR,
-            fmt("Old id scheme not supported in elastic mode (%s)", doc->getId().toString().c_str())));
+            std::format("Old id scheme not supported in elastic mode ({})", doc->getId().toString())));
     }
     IPersistenceHandler* handler = getHandler(rguard, bucket.getBucketSpace(), docType);
     if (!handler) {
         return onComplete->onComplete(
             std::make_unique<Result>(Result::ErrorType::PERMANENT_ERROR,
-                                     fmt("No handler for document type '%s'", docType.toString().c_str())));
+                                     std::format("No handler for document type '{}'", docType.toString())));
     }
     auto transportContext = std::make_shared<AsyncTransportContext>(1, std::move(onComplete));
     handler->handlePut(feedtoken::make(std::move(transportContext)), bucket, ts, std::move(doc));
@@ -370,14 +369,14 @@ void PersistenceEngine::removeAsyncMulti(const Bucket& b, std::vector<storage::s
         if (!id.hasDocType()) {
             return onComplete->onComplete(std::make_unique<RemoveResult>(
                 Result::ErrorType::PERMANENT_ERROR,
-                fmt("Old id scheme not supported in elastic mode (%s)", id.toString().c_str())));
+                std::format("Old id scheme not supported in elastic mode ({})", id.toString())));
         }
         DocTypeName          docType(id.getDocType());
         IPersistenceHandler* handler = getHandler(rguard, b.getBucketSpace(), docType);
         if (!handler) {
             return onComplete->onComplete(
                 std::make_unique<RemoveResult>(Result::ErrorType::PERMANENT_ERROR,
-                                               fmt("No handler for document type '%s'", docType.toString().c_str())));
+                                               std::format("No handler for document type '{}'", docType.toString())));
         }
     }
     auto transportContext = std::make_shared<AsyncRemoveTransportContext>(ids.size(), std::move(onComplete));
@@ -397,14 +396,14 @@ void PersistenceEngine::removeAsyncSingle(const Bucket& b, Timestamp t, const Do
     if (!id.hasDocType()) {
         return onComplete->onComplete(std::make_unique<RemoveResult>(
             Result::ErrorType::PERMANENT_ERROR,
-            fmt("Old id scheme not supported in elastic mode (%s)", id.toString().c_str())));
+            std::format("Old id scheme not supported in elastic mode ({})", id.toString())));
     }
     DocTypeName          docType(id.getDocType());
     IPersistenceHandler* handler = getHandler(rguard, b.getBucketSpace(), docType);
     if (!handler) {
         return onComplete->onComplete(
             std::make_unique<RemoveResult>(Result::ErrorType::PERMANENT_ERROR,
-                                           fmt("No handler for document type '%s'", docType.toString().c_str())));
+                                           std::format("No handler for document type '{}'", docType.toString())));
     }
     auto transportContext = std::make_shared<AsyncTransportContext>(1, std::move(onComplete));
     handler->handleRemove(feedtoken::make(std::move(transportContext)), b, t, id);
@@ -419,7 +418,7 @@ void PersistenceEngine::removeByGidAsync(const Bucket& b, std::vector<storage::s
         if (!handler) {
             return onComplete->onComplete(std::make_unique<RemoveResult>(
                 Result::ErrorType::PERMANENT_ERROR,
-                fmt("No handler for document type '%s'", doc_type.toString().c_str())));
+                std::format("No handler for document type '{}'", doc_type.toString())));
         }
     }
     auto transportContext = std::make_shared<AsyncRemoveTransportContext>(ids.size(), std::move(onComplete));
@@ -438,8 +437,8 @@ void PersistenceEngine::updateAsync(const Bucket& b, Timestamp t, DocumentUpdate
         if (!state.acceptWriteOperation() && document::FeedRejectHelper::mustReject(*upd)) {
             return onComplete->onComplete(
                 std::make_unique<UpdateResult>(Result::ErrorType::RESOURCE_EXHAUSTED,
-                                               fmt("Update operation rejected for document '%s': '%s'",
-                                                   upd->getId().toString().c_str(), state.message().c_str())));
+                                               std::format("Update operation rejected for document '{}': '{}'",
+                                                           upd->getId().toString(), state.message())));
         }
     }
     try {
@@ -447,19 +446,19 @@ void PersistenceEngine::updateAsync(const Bucket& b, Timestamp t, DocumentUpdate
     } catch (document::FieldNotFoundException& e) {
         return onComplete->onComplete(std::make_unique<UpdateResult>(
             Result::ErrorType::TRANSIENT_ERROR,
-            fmt("Update operation rejected for document '%s' of type '%s': 'Field not found'",
-                upd->getId().toString().c_str(), upd->getType().getName().c_str())));
+            std::format("Update operation rejected for document '{}' of type '{}': 'Field not found'",
+                        upd->getId().toString(), upd->getType().getName())));
     } catch (document::DocumentTypeNotFoundException& e) {
         return onComplete->onComplete(
             std::make_unique<UpdateResult>(Result::ErrorType::TRANSIENT_ERROR,
-                                           fmt("Update operation rejected for document '%s' of type '%s'.",
-                                               upd->getId().toString().c_str(), e.getDocumentTypeName().c_str())));
+                                           std::format("Update operation rejected for document '{}' of type '{}'.",
+                                                       upd->getId().toString(), e.getDocumentTypeName())));
 
     } catch (document::WrongTensorTypeException& e) {
         return onComplete->onComplete(std::make_unique<UpdateResult>(
             Result::ErrorType::TRANSIENT_ERROR,
-            fmt("Update operation rejected for document '%s' of type '%s': 'Wrong tensor type: %s'",
-                upd->getId().toString().c_str(), upd->getType().getName().c_str(), e.getMessage().c_str())));
+            std::format("Update operation rejected for document '{}' of type '{}': 'Wrong tensor type: {}'",
+                        upd->getId().toString(), upd->getType().getName(), e.getMessage())));
     }
     auto        rguard(get_shared_lock());
     DocTypeName docType(upd->getType());
@@ -469,19 +468,19 @@ void PersistenceEngine::updateAsync(const Bucket& b, Timestamp t, DocumentUpdate
     if (!upd->getId().hasDocType()) {
         return onComplete->onComplete(std::make_unique<UpdateResult>(
             Result::ErrorType::PERMANENT_ERROR,
-            fmt("Old id scheme not supported in elastic mode (%s)", upd->getId().toString().c_str())));
+            std::format("Old id scheme not supported in elastic mode ({})", upd->getId().toString())));
     }
     if (upd->getId().getDocType() != docType.getName()) {
         return onComplete->onComplete(std::make_unique<UpdateResult>(
-            Result::ErrorType::PERMANENT_ERROR, fmt("Update operation rejected due to bad id (%s, %s)",
-                                                    upd->getId().toString().c_str(), docType.getName().c_str())));
+            Result::ErrorType::PERMANENT_ERROR, std::format("Update operation rejected due to bad id ({}, {})",
+                                                            upd->getId().toString(), docType.getName())));
     }
     IPersistenceHandler* handler = getHandler(rguard, b.getBucketSpace(), docType);
 
     if (handler == nullptr) {
         return onComplete->onComplete(
             std::make_unique<UpdateResult>(Result::ErrorType::PERMANENT_ERROR,
-                                           fmt("No handler for document type '%s'", docType.toString().c_str())));
+                                           std::format("No handler for document type '{}'", docType.toString())));
     }
     auto transportContext = std::make_shared<AsyncTransportContext>(1, std::move(onComplete));
     handler->handleUpdate(feedtoken::make(std::move(transportContext)), b, t, std::move(upd));
@@ -550,12 +549,12 @@ PersistenceEngine::IterateResult PersistenceEngine::iterate(IteratorId id, uint6
         auto                        it = _iterators.find(id);
         if (it == _iterators.end()) {
             return IterateResult(Result::ErrorType::PERMANENT_ERROR,
-                                 fmt("Unknown iterator with id %" PRIu64, id.getValue()));
+                                 std::format("Unknown iterator with id {}", id.getValue()));
         }
         iteratorEntry = it->second;
         if (iteratorEntry->in_use) {
             return IterateResult(Result::ErrorType::TRANSIENT_ERROR,
-                                 fmt("Iterator with id %" PRIu64 " is already in use", id.getValue()));
+                                 std::format("Iterator with id {} is already in use", id.getValue()));
         }
         iteratorEntry->in_use = true;
     }
@@ -568,7 +567,7 @@ PersistenceEngine::IterateResult PersistenceEngine::iterate(IteratorId id, uint6
         return result;
     } catch (const std::exception& e) {
         IterateResult result(Result::ErrorType::PERMANENT_ERROR,
-                             fmt("Caught exception during visitor iterator.iterate() = '%s'", e.what()));
+                             std::format("Caught exception during visitor iterator.iterate() = '{}'", e.what()));
         LOG(warning, "Caught exception during visitor iterator.iterate() = '%s'", e.what());
         std::lock_guard<std::mutex> guard(_iterators_lock);
         iteratorEntry->in_use = false;
@@ -585,7 +584,7 @@ Result PersistenceEngine::destroyIterator(IteratorId id) {
     }
     if (it->second->in_use) {
         return Result(Result::ErrorType::TRANSIENT_ERROR,
-                      fmt("Iterator with id %" PRIu64 " is currently in use", id.getValue()));
+                      std::format("Iterator with id {} is currently in use", id.getValue()));
     }
     _iterators.erase(it);
     return Result();

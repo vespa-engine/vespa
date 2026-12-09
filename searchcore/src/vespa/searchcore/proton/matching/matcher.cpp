@@ -30,6 +30,7 @@
 
 #include <algorithm>
 #include <cinttypes>
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.matching.matcher");
@@ -58,7 +59,6 @@ using search::queryeval::SearchIterator;
 using vespalib::Doom;
 using vespalib::FeatureSet;
 using vespalib::Issue;
-using vespalib::make_string_short::fmt;
 
 namespace proton::matching {
 
@@ -201,7 +201,7 @@ Matcher::Matcher(const search::index::Schema& schema, Properties props, const st
     _rankSetup->configure(); // reads config values from the property map
     if (!_rankSetup->compile()) {
         throw vespalib::IllegalArgumentException(
-            fmt("failed to compile rank setup :\n%s", _rankSetup->getJoinedWarnings().c_str()), VESPA_STRLOC);
+            std::format("failed to compile rank setup :\n{}", _rankSetup->getJoinedWarnings()), VESPA_STRLOC);
     }
 }
 

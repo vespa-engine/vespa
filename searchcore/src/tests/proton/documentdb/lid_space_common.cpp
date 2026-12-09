@@ -5,8 +5,9 @@
 #include <vespa/check_require.h>
 #include <vespa/searchcore/proton/test/dummy_document_sub_db.h>
 
+#include <format>
+
 using proton::test::DummyDocumentSubDb;
-using vespalib::make_string_short::fmt;
 
 MyScanIterator::MyScanIterator(const MyHandler& handler, const LidVector& lids)
     : _handler(handler), _lids(lids), _itr(_lids.begin()), _validItr(true) {
@@ -128,7 +129,7 @@ MyHandler::MyHandler(bool storeMoveDoneContexts, bool bucketIdEqualLid)
       _rm_listener(),
       _docs() {
     for (uint32_t i(0); i < 10; i++) {
-        auto doc = _builder.make_document(fmt("%s%d", DOC_ID.c_str(), i));
+        auto doc = _builder.make_document(std::format("{}{}", DOC_ID, i));
         _docs.emplace_back(DocumentMetadata(i, TIMESTAMP_1, createBucketId(i), doc->getId().getGlobalId()),
                            std::move(doc));
     }
