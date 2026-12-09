@@ -26,6 +26,11 @@ schema[].field[].explanation string default=""
 ## e.g. "embed(myEmbedder, @input)", or empty if none
 schema[].field[].inputExpression string default=""
 
+## The lower and upper bound on range values of a predicate field, as set by 'lower-bound' and 'upper-bound'
+## in its index, or the full long range if not set. Not used for other fields.
+schema[].field[].predicateLowerBound long default=-9223372036854775808
+schema[].field[].predicateUpperBound long default=9223372036854775807
+
 ## Present (with a single entry) if this field has fast map search, i.e. does 'fast-search-map-field',
 ## either on a map, or on an array of struct with the key and value struct fields given here
 ## The name given to the lookup field in 'fast-search-map-field'

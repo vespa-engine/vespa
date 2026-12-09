@@ -42,6 +42,9 @@ class SchemaInfoConfigurer {
                                                                             Field.Type.from(fastMapConfig.valueType())));
             for (var alias : fieldConfig.alias())
                 fieldBuilder.addAlias(alias);
+            if (Field.Type.from(fieldConfig.type()).kind() == Field.Type.Kind.PREDICATE) {
+                fieldBuilder.setPredicateBounds(fieldConfig.predicateLowerBound(), fieldConfig.predicateUpperBound());
+            }
             schemaBuilder.add(fieldBuilder.build());
         }
 
