@@ -27,7 +27,6 @@ import com.yahoo.search.searchchain.Execution;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.TreeSet;
-import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 import static com.yahoo.prelude.querytransform.StemmingSearcher.STEMMING;
@@ -36,14 +35,13 @@ import static com.yahoo.prelude.querytransform.StemmingSearcher.STEMMING;
  * Sets significance values on word items in the query tree.
  *
  * @author Marius Arhaug
+ * @author bratseth
  */
 @Provides(SignificanceSearcher.SIGNIFICANCE)
 @Before(STEMMING)
 public class SignificanceSearcher extends Searcher {
 
     public final static String SIGNIFICANCE = "Significance";
-
-    private static final Logger log = Logger.getLogger(SignificanceSearcher.class.getName());
 
     /**
      * The character between the words of a word alternatives item in the key of their shared
@@ -138,6 +136,7 @@ public class SignificanceSearcher extends Searcher {
             var model = significanceModelRegistry.getModel(explicitLanguage);
             if (model.isEmpty())
                 throw new IllegalArgumentException("No significance model available for set language " + explicitLanguage);
+            query.trace("Using significance model '" + model.get().getId() + "'", 2);
             return model.get();
         }
 

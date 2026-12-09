@@ -35,7 +35,7 @@ public class QueryContext implements Cloneable {
     }
 
     public void trace(Object message, int traceLevel) {
-        owner.getModel().getExecution().trace().trace(message,traceLevel);
+        owner.getModel().getExecution().trace().trace(message, traceLevel);
     }
     /**
      * Adds a key-value which will be logged to the access log for this query (by doing toString() on the value).
