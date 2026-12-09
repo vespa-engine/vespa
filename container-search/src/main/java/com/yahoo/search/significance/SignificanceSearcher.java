@@ -176,9 +176,6 @@ public class SignificanceSearcher extends Searcher {
 
     private void setIdf(WordAlternativesItem alternativesItem, SignificanceModel model) {
         if (alternativesItem.getDocumentFrequency().isPresent() || alternativesItem.hasExplicitSignificance()) return;
-        // Use the values from the most frequent alternative.
-        // If a values is provided from the combined alternatives, it will always be at least as frequent
-        // as the most frequent alternative.
         var alternatives = new TreeSet<String>();
         for (var alternative : alternativesItem.getAlternatives())
             alternatives.add(alternative.word.toLowerCase(Locale.ROOT));
