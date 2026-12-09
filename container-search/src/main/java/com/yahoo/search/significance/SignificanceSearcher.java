@@ -158,12 +158,12 @@ public class SignificanceSearcher extends Searcher {
         if (item == null || item instanceof NullItem) return;
         var language = item.getLanguage() == Language.UNKNOWN ? defaultLanguage : item.getLanguage();
         var model = significanceModelRegistry.getModel(language).orElse(defaultModel);
-        switch (item) {
-            case WordItem wordItem -> setIdf(wordItem, model);
-            case WordAlternativesItem alternativesItem -> setIdf(alternativesItem, model);
-            case CompositeItem compositeItem -> compositeItem.items().forEach(child -> setIdf(child, language, defaultModel));
-            default -> {}
-        }
+        if (item instanceof WordItem wordItem)
+            setIdf(wordItem, model);
+        else if (item instanceof WordAlternativesItem alternativesItem)
+            setIdf(alternativesItem, model);
+        else if (item instanceof CompositeItem compositeItem)
+            compositeItem.items().forEach(child -> setIdf(child, language, defaultModel));
     }
 
     private void setIdf(WordItem word, SignificanceModel model) {
