@@ -50,6 +50,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <format>
 #include <initializer_list>
 #include <map>
 #include <string_view>
@@ -167,7 +168,7 @@ const proton::IDocumentMetaStore& MatchingTestSharedState::meta_store() {
         _meta_store = std::make_unique<DocumentMetaStore>(std::make_shared<bucketdb::BucketDBOwner>());
         // metaStore
         for (uint32_t i = 0; i < NUM_DOCS; ++i) {
-            document::DocumentId docId(vespalib::make_string("id:ns:searchdocument::%u", i));
+            document::DocumentId docId(std::format("id:ns:searchdocument::{}", i));
             document::BucketId   bucketId(BucketFactory::getBucketId(docId));
             uint32_t             docSize = 1;
             _meta_store->put(docId, bucketId, Timestamp(0u), docSize, i, 0u);
@@ -185,7 +186,7 @@ void inject_match_phase_limiting(Properties& setup, const std::string& attribute
     Properties cfg;
     cfg.add(indexproperties::matchphase::DegradationAttribute::NAME, attribute);
     cfg.add(indexproperties::matchphase::DegradationAscendingOrder::NAME, descending ? "false" : "true");
-    cfg.add(indexproperties::matchphase::DegradationMaxHits::NAME, vespalib::make_string("%zu", max_hits));
+    cfg.add(indexproperties::matchphase::DegradationMaxHits::NAME, std::format("{}", max_hits));
     setup.import(cfg);
 }
 
@@ -596,8 +597,8 @@ struct MyWorld {
 
     void add_match_phase_limiting_result(const std::string& attribute, size_t want_docs, bool descending,
                                          std::initializer_list<uint32_t> docs) {
-        std::string term = vespalib::make_string("[;;%s%zu]", descending ? "-" : "", want_docs);
-        FakeResult  result;
+        auto       term = std::format("[;;{}{}]", descending ? "-" : "", want_docs);
+        FakeResult result;
         for (uint32_t doc : docs) {
             result.doc(doc);
         }

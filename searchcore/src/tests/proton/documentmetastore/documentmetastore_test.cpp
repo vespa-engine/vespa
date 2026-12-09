@@ -32,6 +32,7 @@
 #include <vespa/vespalib/btree/btreenodeallocator.hpp>
 
 #include <filesystem>
+#include <format>
 #include <thread>
 
 #include <vespa/log/log.h>
@@ -525,12 +526,12 @@ TEST(DocumentMetaStoreTest, lid_and_gid_space_is_reused) {
 }
 
 DocumentId createDocId(uint32_t lid) {
-    DocumentId docId(vespalib::make_string("id:ns:testdoc::%u", lid));
+    DocumentId docId(std::format("id:ns:testdoc::{}", lid));
     return docId;
 }
 
 DocumentId createDocId(uint32_t userId, uint32_t lid) {
-    DocumentId docId(vespalib::make_string("id:ns:testdoc:n=%u:%u", userId, lid));
+    DocumentId docId(std::format("id:ns:testdoc:n={}:{}", userId, lid));
     return docId;
 }
 
