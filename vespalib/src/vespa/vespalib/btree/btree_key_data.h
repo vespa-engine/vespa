@@ -24,6 +24,7 @@ template <typename KeyT, HasBTreeData DataT> class BTreeKeyData<KeyT, DataT> {
 public:
     using KeyType = KeyT;
     using DataType = DataT;
+    using UnmappedDataType = DataT;
 
     KeyType  _key;
     DataType _data;
@@ -46,6 +47,7 @@ template <typename KeyT, NoBTreeData DataT> class BTreeKeyData<KeyT, DataT> {
 public:
     using KeyType = KeyT;
     using DataType = BTreeNoLeafData;
+    using UnmappedDataType = DataT;
 
     KeyType _key;
 

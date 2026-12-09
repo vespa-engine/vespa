@@ -60,7 +60,7 @@ PostingListMerger<DataT>::merge(PostingVector& v, PostingVector& temp, const Sta
     return (nextStartPos.size() > 2) ? merge(temp, v, nextStartPos) : temp;
 }
 
-template class PostingListMerger<vespalib::btree::BTreeNoLeafData>;
+template class PostingListMerger<void>;
 template class PostingListMerger<int32_t>;
 
 } // namespace search::attribute

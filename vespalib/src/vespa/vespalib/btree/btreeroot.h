@@ -181,10 +181,10 @@ public:
 };
 
 extern template class BTreeRootT<uint32_t, uint32_t, NoAggregated>;
-extern template class BTreeRootT<uint32_t, BTreeNoLeafData, NoAggregated>;
+extern template class BTreeRootT<uint32_t, void, NoAggregated>;
 extern template class BTreeRootT<uint32_t, int32_t, MinMaxAggregated>;
 extern template class BTreeRoot<uint32_t, uint32_t, NoAggregated>;
-extern template class BTreeRoot<uint32_t, BTreeNoLeafData, NoAggregated>;
+extern template class BTreeRoot<uint32_t, void, NoAggregated>;
 extern template class BTreeRoot<uint32_t, int32_t, MinMaxAggregated, std::less<uint32_t>, BTreeDefaultTraits,
                                 MinMaxAggrCalc>;
 

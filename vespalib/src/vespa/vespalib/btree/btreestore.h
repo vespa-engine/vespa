@@ -307,7 +307,7 @@ void BTreeStore<KeyT, DataT, AggrT, CompareT, TraitsT, AggrCalcT>::foreach(Entry
 
 extern template class BTreeStore<uint32_t, uint32_t, NoAggregated, std::less<uint32_t>, BTreeDefaultTraits>;
 
-extern template class BTreeStore<uint32_t, BTreeNoLeafData, NoAggregated, std::less<uint32_t>, BTreeDefaultTraits>;
+extern template class BTreeStore<uint32_t, void, NoAggregated, std::less<uint32_t>, BTreeDefaultTraits>;
 
 extern template class BTreeStore<uint32_t, int32_t, MinMaxAggregated, std::less<uint32_t>, BTreeDefaultTraits,
                                  MinMaxAggrCalc>;
@@ -320,13 +320,12 @@ using namespace btree;
 
 extern template class BufferType<
     BTreeRoot<uint32_t, uint32_t, NoAggregated, std::less<uint32_t>, BTreeDefaultTraits>>;
-extern template class BufferType<
-    BTreeRoot<uint32_t, BTreeNoLeafData, NoAggregated, std::less<uint32_t>, BTreeDefaultTraits>>;
+extern template class BufferType<BTreeRoot<uint32_t, void, NoAggregated, std::less<uint32_t>, BTreeDefaultTraits>>;
 extern template class BufferType<
     BTreeRoot<uint32_t, int32_t, MinMaxAggregated, std::less<uint32_t>, BTreeDefaultTraits, MinMaxAggrCalc>>;
 
 extern template class BufferType<BTreeKeyData<uint32_t, uint32_t>>;
 extern template class BufferType<BTreeKeyData<uint32_t, int32_t>>;
-extern template class BufferType<BTreeKeyData<uint32_t, BTreeNoLeafData>>;
+extern template class BufferType<BTreeKeyData<uint32_t, void>>;
 
 } // namespace vespalib::datastore

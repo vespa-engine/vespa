@@ -75,9 +75,9 @@ size_t PostingListSearchContext::estimated_hits_in_range() const {
     return result;
 }
 
-template class PostingListSearchContextT<vespalib::btree::BTreeNoLeafData>;
+template class PostingListSearchContextT<void>;
 template class PostingListSearchContextT<int32_t>;
-template class PostingListFoldedSearchContextT<vespalib::btree::BTreeNoLeafData>;
+template class PostingListFoldedSearchContextT<void>;
 template class PostingListFoldedSearchContextT<int32_t>;
 
 } // namespace search::attribute

@@ -51,8 +51,8 @@ class DocumentFeaturesStore {
             return strcmp(getWord(lhs), getWord(rhs)) < 0;
         }
     };
-    using WordIndex = vespalib::btree::BTree<vespalib::datastore::EntryRef, vespalib::btree::BTreeNoLeafData,
-                                             vespalib::btree::NoAggregated, const KeyComp&>;
+    using WordIndex =
+        vespalib::btree::BTree<vespalib::datastore::EntryRef, void, vespalib::btree::NoAggregated, const KeyComp&>;
     // Array store for features
     using FeaturesRefType = vespalib::datastore::EntryRefT<19>;
     using FeaturesStoreTypeMapper = vespalib::datastore::ArrayStoreDynamicTypeMapper<uint64_t>;

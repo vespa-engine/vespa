@@ -183,7 +183,7 @@ public:
 
 extern template class BTreeNodeStore<uint32_t, uint32_t, NoAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
                                      BTreeDefaultTraits::LEAF_SLOTS>;
-extern template class BTreeNodeStore<uint32_t, BTreeNoLeafData, NoAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
+extern template class BTreeNodeStore<uint32_t, void, NoAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
                                      BTreeDefaultTraits::LEAF_SLOTS>;
 extern template class BTreeNodeStore<uint32_t, int32_t, MinMaxAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
                                      BTreeDefaultTraits::LEAF_SLOTS>;
@@ -196,7 +196,7 @@ extern template class BTreeNodeBufferType<
 extern template class BTreeNodeBufferType<
     BTreeLeafNode<uint32_t, uint32_t, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>>;
 extern template class BTreeNodeBufferType<
-    BTreeLeafNode<uint32_t, BTreeNoLeafData, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>>;
+    BTreeLeafNode<uint32_t, void, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>>;
 extern template class BTreeNodeBufferType<
     BTreeLeafNode<uint32_t, int32_t, MinMaxAggregated, BTreeDefaultTraits::LEAF_SLOTS>>;
 
@@ -217,8 +217,8 @@ extern template class BufferType<
     BTreeLeafNode<uint32_t, uint32_t, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>,
     FrozenBtreeNode<BTreeLeafNode<uint32_t, uint32_t, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>>>;
 extern template class BufferType<
-    BTreeLeafNode<uint32_t, BTreeNoLeafData, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>,
-    FrozenBtreeNode<BTreeLeafNode<uint32_t, BTreeNoLeafData, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>>>;
+    BTreeLeafNode<uint32_t, void, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>,
+    FrozenBtreeNode<BTreeLeafNode<uint32_t, void, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>>>;
 extern template class BufferType<
     BTreeLeafNode<uint32_t, int32_t, MinMaxAggregated, BTreeDefaultTraits::LEAF_SLOTS>,
     FrozenBtreeNode<BTreeLeafNode<uint32_t, int32_t, MinMaxAggregated, BTreeDefaultTraits::LEAF_SLOTS>>>;
