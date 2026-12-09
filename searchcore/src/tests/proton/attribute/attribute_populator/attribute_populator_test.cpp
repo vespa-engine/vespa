@@ -50,7 +50,7 @@ struct DocContext {
     std::unique_ptr<const DocumentTypeRepo> _repo;
     DocContext() : _repo(makeDocTypeRepo()) {}
     std::shared_ptr<Document> create(uint32_t id, int64_t fieldValue) {
-        auto docId = std::format("id:searchdocument:searchdocument::%u", id);
+        auto docId = std::format("id:searchdocument:searchdocument::{}", id);
         auto doc = std::make_shared<Document>(*_repo, *_repo->getDocumentType("searchdocument"), DocumentId(docId));
         doc->setValue("a1", IntFieldValue(fieldValue));
         return doc;
