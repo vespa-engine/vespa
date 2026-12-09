@@ -4,13 +4,12 @@
 #include <vespa/searchcore/proton/documentmetastore/documentmetastore.h>
 #include <vespa/searchcore/proton/server/document_scan_iterator.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using namespace document;
 using namespace proton;
 using namespace search;
-
-using vespalib::make_string;
 
 using DMSResult = DocumentMetaStore::Result;
 using Timestamp = DocumentMetaStore::Timestamp;
@@ -30,7 +29,7 @@ struct Fixture {
         return *this;
     }
     Fixture& add(uint32_t lid) {
-        DocumentId      docId(make_string("id:test:test:n=%u:%u", 1, lid));
+        DocumentId      docId(std::format("id:test:test:n={}:{}", 1, lid));
         const GlobalId& gid = docId.getGlobalId();
         DMSResult       res = _metaStore.inspect(gid, 0u);
         EXPECT_EQ(lid, res._lid);

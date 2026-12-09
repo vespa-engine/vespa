@@ -47,7 +47,8 @@
 #include <vespa/searchlib/tensor/tensor_attribute.h>
 #include <vespa/vespalib/geo/zcurve.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using document::ArrayFieldValue;
 using document::BucketId;
@@ -95,7 +96,6 @@ using storage::spi::Bucket;
 using storage::spi::Timestamp;
 using storage::spi::test::makeSpiBucket;
 using vespalib::CacheStats;
-using vespalib::make_string;
 using vespalib::eval::SimpleValue;
 using vespalib::eval::TensorSpec;
 using vespalib::eval::Value;
@@ -275,7 +275,7 @@ BasicType convertDataType(Schema::DataType t) {
     case DataType::RAW:
         return BasicType::RAW;
     default:
-        throw std::runtime_error(make_string("Data type %u not handled", (uint32_t)t));
+        throw std::runtime_error(std::format("Data type {} not handled", static_cast<uint32_t>(t)));
     }
 }
 
@@ -288,7 +288,7 @@ CollectionType convertCollectionType(Schema::CollectionType ct) {
     case schema::CollectionType::WEIGHTEDSET:
         return CollectionType::WSET;
     default:
-        throw std::runtime_error(make_string("Collection type %u not handled", (uint32_t)ct));
+        throw std::runtime_error(std::format("Collection type {} not handled", static_cast<uint32_t>(ct)));
     }
 }
 

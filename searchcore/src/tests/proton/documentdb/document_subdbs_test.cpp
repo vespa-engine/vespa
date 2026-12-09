@@ -49,6 +49,8 @@
 #include <vespa/vespalib/util/testclock.h>
 #include <vespa/vespalib/util/threadstackexecutor.h>
 
+#include <format>
+
 using namespace cloud::config::filedistribution;
 using namespace document;
 using namespace proton::matching;
@@ -780,16 +782,14 @@ template <typename FixtureType> struct DocumentHandler {
     explicit DocumentHandler(FixtureType& f) : _f(f), _builder(get_add_fields(f.has_attr2)) {}
     static constexpr uint32_t BUCKET_USED_BITS = 8;
     static DocumentId createDocId(uint32_t docId) {
-        return DocumentId(vespalib::make_string("id:searchdocument:"
-                                                "searchdocument::%u",
-                                                docId));
+        return DocumentId(std::format("id:searchdocument:searchdocument::{}", docId));
     }
     Document::UP createEmptyDoc(uint32_t docId) {
-        auto id = vespalib::make_string("id:searchdocument:searchdocument::%u", docId);
+        auto id = std::format("id:searchdocument:searchdocument::{}", docId);
         return _builder.make_document(id);
     }
     Document::UP createDoc(uint32_t docId, int64_t attr1Value, int64_t attr2Value) {
-        auto id = vespalib::make_string("id:searchdocument:searchdocument::%u", docId);
+        auto id = std::format("id:searchdocument:searchdocument::{}", docId);
         auto doc = _builder.make_document(id);
         doc->setValue("attr1", IntFieldValue(attr1Value));
         doc->setValue("attr2", IntFieldValue(attr2Value));

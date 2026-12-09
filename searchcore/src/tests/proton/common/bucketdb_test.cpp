@@ -6,7 +6,8 @@
 #include <vespa/vespalib/data/slime/slime.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/stllike/asciistream.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using namespace document;
 using namespace proton;
@@ -42,7 +43,7 @@ BucketId make_bucket_id(uint32_t n) {
 }
 
 GlobalId make_gid(uint32_t n, uint32_t i) {
-    DocumentId id(vespalib::make_string("id::test:n=%u:%u", n & (num_buckets() - 1), i));
+    DocumentId id(std::format("id::test:n={}:{}", n & (num_buckets() - 1), i));
     return id.getGlobalId();
 }
 

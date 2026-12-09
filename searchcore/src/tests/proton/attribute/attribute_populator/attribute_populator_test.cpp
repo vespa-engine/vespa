@@ -17,7 +17,8 @@
 #include <vespa/vespalib/util/foreground_thread_executor.h>
 #include <vespa/vespalib/util/foregroundtaskexecutor.h>
 #include <vespa/vespalib/util/hw_info.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP("attribute_populator_test");
@@ -49,7 +50,7 @@ struct DocContext {
     std::unique_ptr<const DocumentTypeRepo> _repo;
     DocContext() : _repo(makeDocTypeRepo()) {}
     std::shared_ptr<Document> create(uint32_t id, int64_t fieldValue) {
-        std::string docId = vespalib::make_string("id:searchdocument:searchdocument::%u", id);
+        auto docId = std::format("id:searchdocument:searchdocument::%u", id);
         auto doc = std::make_shared<Document>(*_repo, *_repo->getDocumentType("searchdocument"), DocumentId(docId));
         doc->setValue("a1", IntFieldValue(fieldValue));
         return doc;
