@@ -228,6 +228,10 @@ FuzzyTerm* QueryTerm::as_fuzzy_term() noexcept {
     return nullptr;
 }
 
+GeoLocationTerm* QueryTerm::as_geo_location_term() noexcept {
+    return nullptr;
+}
+
 const EquivQueryNode* QueryTerm::as_equiv_query_node() const noexcept {
     return nullptr;
 }

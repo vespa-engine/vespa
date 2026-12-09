@@ -19,6 +19,7 @@ namespace search::streaming {
 
 class EquivQueryNode;
 class FuzzyTerm;
+class GeoLocationTerm;
 class NearestNeighborQueryNode;
 class MultiTerm;
 class RegexpTerm;
@@ -130,6 +131,7 @@ public:
     [[nodiscard]] virtual const MultiTerm* as_multi_term() const noexcept;
     [[nodiscard]] virtual RegexpTerm* as_regexp_term() noexcept;
     [[nodiscard]] virtual FuzzyTerm* as_fuzzy_term() noexcept;
+    [[nodiscard]] virtual GeoLocationTerm* as_geo_location_term() noexcept;
     [[nodiscard]] virtual const EquivQueryNode* as_equiv_query_node() const noexcept;
     [[nodiscard]] virtual bool is_same_element_query_node() const noexcept;
     [[nodiscard]] virtual SameElementQueryNode* as_same_element_query_node() noexcept;

@@ -3,6 +3,7 @@
 #include "query_builder.h"
 
 #include "fuzzy_term.h"
+#include "geo_location_term.h"
 #include "label_wrapper_query_node.h"
 #include "near_query_node.h"
 #include "nearest_neighbor_query_node.h"
@@ -148,8 +149,7 @@ std::unique_ptr<QueryNode> QueryBuilder::build(const QueryNode* parent, const Qu
         break;
     case ParseItem::ITEM_GEO_LOCATION_TERM: {
         // just keep the string representation here; parsed in vsm::GeoPosFieldSearcher
-        auto qt = std::make_unique<QueryTerm>(factory.create(), queryRep.getTerm(), queryRep.index_as_string(),
-                                              TermType::GEO_LOCATION, Normalizing::NONE);
+        auto qt = std::make_unique<GeoLocationTerm>(factory.create(), queryRep.getTerm(), queryRep.index_as_string());
         qt->setWeight(queryRep.GetWeight());
         qt->setUniqueId(queryRep.getUniqueId());
         qt->setRanked(!queryRep.hasNoRankFlag() && !hidden_terms());
