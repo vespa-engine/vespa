@@ -236,7 +236,7 @@ public class Flags {
             TENANT_ID, APPLICATION, INSTANCE_ID, VESPA_VERSION);
 
     public static final UnboundDoubleFlag SEARCHNODE_RESERVED_MEMORY_FACTOR = defineDoubleFlag(
-        "searchnode-reserved-memory-factor", 0.0,
+        "searchnode-reserved-memory-factor", 0.5,
         List.of("toregge"), "2026-06-09", "2027-02-10",
         "How much of the calculated reserved memory should be added to the used memory when " +
             "reporting memory usage. " +
