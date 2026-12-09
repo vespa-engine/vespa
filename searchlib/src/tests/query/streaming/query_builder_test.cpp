@@ -18,6 +18,7 @@ using search::Normalizing;
 using search::SerializedQueryTree;
 using search::SerializedQueryTreeSP;
 using search::query::IntegerTermVector;
+using search::query::Location;
 using search::query::MultiTerm;
 using search::query::QueryBuilder;
 using search::query::SimpleQueryNodeTypes;
@@ -72,7 +73,42 @@ std::vector<std::string> alternatives(const Query& q) {
     return result;
 }
 
+SerializedQueryTreeSP serialize_location_term(bool protobuf, bool ranked, bool position_data) {
+    QueryBuilder<SimpleQueryNodeTypes> builder;
+    auto&                              term =
+        builder.addLocationTerm(Location(Location::Point{10400000, 63000000}, 40000, 0), "location", 42, Weight(250));
+    term.setRanked(ranked);
+    term.setPositionData(position_data);
+    auto node = builder.build();
+    if (protobuf) {
+        search::query::QueryToProtobuf converter;
+        auto                           protoQueryTree = converter.serialize(*node);
+        return SerializedQueryTree::fromProtobuf(std::make_unique<decltype(protoQueryTree)>(protoQueryTree));
+    }
+    return SerializedQueryTree::fromStackDump(StackDumpCreator::create(*node));
+}
+
 } // namespace
+
+TEST(StreamingQueryBuilderTest, location_term_keeps_unique_id_weight_and_flags) {
+    for (bool protobuf : {false, true}) {
+        for (bool flags : {true, false}) {
+            SCOPED_TRACE(std::string(protobuf ? "protobuf" : "stack dump") + (flags ? "" : ", not ranked, filter"));
+            auto                   serializedQueryTree = serialize_location_term(protobuf, flags, flags);
+            QueryNodeResultFactory empty;
+            Query                  q(empty, *serializedQueryTree);
+
+            // A label on the geoLocation item resolves to its unique id, so streaming must keep it
+            auto& term = dynamic_cast<search::streaming::QueryTerm&>(q.getRoot());
+            EXPECT_TRUE(term.isGeoLoc());
+            EXPECT_EQ("location", term.index());
+            EXPECT_EQ(42, term.uniqueId());
+            EXPECT_EQ(Weight(250), term.weight());
+            EXPECT_EQ(flags, term.isRanked());
+            EXPECT_EQ(!flags, term.is_filter());
+        }
+    }
+}
 
 TEST(StreamingQueryBuilderTest, hidden_terms_are_not_ranked) {
     QueryBuilder<SimpleQueryNodeTypes> builder;

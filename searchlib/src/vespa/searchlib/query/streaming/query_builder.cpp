@@ -146,11 +146,16 @@ std::unique_ptr<QueryNode> QueryBuilder::build(const QueryNode* parent, const Qu
     case ParseItem::ITEM_FALSE:
         qn = std::make_unique<FalseNode>();
         break;
-    case ParseItem::ITEM_GEO_LOCATION_TERM:
+    case ParseItem::ITEM_GEO_LOCATION_TERM: {
         // just keep the string representation here; parsed in vsm::GeoPosFieldSearcher
-        qn = std::make_unique<QueryTerm>(factory.create(), queryRep.getTerm(), queryRep.index_as_string(),
-                                         TermType::GEO_LOCATION, Normalizing::NONE);
-        break;
+        auto qt = std::make_unique<QueryTerm>(factory.create(), queryRep.getTerm(), queryRep.index_as_string(),
+                                              TermType::GEO_LOCATION, Normalizing::NONE);
+        qt->setWeight(queryRep.GetWeight());
+        qt->setUniqueId(queryRep.getUniqueId());
+        qt->setRanked(!queryRep.hasNoRankFlag() && !hidden_terms());
+        qt->set_filter(queryRep.hasNoPositionDataFlag());
+        qn = std::move(qt);
+    } break;
     case ParseItem::ITEM_NEAREST_NEIGHBOR:
         qn = build_nearest_neighbor_query_node(factory, queryRep);
         break;
