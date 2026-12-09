@@ -16,7 +16,8 @@
 #include <vespa/searchlib/test/ft_test_app_base.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/rand48.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using namespace search::features;
 using namespace search::fef;
@@ -157,7 +158,7 @@ TEST_F(BetaFeaturesTest, test_proximity) {
 #ifdef VISIT_BETA_FEATURES
             for (uint32_t a = 0; a < 5; ++a) {
                 for (uint32_t b = a + 1; b < 6; ++b) {
-                    std::string bn = vespalib::make_string("proximity(bar,%u,%u)", a, b);
+                    auto bn = std::format("proximity(bar,{},{})", a, b);
                     dump.add(bn + ".out");
                     dump.add(bn + ".posA");
                     dump.add(bn + ".posB");
@@ -229,7 +230,7 @@ TEST_F(BetaFeaturesTest, test_proximity) {
                 exp.addScore("proximity(foo,0,1).out", a < b ? b - a : util::FEATURE_MAX)
                     .addScore("proximity(foo,0,1).posA", a < b ? a : util::FEATURE_MAX)
                     .addScore("proximity(foo,0,1).posB", a < b ? b : util::FEATURE_MIN);
-                SCOPED_TRACE(vespalib::make_string("a=%u, b=%u", a, b).c_str());
+                SCOPED_TRACE(std::format("a={}, b={}", a, b).c_str());
                 { // reset lazy evaluation
                     RankResult dummy;
                     ft.executeOnly(dummy, 0);
@@ -495,9 +496,9 @@ TEST_F(BetaFeaturesTest, test_flow_completeness) {
                         exp.addScore("flowCompleteness(foo).elementWeight", 1);
                         exp.addScore("flowCompleteness(foo).weight", 100.0);
                         exp.addScore("flowCompleteness(foo).flow", flow);
-                        SCOPED_TRACE(vespalib::make_string("execute t0m=%u t1m=%u t2m=%u t3m=%u flow=%u", t0m, t1m,
-                                                           t2m, t3m, flow)
-                                         .c_str());
+                        SCOPED_TRACE(
+                            std::format("execute t0m={} t1m={} t2m={} t3m={} flow={}", t0m, t1m, t2m, t3m, flow)
+                                .c_str());
                         { // reset lazy evaluation
                             RankResult dummy;
                             ft.executeOnly(dummy, 0);
@@ -543,7 +544,7 @@ TEST_F(BetaFeaturesTest, test_reverse_proximity) {
 #ifdef VISIT_BETA_FEATURES
             for (uint32_t a = 0; a < 5; ++a) {
                 for (uint32_t b = a + 1; b < 6; ++b) {
-                    std::string bn = vespalib::make_string("reverseProximity(bar,%u,%u)", a, b);
+                    auto bn = std::format("reverseProximity(bar,{},{})", a, b);
                     dump.add(bn + ".out");
                     dump.add(bn + ".posA");
                     dump.add(bn + ".posB");

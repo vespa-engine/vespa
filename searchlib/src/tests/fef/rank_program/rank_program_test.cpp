@@ -13,8 +13,8 @@
 #include <vespa/vespalib/data/slime/slime.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/execution_profiler.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <string>
 
 using namespace search::fef;
@@ -66,7 +66,7 @@ size_t count_const_features(const RankProgram& program) {
 }
 
 std::string expr_feature(const std::string& name) {
-    return vespalib::make_string("rankingExpression(%s)", name.c_str());
+    return std::format("rankingExpression({})", name);
 }
 
 struct Fixture {
@@ -115,7 +115,7 @@ struct Fixture {
         return *this;
     }
     Fixture& override(const std::string& feature, double value) {
-        overrides.add(feature, vespalib::make_string("%g", value));
+        overrides.add(feature, std::format("{:g}", value));
         return *this;
     }
     void compile(ExecutionProfiler* profiler = nullptr) {
@@ -432,8 +432,7 @@ TEST(RankProgramTest, a_program_over_selected_seeds_calculates_a_shared_input_on
     Fixture f1;
     f1.add("mysum(track(docid),value(1))").add("track(ivalue(3))").add("mysum(track(docid),value(2))").compile();
     QueryEnvironment queryEnv(&f1.indexEnv);
-    RankProgram      program(
-        f1.resolver->select_seeds({"mysum(track(docid),value(2))", "mysum(track(docid),value(1))"}));
+    RankProgram program(f1.resolver->select_seeds({"mysum(track(docid),value(2))", "mysum(track(docid),value(1))"}));
     program.setup(*f1.match_data, queryEnv, f1.overrides);
     EXPECT_EQ(6u, program.num_executors());
     auto seeds = program.get_seeds();

@@ -7,7 +7,8 @@
 #include <vespa/searchlib/test/features/distance_closeness_fixture.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/stllike/asciistream.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using search::feature_t;
 using namespace search::features::test;
@@ -40,7 +41,7 @@ TEST(NnsDistanceTest, require_that_setup_can_be_done_on_random_label) {
     DistanceBlueprint       f1;
     IndexEnvironmentFixture f2;
     DummyDependencyHandler  deps(f1);
-    f1.setName(vespalib::make_string("%s(label,random_label)", f1.getBaseName().c_str()));
+    f1.setName(std::format("{}(label,random_label)", f1.getBaseName()));
     EXPECT_TRUE(static_cast<Blueprint&>(f1).setup(f2.indexEnv, std::vector<std::string>{"label", "random_label"}));
 }
 
@@ -48,7 +49,7 @@ TEST(NnsDistanceTest, require_that_setup_with_unknown_field_fails) {
     DistanceBlueprint       f1;
     IndexEnvironmentFixture f2;
     DummyDependencyHandler  deps(f1);
-    f1.setName(vespalib::make_string("%s(field,random_fieldname)", f1.getBaseName().c_str()));
+    f1.setName(std::format("{}(field,random_fieldname)", f1.getBaseName()));
     EXPECT_FALSE(
         static_cast<Blueprint&>(f1).setup(f2.indexEnv, std::vector<std::string>{"field", "random_fieldname"}));
 }
