@@ -27,7 +27,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 
-import static com.yahoo.vespa.model.container.ApplicationContainerCluster.defaultHeapSizePercentageOfAvailableMemory;
+import static com.yahoo.vespa.model.container.ApplicationContainerCluster.defaultHeapSizePercentage;
 
 /**
  * A test-only Properties class
@@ -145,7 +145,7 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     @Override public int mbusCppEventsBeforeWakeup() { return mbus_cpp_events_before_wakeup; }
     @Override public int rpcNumTargets() { return rpc_num_targets; }
     @Override public int heapSizePercentage(Optional<String> clusterId) {
-        return heapSizePercentage.getOrDefault(clusterId.orElse(""), defaultHeapSizePercentageOfAvailableMemory);
+        return heapSizePercentage.getOrDefault(clusterId.orElse(""), defaultHeapSizePercentage);
     }
     @Override public int rpcEventsBeforeWakeup() { return rpc_events_before_wakeup; }
     @Override public CloudAccount getCloudAccount() { return cloudAccount; }
