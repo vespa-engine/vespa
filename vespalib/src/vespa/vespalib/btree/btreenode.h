@@ -439,7 +439,7 @@ extern template class BTreeNodeDataWrap<uint32_t, 16>;
 extern template class BTreeNodeDataWrap<BTreeNoLeafData, 16>;
 extern template class BTreeNodeT<uint32_t, 16>;
 extern template class BTreeNodeTT<uint32_t, uint32_t, NoAggregated, 16>;
-extern template class BTreeNodeTT<uint32_t, BTreeNoLeafData, NoAggregated, 16>;
+extern template class BTreeNodeTT<uint32_t, void, NoAggregated, 16>;
 extern template class BTreeNodeTT<datastore::AtomicEntryRef, void, NoAggregated, 16>;
 extern template class BTreeNodeTT<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated, 16>;
 extern template class BTreeNodeTT<uint32_t, datastore::EntryRef, NoAggregated, 16>;
@@ -448,10 +448,10 @@ extern template class BTreeInternalNode<uint32_t, NoAggregated, 16>;
 extern template class BTreeInternalNode<datastore::AtomicEntryRef, NoAggregated, 16>;
 extern template class BTreeInternalNode<uint32_t, MinMaxAggregated, 16>;
 extern template class BTreeLeafNode<uint32_t, uint32_t, NoAggregated, 16>;
-extern template class BTreeLeafNode<uint32_t, BTreeNoLeafData, NoAggregated, 16>;
+extern template class BTreeLeafNode<uint32_t, void, NoAggregated, 16>;
 extern template class BTreeLeafNode<uint32_t, int32_t, MinMaxAggregated, 16>;
 extern template class BTreeLeafNodeTemp<uint32_t, uint32_t, NoAggregated, 16>;
 extern template class BTreeLeafNodeTemp<uint32_t, int32_t, MinMaxAggregated, 16>;
-extern template class BTreeLeafNodeTemp<uint32_t, BTreeNoLeafData, NoAggregated, 16>;
+extern template class BTreeLeafNodeTemp<uint32_t, void, NoAggregated, 16>;
 
 } // namespace vespalib::btree

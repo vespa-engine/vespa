@@ -6,7 +6,7 @@
 
 namespace search::predicate {
 
-using BTreeSet = vespalib::btree::BTree<uint32_t, vespalib::btree::BTreeNoLeafData>;
+using BTreeSet = vespalib::btree::BTree<uint32_t, void>;
 using ZeroConstraintDocs = BTreeSet::FrozenView;
 
 struct Constants {

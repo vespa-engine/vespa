@@ -710,7 +710,7 @@ PostingStore<DataT>::make_bitvector_iterator(RefType ref, uint32_t doc_id_limit,
     return BitVectorIterator::create(&bv, std::min(bv.size(), doc_id_limit), match_data, strict, false);
 }
 
-template class PostingStore<BTreeNoLeafData>;
+template class PostingStore<void>;
 template class PostingStore<int32_t>;
 template class PostingStore<float>;
 

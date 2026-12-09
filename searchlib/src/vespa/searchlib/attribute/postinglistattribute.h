@@ -34,9 +34,10 @@ public:
 template <typename P> class PostingListAttributeBase : public attribute::IPostingListAttributeBase {
 protected:
     using Posting = P;
-    using DataType = typename Posting::DataType;
+    using DataType = Posting::DataType;
+    using UnmappedDataType = Posting::UnmappedDataType;
 
-    using AggregationTraits = attribute::PostingListTraits<DataType>;
+    using AggregationTraits = attribute::PostingListTraits<UnmappedDataType>;
     using DocId = AttributeVector::DocId;
     using EntryRef = vespalib::datastore::EntryRef;
     using EnumIndex = IEnumStore::Index;

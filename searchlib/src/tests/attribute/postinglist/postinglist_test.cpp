@@ -69,10 +69,9 @@ protected:
     std::vector<RandomValue> _randomValues;
 
     using IntKeyStore = vespalib::datastore::DataStore<int>;
-    using AttributePosting = vespalib::btree::BTreeKeyData<uint32_t, vespalib::btree::BTreeNoLeafData>;
-    using PostingList =
-        vespalib::btree::BTreeStore<uint32_t, vespalib::btree::BTreeNoLeafData, vespalib::btree::NoAggregated,
-                                    std::less<uint32_t>, vespalib::btree::BTreeDefaultTraits>;
+    using AttributePosting = vespalib::btree::BTreeKeyData<uint32_t, void>;
+    using PostingList = vespalib::btree::BTreeStore<uint32_t, void, vespalib::btree::NoAggregated,
+                                                    std::less<uint32_t>, vespalib::btree::BTreeDefaultTraits>;
     using PostingListNodeAllocator = PostingList::NodeAllocatorType;
     using PostingIdx = vespalib::datastore::EntryRef;
     using StoreIndex = vespalib::datastore::EntryRef;

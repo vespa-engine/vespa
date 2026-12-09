@@ -7,7 +7,7 @@
 namespace vespalib::btree {
 
 template class BTreeInserter<uint32_t, uint32_t, NoAggregated>;
-template class BTreeInserter<uint32_t, BTreeNoLeafData, NoAggregated>;
+template class BTreeInserter<uint32_t, void, NoAggregated>;
 template class BTreeInserter<uint32_t, int32_t, MinMaxAggregated, std::less<uint32_t>, BTreeDefaultTraits,
                              MinMaxAggrCalc>;
 

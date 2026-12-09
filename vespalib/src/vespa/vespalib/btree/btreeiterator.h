@@ -791,17 +791,17 @@ private:
 };
 
 extern template class BTreeIteratorBase<uint32_t, uint32_t, NoAggregated>;
-extern template class BTreeIteratorBase<uint32_t, BTreeNoLeafData, NoAggregated>;
+extern template class BTreeIteratorBase<uint32_t, void, NoAggregated>;
 extern template class BTreeIteratorBase<datastore::AtomicEntryRef, void, NoAggregated>;
 extern template class BTreeIteratorBase<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated>;
 extern template class BTreeIteratorBase<uint32_t, int32_t, MinMaxAggregated>;
 extern template class BTreeConstIterator<uint32_t, uint32_t, NoAggregated>;
-extern template class BTreeConstIterator<uint32_t, BTreeNoLeafData, NoAggregated>;
+extern template class BTreeConstIterator<uint32_t, void, NoAggregated>;
 extern template class BTreeConstIterator<uint32_t, int32_t, MinMaxAggregated>;
 extern template class BTreeConstIterator<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated,
                                          const datastore::EntryComparatorWrapper>;
 extern template class BTreeIterator<uint32_t, uint32_t, NoAggregated>;
-extern template class BTreeIterator<uint32_t, BTreeNoLeafData, NoAggregated>;
+extern template class BTreeIterator<uint32_t, void, NoAggregated>;
 extern template class BTreeIterator<uint32_t, int32_t, MinMaxAggregated>;
 
 } // namespace vespalib::btree

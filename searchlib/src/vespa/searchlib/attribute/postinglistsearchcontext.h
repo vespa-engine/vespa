@@ -88,8 +88,7 @@ public:
 
 template <class DataT> class PostingListSearchContextT : public PostingListSearchContext {
 protected:
-    using DataType = DataT;
-    using Traits = PostingListTraits<DataType>;
+    using Traits = PostingListTraits<DataT>;
     using PostingStore = typename Traits::PostingStoreType;
     using Posting = typename Traits::Posting;
     using AtomicEntryRef = vespalib::datastore::AtomicEntryRef;
@@ -103,7 +102,7 @@ protected:
      */
     PostingListMerger<DataT> _merger;
 
-    static constexpr bool merged_array_has_weight = !std::is_same_v<DataT, vespalib::btree::BTreeNoLeafData>;
+    static constexpr bool merged_array_has_weight = !std::is_same_v<DataT, void>;
 
     PostingListSearchContextT(const IEnumStoreDictionary& dictionary, uint32_t docIdLimit, uint64_t numValues,
                               const PostingStore& posting_store, bool useBitVector,
@@ -156,7 +155,7 @@ PostingSearchContext<BaseSC, BaseSC2, AttrT>::PostingSearchContext(BaseSC&& base
 template <typename BaseSC, typename BaseSC2, typename AttrT>
 PostingSearchContext<BaseSC, BaseSC2, AttrT>::~PostingSearchContext() = default;
 
-extern template class PostingListSearchContextT<vespalib::btree::BTreeNoLeafData>;
+extern template class PostingListSearchContextT<void>;
 extern template class PostingListSearchContextT<int32_t>;
 
 } // namespace search::attribute

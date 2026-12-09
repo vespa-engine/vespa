@@ -18,7 +18,7 @@ namespace search {
 /**
  * Direct (low-level) iterator over a btree posting list that contains only docids.
  */
-using DocidIterator = attribute::PostingListTraits<vespalib::btree::BTreeNoLeafData>::const_iterator;
+using DocidIterator = attribute::PostingListTraits<void>::const_iterator;
 
 /**
  * Direct (low-level) iterator over a btree posting list that contains {docid, weight} tuples.

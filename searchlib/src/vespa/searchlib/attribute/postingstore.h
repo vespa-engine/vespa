@@ -67,19 +67,19 @@ class PostingStore : public PostingListTraits<DataT>::PostingStoreBase, public P
     vespalib::datastore::BufferType<BitVectorEntry> _bvType;
 
 public:
-    using DataType = DataT;
     using Parent = typename PostingListTraits<DataT>::PostingStoreBase;
-    using AddIter = typename Parent::AddIter;
-    using RemoveIter = typename Parent::RemoveIter;
-    using RefType = typename Parent::RefType;
-    using BTreeType = typename Parent::BTreeType;
-    using Iterator = typename Parent::Iterator;
-    using ConstIterator = typename Parent::ConstIterator;
-    using KeyDataType = typename Parent::KeyDataType;
-    using AggregatedType = typename Parent::AggregatedType;
-    using AggrCalcType = typename Parent::AggrCalcType;
-    using BTreeTypeRefPair = typename Parent::BTreeTypeRefPair;
-    using Builder = typename Parent::Builder;
+    using DataType = Parent::KeyDataType::DataType;
+    using AddIter = Parent::AddIter;
+    using RemoveIter = Parent::RemoveIter;
+    using RefType = Parent::RefType;
+    using BTreeType = Parent::BTreeType;
+    using Iterator = Parent::Iterator;
+    using ConstIterator = Parent::ConstIterator;
+    using KeyDataType = Parent::KeyDataType;
+    using AggregatedType = Parent::AggregatedType;
+    using AggrCalcType = Parent::AggrCalcType;
+    using BTreeTypeRefPair = Parent::BTreeTypeRefPair;
+    using Builder = Parent::Builder;
     using CompactionSpec = vespalib::datastore::CompactionSpec;
     using CompactionStrategy = vespalib::datastore::CompactionStrategy;
     using EntryRef = vespalib::datastore::EntryRef;
@@ -199,7 +199,7 @@ public:
                                                                        fef::TermFieldMatchData& match_data,
                                                                        bool                     strict) const;
 
-    static inline DataT bitVectorWeight();
+    static inline DataType bitVectorWeight();
     PostingStoreMemoryUsage getMemoryUsage() const;
     vespalib::MemoryUsage update_stat(const CompactionStrategy& compaction_strategy);
 
@@ -216,8 +216,7 @@ private:
     size_t internalFrozenSize(uint32_t typeId, const RefType& iRef) const;
 };
 
-template <>
-inline vespalib::btree::BTreeNoLeafData PostingStore<vespalib::btree::BTreeNoLeafData>::bitVectorWeight() {
+template <> inline vespalib::btree::BTreeNoLeafData PostingStore<void>::bitVectorWeight() {
     return vespalib::btree::BTreeNoLeafData();
 }
 
