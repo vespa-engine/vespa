@@ -28,6 +28,8 @@ public class SystemNameTest {
     @Test
     void devCloud() {
         assertEquals(SystemName.DevCloud, SystemName.from("devcloud"));
+        assertEquals(SystemName.DevCloud, SystemName.from("mini"));
+        assertEquals("devcloud", SystemName.DevCloud.value());
         assertEquals(false, SystemName.DevCloud.isProductionLike());
         assertEquals(true, SystemName.DevCloud.isHostedLike());
         assertEquals(true, SystemName.hostedVespa().contains(SystemName.DevCloud));

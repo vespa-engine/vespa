@@ -30,7 +30,10 @@ public enum SystemName {
     /** Public Vespa Cloud CD */
     PublicCd,
 
-    /** A personal Vespa Cloud system run by a developer in their own cloud account, like PublicCd but smaller */
+    /**
+     * A personal Vespa Cloud system run by a developer in their own cloud account, like PublicCd but smaller.
+     * Being renamed to MiniCloud, with value "mini": {@link #from(String)} already accepts that, see {@link #aliases()}.
+     */
     DevCloud,
 
     /** Local development system */
@@ -51,7 +54,7 @@ public enum SystemName {
 
     public static SystemName from(String value) {
         return Arrays.stream(values())
-                .filter(systemName -> systemName.value().equals(value))
+                .filter(systemName -> systemName.value().equals(value) || systemName.aliases().contains(value))
                 .findAny()
                 .orElseThrow(() -> new IllegalArgumentException(Text.format("'%s' is not a valid system", value)));
     }
@@ -67,6 +70,18 @@ public enum SystemName {
             case kubernetes -> "kubernetes";
             case kubernetesCd -> "kubernetescd";
             case Default -> "default";
+        };
+    }
+
+    /**
+     * Values accepted by {@link #from(String)} in addition to {@link #value()}. This lets a system be renamed without
+     * breaking compatibility: first add the new name here, then, once all readers accept it, change {@link #value()}
+     * and keep the old one here for as long as it may still be read.
+     */
+    private Set<String> aliases() {
+        return switch (this) {
+            case DevCloud -> Set.of("mini");
+            default -> Set.of();
         };
     }
 
