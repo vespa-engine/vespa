@@ -20,18 +20,18 @@ public class SystemNameTest {
 
     @Test
     void allOf() {
-        assertEquals(Set.of(SystemName.cd, SystemName.PublicCd, SystemName.kubernetesCd, SystemName.DevCloud), SystemName.allOf(SystemName::isCdLike));
-        assertEquals(Set.of(SystemName.PublicCd, SystemName.Public, SystemName.DevCloud), SystemName.allOf(SystemName::isPublicCloudLike));
-        assertEquals(Set.of(SystemName.DevCloud), SystemName.allOf(SystemName::isDevCloud));
+        assertEquals(Set.of(SystemName.cd, SystemName.PublicCd, SystemName.kubernetesCd, SystemName.Mini), SystemName.allOf(SystemName::isCdLike));
+        assertEquals(Set.of(SystemName.PublicCd, SystemName.Public, SystemName.Mini), SystemName.allOf(SystemName::isPublicCloudLike));
+        assertEquals(Set.of(SystemName.Mini), SystemName.allOf(SystemName::isMini));
     }
 
     @Test
-    void devCloud() {
-        assertEquals(SystemName.DevCloud, SystemName.from("devcloud"));
-        assertEquals(SystemName.DevCloud, SystemName.from("mini"));
-        assertEquals("devcloud", SystemName.DevCloud.value());
-        assertEquals(false, SystemName.DevCloud.isProductionLike());
-        assertEquals(true, SystemName.DevCloud.isHostedLike());
-        assertEquals(true, SystemName.hostedVespa().contains(SystemName.DevCloud));
+    void mini() {
+        assertEquals(SystemName.Mini, SystemName.from("devcloud"));
+        assertEquals(SystemName.Mini, SystemName.from("mini"));
+        assertEquals("devcloud", SystemName.Mini.value());
+        assertEquals(false, SystemName.Mini.isProductionLike());
+        assertEquals(true, SystemName.Mini.isHostedLike());
+        assertEquals(true, SystemName.hostedVespa().contains(SystemName.Mini));
     }
 }
