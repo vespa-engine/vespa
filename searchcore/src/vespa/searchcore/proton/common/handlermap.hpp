@@ -6,6 +6,7 @@
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/sequence.h>
 
+#include <format>
 #include <map>
 #include <string>
 #include <vector>
@@ -106,7 +107,7 @@ public:
     HandlerSP putHandler(const DocTypeName& docTypeNameVer, const HandlerSP& handler) {
         if (!handler) {
             throw vespalib::IllegalArgumentException(
-                vespalib::make_string("Handler is null for docType '%s'", docTypeNameVer.toString().c_str()));
+                std::format("Handler is null for docType '{}'", docTypeNameVer.toString()));
         }
         auto it = _handlers.find(docTypeNameVer);
         if (it == _handlers.end()) {

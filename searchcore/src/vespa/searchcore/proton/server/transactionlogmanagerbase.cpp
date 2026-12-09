@@ -4,7 +4,9 @@
 
 #include <vespa/searchcore/proton/common/memory_usage_logger.h>
 #include <vespa/searchlib/transactionlog/translogclient.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <cinttypes>
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.server.transactionlogmanagerbase");
@@ -31,23 +33,22 @@ TransactionLogManagerBase::StatusResult TransactionLogManagerBase::init() {
     std::unique_ptr<Session> session = _tlc->open(_domainName);
     if (!session) {
         if (!_tlc->create(_domainName)) {
-            std::string str = vespalib::make_string("Failed creating domain '%s' on TLS '%s'", _domainName.c_str(),
-                                                    _tlc->getRPCTarget().c_str());
+            auto str = std::format("Failed creating domain '{}' on TLS '{}'", _domainName, _tlc->getRPCTarget());
             throw std::runtime_error(str);
         }
         LOG(debug, "Created domain '%s' on TLS '%s'", _domainName.c_str(), _tlc->getRPCTarget().c_str());
         session = _tlc->open(_domainName);
         if (!session) {
-            std::string str = vespalib::make_string("Could not open session for domain '%s' on TLS '%s'",
-                                                    _domainName.c_str(), _tlc->getRPCTarget().c_str());
+            auto str =
+                std::format("Could not open session for domain '{}' on TLS '{}'", _domainName, _tlc->getRPCTarget());
             throw std::runtime_error(str);
         }
     }
     LOG(debug, "Opened domain '%s' on TLS '%s'", _domainName.c_str(), _tlc->getRPCTarget().c_str());
     StatusResult res;
     if (!session->status(res.serialBegin, res.serialEnd, res.count)) {
-        std::string str = vespalib::make_string("Could not get status from session with domain '%s' on TLS '%s'",
-                                                _domainName.c_str(), _tlc->getRPCTarget().c_str());
+        std::string str = std::format("Could not get status from session with domain '{}' on TLS '{}'", _domainName,
+                                      _tlc->getRPCTarget());
         throw std::runtime_error(str);
     }
     LOG(debug, "Status for domain '%s': serialBegin(%" PRIu64 "), serialEnd(%" PRIu64 "), count(%zu)",

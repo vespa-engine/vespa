@@ -13,13 +13,13 @@
 #include <vespa/vespalib/util/exceptions.h>
 
 #include <filesystem>
+#include <format>
 
 using proton::initializer::InitializerTask;
 using search::GrowStrategy;
 using search::IndexMetaInfo;
 using searchcorespi::common::get_tracer;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 
 namespace proton::documentmetastore {
 
@@ -31,7 +31,7 @@ DocumentMetaStoreInitializer::DocumentMetaStoreInitializer(
 
 namespace {
 std::string failedMsg(const char* msg) {
-    return make_string("Failed to load document meta store for document type '%s' from disk", msg);
+    return std::format("Failed to load document meta store for document type '{}' from disk", msg);
 }
 } // namespace
 
