@@ -30,6 +30,7 @@
 
 #include <cmath>
 #include <filesystem>
+#include <format>
 #include <iostream>
 
 #include <vespa/log/log.h>
@@ -678,7 +679,7 @@ template <typename VectorType, typename BufferType> void AttributeTest::testMemo
     auto                      b = createAttribute(replace_suffix(*a, "2ms"), a->getConfig());
     AttributeMemorySaveTarget saveTarget;
     EXPECT_TRUE(a->save(saveTarget, b->getBaseFileName()));
-    std::string datFile = vespalib::make_string("%s.dat", b->getBaseFileName().c_str());
+    auto datFile = std::format("{}.dat", b->getBaseFileName().c_str());
     EXPECT_FALSE(fs::exists(fs::path(datFile)));
     EXPECT_TRUE(saveTarget.writeToFile(TuneFileAttributes(), DummyFileHeaderContext()));
     EXPECT_TRUE(fs::exists(fs::path(datFile)));
@@ -2144,7 +2145,7 @@ void AttributeTest::requireThatAddressSpaceUsageIsReported(const Config& config,
     uint32_t    numDocs = 10;
     std::string attrName = asuDir + "/" + config.basicType().asString() + "-" + config.collectionType().asString() +
                            (fastSearch ? "-fs" : "");
-    Config cfg = config;
+    Config      cfg = config;
     cfg.setFastSearch(fastSearch);
 
     AttributePtr attrPtr = AttributeFactory::createAttribute(attrName, cfg);

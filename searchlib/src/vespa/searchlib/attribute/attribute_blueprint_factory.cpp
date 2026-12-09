@@ -48,7 +48,6 @@
 #include <vespa/vespalib/util/issue.h>
 #include <vespa/vespalib/util/regexp.h>
 #include <vespa/vespalib/util/require.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/searchlib/queryeval/field_spec.hpp>
 
@@ -115,7 +114,6 @@ using search::tensor::DenseTensorAttribute;
 using search::tensor::ITensorAttribute;
 using std::string;
 using vespalib::Issue;
-using vespalib::make_string;
 using vespalib::geo::ZCurve;
 
 namespace search {
