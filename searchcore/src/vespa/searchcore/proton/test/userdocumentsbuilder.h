@@ -4,7 +4,6 @@
 #include "userdocuments.h"
 
 #include <vespa/searchlib/test/doc_builder.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 namespace proton::test {
 

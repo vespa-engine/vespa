@@ -26,6 +26,7 @@
 #include <vespa/vespalib/util/isequencedtaskexecutor.h>
 
 #include <algorithm>
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.server.storeonlyfeedview");
@@ -45,7 +46,6 @@ using vespalib::CpuUsage;
 using vespalib::IDestructorCallback;
 using vespalib::IllegalStateException;
 using vespalib::makeLambdaTask;
-using vespalib::make_string_short::fmt;
 
 namespace proton {
 
@@ -112,9 +112,9 @@ void putMetadata(documentmetastore::IStore& meta_store, const DocumentId& doc_id
                                                             op.getSerializedDocSize(), op.getLid(),
                                                             op.get_prepare_serial_num()));
     if (!putRes.ok()) {
-        throw IllegalStateException(fmt("Could not put <lid, gid> pair for %sdocument with id '%s' and gid '%s'",
-                                        is_removed_doc ? "removed " : "", doc_id.toString().c_str(),
-                                        doc_id.getGlobalId().toString().c_str()));
+        throw IllegalStateException(
+            std::format("Could not put <lid, gid> pair for {}document with id '{}' and gid '{}'",
+                        is_removed_doc ? "removed " : "", doc_id.toString(), doc_id.getGlobalId().toString()));
     }
     CHECK(op.getLid() == putRes._lid);
 }
@@ -127,9 +127,9 @@ void removeMetadata(documentmetastore::IStore& meta_store, const GlobalId& gid, 
     CHECK(meta.getGid() == gid);
     (void)meta;
     if (!meta_store.remove(op.getPrevLid(), op.get_prepare_serial_num())) {
-        throw IllegalStateException(fmt("Could not remove <lid, gid> pair for %sdocument with id '%s' and gid '%s'",
-                                        is_removed_doc ? "removed " : "", doc_id.toString().c_str(),
-                                        gid.toString().c_str()));
+        throw IllegalStateException(
+            std::format("Could not remove <lid, gid> pair for {}document with id '{}' and gid '{}'",
+                        is_removed_doc ? "removed " : "", doc_id.toString(), gid.toString()));
     }
 }
 
@@ -220,23 +220,23 @@ StoreOnlyFeedView::StoreOnlyFeedView(Context ctx, const PersistentParams& params
             std::string_view   fieldName = std::string_view(indexName).substr(0, dotPos);
             if (!_docType->hasField(fieldName)) {
                 throw document::FieldNotFoundException(
-                    std::string(fieldName), fmt("Index '%s' does not belong to a field in document type '%s'",
-                                                indexName.c_str(), _docType->getName().c_str()));
+                    std::string(fieldName), std::format("Index '{}' does not belong to a field in document type '{}'",
+                                                        indexName, _docType->getName()));
             }
             if (dotPos != std::string::npos && !_schema->is_uri_part(indexName)) {
                 // Use the same rule as the memory index, so that only indexes it can invert are accepted.
                 auto structFieldPath = search::index::get_struct_field_path(*_docType, indexName);
                 if (!structFieldPath) {
-                    throw IllegalStateException(
-                        fmt("Index '%s' in document type '%s' is neither part of a uri field nor a field in an "
-                            "array of struct or map field",
-                            indexName.c_str(), _docType->getName().c_str()));
+                    throw IllegalStateException(std::format(
+                        "Index '{}' in document type '{}' is neither part of a uri field nor a field in an "
+                        "array of struct or map field",
+                        indexName, _docType->getName()));
                 }
                 auto problem = search::index::get_struct_field_index_problem(indexField, *structFieldPath);
                 if (!problem.empty()) {
-                    throw IllegalStateException(fmt("Index '%s' in document type '%s' is not a valid struct field "
-                                                    "index: %s",
-                                                    indexName.c_str(), _docType->getName().c_str(), problem.c_str()));
+                    throw IllegalStateException(
+                        std::format("Index '{}' in document type '{}' is not a valid struct field index: {}",
+                                    indexName, _docType->getName(), problem));
                 }
             }
             _indexedFields.insert(_docType->getField(fieldName).getId());
