@@ -37,6 +37,8 @@
 #include <vespa/vespalib/datastore/buffer_type.hpp>
 #include <vespa/vespalib/util/type_stable_vector.hpp>
 
+#include <format>
+
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.documentmetastore");
 
@@ -64,7 +66,6 @@ using vespalib::Generation;
 using vespalib::GenerationGuard;
 using vespalib::GenerationHeldBase;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 using vespalib::MemoryUsage;
 using vespalib::btree::BTreeNoLeafData;
 using vespalib::datastore::EntryRef;
@@ -599,14 +600,13 @@ DocumentMetaStore::Result DocumentMetaStore::put(const DocumentId& docid, const 
     bool found = itr.valid() && !comp(find_key, itr.getKey());
     if (!found) {
         if (validLid(lid)) {
-            throw IllegalStateException(make_string("document metadata store"
+            throw IllegalStateException(std::format("document metadata store"
                                                     " or transaction log is corrupt,"
                                                     " cannot put"
-                                                    " document with lid '%u' and gid '%s',"
+                                                    " document with lid '{}' and gid '{}',"
                                                     " gid not found, but lid is used"
-                                                    " by another gid '%s'",
-                                                    lid, gid.toString().c_str(),
-                                                    _metadataStore[lid].getGid().toString().c_str()));
+                                                    " by another gid '{}'",
+                                                    lid, gid.toString(), _metadataStore[lid].getGid().toString()));
         }
         if (_lidAlloc.isFreeListConstructed()) {
             DocId freeLid = getFreeLid();
@@ -621,12 +621,12 @@ DocumentMetaStore::Result DocumentMetaStore::put(const DocumentId& docid, const 
         res.setLid(lid);
         res.markSuccess();
     } else if (lid != itr.getKey().get_lid()) {
-        throw IllegalStateException(make_string("document metadata store"
+        throw IllegalStateException(std::format("document metadata store"
                                                 " or transaction log is corrupt,"
                                                 " cannot put"
-                                                " document with lid '%u' and gid '%s',"
-                                                " gid found, but using another lid '%u'",
-                                                lid, gid.toString().c_str(), itr.getKey().get_lid()));
+                                                " document with lid '{}' and gid '{}',"
+                                                " gid found, but using another lid '{}'",
+                                                lid, gid.toString(), itr.getKey().get_lid()));
     } else {
         res.setLid(lid);
         res.fillPrev(_metadataStore[lid].getTimestamp());
@@ -675,10 +675,10 @@ RawDocumentMetadata DocumentMetaStore::removeInternal(DocId lid, uint64_t prepar
         itr.lower_bound(_gidToLidMap.getRoot(), find_key, comp);
     }
     if (!itr.valid() || comp(find_key, itr.getKey())) {
-        throw IllegalStateException(make_string("document metadata store corrupted,"
+        throw IllegalStateException(std::format("document metadata store corrupted,"
                                                 " cannot remove"
-                                                " document with lid '%u' and gid '%s'",
-                                                lid, gid.toString().c_str()));
+                                                " document with lid '{}' and gid '{}'",
+                                                lid, gid.toString()));
     }
     _gidToLidMap.remove(itr);
     _lidAlloc.unregisterLid(lid);
@@ -762,10 +762,10 @@ void DocumentMetaStore::remove_batch_internal_btree(std::vector<LidAndRawDocumen
             itr.binarySeek(find_key, comp);
         }
         if (!itr.valid() || comp(find_key, itr.getKey())) {
-            throw IllegalStateException(make_string("document metadata store corrupted,"
+            throw IllegalStateException(std::format("document metadata store corrupted,"
                                                     " cannot remove"
-                                                    " document with lid '%u' and gid '%s'",
-                                                    lid, gid.toString().c_str()));
+                                                    " document with lid '{}' and gid '{}'",
+                                                    lid, gid.toString()));
         }
         _gidToLidMap.remove(itr);
     }

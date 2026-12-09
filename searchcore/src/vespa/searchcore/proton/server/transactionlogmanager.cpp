@@ -10,13 +10,14 @@
 #include <vespa/searchlib/transactionlog/translogclient.h>
 #include <vespa/vespalib/util/exceptions.h>
 
+#include <format>
+
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.server.transactionlogmanager");
 
 using search::transactionlog::client::Session;
 using search::transactionlog::client::TransLogClient;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -45,10 +46,9 @@ namespace {
 
 void getStatus(Session& session, search::SerialNum& serialBegin, search::SerialNum& serialEnd, size_t& count) {
     if (!session.status(serialBegin, serialEnd, count)) {
-        throw IllegalStateException(make_string("Could not get status from session with"
-                                                " domain '%s' on TLS '%s'",
-                                                session.getDomain().c_str(),
-                                                session.getTLC().getRPCTarget().c_str()));
+        throw IllegalStateException(std::format("Could not get status from session with"
+                                                " domain '{}' on TLS '{}'",
+                                                session.getDomain(), session.getTLC().getRPCTarget()));
     }
 }
 
@@ -56,8 +56,8 @@ void getStatus(TransLogClient& client, const std::string& domainName, search::Se
                search::SerialNum& serialEnd, size_t& count) {
     std::unique_ptr<Session> session = client.open(domainName);
     if (!session) {
-        throw IllegalStateException(make_string("Could not open session with domain '%s' on TLS '%s'",
-                                                domainName.c_str(), client.getRPCTarget().c_str()));
+        throw IllegalStateException(
+            std::format("Could not open session with domain '{}' on TLS '{}'", domainName, client.getRPCTarget()));
     }
     getStatus(*session, serialBegin, serialEnd, count);
 }
@@ -80,14 +80,14 @@ void TransactionLogManager::prepareReplay(TransLogClient& client, const std::str
         SerialNum prunedToken = serialBegin > 0 ? (serialBegin - 1) : 0;
         from = std::max(from, prunedToken);
         if (serialEnd < flushedSummaryMgrSerial) {
-            throw IllegalStateException(make_string("SummaryStore '%" PRIu64 "' is more recent than "
-                                                    "transactionlog '%" PRIu64 "'. Immpossible !!",
-                                                    flushedSummaryMgrSerial, serialEnd));
+            throw IllegalStateException(
+                std::format("SummaryStore '{}' is more recent than transactionlog '{}'. Immpossible !!",
+                            flushedSummaryMgrSerial, serialEnd));
         }
         if (serialEnd < flushedIndexMgrSerial) {
-            throw IllegalStateException(make_string("IndexStore '%" PRIu64 "' is more recent than "
-                                                    "transactionlog '%" PRIu64 "'. Immpossible !!",
-                                                    flushedIndexMgrSerial, serialEnd));
+            throw IllegalStateException(
+                std::format("IndexStore '{}' is more recent than transactionlog '{}'. Immpossible !!",
+                            flushedIndexMgrSerial, serialEnd));
         }
     }
 }
@@ -100,9 +100,8 @@ void TransactionLogManager::startReplay(SerialNum first, SerialNum syncToken, Ca
     CHECK(!_visitor);
     _visitor = createTlcVisitor(callback);
     if (!_visitor) {
-        throw IllegalStateException(make_string("Could not create visitor for "
-                                                "replaying domain '%s' on TLS '%s'",
-                                                getDomainName().c_str(), getRpcTarget().c_str()));
+        throw IllegalStateException(std::format("Could not create visitor for replaying domain '{}' on TLS '{}'",
+                                                getDomainName(), getRpcTarget()));
     }
     TransactionLogManagerBase::internalStartReplay();
 
@@ -112,9 +111,9 @@ void TransactionLogManager::startReplay(SerialNum first, SerialNum syncToken, Ca
                                                                   std::to_string(syncToken) + ")");
     }
     if (!_visitor->visit(first, syncToken)) {
-        throw IllegalStateException(make_string("Could not start visitor for "
-                                                "replaying domain '%s<%" PRIu64 ", %" PRIu64 "]' on TLS '%s'",
-                                                getDomainName().c_str(), first, syncToken, getRpcTarget().c_str()));
+        throw IllegalStateException(
+            std::format("Could not start visitor for replaying domain '{}<{}, {}]' on TLS '{}'", getDomainName(),
+                        first, syncToken, getRpcTarget()));
     }
 }
 

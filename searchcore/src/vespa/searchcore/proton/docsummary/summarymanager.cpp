@@ -19,6 +19,7 @@
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/lambdatask.h>
 
+#include <format>
 #include <sstream>
 
 #include <vespa/log/log.h>
@@ -29,7 +30,6 @@ using namespace document;
 using namespace search::docsummary;
 
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 using vespalib::compression::CompressionConfig;
 
 using search::DocumentStore;
@@ -77,15 +77,15 @@ SummaryManager::SummarySetup::SummarySetup(const std::string& baseDir, const Sum
         std::make_unique<QueryTermFilterFactory>(schema);
     auto docsum_field_writer_factory = std::make_unique<DocsumFieldWriterFactory>(*this, *query_term_filter_factory);
     auto struct_fields_mapper = make_struct_fields_mapper(*_attributeMgr->createContext(), schema);
-    if (!resultConfig->readConfig(summaryCfg, make_string("SummaryManager(%s)", baseDir.c_str()),
+    if (!resultConfig->readConfig(summaryCfg, std::format("SummaryManager({})", baseDir),
                                   *docsum_field_writer_factory, *struct_fields_mapper))
     {
         std::ostringstream            oss;
         ::config::OstreamConfigWriter writer(oss);
         writer.write(summaryCfg);
         throw IllegalArgumentException(
-            make_string("Could not initialize summary result config for directory '%s' based on summary config '%s'",
-                        baseDir.c_str(), oss.str().c_str()));
+            std::format("Could not initialize summary result config for directory '{}' based on summary config '{}'",
+                        baseDir, oss.str()));
     }
     docsum_field_writer_factory.reset();
 
