@@ -12,9 +12,9 @@
 
 #include <vespa/check_require.h>
 #include <vespa/vespalib/locale/c.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <cctype>
+#include <format>
 #include <map>
 #include <set>
 
@@ -200,7 +200,7 @@ public:
         if (_curr == c) {
             next();
         } else {
-            fail(make_string("expected '%c', but got '%c'", c, _curr));
+            fail(std::format("expected '{}', but got '{}'", c, _curr));
         }
     }
     void skip_spaces() {
@@ -256,8 +256,7 @@ public:
         if (!_failure.empty()) {
             std::string before(_begin, (_pos - _begin));
             std::string after(_pos, (_end - _pos));
-            return Node_UP(
-                new nodes::Error(make_string("[%s]...[%s]...[%s]", before.c_str(), _failure.c_str(), after.c_str())));
+            return Node_UP(new nodes::Error(std::format("[{}]...[{}]...[{}]", before, _failure, after)));
         }
         return pop_expression();
     }
@@ -435,7 +434,7 @@ void parse_number(ParseContext& ctx) {
     if (!str.empty() && end == str.data() + str.size()) {
         ctx.push_expression(Node_UP(new nodes::Number(value)));
     } else {
-        ctx.fail(make_string("invalid number: '%s'", str.c_str()));
+        ctx.fail(std::format("invalid number: '{}'", str));
     }
 }
 
@@ -576,7 +575,7 @@ auto parse_lambda(ParseContext& ctx, size_t num_params) {
     ctx.skip_spaces();
     ctx.pop_resolve_context();
     if (param_names.size() != num_params) {
-        ctx.fail(make_string("expected lambda with %zu parameter(s), was %zu", num_params, param_names.size()));
+        ctx.fail(std::format("expected lambda with {} parameter(s), was {}", num_params, param_names.size()));
     }
     return Function::create(std::move(lambda_root), std::move(param_names));
 }
@@ -626,7 +625,7 @@ void parse_tensor_reduce(ParseContext& ctx) {
     auto aggr_name = get_ident(ctx, false);
     auto maybe_aggr = AggrNames::from_name(aggr_name);
     if (!maybe_aggr) {
-        ctx.fail(make_string("unknown aggregator: '%s'", aggr_name.c_str()));
+        ctx.fail(std::format("unknown aggregator: '{}'", aggr_name));
         return;
     }
     auto dimensions = get_ident_list(ctx, false);
@@ -670,16 +669,16 @@ TensorSpec::Address get_tensor_address(ParseContext& ctx, const ValueType& type)
                 if (idx < dim.size) {
                     addr.emplace(dim_name, idx);
                 } else {
-                    ctx.fail(make_string("dimension index too large: %s", num.c_str()));
+                    ctx.fail(std::format("dimension index too large: {}", num));
                 }
             }
         } else {
-            ctx.fail(make_string("invalid dimension name: '%s'", dim_name.c_str()));
+            ctx.fail(std::format("invalid dimension name: '{}'", dim_name));
         }
     }
     ctx.eat('}');
     if (addr.size() != type.dimensions().size()) {
-        ctx.fail(make_string("incomplete address: '%s'", as_string(addr).c_str()));
+        ctx.fail(std::format("incomplete address: '{}'", as_string(addr)));
     }
     return addr;
 }
@@ -736,7 +735,7 @@ void parse_tensor_create_convenient(ParseContext& ctx, const ValueType& type,
         if (list.back().maybe_eat_comma(ctx)) {
             if (addr.back().is_indexed()) {
                 if (++addr.back().index >= dim_list[addr.size() - 1].size) {
-                    return ctx.fail(make_string("dimension too large: '%s'", dim_list[addr.size() - 1].name.c_str()));
+                    return ctx.fail(std::format("dimension too large: '{}'", dim_list[addr.size() - 1].name));
                 }
             }
         }
@@ -780,7 +779,7 @@ void parse_tensor_lambda(ParseContext& ctx, const ValueType& type) {
     for (size_t i = type.dimensions().size(); i < param_names.size(); ++i) {
         size_t id = ctx.resolve_parameter(param_names[i]);
         if (id == Params::UNDEF) {
-            return ctx.fail(make_string("unable to resolve: '%s'", param_names[i].c_str()));
+            return ctx.fail(std::format("unable to resolve: '{}'", param_names[i]));
         }
         bindings.push_back(id);
     }
@@ -832,7 +831,7 @@ void parse_tensor_peek(ParseContext& ctx) {
         if (ctx.get() == '(') {
             auto expr = get_expression(ctx);
             if (auto num = nodes::as<nodes::Number>(*expr)) {
-                peek_spec.emplace(dim_name, make_string("%" PRId64, int64_t(num->value())));
+                peek_spec.emplace(dim_name, std::format("{}", static_cast<int64_t>(num->value())));
             } else {
                 peek_spec.emplace(dim_name, std::move(expr));
             }
@@ -867,7 +866,7 @@ void parse_tensor_cell_cast(ParseContext& ctx) {
     if (cell_type.has_value()) {
         ctx.push_expression(std::make_unique<nodes::TensorCellCast>(std::move(child), cell_type.value()));
     } else {
-        ctx.fail(make_string("unknown cell type: '%s'", cell_type_name.c_str()));
+        ctx.fail(std::format("unknown cell type: '{}'", cell_type_name));
     }
 }
 
@@ -880,7 +879,7 @@ void parse_tensor_cell_order(ParseContext& ctx) {
     if (cell_order.has_value()) {
         ctx.push_expression(std::make_unique<nodes::TensorCellOrder>(std::move(child), cell_order.value()));
     } else {
-        ctx.fail(make_string("unknown cell order: '%s'", cell_order_str.c_str()));
+        ctx.fail(std::format("unknown cell order: '{}'", cell_order_str));
     }
 }
 
@@ -915,7 +914,7 @@ bool maybe_parse_call(ParseContext& ctx, const std::string& name) {
             } else if (name == "cell_order") {
                 parse_tensor_cell_order(ctx);
             } else {
-                ctx.fail(make_string("unknown function: '%s'", name.c_str()));
+                ctx.fail(std::format("unknown function: '{}'", name));
                 return false;
             }
         }
@@ -940,7 +939,7 @@ void parse_symbol_or_call(ParseContext& ctx) {
         } else {
             size_t id = ctx.resolve_parameter(name);
             if (id == Params::UNDEF) {
-                ctx.fail(make_string("unknown symbol: '%s'", name.c_str()));
+                ctx.fail(std::format("unknown symbol: '{}'", name));
             } else {
                 ctx.push_expression(Node_UP(new nodes::Symbol(id)));
             }
@@ -1021,9 +1020,9 @@ bool parse_operator(ParseContext& ctx) {
             expect_value = false;
         } else {
             if (ident.empty()) {
-                ctx.fail(make_string("invalid operator: '%c'", ctx.get()));
+                ctx.fail(std::format("invalid operator: '{}'", ctx.get()));
             } else {
-                ctx.fail(make_string("invalid operator: '%s'", ident.c_str()));
+                ctx.fail(std::format("invalid operator: '{}'", ident));
             }
         }
     }

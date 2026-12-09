@@ -4,9 +4,9 @@
 
 #include <vespa/check_require.h>
 #include <vespa/vespalib/util/string_hash.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <cmath>
+#include <format>
 #include <limits>
 
 namespace vespalib::eval::test {
@@ -89,7 +89,7 @@ std::string EvalSpec::EvalTest::as_string(const std::vector<std::string>& param_
         }
         str += param_names[i];
         str += "=";
-        str += make_string("%g", param_values[i]);
+        str += std::format("{:g}", param_values[i]);
     }
     str += ") { ";
     str += expression;
