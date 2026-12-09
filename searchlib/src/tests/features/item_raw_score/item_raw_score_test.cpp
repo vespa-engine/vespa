@@ -10,7 +10,8 @@
 #include <vespa/searchlib/fef/test/queryenvironment.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/stllike/asciistream.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using search::feature_t;
 using namespace search::fef;
@@ -117,7 +118,7 @@ TEST(ItemRawScoreTest, require_that_setup_can_be_done_on_random_label) {
     ItemRawScoreBlueprint  f1;
     IndexFixture           f2;
     DummyDependencyHandler deps(f1);
-    f1.setName(vespalib::make_string("%s(random_label)", f1.getBaseName().c_str()));
+    f1.setName(std::format("{}(random_label)", f1.getBaseName()));
     EXPECT_TRUE(((Blueprint&)f1).setup(f2.indexEnv, std::vector<std::string>(1, "random_label")));
 }
 
