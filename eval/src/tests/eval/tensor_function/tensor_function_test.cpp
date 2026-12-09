@@ -8,8 +8,8 @@
 #include <vespa/eval/eval/value_type.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/stash.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <map>
 
 using namespace vespalib;
@@ -49,13 +49,12 @@ struct EvalCtx {
     Value::UP make_true() { return value_from_spec(TensorSpec("double").add({}, 1.0), factory); }
     Value::UP make_false() { return value_from_spec(TensorSpec("double").add({}, 0.0), factory); }
     Value::UP make_vector(std::initializer_list<double> cells, std::string dim = "x", bool mapped = false) {
-        std::string type_spec = mapped ? make_string("tensor(%s{})", dim.c_str())
-                                       : make_string("tensor(%s[%zu])", dim.c_str(), cells.size());
-        TensorSpec  spec(type_spec);
-        size_t      idx = 0;
+        std::string type_spec =
+            mapped ? std::format("tensor({}{{}})", dim) : std::format("tensor({}[{}])", dim, cells.size());
+        TensorSpec spec(type_spec);
+        size_t     idx = 0;
         for (double cell_value : cells) {
-            TensorSpec::Label label =
-                mapped ? TensorSpec::Label(make_string("%zu", idx++)) : TensorSpec::Label(idx++);
+            TensorSpec::Label label = mapped ? TensorSpec::Label(std::format("{}", idx++)) : TensorSpec::Label(idx++);
             spec.add({{dim, label}}, cell_value);
         }
         return value_from_spec(spec, factory);

@@ -3,11 +3,10 @@
 
 #include <vespa/check_require.h>
 #include <vespa/eval/eval/function.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <random>
 
-using vespalib::make_string;
 using vespalib::eval::Function;
 
 //-----------------------------------------------------------------------------
@@ -39,18 +38,18 @@ private:
         while ((max_feature < _max_features) && (get_int(0, 99) < 55)) {
             max_feature = std::min(max_feature * 2, _max_features);
         }
-        return make_string("feature_%zu", get_int(1, max_feature));
+        return std::format("feature_{}", get_int(1, max_feature));
     }
 
     std::string make_cond() {
         if (get_int(1, 100) > _less_percent) {
-            return make_string("(%s in [%g,%g,%g])", make_feature_name().c_str(), get_int(0, 4) / 4.0,
+            return std::format("({} in [{:g},{:g},{:g}])", make_feature_name(), get_int(0, 4) / 4.0,
                                get_int(0, 4) / 4.0, get_int(0, 4) / 4.0);
         } else {
             if (get_int(1, 100) > _invert_percent) {
-                return make_string("(%s<%g)", make_feature_name().c_str(), get_real());
+                return std::format("({}<{:g})", make_feature_name(), get_real());
             } else {
-                return make_string("(!(%s>=%g))", make_feature_name().c_str(), get_real());
+                return std::format("(!({}>={:g}))", make_feature_name(), get_real());
             }
         }
     }
@@ -76,11 +75,10 @@ public:
     std::string make_tree(size_t size) {
         CHECK(size > 0);
         if (size == 1) {
-            return make_string("%g", get_real());
+            return std::format("{:g}", get_real());
         }
         size_t pivot = get_int(1, size - 1);
-        return make_string("if(%s,%s,%s)", make_cond().c_str(), make_tree(pivot).c_str(),
-                           make_tree(size - pivot).c_str());
+        return std::format("if({},{},{})", make_cond(), make_tree(pivot), make_tree(size - pivot));
     }
 
     std::string make_forest(size_t num_trees, size_t tree_sizes) {

@@ -7,8 +7,8 @@
 #include <vespa/vespalib/data/slime/slime.h>
 #include <vespa/vespalib/objects/nbostream.h>
 #include <vespa/vespalib/util/bfloat16.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <iostream>
 
 using namespace vespalib;
@@ -200,7 +200,7 @@ void make_number_test(Cursor& test, double value) {
 
 template <typename T> void make_vector_test(Cursor& test, size_t x_size) {
     for (bool with_cell_type : with_cell_type_opts<T>()) {
-        TensorSpec spec(vespalib::make_string("tensor%s(x[%zu])", cell_type_str<T>(), x_size));
+        TensorSpec spec(std::format("tensor{}(x[{}])", cell_type_str<T>(), x_size));
         nbostream  dense = make_dense<T>(with_cell_type);
         dense.putInt1_4Bytes(1);
         dense.writeSmallString("x");
@@ -223,7 +223,7 @@ template <typename T> void make_vector_test(Cursor& test, size_t x_size) {
 
 template <typename T> void make_matrix_test(Cursor& test, size_t x_size, size_t y_size) {
     for (bool with_cell_type : with_cell_type_opts<T>()) {
-        TensorSpec spec(vespalib::make_string("tensor%s(x[%zu],y[%zu])", cell_type_str<T>(), x_size, y_size));
+        TensorSpec spec(std::format("tensor{}(x[{}],y[{}])", cell_type_str<T>(), x_size, y_size));
         nbostream  dense = make_dense<T>(with_cell_type);
         dense.putInt1_4Bytes(2);
         dense.writeSmallString("x");
@@ -265,7 +265,7 @@ template <typename T> void make_map_test(Cursor& test, const Dict& x_dict_in) {
         mixed_base.putInt1_4Bytes(x_dict_in.size());
         auto x_perm = make_permutations(x_dict_in);
         for (const Dict& x_dict : x_perm) {
-            TensorSpec spec(vespalib::make_string("tensor%s(x{})", cell_type_str<T>()));
+            TensorSpec spec(std::format("tensor{}(x{{}})", cell_type_str<T>()));
             nbostream  sparse = sparse_base;
             nbostream  mixed = mixed_base;
             for (std::string x : x_dict) {
@@ -280,7 +280,7 @@ template <typename T> void make_map_test(Cursor& test, const Dict& x_dict_in) {
             add_binary(test, {sparse, mixed});
         }
         if (x_dict_in.empty()) {
-            TensorSpec spec(vespalib::make_string("tensor%s(x{})", cell_type_str<T>()));
+            TensorSpec spec(std::format("tensor{}(x{{}})", cell_type_str<T>()));
             set_tensor(test, spec);
             add_binary(test, {sparse_base, mixed_base});
         }
@@ -302,7 +302,7 @@ template <typename T> void make_mesh_test(Cursor& test, const Dict& x_dict_in, c
         mixed_base.putInt1_4Bytes(x_dict_in.size() * 1);
         auto x_perm = make_permutations(x_dict_in);
         for (const Dict& x_dict : x_perm) {
-            TensorSpec spec(vespalib::make_string("tensor%s(x{},y{})", cell_type_str<T>()));
+            TensorSpec spec(std::format("tensor{}(x{{}},y{{}})", cell_type_str<T>()));
             nbostream  sparse = sparse_base;
             nbostream  mixed = mixed_base;
             for (std::string x : x_dict) {
@@ -319,7 +319,7 @@ template <typename T> void make_mesh_test(Cursor& test, const Dict& x_dict_in, c
             add_binary(test, {sparse, mixed});
         }
         if (x_dict_in.empty()) {
-            TensorSpec spec(vespalib::make_string("tensor%s(x{},y{})", cell_type_str<T>()));
+            TensorSpec spec(std::format("tensor{}(x{{}},y{{}})", cell_type_str<T>()));
             set_tensor(test, spec);
             add_binary(test, {sparse_base, mixed_base});
         }
@@ -332,8 +332,8 @@ template <typename T>
 void make_vector_map_test(Cursor& test, const std::string& mapped_name, const Dict& mapped_dict,
                           const std::string& indexed_name, size_t indexed_size) {
     for (bool with_cell_type : with_cell_type_opts<T>()) {
-        auto      type_str = vespalib::make_string("tensor%s(%s{},%s[%zu])", cell_type_str<T>(), mapped_name.c_str(),
-                                                   indexed_name.c_str(), indexed_size);
+        auto type_str =
+            std::format("tensor{}({}{{}},{}[{}])", cell_type_str<T>(), mapped_name, indexed_name, indexed_size);
         ValueType type = ValueType::from_spec(type_str);
         nbostream mixed_base = make_mixed<T>(with_cell_type);
         mixed_base.putInt1_4Bytes(1);
