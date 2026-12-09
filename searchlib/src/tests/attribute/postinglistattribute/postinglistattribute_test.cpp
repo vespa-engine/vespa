@@ -496,7 +496,7 @@ void PostingListAttributeTest::testPostingList(const AttributePtr& ptr1, uint32_
 
     // load and save vector
     auto ptr2 = create_as(*ptr1, "_2");
-    ptr1->save(ptr2->getBaseFileName());
+    ptr1->save(ptr2->getBaseFileName().full_path());
     ptr2->load();
     checkPostingList(static_cast<VectorType&>(*ptr2.get()), values, RangeAlpha(part));
 
@@ -512,7 +512,7 @@ void PostingListAttributeTest::testPostingList(const AttributePtr& ptr1, uint32_
 
     // load and save vector
     auto ptr3 = create_as(*ptr1, "_3");
-    ptr1->save(ptr3->getBaseFileName());
+    ptr1->save(ptr3->getBaseFileName().full_path());
     ptr3->load();
     checkPostingList(static_cast<VectorType&>(*ptr3.get()), values, RangeBeta(part, values.size()));
 }
@@ -760,7 +760,7 @@ void PostingListAttributeTest::testReload(const AttributePtr& ptr1, const Attrib
     }
     ptr1->commit();
 
-    ASSERT_TRUE(ptr1->save(ptr2->getBaseFileName()));
+    ASSERT_TRUE(ptr1->save(ptr2->getBaseFileName().full_path()));
     ASSERT_TRUE(ptr2->load());
 
     EXPECT_TRUE(ptr2->getNumDocs() == 5);
@@ -888,7 +888,7 @@ template <typename VectorType> void PostingListAttributeTest::testMinMax(Attribu
         SCOPED_TRACE("after populate");
         testMinMax<VectorType>(ptr1, 0u);
     }
-    ASSERT_TRUE(ptr1->save(ptr2->getBaseFileName()));
+    ASSERT_TRUE(ptr1->save(ptr2->getBaseFileName().full_path()));
     ASSERT_TRUE(ptr2->load());
     {
         SCOPED_TRACE("after save and load");

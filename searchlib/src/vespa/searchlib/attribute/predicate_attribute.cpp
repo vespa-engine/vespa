@@ -201,8 +201,8 @@ bool PredicateAttribute::onLoad(vespalib::Executor*) {
     buffer.moveFreeToData(size);
 
     const GenericHeader& header = loaded_buffer->getHeader();
-    auto                 attributeHeader = attribute::AttributeHeader::extractTags(header, getBaseFileName());
-    uint32_t             version = attributeHeader.getVersion();
+    auto     attributeHeader = attribute::AttributeHeader::extractTags(header, getBaseFileName().full_path());
+    uint32_t version = attributeHeader.getVersion();
 
     setCreateSerialNum(attributeHeader.getCreateSerialNum());
 

@@ -612,7 +612,7 @@ void SearchContextTest::testMultiValueSearch(V& attr, uint32_t num_docs, const s
     testMultiValueSearchHelper(attr, values);
 
     auto attr2 = create_as(attr, "_2");
-    ASSERT_TRUE(attr.save(attr2->getBaseFileName()));
+    ASSERT_TRUE(attr.save(attr2->getBaseFileName().full_path()));
     ASSERT_TRUE(attr2->load());
 
     testMultiValueSearchHelper(static_cast<V&>(*attr2.get()), values);
@@ -635,7 +635,7 @@ void SearchContextTest::testMultiValueSearch(V& attr, uint32_t num_docs, const s
     testMultiValueSearchHelper(attr, values);
 
     auto attr3 = create_as(attr, "_3");
-    ASSERT_TRUE(attr.save(attr3->getBaseFileName()));
+    ASSERT_TRUE(attr.save(attr3->getBaseFileName().full_path()));
     ASSERT_TRUE(attr3->load());
 
     testMultiValueSearchHelper(static_cast<V&>(*attr3.get()), values);
@@ -1803,7 +1803,7 @@ void SearchContextTest::requireThatSearchIsWorkingAfterLoadAndClearDoc(const std
     auto& va = dynamic_cast<VectorType&>(*a);
     resetAttribute(va, startValue); // triggers vector vector in posting list (count 15)
     AttributePtr b = AttributeFactory::createAttribute(_test_dir + "/" + name + "-save", cfg);
-    EXPECT_TRUE(a->save(b->getBaseFileName()));
+    EXPECT_TRUE(a->save(b->getBaseFileName().full_path()));
     EXPECT_TRUE(b->load());
     b->clearDoc(6); // goes from vector vector to single vector with count 14
     b->commit(CommitParam::UpdateStats::FORCE);

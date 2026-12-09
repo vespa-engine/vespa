@@ -24,7 +24,7 @@ using FileInterfaceUP = LoadUtils::FileInterfaceUP;
 using LoadedBufferUP = LoadUtils::LoadedBufferUP;
 
 FileInterfaceUP LoadUtils::openFile(const AttributeVector& attr, const std::string& suffix) {
-    return FileUtil::openFile(attr.getBaseFileName() + "." + suffix);
+    return FileUtil::openFile(attr.getBaseFileName().full_path() + "." + suffix);
 }
 
 FileInterfaceUP LoadUtils::openDAT(const AttributeVector& attr) {
@@ -40,11 +40,11 @@ FileInterfaceUP LoadUtils::openWeight(const AttributeVector& attr) {
 }
 
 bool LoadUtils::file_exists(const AttributeVector& attr, const std::string& suffix) {
-    return std::filesystem::exists(std::filesystem::path(attr.getBaseFileName() + "." + suffix));
+    return std::filesystem::exists(std::filesystem::path(attr.getBaseFileName().full_path() + "." + suffix));
 }
 
 LoadedBufferUP LoadUtils::loadFile(const AttributeVector& attr, const std::string& suffix) {
-    return FileUtil::loadFile(attr.getBaseFileName() + "." + suffix);
+    return FileUtil::loadFile(attr.getBaseFileName().full_path() + "." + suffix);
 }
 
 LoadedBufferUP LoadUtils::loadDAT(const AttributeVector& attr) {

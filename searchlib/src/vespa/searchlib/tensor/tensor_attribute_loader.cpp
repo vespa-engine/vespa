@@ -321,7 +321,7 @@ bool TensorAttributeLoader::load_index() {
 }
 
 uint64_t TensorAttributeLoader::get_index_size_on_disk() {
-    auto name = _attr.getBaseFileName() + "." + TensorAttributeSaver::index_file_suffix();
+    auto name = _attr.getBaseFileName().full_path() + "." + TensorAttributeSaver::index_file_suffix();
     if (!std::filesystem::exists(name)) {
         return 0;
     }
@@ -351,7 +351,7 @@ bool TensorAttributeLoader::on_load(vespalib::Executor* executor) {
     if (_index != nullptr) {
         bool use_index_file = false;
         if (has_index_file(_attr)) {
-            auto header = AttributeHeader::extractTags(reader.getDatHeader(), _attr.getBaseFileName());
+            auto header = AttributeHeader::extractTags(reader.getDatHeader(), _attr.getBaseFileName().full_path());
             use_index_file = can_use_index_save_file(_attr.getName(), _attr.getConfig(), header);
         }
         if (use_index_file) {
