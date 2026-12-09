@@ -88,7 +88,7 @@ struct DP {
             if (sb->seek(docId)) {
                 sb->unpack(docId);
                 result.doc(docId);
-                double score = md->resolveTermField(handle)->getRawScore();
+                double score = md->resolveTermField(handle)->getRawScore().value();
                 EXPECT_EQ((int)score, score);
                 result.score(score);
             }

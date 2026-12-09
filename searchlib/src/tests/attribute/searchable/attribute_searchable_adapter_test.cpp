@@ -238,7 +238,7 @@ Result do_search(IAttributeManager& attribute_manager, const Node& node, bool st
     for (uint32_t docid = 1; docid < num_docs; ++docid) {
         if (iterator->seek(docid)) {
             iterator->unpack(docid);
-            result.hits.emplace_back(docid, match_data->resolveTermField(handle)->getRawScore(),
+            result.hits.emplace_back(docid, match_data->resolveTermField(handle)->getRawScore().value_or(0.0),
                                      match_data->resolveTermField(handle)->getWeight());
         }
     }

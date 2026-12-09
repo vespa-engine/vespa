@@ -130,9 +130,9 @@ SimpleResult find_matches_impl(std::shared_ptr<QueryEvalStats> stats, Fixture& e
     NearestNeighborDistanceHeap dh(2);
     dh.set_distance_threshold(threshold);
     const GlobalFilter& filter = *env._global_filter;
-    auto                search = ExactNearestNeighborIterator::create(std::move(stats), strict, tfmd,
-                                                                      std::make_unique<DistanceCalculator>(attr, qtv), dh, filter,
-                                                                      env._matching_phase != MatchingPhase::FIRST_PHASE);
+    auto search = ExactNearestNeighborIterator::create(std::move(stats), strict, tfmd,
+                                                       std::make_unique<DistanceCalculator>(attr, qtv), dh, filter,
+                                                       env._matching_phase != MatchingPhase::FIRST_PHASE);
     return SimpleResult().search(*search, attr.getNumDocs());
 }
 
@@ -339,7 +339,7 @@ template <bool strict> std::vector<feature_t> get_rawscores(Fixture& env, const 
     while (docid < limit) {
         if (search->seek(docid)) {
             search->unpack(docid);
-            rv.push_back(tfmd.getRawScore());
+            rv.push_back(tfmd.getRawScore().value());
         }
         docid = std::max(search->getDocId(), docid + 1);
     }
@@ -407,16 +407,16 @@ TEST(NnsIndexIteratorTest, require_that_iterator_works_as_expected) {
     expect_not_match(*search, 1, 2);
     expect_match(*search, 2);
     search->unpack(2);
-    EXPECT_NEAR(1.0 / (1.0 + 2.0), tfmd.getRawScore(), EPS);
+    EXPECT_NEAR(1.0 / (1.0 + 2.0), tfmd.getRawScore().value(), EPS);
 
     expect_match(*search, 3);
     search->unpack(3);
-    EXPECT_NEAR(1.0 / (1.0 + 3.0), tfmd.getRawScore(), EPS);
+    EXPECT_NEAR(1.0 / (1.0 + 3.0), tfmd.getRawScore().value(), EPS);
 
     expect_not_match(*search, 4, 5);
     expect_not_match(*search, 6, 8);
     search->unpack(8);
-    EXPECT_NEAR(1.0 / (1.0 + 4.0), tfmd.getRawScore(), EPS);
+    EXPECT_NEAR(1.0 / (1.0 + 4.0), tfmd.getRawScore().value(), EPS);
 
     expect_match(*search, 9);
     expect_at_end(*search, 10);
@@ -424,7 +424,7 @@ TEST(NnsIndexIteratorTest, require_that_iterator_works_as_expected) {
     search->initRange(4, 7);
     expect_not_match(*search, 4, 5);
     search->unpack(5);
-    EXPECT_NEAR(1.0 / (1.0 + 1.0), tfmd.getRawScore(), EPS);
+    EXPECT_NEAR(1.0 / (1.0 + 1.0), tfmd.getRawScore().value(), EPS);
     expect_at_end(*search, 6);
 }
 

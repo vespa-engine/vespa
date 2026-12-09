@@ -94,14 +94,15 @@ public:
             _tfmd.setRawScore(0, 0.0);
             iterator->unpack(d);
             EXPECT_TRUE(_tfmd.has_ranking_data(d));
-            EXPECT_NE(_tfmd.getRawScore(), 0.0);
+            EXPECT_NE(_tfmd.getRawScore().value(), 0.0);
             int32_t dx = geo.point.x - _positions[d].first;
             int32_t dy = geo.point.y - _positions[d].second;
             double  sq_distance = dx * dx + dy * dy;
             double  dist = std::sqrt(sq_distance);
             double  score = 1.0 / (1.0 + (udeg_to_km * dist));
-            LOG(info, "distance[%u] = %.2f, rawscore = %.6f / expected %.6f", d, dist, _tfmd.getRawScore(), score);
-            EXPECT_DOUBLE_EQ(_tfmd.getRawScore(), score);
+            LOG(info, "distance[%u] = %.2f, rawscore = %.6f / expected %.6f", d, dist, _tfmd.getRawScore().value(),
+                score);
+            EXPECT_DOUBLE_EQ(_tfmd.getRawScore().value(), score);
         }
         EXPECT_EQ(hits, hit_vector.cend());
         EXPECT_TRUE(iterator->isAtEnd());

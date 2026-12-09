@@ -148,7 +148,7 @@ protected:
         for (uint32_t docid = 1; docid < docid_limit; ++docid) {
             if (itr->seek(docid)) {
                 itr->unpack(docid);
-                hits.push_back({docid, tfmd.getRawScore()});
+                hits.push_back({docid, tfmd.getRawScore().value()});
             } else if (strict) {
                 docid = itr->getDocId() - 1;
             }

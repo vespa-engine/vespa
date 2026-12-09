@@ -121,7 +121,7 @@ FakeResult doSearch(SearchIterator& sb, const TermFieldMatchData& tfmd) {
     for (sb.seek(1); !sb.isAtEnd(); sb.seek(sb.getDocId() + 1)) {
         sb.unpack(sb.getDocId());
         retval.doc(sb.getDocId());
-        feature_t score = tfmd.getRawScore();
+        feature_t score = tfmd.getRawScore().value();
         retval.score(score);
     }
     return retval;
