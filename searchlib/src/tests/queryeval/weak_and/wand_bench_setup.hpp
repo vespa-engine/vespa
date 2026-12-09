@@ -13,8 +13,10 @@
 #include <vespa/searchlib/queryeval/simpleresult.h>
 #include <vespa/searchlib/queryeval/wand/parallel_weak_and_search.h>
 #include <vespa/searchlib/queryeval/wand/weak_and_search.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/time.h>
+
+#include <cinttypes>
+#include <format>
 
 using namespace search::fef;
 using namespace search::queryeval;
@@ -102,7 +104,7 @@ struct VespaWandFactory : WandFactory {
     uint32_t                           n;
     explicit VespaWandFactory(uint32_t n_in) noexcept : _scores(n_in), n(n_in) {}
     ~VespaWandFactory() override;
-    std::string name() const override { return make_string("VESPA WAND (n=%u)", n); }
+    std::string name() const override { return std::format("VESPA WAND (n={})", n); }
     SearchIterator::UP create(const wand::Terms& terms) override {
         return WeakAndSearch::create(terms, wand::MatchParams(_scores, wand::StopWordStrategy::none(), 1, 0), n, true,
                                      false);
@@ -118,7 +120,7 @@ struct VespaArrayWandFactory : WandFactory {
     explicit VespaArrayWandFactory(uint32_t n_in, uint32_t docid_limit_in)
         : _scores(n_in), n(n_in), docid_limit(docid_limit_in) {}
     ~VespaArrayWandFactory() override;
-    std::string name() const override { return make_string("VESPA ARRAY WAND (n=%u)", n); }
+    std::string name() const override { return std::format("VESPA ARRAY WAND (n={})", n); }
     SearchIterator::UP create(const wand::Terms& terms) override {
         return WeakAndSearch::createArrayWand(terms, wand::MatchParams(_scores, wand::StopWordStrategy::none(), 1, 0),
                                               wand::Bm25TermFrequencyScorer(docid_limit), n, true, false);
@@ -134,7 +136,7 @@ struct VespaHeapWandFactory : WandFactory {
     explicit VespaHeapWandFactory(uint32_t n_in, uint32_t docid_limit_in)
         : _scores(n_in), n(n_in), docid_limit(docid_limit_in) {}
     ~VespaHeapWandFactory() override;
-    std::string name() const override { return make_string("VESPA HEAP WAND (n=%u)", n); }
+    std::string name() const override { return std::format("VESPA HEAP WAND (n={})", n); }
     SearchIterator::UP create(const wand::Terms& terms) override {
         return WeakAndSearch::createHeapWand(terms, wand::MatchParams(_scores, wand::StopWordStrategy::none(), 1, 0),
                                              wand::Bm25TermFrequencyScorer(docid_limit), n, true, false);
@@ -148,7 +150,7 @@ struct VespaParallelWandFactory : public WandFactory {
     TermFieldMatchData         rootMatchData;
     explicit VespaParallelWandFactory(uint32_t n) noexcept : scores(n), rootMatchData() {}
     ~VespaParallelWandFactory() override;
-    std::string name() const override { return make_string("VESPA PWAND (n=%u)", scores.getScoresToTrack()); }
+    std::string name() const override { return std::format("VESPA PWAND (n={})", scores.getScoresToTrack()); }
     SearchIterator::UP create(const wand::Terms& terms) override {
         return ParallelWeakAndSearch::create(terms, PWMatchParams(scores, 0, 1, 1, 0),
                                              PWRankParams(rootMatchData, {}), true, false);
@@ -160,7 +162,7 @@ VespaParallelWandFactory::~VespaParallelWandFactory() = default;
 struct VespaParallelArrayWandFactory : public VespaParallelWandFactory {
     explicit VespaParallelArrayWandFactory(uint32_t n) noexcept : VespaParallelWandFactory(n) {}
     ~VespaParallelArrayWandFactory() override;
-    std::string name() const override { return make_string("VESPA ARRAY PWAND (n=%u)", scores.getScoresToTrack()); }
+    std::string name() const override { return std::format("VESPA ARRAY PWAND (n={})", scores.getScoresToTrack()); }
     SearchIterator::UP create(const wand::Terms& terms) override {
         return ParallelWeakAndSearch::createArrayWand(terms, PWMatchParams(scores, 0, 1, 1, 0),
                                                       PWRankParams(rootMatchData, {}), true, false);
@@ -172,7 +174,7 @@ VespaParallelArrayWandFactory::~VespaParallelArrayWandFactory() = default;
 struct VespaParallelHeapWandFactory : public VespaParallelWandFactory {
     explicit VespaParallelHeapWandFactory(uint32_t n) noexcept : VespaParallelWandFactory(n) {}
     ~VespaParallelHeapWandFactory() override;
-    std::string name() const override { return make_string("VESPA HEAP PWAND (n=%u)", scores.getScoresToTrack()); }
+    std::string name() const override { return std::format("VESPA HEAP PWAND (n={})", scores.getScoresToTrack()); }
     SearchIterator::UP create(const wand::Terms& terms) override {
         return ParallelWeakAndSearch::createHeapWand(terms, PWMatchParams(scores, 0, 1, 1, 0),
                                                      PWRankParams(rootMatchData, {}), true, false);
@@ -187,7 +189,7 @@ struct TermFrequencyRiseWandFactory : WandFactory {
     explicit TermFrequencyRiseWandFactory(uint32_t n_in, uint32_t docid_limit_in) noexcept
         : n(n_in), docid_limit(docid_limit_in) {}
     ~TermFrequencyRiseWandFactory() override;
-    std::string name() const override { return make_string("RISE WAND TF (n=%u)", n); }
+    std::string name() const override { return std::format("RISE WAND TF (n={})", n); }
     SearchIterator::UP create(const wand::Terms& terms) override {
         return std::make_unique<rise::TermFrequencyRiseWand>(terms, n, rise::TermFreqScorer(docid_limit));
     }
@@ -199,7 +201,7 @@ struct DotProductRiseWandFactory : WandFactory {
     uint32_t n;
     explicit DotProductRiseWandFactory(uint32_t n_in) noexcept : n(n_in) {}
     ~DotProductRiseWandFactory() override;
-    std::string name() const override { return make_string("RISE WAND DP (n=%u)", n); }
+    std::string name() const override { return std::format("RISE WAND DP (n={})", n); }
     SearchIterator::UP create(const wand::Terms& terms) override {
         return std::make_unique<rise::DotProductRiseWand>(terms, n, DotProductScorer());
     }
@@ -213,7 +215,7 @@ struct FilterFactory : WandFactory {
     uint32_t     n;
     FilterFactory(WandFactory& f, uint32_t n_in) noexcept : factory(f), n(n_in) {}
     ~FilterFactory() override;
-    std::string name() const override { return make_string("Filter (mod=%u) [%s]", n, factory.name().c_str()); }
+    std::string name() const override { return std::format("Filter (mod={}) [{}]", n, factory.name()); }
     SearchIterator::UP create(const wand::Terms& terms) override {
         AndNotSearch::Children children;
         children.push_back(factory.create(terms));
@@ -265,7 +267,7 @@ struct WandSetup : Setup {
         : Setup(), factory(f), childCnt(c), limit(l), weight(100), matchData() {}
     ~WandSetup() override;
     std::string name() const override {
-        return make_string("Wand Setup (terms=%u,docs=%u) [%s]", childCnt, limit, factory.name().c_str());
+        return std::format("Wand Setup (terms={},docs={}) [{}]", childCnt, limit, factory.name());
     }
     SearchIterator::UP create() override {
         MatchDataLayout              layout;

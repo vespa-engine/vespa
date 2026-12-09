@@ -14,6 +14,8 @@
 #include <vespa/searchlib/test/weightedchildrenverifiers.h>
 #include <vespa/vespalib/gtest/gtest.h>
 
+#include <format>
+
 using namespace search::query;
 using namespace search::queryeval;
 using namespace search::queryeval::test;
@@ -270,32 +272,32 @@ struct AlgoExhaustPastFixture : public FixtureBase {
 TEST(ParallelWeakAndTest, require_that_algorithm_prunes_bad_hits_after_enough_good_ones_are_obtained) {
     AlgoSimpleFixture f; // First phase
     FakeResult        expect = FakeResult()
-                            .doc(1)
-                            .score(1 * 1 + 4 * 1)
-                            .doc(2)
-                            .score(1 * 2)
-                            .doc(3)
-                            .score(1 * 3 + 4 * 3)
-                            .doc(5)
-                            .score(1 * 5 + 4 * 5);
+                                   .doc(1)
+                                   .score(1 * 1 + 4 * 1)
+                                   .doc(2)
+                                   .score(1 * 2)
+                                   .doc(3)
+                                   .score(1 * 3 + 4 * 3)
+                                   .doc(5)
+                                   .score(1 * 5 + 4 * 5);
     EXPECT_EQ(expect, f.result);
 }
 
 TEST(ParallelWeakAndTest, require_that_algorithm_does_not_prune_hits_in_pater_matching_phases) {
     AlgoSimpleFixture f(true); // Second phase
     FakeResult        expect = FakeResult()
-                            .doc(1)
-                            .score(1 * 1 + 4 * 1)
-                            .doc(2)
-                            .score(1 * 2)
-                            .doc(3)
-                            .score(1 * 3 + 4 * 3)
-                            .doc(4)
-                            .score(1 * 4)
-                            .doc(5)
-                            .score(1 * 5 + 4 * 5)
-                            .doc(6)
-                            .score(1 * 6);
+                                   .doc(1)
+                                   .score(1 * 1 + 4 * 1)
+                                   .doc(2)
+                                   .score(1 * 2)
+                                   .doc(3)
+                                   .score(1 * 3 + 4 * 3)
+                                   .doc(4)
+                                   .score(1 * 4)
+                                   .doc(5)
+                                   .score(1 * 5 + 4 * 5)
+                                   .doc(6)
+                                   .score(1 * 6);
     EXPECT_EQ(expect, f.result);
 }
 
@@ -714,8 +716,8 @@ private:
         MatchParams match_params(_dummy_heap, _dummy_heap.getMinScore(), 1.0, 1, 0);
         std::vector<IDirectPostingStore::LookupResult> dict_entries;
         for (size_t i = 0; i < _num_children; ++i) {
-            dict_entries.push_back(_helper.dww().lookup(vespalib::make_string("%zu", i).c_str(),
-                                                        _helper.dww().get_dictionary_snapshot()));
+            dict_entries.push_back(
+                _helper.dww().lookup(std::format("{}", i).c_str(), _helper.dww().get_dictionary_snapshot()));
         }
         return create_wand(_use_dww, _tfmd, match_params, _weights, dict_entries, _helper.dww(), strict);
     }

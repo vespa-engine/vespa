@@ -12,6 +12,8 @@
 #include <vespa/searchlib/test/weightedchildrenverifiers.h>
 #include <vespa/vespalib/gtest/gtest.h>
 
+#include <format>
+
 using namespace search;
 using namespace search::query;
 using namespace search::fef;
@@ -23,9 +25,9 @@ namespace {
 
 void setupFakeSearchable(FakeSearchable& fake) {
     for (size_t docid = 1; docid < 10; ++docid) {
-        std::string token1 = vespalib::make_string("%zu", docid);
-        std::string token2 = vespalib::make_string("1%zu", docid);
-        std::string token3 = vespalib::make_string("2%zu", docid);
+        auto token1 = std::format("{}", docid);
+        auto token2 = std::format("1{}", docid);
+        auto token3 = std::format("2{}", docid);
 
         fake.addResult("field", token1, FakeResult().doc(docid).weight(docid).pos(0));
         fake.addResult("multi-field", token1, FakeResult().doc(docid).weight(docid).pos(0));
@@ -166,12 +168,12 @@ void run_simple(bool field_is_filter, bool term_is_not_needed) {
                             .score(score_filter(50 * 5))
                             .doc(7)
                             .score(score_filter(70 * 7));
-    DP ws = DP().add("7", 70)
-                .add("5", 50)
-                .add("3", 30)
-                .add("100", 1000)
-                .set_field_is_filter(field_is_filter)
-                .set_term_is_not_needed(term_is_not_needed);
+    DP         ws = DP().add("7", 70)
+                        .add("5", 50)
+                        .add("3", 30)
+                        .add("100", 1000)
+                        .set_field_is_filter(field_is_filter)
+                        .set_term_is_not_needed(term_is_not_needed);
 
     verifySimple(expect, ws);
 }
@@ -206,15 +208,15 @@ void run_multi(bool field_is_filter, bool term_is_not_needed) {
                             .score(score_filter(50 * 5 + 150 * 2 * 5))
                             .doc(7)
                             .score(score_filter(70 * 7));
-    DP ws = DP().add("7", 70)
-                .add("5", 50)
-                .add("3", 30)
-                .add("15", 150)
-                .add("13", 130)
-                .add("23", 230)
-                .add("100", 1000)
-                .set_field_is_filter(field_is_filter)
-                .set_term_is_not_needed(term_is_not_needed);
+    DP         ws = DP().add("7", 70)
+                        .add("5", 50)
+                        .add("3", 30)
+                        .add("15", 150)
+                        .add("13", 130)
+                        .add("23", 230)
+                        .add("100", 1000)
+                        .set_field_is_filter(field_is_filter)
+                        .set_term_is_not_needed(term_is_not_needed);
 
     EXPECT_EQ(expect, ws.search(index, "multi-field", true));
     EXPECT_EQ(expect, ws.search(index, "multi-field", false));
