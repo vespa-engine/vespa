@@ -212,7 +212,7 @@ TEST(AttrTest, testWithRelevance) {
     for (int i = 0; i < 12; i++) {
         double r = i - 1;
         r *= 0.1;
-        SCOPED_TRACE(std::format("i={}", i).c_str());
+        SCOPED_TRACE(std::format("i={}", i));
         ASSERT_NO_THROW(et.execute(0, HitRank(r)));
         EXPECT_EQ(et.getResult()->getFloat(), expect0[i]);
         ASSERT_NO_THROW(et.execute(1, HitRank(r)));

@@ -230,7 +230,7 @@ TEST_F(BetaFeaturesTest, test_proximity) {
                 exp.addScore("proximity(foo,0,1).out", a < b ? b - a : util::FEATURE_MAX)
                     .addScore("proximity(foo,0,1).posA", a < b ? a : util::FEATURE_MAX)
                     .addScore("proximity(foo,0,1).posB", a < b ? b : util::FEATURE_MIN);
-                SCOPED_TRACE(std::format("a={}, b={}", a, b).c_str());
+                SCOPED_TRACE(std::format("a={}, b={}", a, b));
                 { // reset lazy evaluation
                     RankResult dummy;
                     ft.executeOnly(dummy, 0);
