@@ -2516,13 +2516,28 @@ public class ModelProvisioningTest {
         assertMaxHeapSizeForClusterController(multipleContentClusters(1, 2), hosted, 128);
         assertMaxHeapSizeForClusterController(multipleContentClusters(60, 2), hosted, 165);
         assertMaxHeapSizeForClusterController(multipleContentClusters(300, 2), hosted, 353);
-        assertMaxHeapSizeForClusterController(multipleContentClusters(600, 2), hosted, 400);
+        assertMaxHeapSizeForClusterController(multipleContentClusters(348, 2), hosted, 390);
+        assertMaxHeapSizeForClusterController(multipleContentClusters(600, 2), hosted, 500);
+
+        // Threshold and adjustment factor for many nodes set by feature flags
+        var properties = new TestProperties()
+                .setClusterControllerHeapManyNodesThreshold(350)
+                .setClusterControllerHeapAdjustmentFactorManyNodes(1.0);
+        assertMaxHeapSizeForClusterController(multipleContentClusters(300, 2), hosted, properties, 353);
+        assertMaxHeapSizeForClusterController(multipleContentClusters(348, 2), hosted, properties, 390);
+        assertMaxHeapSizeForClusterController(multipleContentClusters(349, 2), hosted, properties, 478);
     }
 
     private void assertMaxHeapSizeForClusterController(String services,
                                                        boolean hostedVespa, int expected) {
+        assertMaxHeapSizeForClusterController(services, hostedVespa, new TestProperties(), expected);
+    }
+
+    private void assertMaxHeapSizeForClusterController(String services, boolean hostedVespa,
+                                                       TestProperties properties, int expected) {
         var tester = new VespaModelTester();
         tester.setHosted(hostedVespa);
+        tester.setModelProperties(properties);
         tester.addHosts(new NodeResources(1, 3, 10, 1), 4);
         tester.addHosts(new NodeResources(1, 128, 100, 0.3), 605);
         var deployStatebuilder = deployStateWithClusterEndpoints("foo.indexing", "bar.indexing");

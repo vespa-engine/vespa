@@ -1546,6 +1546,8 @@
       "public com.yahoo.config.model.api.ModelContext$FeatureFlag metricsProxyHeapSizeInMibFlag()",
       "public java.util.OptionalInt metricsProxyAdminNodeHeapSizeInMib()",
       "public double searchNodeReservedMemoryFactor()",
+      "public int clusterControllerHeapManyNodesThreshold()",
+      "public double clusterControllerHeapAdjustmentFactorManyNodes()",
       "public boolean forceDisableOnnxModelOptimization()",
       "public boolean failWhenConfiguringIndexedMapOfArray()",
       "public java.lang.String allowStructFieldIndex()",
