@@ -190,7 +190,7 @@ bool AttributeInitializer::loadAttribute(const AttributeVectorSP& attr, search::
     MemoryUsageLogger::log("start load attribute", label);
     if (!attr->load(&_shared_executor)) {
         LOG(warning, "Could not load attribute vector '%s' from disk. Returning empty attribute vector",
-            attr->getBaseFileName().c_str());
+            attr->getBaseFileName().full_path().c_str());
         return false;
     } else {
         attr->set_reserved_doc_values();
@@ -213,7 +213,7 @@ void AttributeInitializer::setupEmptyAttribute(AttributeVectorSP& attr, search::
     if (!headerTypeOK(header, attr->getConfig())) {
         logAttributeWrongType(attr, header);
     }
-    LOG(info, "Returning empty attribute vector for '%s'", attr->getBaseFileName().c_str());
+    LOG(info, "Returning empty attribute vector for '%s'", attr->getBaseFileName().full_path().c_str());
     _factory.setupEmpty(attr, _currentSerialNum);
     attr->commit(CommitParam(serialNum, CommitParam::UpdateStats::SKIP));
 }

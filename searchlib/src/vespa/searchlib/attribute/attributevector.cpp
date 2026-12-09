@@ -277,7 +277,7 @@ bool AttributeVector::save(std::string_view fileName) {
 }
 
 bool AttributeVector::save() {
-    return save(getBaseFileName());
+    return save(getBaseFileName().full_path());
 }
 
 bool AttributeVector::save(IAttributeSaveTarget& saveTarget, std::string_view fileName) {
@@ -305,23 +305,23 @@ attribute::AttributeHeader AttributeVector::createAttributeHeader(std::string_vi
 }
 
 bool AttributeVector::hasLoadData() const {
-    if (!exists(getBaseFileName() + ".dat")) {
+    if (!exists(getBaseFileName().full_path() + ".dat")) {
         return false;
     }
-    if (needs_idx_file() && !exists(getBaseFileName() + ".idx")) {
+    if (needs_idx_file() && !exists(getBaseFileName().full_path() + ".idx")) {
         return false;
     }
-    if (hasWeightedSetType() && !exists(getBaseFileName() + ".weight")) {
+    if (hasWeightedSetType() && !exists(getBaseFileName().full_path() + ".weight")) {
         return false;
     }
-    if (isEnumeratedSaveFormat() && !exists(getBaseFileName() + ".udat")) {
+    if (isEnumeratedSaveFormat() && !exists(getBaseFileName().full_path() + ".udat")) {
         return false;
     }
     return true;
 }
 
 bool AttributeVector::isEnumeratedSaveFormat() const {
-    auto                 datName = std::format("{}.dat", getBaseFileName().c_str());
+    auto                 datName = std::format("{}.dat", getBaseFileName().full_path());
     Fast_BufferedFile    datFile(16_Ki);
     vespalib::FileHeader datHeader(FileSettings::DIRECTIO_ALIGNMENT);
     if (!datFile.OpenReadOnly(datName.c_str())) {
@@ -683,7 +683,7 @@ bool AttributeVector::commitIfChangeVectorTooLarge() {
 void AttributeVector::logEnumStoreEvent(const char* reason, const char* stage) {
     vespalib::JSONStringer jstr;
     jstr.beginObject();
-    jstr.appendKey("path").appendString(getBaseFileName());
+    jstr.appendKey("path").appendString(getBaseFileName().full_path());
     jstr.endObject();
     auto eventName = std::format("{}.attribute.enumstore.{}", reason, stage);
     EV_STATE(eventName.c_str(), jstr.str().data());
