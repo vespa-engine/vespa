@@ -186,6 +186,7 @@ public class SelectParser implements Parser {
     private static final String GRAMMAR_SYNTAX = "grammar." + QueryType.SYNTAX;
     private static final String GRAMMAR_PROFILE = "grammar." + QueryType.PROFILE;
     private static final String ALLOW_EMPTY = "allowEmpty";
+    private static final String MATCH_EMPTY = "matchEmpty";
 
     Parsable query;
     private final ParserEnvironment environment;
@@ -1411,6 +1412,10 @@ public class SelectParser implements Parser {
             if (allowEmpty) return new NullItem();
             throw new IllegalArgumentException("Parsing '" + wordData + "' produced no result.");
         }
+
+        boolean matchEmpty = getBoolAnnotation(MATCH_EMPTY, annotations, Boolean.TRUE);
+        if ( ! matchEmpty && item instanceof CompositeItem composite && composite.getItemCount() == 0)
+            return new FalseItem();
 
         // 8. Mark language if explicitly set or non-default
         if (explicitLanguage || language != Language.ENGLISH)
