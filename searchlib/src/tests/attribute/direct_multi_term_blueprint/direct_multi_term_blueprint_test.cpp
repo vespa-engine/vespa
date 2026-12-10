@@ -504,7 +504,7 @@ public:
             if (itr.seek(docid)) {
                 itr.unpack(docid);
                 EXPECT_EQ(docid, tfmd.getDocId());
-                result.emplace_back(docid, tfmd.getRawScore());
+                result.emplace_back(docid, tfmd.getRawScore().value());
             }
         }
         return result;

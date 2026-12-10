@@ -209,9 +209,10 @@ std::string make_simple_stack_dump(const std::string& field, const std::string& 
 }
 
 std::string make_same_element_stack_dump(const std::string& view, const std::string& field1, const std::string& term1,
-                                         const std::string& field2, const std::string& term2) {
+                                         const std::string& field2, const std::string& term2,
+                                         int32_t same_element_id = 0) {
     QueryBuilder<ProtonNodeTypes> builder;
-    builder.addSameElement(2, view, 0, Weight(1));
+    builder.addSameElement(2, view, same_element_id, Weight(1));
     builder.addStringTerm(term1, field1, 1, Weight(1));
     builder.addStringTerm(term2, field2, 2, Weight(1));
     return StackDumpCreator::create(*builder.build());
@@ -324,12 +325,12 @@ search::engine::Trace& enable_tracing(SearchRequest& req) {
 
 // Three labeled query items: a term in f1, a term in f2 and a label wrapper
 // (which searches no field of its own) around a term in f1.
-std::string make_labeled_terms_and_wrapper_stack_dump() {
+std::string make_labeled_terms_and_wrapper_stack_dump(double wrapper_score = 1.0) {
     QueryBuilder<ProtonNodeTypes> builder;
     builder.addAnd(3);
     builder.addStringTerm("foo", "f1", 1, Weight(1));
     builder.addStringTerm("baz", "f2", 2, Weight(1));
-    builder.add_label_wrapper(3, 1.0);
+    builder.add_label_wrapper(3, wrapper_score);
     builder.addStringTerm("bar", "f1", 4, Weight(1));
     return StackDumpCreator::create(*builder.build());
 }
@@ -1193,6 +1194,173 @@ TEST_F(MatchingTest, require_that_matches_for_labels_without_field_parameter_ign
         // the wrapper is unpacked, so its constant score is available as well
         EXPECT_DOUBLE_EQ(values[wrapper_score_idx].as_double(), 1.0);
     }
+}
+
+TEST_F(MatchingTest, require_that_labeled_item_reports_matches_and_wrapper_scores_per_field) {
+    MyWorld world(shared_state());
+    world.basicSetup();
+    world.searchContext.idx(0).getFake().addResult("f1", "foo", FakeResult().doc(10).doc(20).doc(30));
+    world.searchContext.idx(0).getFake().addResult("f2", "baz", FakeResult().doc(10).doc(20).doc(30));
+    world.searchContext.idx(0).getFake().addResult("f1", "bar", FakeResult().doc(10).doc(20).doc(30));
+    world.config.add(indexproperties::match::Feature::NAME, R"(labeled(item,"label:lbl","fields:f"))");
+    world.config.add(indexproperties::match::Feature::NAME, R"(labeled(item,"label:lbl","field:f1"))");
+    world.config.add(indexproperties::match::Feature::NAME, R"(labeled(item,"label:lbl","field:-"))");
+    SearchRequest::SP request = MyWorld::createRequest(make_labeled_terms_and_wrapper_stack_dump(2.5));
+    auto&             rankProperties = request->propertiesMap.lookupCreate(MapNames::RANK);
+    rankProperties.add("vespa.label.t1.id", "1");
+    rankProperties.add("vespa.label.t2.id", "2");
+    rankProperties.add("vespa.label.t3.id", "3");
+    SearchReply::UP reply = world.performSearch(*request, 1);
+    ASSERT_GT(reply->hits.size(), 0u);
+    const auto& names = reply->match_features.names;
+    ASSERT_EQ(names.size(), 3u);
+    size_t fields_idx = feature_index(names, R"(labeled(item,"label:lbl","fields:f"))");
+    ASSERT_LT(fields_idx, names.size());
+    size_t f1_idx = feature_index(names, R"(labeled(item,"label:lbl","field:f1"))");
+    ASSERT_LT(f1_idx, names.size());
+    size_t wrappers_idx = feature_index(names, R"(labeled(item,"label:lbl","field:-"))");
+    ASSERT_LT(wrappers_idx, names.size());
+    for (size_t i = 0; i < reply->hits.size(); ++i) {
+        const auto* values = &reply->match_features.values[i * names.size()];
+        ASSERT_TRUE(values[fields_idx].is_data());
+        {
+            nbostream buf(values[fields_idx].as_data().data, values[fields_idx].as_data().size);
+            // plain terms give 1 in their field; the wrapper gives its score in the "-" field
+            TensorSpec expect = TensorSpec("tensor<float>(f{},lbl{})")
+                                    .add({{"f", "f1"}, {"lbl", "t1"}}, 1)
+                                    .add({{"f", "f2"}, {"lbl", "t2"}}, 1)
+                                    .add({{"f", "-"}, {"lbl", "t3"}}, 2.5);
+            EXPECT_EQ(spec_from_value(*SimpleValue::from_stream(buf)), expect);
+        }
+        ASSERT_TRUE(values[f1_idx].is_data());
+        {
+            nbostream buf(values[f1_idx].as_data().data, values[f1_idx].as_data().size);
+            // with a field only the term searching it counts; the wrapper is skipped
+            TensorSpec expect = TensorSpec("tensor<float>(lbl{})").add({{"lbl", "t1"}}, 1);
+            EXPECT_EQ(spec_from_value(*SimpleValue::from_stream(buf)), expect);
+        }
+        ASSERT_TRUE(values[wrappers_idx].is_data());
+        {
+            nbostream buf(values[wrappers_idx].as_data().data, values[wrappers_idx].as_data().size);
+            // with field '-' only the wrapper counts
+            TensorSpec expect = TensorSpec("tensor<float>(lbl{})").add({{"lbl", "t3"}}, 2.5);
+            EXPECT_EQ(spec_from_value(*SimpleValue::from_stream(buf)), expect);
+        }
+    }
+}
+
+TEST_F(MatchingTest, require_that_labeled_bm25_scores_labeled_terms_and_splits_labels) {
+    MyWorld world(shared_state());
+    world.basicSetup();
+    // two terms matching the same documents in field f1, with interleaved features
+    world.searchContext.idx(0).getFake().addResult(
+        "f1", "foo", FakeResult().doc(10).num_occs(2).field_length(20).doc(20).num_occs(1).field_length(5));
+    world.searchContext.idx(0).getFake().addResult(
+        "f1", "bar", FakeResult().doc(10).num_occs(1).field_length(20).doc(20).num_occs(3).field_length(5));
+    world.config.add("bm25(f1).averageFieldLength", "10");
+    const std::string t1_name = R"(bm25("field:f1","label:t1"))";
+    const std::string t2_name = R"(bm25(f1,"label:t2"))";
+    const std::string whole_name = R"(labeled(bm25,"label:lbl","field:f1","celltype:double"))";
+    const std::string split_name = R"(labeled(bm25,"label.1:clause","label.2:variant","fields:f"))";
+    for (const auto& name : {t1_name, t2_name, whole_name, split_name}) {
+        world.config.add(indexproperties::match::Feature::NAME, name);
+    }
+    SearchRequest::SP request = MyWorld::createRequest(make_two_term_and_stack_dump("f1", "foo", "bar"));
+    auto&             rankProperties = request->propertiesMap.lookupCreate(MapNames::RANK);
+    // each term has a plain label (used by the scalar reference features) and a label with two parts
+    rankProperties.add("vespa.label.t1.id", "1");
+    rankProperties.add("vespa.label.t2.id", "2");
+    rankProperties.add("vespa.label.c1,v1.id", "1");
+    rankProperties.add("vespa.label.c2,v1.id", "2");
+    SearchReply::UP reply = world.performSearch(*request, 1);
+    ASSERT_EQ(reply->hits.size(), 2u);
+    const auto& names = reply->match_features.names;
+    ASSERT_EQ(names.size(), 4u);
+    size_t t1_idx = feature_index(names, t1_name);
+    size_t t2_idx = feature_index(names, t2_name);
+    size_t whole_idx = feature_index(names, whole_name);
+    size_t split_idx = feature_index(names, split_name);
+    ASSERT_LT(std::max({t1_idx, t2_idx, whole_idx, split_idx}), names.size());
+    ASSERT_EQ(reply->match_features.values.size(), names.size() * reply->hits.size());
+    for (size_t i = 0; i < reply->hits.size(); ++i) {
+        const auto* values = &reply->match_features.values[i * names.size()];
+        double      t1_score = values[t1_idx].as_double();
+        double      t2_score = values[t2_idx].as_double();
+        EXPECT_GT(t1_score, 0.0);
+        EXPECT_GT(t2_score, 0.0);
+        EXPECT_NE(t1_score, t2_score);
+        ASSERT_TRUE(values[whole_idx].is_data());
+        {
+            nbostream buf(values[whole_idx].as_data().data, values[whole_idx].as_data().size);
+            // every label gets the bm25 score of its term
+            TensorSpec expect = TensorSpec("tensor(lbl{})")
+                                    .add({{"lbl", "t1"}}, t1_score)
+                                    .add({{"lbl", "t2"}}, t2_score)
+                                    .add({{"lbl", "c1,v1"}}, t1_score)
+                                    .add({{"lbl", "c2,v1"}}, t2_score);
+            EXPECT_EQ(spec_from_value(*SimpleValue::from_stream(buf)), expect);
+        }
+        ASSERT_TRUE(values[split_idx].is_data());
+        {
+            nbostream buf(values[split_idx].as_data().data, values[split_idx].as_data().size);
+            // only the labels with two parts are used; float cells, so normalize() rounds the scores the same way
+            TensorSpec expect = TensorSpec("tensor<float>(clause{},f{},variant{})")
+                                    .add({{"clause", "c1"}, {"f", "f1"}, {"variant", "v1"}}, t1_score)
+                                    .add({{"clause", "c2"}, {"f", "f1"}, {"variant", "v1"}}, t2_score)
+                                    .normalize();
+            EXPECT_EQ(spec_from_value(*SimpleValue::from_stream(buf)), expect);
+        }
+    }
+}
+
+TEST_F(MatchingTest, require_that_labeled_reports_per_element_for_array_field) {
+    MyWorld world(shared_state());
+    world.basicSetup();
+    // f3 is an array field; the term matches elements 0 and 2 of doc 10, and element 1 of doc 20
+    world.searchContext.idx(0).getFake().addResult(
+        "f3", "foo",
+        FakeResult().doc(10).elem(0).len(4).pos(1).elem(2).len(8).pos(0).pos(3).doc(20).elem(1).len(10).pos(5));
+    world.config.add("bm25(f3).averageElementLength", "10");
+    const std::string elementwise_name = "elementwise(bm25(f3),e,float)";
+    const std::string bm25_name = R"(labeled(bm25,"label:l","elements:e","field:f3"))";
+    const std::string item_name = R"(labeled(item,"label:l","elements:e"))";
+    for (const auto& name : {elementwise_name, bm25_name, item_name}) {
+        world.config.add(indexproperties::match::Feature::NAME, name);
+    }
+    SearchRequest::SP request = MyWorld::createRequest(make_simple_stack_dump("f3", "foo"));
+    request->propertiesMap.lookupCreate(MapNames::RANK).add("vespa.label.t1.id", "1");
+    SearchReply::UP reply = world.performSearch(*request, 1);
+    ASSERT_EQ(reply->hits.size(), 2u);
+    const auto& names = reply->match_features.names;
+    ASSERT_EQ(names.size(), 3u);
+    size_t elementwise_idx = feature_index(names, elementwise_name);
+    size_t bm25_idx = feature_index(names, bm25_name);
+    size_t item_idx = feature_index(names, item_name);
+    ASSERT_LT(std::max({elementwise_idx, bm25_idx, item_idx}), names.size());
+    auto decode = [&](size_t hit, size_t idx) {
+        const auto& value = reply->match_features.values[hit * names.size() + idx];
+        EXPECT_TRUE(value.is_data());
+        nbostream buf(value.as_data().data, value.as_data().size);
+        return spec_from_value(*SimpleValue::from_stream(buf));
+    };
+    size_t total_elements = 0;
+    for (size_t i = 0; i < reply->hits.size(); ++i) {
+        // the single labeled term is the only term in f3, so the scores are those of elementwise bm25
+        TensorSpec elementwise = decode(i, elementwise_idx);
+        TensorSpec expect_bm25("tensor<float>(e{},l{})");
+        TensorSpec expect_item("tensor<float>(e{},l{})");
+        for (const auto& [address, score] : elementwise.cells()) {
+            EXPECT_GT(score, 0.0);
+            auto labeled_address = address;
+            labeled_address.emplace("l", TensorSpec::Label("t1"));
+            expect_bm25.add(labeled_address, score);
+            expect_item.add(labeled_address, 1.0);
+        }
+        total_elements += elementwise.cells().size();
+        EXPECT_EQ(decode(i, bm25_idx), expect_bm25);
+        EXPECT_EQ(decode(i, item_idx), expect_item);
+    }
+    EXPECT_EQ(total_elements, 3u);
 }
 
 TEST_F(MatchingTest, require_that_matches_for_labels_reports_a_labeled_in_term) {
@@ -2319,6 +2487,28 @@ TEST_F(MatchingTest, require_that_elementwise_matches_reports_matching_elements_
     };
     // doc 20 has my.a1 matching elements {2,3} and my.f1 matching elements {1,2}; only element 2 matches both
     EXPECT_EQ(decode("elementwise(matches(my),x)"), TensorSpec("tensor<float>(x{})").add({{"x", "2"}}, 1.0));
+}
+
+TEST_F(MatchingTest, require_that_labeled_reports_matching_elements_of_labeled_same_element_item) {
+    MyWorld world(shared_state());
+    world.basicSetup();
+    world.add_same_element_results("foo", "bar");
+    const std::string name = R"(labeled(item,"label:l","fields:f","elements:e"))";
+    world.config.add(indexproperties::match::Feature::NAME, name);
+    auto request = MyWorld::createRequest(make_same_element_stack_dump("my", "a1", "foo", "f1", "bar", 7));
+    request->propertiesMap.lookupCreate(MapNames::RANK).add("vespa.label.s.id", "7");
+    SearchReply::UP reply = world.performSearch(*request, 1);
+    ASSERT_EQ(1u, reply->hits.size());
+    EXPECT_EQ(document::DocumentId("id:ns:searchdocument::20").getGlobalId(), reply->hits[0].gid);
+    const auto& names = reply->match_features.names;
+    ASSERT_EQ(names.size(), 1u);
+    ASSERT_EQ(reply->match_features.values.size(), names.size());
+    const auto& value = reply->match_features.values[feature_index(names, name)];
+    ASSERT_TRUE(value.is_data());
+    nbostream buf(value.as_data().data, value.as_data().size);
+    // doc 20 has my.a1 matching elements {2,3} and my.f1 matching elements {1,2}; only element 2 matches both
+    EXPECT_EQ(spec_from_value(*SimpleValue::from_stream(buf)),
+              TensorSpec("tensor<float>(e{},f{},l{})").add({{"e", "2"}, {"f", "my"}, {"l", "s"}}, 1.0));
 }
 
 TEST_F(MatchingTest, require_that_same_element_search_works_for_virtual_field_with_only_indexes) {

@@ -9,6 +9,7 @@
 
 #include <cstring>
 #include <limits>
+#include <optional>
 #include <span>
 
 namespace search::queryeval {
@@ -221,9 +222,14 @@ public:
     /**
      * Obtain the raw score for this match data.
      *
-     * @return raw score
+     * @return raw score, or nullopt if no raw score has been set (e.g. for a plain term match with positions)
      **/
-    feature_t getRawScore() const noexcept { return __builtin_expect(isRawScore(), true) ? _data._rawScore : 0.0; }
+    std::optional<feature_t> getRawScore() const noexcept {
+        if (isRawScore()) {
+            return _data._rawScore;
+        }
+        return std::nullopt;
+    }
 
     void setSubqueries(uint32_t docId, uint64_t subqueries) noexcept {
         resetOnlyDocId(docId);

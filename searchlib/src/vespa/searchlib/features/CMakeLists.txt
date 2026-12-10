@@ -48,6 +48,8 @@ vespa_add_library(searchlib_features OBJECT
     item_raw_score_feature.cpp
     jarowinklerdistancefeature.cpp
     matchcountfeature.cpp
+    labeled_blueprint.cpp
+    labeled_executor.cpp
     matches_for_labels_feature.cpp
     matchesfeature.cpp
     matchfeature.cpp
