@@ -1661,6 +1661,10 @@ public class YqlParserTestCase {
     @Test
     void testWildCardSources() {
         assertSources("select foo from sources * where price <= 500", List.of());
+        assertSources("select foo from * where price <= 500", List.of());
+        assertSources("select * from * where price <= 500", List.of());
+        assertParse("select * from * where price <= 500", "price:[;500]");
+        assertSources("select foo from sources where price <= 500", List.of("sources")); // 'sources' as a source name
     }
 
     @Test
