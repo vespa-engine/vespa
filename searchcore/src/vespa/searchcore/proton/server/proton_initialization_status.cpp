@@ -27,11 +27,13 @@ ProtonInitializationStatus::ProtonInitializationStatus() : _state(State::INITIAL
 
 void ProtonInitializationStatus::addDocumentDBInitializationStatus(
     const std::shared_ptr<DocumentDBInitializationStatus>& status) {
+    std::lock_guard<std::mutex> guard(_mutex);
     _ddb_initialization_statuses.push_back(status);
 }
 
 void ProtonInitializationStatus::removeDocumentDBInitializationStatus(
     const std::shared_ptr<DocumentDBInitializationStatus>& status) {
+    std::lock_guard<std::mutex> guard(_mutex);
     _ddb_initialization_statuses.erase(
         std::remove(_ddb_initialization_statuses.begin(), _ddb_initialization_statuses.end(), status),
         _ddb_initialization_statuses.end());

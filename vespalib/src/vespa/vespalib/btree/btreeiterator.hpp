@@ -869,8 +869,8 @@ void BTreeConstIterator<KeyT, DataT, AggrT, CompareT, TraitsT>::validate(BTreeNo
     }
     uint32_t       level = _pathSize;
     BTreeNode::Ref nodeRef = rootRef;
-    const KeyT*    parentKey = nullptr;
-    const KeyT*    leafKey = nullptr;
+    const KeyType* parentKey = nullptr;
+    const KeyType* leafKey = nullptr;
     if (_leaf.getNode() != nullptr) {
         leafKey = &_leaf.getNode()->getKey(_leaf.getIdx());
     }

@@ -530,6 +530,7 @@ MessageTracker::UP AsyncHandler::handleRemoveLocation(api::RemoveLocationCommand
     auto& op_throttler = _env._fileStorHandler.operation_throttler();
     auto& maintenance_throttler = _env._fileStorHandler.maintenance_throttler();
     for (auto& rm_entry : to_remove) {
+        // Important: token acquisitions MUST be in same order across all multi-throttled callsites.
         auto        op_token = op_throttler.blocking_acquire_one();
         auto        maintenance_token = maintenance_throttler.blocking_acquire_one();
         std::vector single_id = {std::move(rm_entry)};

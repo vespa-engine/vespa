@@ -69,10 +69,9 @@ protected:
     std::vector<RandomValue> _randomValues;
 
     using IntKeyStore = vespalib::datastore::DataStore<int>;
-    using AttributePosting = vespalib::btree::BTreeKeyData<uint32_t, vespalib::btree::BTreeNoLeafData>;
-    using PostingList =
-        vespalib::btree::BTreeStore<uint32_t, vespalib::btree::BTreeNoLeafData, vespalib::btree::NoAggregated,
-                                    std::less<uint32_t>, vespalib::btree::BTreeDefaultTraits>;
+    using AttributePosting = vespalib::btree::BTreeKeyData<uint32_t, void>;
+    using PostingList = vespalib::btree::BTreeStore<uint32_t, void, vespalib::btree::NoAggregated,
+                                                    std::less<uint32_t>, vespalib::btree::BTreeDefaultTraits>;
     using PostingListNodeAllocator = PostingList::NodeAllocatorType;
     using PostingIdx = vespalib::datastore::EntryRef;
     using StoreIndex = vespalib::datastore::EntryRef;
@@ -278,7 +277,7 @@ void AttributePostingListTest::insertRandomValues(Tree& tree, TreeManager& treeM
         /* TODO: Insert docid to postinglist */
         PostingIdx                    oldIdx = itr.getData();
         PostingIdx                    newIdx = oldIdx;
-        AttributePosting              newPosting(i->_docId, vespalib::btree::BTreeNoLeafData());
+        AttributePosting              newPosting(i->_docId);
         std::vector<AttributePosting> additions;
         std::vector<uint32_t>         removals;
         additions.push_back(newPosting);

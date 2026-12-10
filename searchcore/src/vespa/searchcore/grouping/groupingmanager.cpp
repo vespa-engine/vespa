@@ -8,7 +8,6 @@
 #include <vespa/searchlib/aggregation/fs4hit.h>
 #include <vespa/searchlib/expression/attributenode.h>
 #include <vespa/vespalib/util/issue.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".groupingmanager");

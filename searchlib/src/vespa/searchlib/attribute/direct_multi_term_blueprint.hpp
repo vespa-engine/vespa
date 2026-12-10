@@ -14,14 +14,9 @@
 
 #include <cmath>
 #include <memory>
-#include <type_traits>
 
 using search::queryeval::FilterWrapper;
 using search::queryeval::SearchIterator;
-
-namespace search::queryeval {
-class WeightedSetTermSearch;
-}
 
 namespace search::attribute {
 
@@ -136,31 +131,23 @@ DirectMultiTermBlueprint<PostingStoreType, SearchType>::create_search_helper(
         return std::make_unique<queryeval::EmptySearch>();
     }
     auto& tfmd = *tfmda[0];
-    bool  field_is_filter = getState().fields()[0].isFilter();
+    bool  act_as_filter = filter_search || getState().fields()[0].isFilter();
     if constexpr (SearchType::supports_hash_filter) {
         if (allow_hash_filter && use_hash_filter(strict)) {
-            return SearchType::create_hash_filter(tfmd, (filter_search || field_is_filter), _weights, _terms, _iattr,
-                                                  _attr, _dictionary_snapshot);
+            return SearchType::create_hash_filter(tfmd, act_as_filter, _weights, _terms, _iattr, _attr,
+                                                  _dictionary_snapshot);
         }
     }
     std::vector<IteratorType>                  btree_iterators;
     std::vector<queryeval::SearchIterator::UP> bitvectors;
     const size_t                               num_children = _terms.size();
     btree_iterators.reserve(num_children);
-    bool use_bit_vector_when_available = filter_search || !_attr.has_always_btree_iterator();
+    bool use_bit_vector_when_available = act_as_filter || !_attr.has_always_btree_iterator();
     auto weights = create_iterators(btree_iterators, bitvectors, use_bit_vector_when_available, tfmd, strict);
-    if constexpr (!SearchType::require_btree_iterators) {
-        auto multi_term = !btree_iterators.empty()
-                              ? SearchType::create(tfmd, (filter_search || field_is_filter), std::move(weights),
-                                                   std::move(btree_iterators))
-                              : std::unique_ptr<SearchIterator>();
-        return combine_iterators(std::move(multi_term), std::move(bitvectors), strict);
-    } else {
-        // In this case we should only have btree iterators.
-        CHECK(btree_iterators.size() == _terms.size());
-        CHECK(weights.index() == 0);
-        return SearchType::create(tfmd, field_is_filter, std::get<0>(weights).get(), std::move(btree_iterators));
-    }
+    auto multi_term = !btree_iterators.empty()
+                          ? SearchType::create(tfmd, act_as_filter, std::move(weights), std::move(btree_iterators))
+                          : std::unique_ptr<SearchIterator>();
+    return combine_iterators(std::move(multi_term), std::move(bitvectors), strict);
 }
 
 template <typename PostingStoreType, typename SearchType>

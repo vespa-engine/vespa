@@ -150,6 +150,7 @@ public class YqlParser implements Parser {
     private static final String MAX_EDIT_DISTANCE_DESCRIPTION = "setting for an inclusive upper bound for a fuzzy edit-distance search";
     private static final String PREFIX_LENGTH_DESCRIPTION = "setting for a prefix length that is considered frozen for a fuzzy search";
     private static final String USER_INPUT_ALLOW_EMPTY = "allowEmpty";
+    private static final String USER_INPUT_MATCH_EMPTY = "matchEmpty";
     private static final String USER_INPUT_DEFAULT_INDEX = "defaultIndex";
     private static final String USER_INPUT_GRAMMAR = "grammar";
     private static final String USER_INPUT_GRAMMAR_COMPOSITE = "grammar." + QueryType.COMPOSITE;
@@ -219,6 +220,7 @@ public class YqlParser implements Parser {
     public static final String PHRASE = "phrase";
     public static final String PREDICATE = "predicate";
     public static final String PREFIX = "prefix";
+    public static final String QUANTIZE_QUERY = "quantizeQuery";
     public static final String RANGE = "range";
     public static final String RANK = "rank";
     public static final String RANKED = "ranked";
@@ -480,35 +482,42 @@ public class YqlParser implements Parser {
      * instead of a contains match, preserving its type. As for plain fields, '=' requires a
      * number or boolean value, and 'contains' does not accept one.
      * <p>
-     * Expected input: CONTAINS( MAPREF ( field_name, key ), value ) or EQ( MAPREF ( field_name, key ), value )
+     * The key and value may also be query parameters, referenced as @name. A key parameter is
+     * always matched as a string. A value parameter with '=' is resolved as for field = @name,
+     * while a value parameter with 'contains' is matched as a string.
+     * <p>
+     * Expected input:
+     *   CONTAINS( MAPREF ( field_name, key ), value )
+     * or
+     *   EQ( MAPREF ( field_name, key ), value )
      */
     private OperatorNode<ExpressionOperator> rewriteMapAccess(OperatorNode<ExpressionOperator> ast) {
         if (ast.getOperator() != ExpressionOperator.CONTAINS && ast.getOperator() != ExpressionOperator.EQ) {
             return ast;
         }
 
-        OperatorNode<ExpressionOperator> lhs = ast.getArgument(0);
-        OperatorNode<ExpressionOperator> value = ast.getArgument(1);
-        if (lhs.getOperator() != ExpressionOperator.MAPREF) {
+        OperatorNode<ExpressionOperator> mapRef = ast.getArgument(0);
+        if (mapRef.getOperator() != ExpressionOperator.MAPREF) {
             return ast;
         }
 
-        OperatorNode<ExpressionOperator> field = lhs.getArgument(0);
-        OperatorNode<ExpressionOperator> key = lhs.getArgument(1);
-        if (key.getOperator() != ExpressionOperator.LITERAL && !isNumberLiteral(key)) {
-            throw newUnexpectedArgumentException(key.getOperator(), ExpressionOperator.LITERAL);
-        }
-        if (ast.getOperator() == ExpressionOperator.EQ && !isNumberLiteral(value) && !isBooleanLiteral(value)) {
-            throw new IllegalArgumentException("Expected a number or boolean value for '=' on map field '" + fetchFieldName(field) +
-                                               "', got " + describeMapValue(value) + ". Use 'contains' for string values.");
+        OperatorNode<ExpressionOperator> field = mapRef.getArgument(0);
+        OperatorNode<ExpressionOperator> key = mapRef.getArgument(1);
+        OperatorNode<ExpressionOperator> value = ast.getArgument(1);
+        assertMapKey(key);
+
+        if (ast.getOperator() == ExpressionOperator.EQ && value.getOperator() != ExpressionOperator.VARREF
+            && !isNumberLiteral(value) && !isBooleanLiteral(value)) {
+            throw newMapValueTypeException(ast.getOperator(), field, describeMapValue(value), "Use 'contains' for string values.");
         }
         if (ast.getOperator() == ExpressionOperator.CONTAINS && (isNumberLiteral(value) || isBooleanLiteral(value))) {
-            throw new IllegalArgumentException("Expected a string value for 'contains' on map field '" + fetchFieldName(field) +
-                                               "', got " + describeMapValue(value) + ". Use '=' for number and boolean values.");
+            throw newMapValueTypeException(ast.getOperator(), field, describeMapValue(value), "Use '=' for number and boolean values.");
         }
 
         OperatorNode<ExpressionOperator> keyMatch = makeMapComponentMatch(KEY_FIELD_NAME, key);
-        OperatorNode<ExpressionOperator> valueMatch = makeMapComponentMatch(VALUE_FIELD_NAME, value);
+        OperatorNode<ExpressionOperator> valueMatch = ast.getOperator() == ExpressionOperator.EQ
+                                                      ? makeMapComponentEquality(VALUE_FIELD_NAME, value)
+                                                      : makeMapComponentMatch(VALUE_FIELD_NAME, value);
         OperatorNode<ExpressionOperator> mapMatch = OperatorNode.create(
                 ast.getLocation(),
                 ExpressionOperator.CALL,
@@ -545,9 +554,7 @@ public class YqlParser implements Parser {
         OperatorNode<ExpressionOperator> mapRef = args.get(0);
         OperatorNode<ExpressionOperator> field = mapRef.getArgument(0);
         OperatorNode<ExpressionOperator> key = mapRef.getArgument(1);
-        if (key.getOperator() != ExpressionOperator.LITERAL && !isNumberLiteral(key)) {
-            throw newUnexpectedArgumentException(key.getOperator(), ExpressionOperator.LITERAL);
-        }
+        assertMapKey(key);
 
         var valueField = OperatorNode.create(mapRef.getLocation(), ExpressionOperator.READ_FIELD, "", VALUE_FIELD_NAME);
         var valueRange = OperatorNode.create(ast.getLocation(), ExpressionOperator.CALL,
@@ -569,11 +576,34 @@ public class YqlParser implements Parser {
      * contains requires a string literal.
      */
     private static OperatorNode<ExpressionOperator> makeMapComponentMatch(String component, OperatorNode<ExpressionOperator> term) {
-        var componentField = OperatorNode.create(term.getLocation(), ExpressionOperator.READ_FIELD, "", component);
         if (isNumberLiteral(term) || isBooleanLiteral(term)) {
-            return OperatorNode.create(term.getLocation(), ExpressionOperator.EQ, componentField, term);
+            return makeMapComponentEquality(component, term);
         }
+        var componentField = OperatorNode.create(term.getLocation(), ExpressionOperator.READ_FIELD, "", component);
         return OperatorNode.create(term.getLocation(), ExpressionOperator.CONTAINS, componentField, toLiteralString(term));
+    }
+
+    /** Builds an equality match for the key or value component of a map entry, as for field = value. */
+    private static OperatorNode<ExpressionOperator> makeMapComponentEquality(String component, OperatorNode<ExpressionOperator> term) {
+        var componentField = OperatorNode.create(term.getLocation(), ExpressionOperator.READ_FIELD, "", component);
+        return OperatorNode.create(term.getLocation(), ExpressionOperator.EQ, componentField, term);
+    }
+
+    /** Returns the exception for a map access value which does not have the type required by the given operator. */
+    private IllegalArgumentException newMapValueTypeException(ExpressionOperator operator,
+                                                              OperatorNode<ExpressionOperator> field,
+                                                              String actual,
+                                                              String hint) {
+        String expected = operator == ExpressionOperator.EQ ? "a number or boolean value for '='" : "a string value for 'contains'";
+        return new IllegalArgumentException("Expected " + expected + " on map field '" + fetchFieldName(field) +
+                                            "', got " + actual + ". " + hint);
+    }
+
+    /** Throws if the given key of a map access is not a literal or a parameter. */
+    private static void assertMapKey(OperatorNode<ExpressionOperator> key) {
+        if (key.getOperator() != ExpressionOperator.LITERAL && key.getOperator() != ExpressionOperator.VARREF && !isNumberLiteral(key)) {
+            throw newUnexpectedArgumentException(key.getOperator(), ExpressionOperator.LITERAL, ExpressionOperator.VARREF);
+        }
     }
 
     /** Returns true if ast is a number literal. */
@@ -816,6 +846,11 @@ public class YqlParser implements Parser {
                                                  Boolean.class, null, "allow approximate nearest neighbor search");
         if (allowApproximate != null) {
             item.setAllowApproximate(allowApproximate);
+        }
+        Boolean quantizeQuery = getAnnotation(ast, QUANTIZE_QUERY,
+                Boolean.class, null, "use a quantized representation of the query tensor when searching in quantized tensors");
+        if (quantizeQuery != null) {
+            item.setQuantizeQuery(quantizeQuery);
         }
 
         assignAnnotationAsDoubleIfNotNull(ast, HNSW_APPROXIMATE_THRESHOLD, "force brute-force NN when filter keeps less than threshold", item::setHnswApproximateThreshold);
@@ -1330,6 +1365,10 @@ public class YqlParser implements Parser {
             Item item = Items.text(field, text, queryType, language, docTypes, Set.of(), environment);
             if ( ! allowEmpty && (item == null || item instanceof NullItem))
                 throw new IllegalArgumentException("Parsing '" + text + "' only resulted in NullItem.");
+            Boolean matchEmpty = getAnnotation(ast, USER_INPUT_MATCH_EMPTY, Boolean.class,
+                                               Boolean.TRUE, "flag for whether an empty parsing result should be kept, or replaced by FALSE");
+            if ( ! matchEmpty && item instanceof CompositeItem composite && composite.getItemCount() == 0)
+                return new FalseItem();
 
             // Mark the language used if it was explicitly set or is not the default
             if (explicitLanguage || language != Language.ENGLISH)

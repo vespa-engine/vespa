@@ -183,6 +183,7 @@ public final class SchemaInfo extends Derived {
         fieldBuilder.matchType(toMatchType(field, isAttribute || isIndex));
         field.getExplanation().ifPresent(fieldBuilder::explanation);
         inputExpression.ifPresent(fieldBuilder::inputExpression);
+        addPredicateBounds(field.getAttributes().get(field.getName()), fieldBuilder);
         // An imported field reports the fast map searches of its parent field, but has no lookup attribute
         if ( ! field.isImportedField()) {
             for (var fastMapFields : field.getFastMapSearches()) {
@@ -220,7 +221,17 @@ public final class SchemaInfo extends Derived {
         fieldBuilder.attribute(true);
         fieldBuilder.index(false);
         fieldBuilder.matchType(toMatchType(field, true));
+        addPredicateBounds(attribute, fieldBuilder);
         schemaBuilder.field(fieldBuilder);
+    }
+
+    /** Sets the bounds of a predicate attribute, which are the full long range unless set in the schema. */
+    private void addPredicateBounds(Attribute attribute, SchemaInfoConfig.Schema.Field.Builder fieldBuilder) {
+        if (attribute == null || attribute.getType() != Attribute.Type.PREDICATE) {
+            return;
+        }
+        fieldBuilder.predicateLowerBound(attribute.lowerBound());
+        fieldBuilder.predicateUpperBound(attribute.upperBound());
     }
 
     private SchemaInfoConfig.Schema.Field.MatchType.Enum toMatchType(ImmutableSDField field, boolean searchable) {

@@ -120,7 +120,8 @@ const AttributeManager::VectorHolder* AttributeManager::findAndLoadAttribute(std
             if (!vec.isLoaded()) {
                 vec.load();
             } else {
-                LOG(debug, "Multi load of %s prevented by double checked locking.", vec.getBaseFileName().c_str());
+                LOG(debug, "Multi load of %s prevented by double checked locking.",
+                    vec.getBaseFileName().full_path().c_str());
             }
         }
         loadedVector = &found->second;
@@ -178,7 +179,7 @@ string AttributeManager::createBaseFileName(std::string_view name) const {
         dir += "/";
         dir += getSnapshot().dirName;
     }
-    return attribute::BaseName(dir, name);
+    return attribute::BaseName(dir, name).full_path();
 }
 
 bool AttributeManager::addVector(std::string_view name, const Config& config) {

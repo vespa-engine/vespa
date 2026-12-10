@@ -619,7 +619,7 @@ int AttributeBenchmark::main(int argc, char** argv) {
 
     if (dc._writeAttribute) {
         std::cout << "<!-- Writing attribute to disk -->" << std::endl;
-        ptr->save(ptr->getBaseFileName());
+        ptr->save(ptr->getBaseFileName().full_path());
     }
 
     std::cout << "</attribute-benchmark>" << std::endl;

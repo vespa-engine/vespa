@@ -32,8 +32,8 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * Tests that Deployment.activate() stores backup config and block windows via DeploymentConfigStore
- * when activated in a production environment, and does nothing in non-production environments.
- * Heap dump redaction is stored in all environments.
+ * when activated in a production environment, and stores them as empty in non-production environments.
+ * Telemetry export config and heap dump redaction are stored in all environments.
  *
  * @author olaa
  */
@@ -137,7 +137,7 @@ public class DeploymentConfigStoreTest {
     }
 
     @Test
-    public void does_not_store_config_for_non_prod_deployment() {
+    public void does_not_store_backup_config_and_block_windows_for_non_prod_deployment() {
         CapturingDeploymentConfigStore store = new CapturingDeploymentConfigStore();
         Zone devZone = new Zone(Environment.dev, RegionName.defaultName());
 
@@ -149,7 +149,62 @@ public class DeploymentConfigStoreTest {
 
         tester.deployApp("src/test/apps/hosted-with-backup/");
 
-        assertTrue("store() must not be called for non-prod deployments", store.calls.isEmpty());
+        assertEquals(1, store.calls.size());
+        CapturingDeploymentConfigStore.Call call = store.calls.get(0);
+        assertTrue(call.backup().isEmpty());
+        assertTrue(call.blockWindows().isEmpty());
+        assertTrue(call.telemetryExporterConfiguration().isEmpty());
+    }
+
+    @Test
+    public void stores_telemetry_export_config_for_non_prod_deployment() {
+        CapturingDeploymentConfigStore store = new CapturingDeploymentConfigStore();
+        Zone devZone = new Zone(Environment.dev, RegionName.defaultName());
+
+        DeployTester tester = new DeployTester.Builder(temporaryFolder)
+                .hostedConfigserverConfig(devZone)
+                .modelFactory(createHostedModelFactory())
+                .deploymentConfigStore(store)
+                .build();
+
+        tester.deployApp("src/test/apps/hosted-with-telemetry/",
+                new PrepareParams.Builder().tenantVaults(List.of(
+                        new TenantVault("vault-id-1", "my-vault", "ext-id-1", List.of(
+                                new TenantVault.Secret("secret-id-1", "my-token"))))));
+
+        assertEquals(1, store.calls.size());
+        CapturingDeploymentConfigStore.Call call = store.calls.get(0);
+        assertTrue(call.backup().isEmpty());
+        assertTrue(call.blockWindows().isEmpty());
+
+        TelemetryExporterConfiguration telemetry = call.telemetryExporterConfiguration();
+        assertEquals(1, telemetry.exporters().size());
+        assertEquals("my-exporter", telemetry.exporters().get(0).id());
+        assertEquals(1, telemetry.vaultReferences().size());
+        assertEquals("my-vault", telemetry.vaultReferences().get(0).name());
+    }
+
+    @Test
+    public void stores_telemetry_export_config_when_instance_is_not_declared() {
+        CapturingDeploymentConfigStore store = new CapturingDeploymentConfigStore();
+        Zone devZone = new Zone(Environment.dev, RegionName.defaultName());
+
+        DeployTester tester = new DeployTester.Builder(temporaryFolder)
+                .hostedConfigserverConfig(devZone)
+                .modelFactory(createHostedModelFactory())
+                .deploymentConfigStore(store)
+                .build();
+
+        // No deployment.xml, so the instance is not declared in the spec
+        tester.deployApp("src/test/apps/hosted-with-telemetry-without-deployment-xml/",
+                new PrepareParams.Builder().tenantVaults(List.of(
+                        new TenantVault("vault-id-1", "my-vault", "ext-id-1", List.of(
+                                new TenantVault.Secret("secret-id-1", "my-token"))))));
+
+        assertEquals(1, store.calls.size());
+        TelemetryExporterConfiguration telemetry = store.calls.get(0).telemetryExporterConfiguration();
+        assertEquals(1, telemetry.exporters().size());
+        assertEquals("my-exporter", telemetry.exporters().get(0).id());
     }
 
     @Test

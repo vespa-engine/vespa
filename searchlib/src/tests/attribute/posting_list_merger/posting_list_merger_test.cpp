@@ -7,7 +7,6 @@
 #include <algorithm>
 
 using search::attribute::PostingListMerger;
-using vespalib::btree::BTreeNoLeafData;
 
 struct Posting {
     uint32_t lid;

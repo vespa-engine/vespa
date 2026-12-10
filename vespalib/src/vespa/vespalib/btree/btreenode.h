@@ -62,46 +62,45 @@ public:
     using Ref = datastore::EntryRef;
     using ChildRef = datastore::AtomicEntryRef;
 
-    bool isLeaf() const noexcept { return _level == 0u; }
-    bool getFrozen() const noexcept { return _isFrozen; }
+    [[nodiscard]] bool isLeaf() const noexcept { return _level == 0u; }
+    [[nodiscard]] bool getFrozen() const noexcept { return _isFrozen; }
     void freeze() noexcept { _isFrozen = true; }
     void unFreeze() noexcept { _isFrozen = false; }
     void setLevel(uint8_t level) noexcept { _level = level; }
-    uint32_t getLevel() const noexcept { return _level; }
-    uint32_t validSlots() const noexcept { return _validSlots; }
+    [[nodiscard]] uint32_t getLevel() const noexcept { return _level; }
+    [[nodiscard]] uint32_t validSlots() const noexcept { return _validSlots; }
     void setValidSlots(uint16_t validSlots_) noexcept { _validSlots = validSlots_; }
 };
 
-/**
- * Use of BTreeNoLeafData class triggers the below partial
- * specialization of BTreeNodeDataWrap to prevent unneeded storage
- * overhead.
- */
-template <class DataT, uint32_t NumSlots> class BTreeNodeDataWrap {
+template <typename DataT, uint32_t NumSlots> class BTreeNodeDataWrap;
+
+template <HasBTreeData DataT, uint32_t NumSlots> class BTreeNodeDataWrap<DataT, NumSlots> {
 public:
-    DataT _data[NumSlots];
+    using DataType = DataT;
+    DataType _data[NumSlots];
 
     BTreeNodeDataWrap() noexcept : _data() {}
     ~BTreeNodeDataWrap() = default;
 
     void copyData(const BTreeNodeDataWrap& rhs, uint32_t validSlots) noexcept {
-        const DataT* rdata = rhs._data;
-        DataT*       ldata = _data;
-        DataT*       ldatae = _data + validSlots;
+        const DataType* rdata = rhs._data;
+        DataType*       ldata = _data;
+        DataType*       ldatae = _data + validSlots;
         for (; ldata != ldatae; ++ldata, ++rdata) {
             *ldata = *rdata;
         }
     }
 
-    const DataT& getData(uint32_t idx) const noexcept { return _data[idx]; }
+    [[nodiscard]] const DataType& getData(uint32_t idx) const noexcept { return _data[idx]; }
     // Only use during compaction when changing reference to moved value
-    DataT& getWData(uint32_t idx) noexcept { return _data[idx]; }
-    void setData(uint32_t idx, const DataT& data) noexcept { _data[idx] = data; }
-    static bool hasData() noexcept { return true; }
+    [[nodiscard]] DataType& getWData(uint32_t idx) noexcept { return _data[idx]; }
+    void setData(uint32_t idx, const DataType& data) noexcept { _data[idx] = data; }
+    [[nodiscard]] static constexpr bool hasData() noexcept { return true; }
 };
 
-template <uint32_t NumSlots> class BTreeNodeDataWrap<BTreeNoLeafData, NumSlots> {
+template <NoBTreeData DataT, uint32_t NumSlots> class BTreeNodeDataWrap<DataT, NumSlots> {
 public:
+    using DataType = BTreeNoLeafData;
     BTreeNodeDataWrap() noexcept = default;
 
     void copyData(const BTreeNodeDataWrap& rhs, uint32_t validSlots) noexcept {
@@ -109,20 +108,20 @@ public:
         (void)validSlots;
     }
 
-    const BTreeNoLeafData& getData(uint32_t idx) const noexcept {
+    [[nodiscard]] const DataType& getData(uint32_t idx) const noexcept {
         (void)idx;
         return BTreeNoLeafData::_instance;
     }
 
     // Only use during compaction when changing reference to moved value
-    BTreeNoLeafData& getWData(uint32_t) const noexcept { return BTreeNoLeafData::_instance; }
+    [[nodiscard]] DataType& getWData(uint32_t) const noexcept { return BTreeNoLeafData::_instance; }
 
-    void setData(uint32_t idx, const BTreeNoLeafData& data) noexcept {
+    void setData(uint32_t idx, const DataType& data) noexcept {
         (void)idx;
         (void)data;
     }
 
-    static constexpr bool hasData() noexcept { return false; }
+    [[nodiscard]] static constexpr bool hasData() noexcept { return false; }
 };
 
 template <typename AggrT> class BTreeNodeAggregatedWrap {
@@ -151,20 +150,23 @@ public:
     static const NoAggregated& getEmptyAggregated() noexcept { return _instance; }
 };
 
-template <> MinMaxAggregated BTreeNodeAggregatedWrap<MinMaxAggregated>::_instance;
+template <> MinMaxAggregated      BTreeNodeAggregatedWrap<MinMaxAggregated>::_instance;
 template <> FloatMinMaxAggregated BTreeNodeAggregatedWrap<FloatMinMaxAggregated>::_instance;
 
 template <typename KeyT, uint32_t NumSlots> class BTreeNodeT : public BTreeNode {
+public:
+    using KeyType = KeyT;
+
 protected:
-    KeyT _keys[NumSlots];
+    KeyType _keys[NumSlots];
     explicit BTreeNodeT(uint8_t level) noexcept : BTreeNode(level), _keys() {}
 
     ~BTreeNodeT() = default;
 
     BTreeNodeT(const BTreeNodeT& rhs) noexcept : BTreeNode(rhs) {
-        const KeyT* rkeys = rhs._keys;
-        KeyT*       lkeys = _keys;
-        KeyT*       lkeyse = _keys + _validSlots;
+        const KeyType* rkeys = rhs._keys;
+        KeyType*       lkeys = _keys;
+        KeyType*       lkeyse = _keys + _validSlots;
         for (; lkeys != lkeyse; ++lkeys, ++rkeys) {
             *lkeys = *rkeys;
         }
@@ -172,9 +174,9 @@ protected:
 
     BTreeNodeT& operator=(const BTreeNodeT& rhs) noexcept {
         BTreeNode::operator=(rhs);
-        const KeyT* rkeys = rhs._keys;
-        KeyT*       lkeys = _keys;
-        KeyT*       lkeyse = _keys + _validSlots;
+        const KeyType* rkeys = rhs._keys;
+        KeyType*       lkeys = _keys;
+        KeyType*       lkeyse = _keys + _validSlots;
         for (; lkeys != lkeyse; ++lkeys, ++rkeys) {
             *lkeys = *rkeys;
         }
@@ -182,27 +184,29 @@ protected:
     }
 
 public:
-    const KeyT& getKey(uint32_t idx) const noexcept { return _keys[idx]; }
-    const KeyT& getLastKey() const noexcept { return _keys[validSlots() - 1]; }
-    void writeKey(uint32_t idx, const KeyT& key) noexcept {
-        if constexpr (std::is_same_v<KeyT, vespalib::datastore::AtomicEntryRef>) {
+    [[nodiscard]] const KeyType& getKey(uint32_t idx) const noexcept { return _keys[idx]; }
+    [[nodiscard]] const KeyType& getLastKey() const noexcept { return _keys[validSlots() - 1]; }
+    void writeKey(uint32_t idx, const KeyType& key) noexcept {
+        if constexpr (std::is_same_v<KeyType, vespalib::datastore::AtomicEntryRef>) {
             _keys[idx].store_release(key.load_relaxed());
         } else {
             _keys[idx] = key;
         }
     }
-    void write_key_relaxed(uint32_t idx, const KeyT& key) noexcept { _keys[idx] = key; }
+    void write_key_relaxed(uint32_t idx, const KeyType& key) noexcept { _keys[idx] = key; }
 
-    template <typename CompareT> uint32_t lower_bound(uint32_t sidx, const KeyT& key, CompareT comp) const noexcept;
+    template <typename CompareT> uint32_t lower_bound(uint32_t sidx, const KeyType& key,
+                                                      CompareT comp) const noexcept;
 
-    template <typename CompareT> uint32_t lower_bound(const KeyT& key, CompareT comp) const noexcept;
+    template <typename CompareT> uint32_t lower_bound(const KeyType& key, CompareT comp) const noexcept;
 
-    template <typename CompareT> uint32_t upper_bound(uint32_t sidx, const KeyT& key, CompareT comp) const noexcept;
+    template <typename CompareT> uint32_t upper_bound(uint32_t sidx, const KeyType& key,
+                                                      CompareT comp) const noexcept;
 
-    bool isFull() const noexcept { return validSlots() == NumSlots; }
-    bool isAtLeastHalfFull() const noexcept { return validSlots() >= minSlots(); }
-    static constexpr uint32_t maxSlots() noexcept { return NumSlots; }
-    static constexpr uint32_t minSlots() noexcept { return NumSlots / 2; }
+    [[nodiscard]] bool isFull() const noexcept { return validSlots() == NumSlots; }
+    [[nodiscard]] bool isAtLeastHalfFull() const noexcept { return validSlots() >= minSlots(); }
+    [[nodiscard]] static constexpr uint32_t maxSlots() noexcept { return NumSlots; }
+    [[nodiscard]] static constexpr uint32_t minSlots() noexcept { return NumSlots / 2; }
 };
 
 template <typename KeyT, typename DataT, typename AggrT, uint32_t NumSlots>
@@ -211,10 +215,13 @@ class BTreeNodeTT : public BTreeNodeT<KeyT, NumSlots>,
                     public BTreeNodeAggregatedWrap<AggrT> {
 public:
     using ParentType = BTreeNodeT<KeyT, NumSlots>;
+    using KeyType = ParentType::KeyType;
     using DataWrapType = BTreeNodeDataWrap<DataT, NumSlots>;
+    using DataType = DataWrapType::DataType;
     using AggrWrapType = BTreeNodeAggregatedWrap<AggrT>;
     using DataWrapType::copyData;
     using DataWrapType::getData;
+    using DataWrapType::hasData;
     using DataWrapType::setData;
     using ParentType::_keys;
     using ParentType::_validSlots;
@@ -239,14 +246,14 @@ protected:
 
 public:
     using NodeType = BTreeNodeTT<KeyT, DataT, AggrT, NumSlots>;
-    void insert(uint32_t idx, const KeyT& key, const DataT& data) noexcept;
-    void update(uint32_t idx, const KeyT& key, const DataT& data) noexcept {
+    void insert(uint32_t idx, const KeyType& key, const DataType& data) noexcept;
+    void update(uint32_t idx, const KeyType& key, const DataType& data) noexcept {
         // CHECK(idx < NodeType::maxSlots());
         // CHECK(!getFrozen());
         _keys[idx] = key;
         setData(idx, data);
     }
-    void splitInsert(NodeType* splitNode, uint32_t idx, const KeyT& key, const DataT& data) noexcept;
+    void splitInsert(NodeType* splitNode, uint32_t idx, const KeyType& key, const DataType& data) noexcept;
     void remove(uint32_t idx) noexcept;
     void stealAllFromLeftNode(const NodeType* victim) noexcept;
     void stealAllFromRightNode(const NodeType* victim) noexcept;
@@ -282,7 +289,6 @@ public:
     using ParentType::update;
     using ParentType::validSlots;
     using KeyType = KeyT;
-    using DataType = Ref;
 
 private:
     uint32_t _validLeaves;
@@ -302,27 +308,29 @@ protected:
 
 private:
     template <typename NodeAllocatorType>
-    uint32_t countValidLeaves(uint32_t start, uint32_t end, NodeAllocatorType& allocator) noexcept;
+    [[nodiscard]] uint32_t countValidLeaves(uint32_t start, uint32_t end, NodeAllocatorType& allocator) noexcept;
 
 public:
-    BTreeNode::Ref getChild(uint32_t idx) const noexcept { return _data[idx].load_acquire(); }
-    BTreeNode::Ref get_child_relaxed(uint32_t idx) const noexcept { return _data[idx].load_relaxed(); }
+    [[nodiscard]] BTreeNode::Ref getChild(uint32_t idx) const noexcept { return _data[idx].load_acquire(); }
+    [[nodiscard]] BTreeNode::Ref get_child_relaxed(uint32_t idx) const noexcept { return _data[idx].load_relaxed(); }
     void setChild(uint32_t idx, BTreeNode::Ref child) noexcept { _data[idx].store_release(child); }
     void set_child_relaxed(uint32_t idx, BTreeNode::Ref child) noexcept { _data[idx].store_relaxed(child); }
-    BTreeNode::Ref get_last_child_relaxed() const noexcept { return get_child_relaxed(validSlots() - 1); }
-    void update(uint32_t idx, const KeyT& key, BTreeNode::Ref child) noexcept {
+    [[nodiscard]] BTreeNode::Ref get_last_child_relaxed() const noexcept {
+        return get_child_relaxed(validSlots() - 1);
+    }
+    void update(uint32_t idx, const KeyType& key, BTreeNode::Ref child) noexcept {
         update(idx, key, BTreeNode::ChildRef(child));
     }
-    void insert(uint32_t idx, const KeyT& key, BTreeNode::Ref child) noexcept {
+    void insert(uint32_t idx, const KeyType& key, BTreeNode::Ref child) noexcept {
         insert(idx, key, BTreeNode::ChildRef(child));
     }
-    uint32_t validLeaves() const noexcept { return _validLeaves; }
+    [[nodiscard]] uint32_t validLeaves() const noexcept { return _validLeaves; }
     void setValidLeaves(uint32_t newValidLeaves) noexcept { _validLeaves = newValidLeaves; }
     void incValidLeaves(uint32_t delta) noexcept { _validLeaves += delta; }
     void decValidLeaves(uint32_t delta) noexcept { _validLeaves -= delta; }
 
     template <typename NodeAllocatorType>
-    void splitInsert(BTreeInternalNode* splitNode, uint32_t idx, const KeyT& key, const BTreeNode::Ref& data,
+    void splitInsert(BTreeInternalNode* splitNode, uint32_t idx, const KeyType& key, const BTreeNode::Ref& data,
                      NodeAllocatorType& allocator) noexcept;
 
     void stealAllFromLeftNode(const BTreeInternalNode* victim) noexcept;
@@ -373,7 +381,7 @@ public:
     using ParentType::validSlots;
     using KeyDataType = BTreeKeyData<KeyT, DataT>;
     using KeyType = KeyT;
-    using DataType = DataT;
+    using DataType = ParentType::DataType;
 
 protected:
     BTreeLeafNode() noexcept : ParentType(LEAF_LEVEL) {}
@@ -400,9 +408,9 @@ public:
         stealSomeFromRightNode(victim);
     }
 
-    const DataT& getLastData() const noexcept { return this->getData(validSlots() - 1); }
-    void writeData(uint32_t idx, const DataT& data) noexcept { this->setData(idx, data); }
-    uint32_t validLeaves() const noexcept { return validSlots(); }
+    [[nodiscard]] const DataType& getLastData() const noexcept { return this->getData(validSlots() - 1); }
+    void writeData(uint32_t idx, const DataType& data) noexcept { this->setData(idx, data); }
+    [[nodiscard]] uint32_t validLeaves() const noexcept { return validSlots(); }
 
     template <typename FunctionType> void foreach_key(FunctionType func) const noexcept;
 
@@ -419,7 +427,7 @@ template <typename KeyT, typename DataT, typename AggrT, uint32_t NumSlots = 16>
 class BTreeLeafNodeTemp : public BTreeLeafNode<KeyT, DataT, AggrT, NumSlots> {
 public:
     using ParentType = BTreeLeafNode<KeyT, DataT, AggrT, NumSlots>;
-    using KeyDataType = typename ParentType::KeyDataType;
+    using KeyDataType = ParentType::KeyDataType;
 
     BTreeLeafNodeTemp(const KeyDataType* smallArray, uint32_t arraySize) noexcept
         : ParentType(smallArray, arraySize) {}
@@ -428,11 +436,11 @@ public:
 };
 
 extern template class BTreeNodeDataWrap<uint32_t, 16>;
-extern template class BTreeNodeDataWrap<BTreeNoLeafData, 16>;
+extern template class BTreeNodeDataWrap<void, 16>;
 extern template class BTreeNodeT<uint32_t, 16>;
 extern template class BTreeNodeTT<uint32_t, uint32_t, NoAggregated, 16>;
-extern template class BTreeNodeTT<uint32_t, BTreeNoLeafData, NoAggregated, 16>;
-extern template class BTreeNodeTT<datastore::AtomicEntryRef, BTreeNoLeafData, NoAggregated, 16>;
+extern template class BTreeNodeTT<uint32_t, void, NoAggregated, 16>;
+extern template class BTreeNodeTT<datastore::AtomicEntryRef, void, NoAggregated, 16>;
 extern template class BTreeNodeTT<datastore::AtomicEntryRef, datastore::AtomicEntryRef, NoAggregated, 16>;
 extern template class BTreeNodeTT<uint32_t, datastore::EntryRef, NoAggregated, 16>;
 extern template class BTreeNodeTT<uint32_t, int32_t, MinMaxAggregated, 16>;
@@ -440,10 +448,10 @@ extern template class BTreeInternalNode<uint32_t, NoAggregated, 16>;
 extern template class BTreeInternalNode<datastore::AtomicEntryRef, NoAggregated, 16>;
 extern template class BTreeInternalNode<uint32_t, MinMaxAggregated, 16>;
 extern template class BTreeLeafNode<uint32_t, uint32_t, NoAggregated, 16>;
-extern template class BTreeLeafNode<uint32_t, BTreeNoLeafData, NoAggregated, 16>;
+extern template class BTreeLeafNode<uint32_t, void, NoAggregated, 16>;
 extern template class BTreeLeafNode<uint32_t, int32_t, MinMaxAggregated, 16>;
 extern template class BTreeLeafNodeTemp<uint32_t, uint32_t, NoAggregated, 16>;
 extern template class BTreeLeafNodeTemp<uint32_t, int32_t, MinMaxAggregated, 16>;
-extern template class BTreeLeafNodeTemp<uint32_t, BTreeNoLeafData, NoAggregated, 16>;
+extern template class BTreeLeafNodeTemp<uint32_t, void, NoAggregated, 16>;
 
 } // namespace vespalib::btree

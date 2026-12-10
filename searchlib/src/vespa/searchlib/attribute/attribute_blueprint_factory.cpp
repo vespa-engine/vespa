@@ -48,7 +48,6 @@
 #include <vespa/vespalib/util/issue.h>
 #include <vespa/vespalib/util/regexp.h>
 #include <vespa/vespalib/util/require.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/searchlib/queryeval/field_spec.hpp>
 
@@ -115,7 +114,6 @@ using search::tensor::DenseTensorAttribute;
 using search::tensor::ITensorAttribute;
 using std::string;
 using vespalib::Issue;
-using vespalib::make_string;
 using vespalib::geo::ZCurve;
 
 namespace search {
@@ -621,8 +619,15 @@ public:
     template <class TermNode> void visitTerm(TermNode& n) {
         SearchContextParams scParams = createContextParams(_field.isFilter());
         scParams.fuzzy_matching_algorithm(getRequestContext().get_create_blueprint_params().fuzzy_matching_algorithm);
-        const string stack = StackDumpCreator::create(n);
-        setResult(std::make_unique<AttributeFieldBlueprint>(_field, _attr, stack, scParams));
+        try {
+            const string stack = StackDumpCreator::create(n);
+            setResult(std::make_unique<AttributeFieldBlueprint>(_field, _attr, stack, scParams));
+        } catch (const vespalib::IllegalArgumentException& ex) {
+            Issue::report(
+                "Failed to create blueprint for term in attribute field '%s': %s. Returning empty blueprint",
+                _field.getName().c_str(), ex.getMessage().c_str());
+            setResult(std::make_unique<queryeval::EmptyBlueprint>(_field));
+        }
     }
 
     void visitLocation(LocationTerm& node) {
@@ -769,8 +774,9 @@ public:
             return fail_nearest_neighbor_term(n, "Query tensor was not found in request context");
         }
         try {
-            auto        calc = tensor::DistanceCalculator::make_with_validation(_attr, *query_tensor);
             const auto& params = getRequestContext().get_create_blueprint_params();
+            const bool  quantize_query = n.get_quantize_query().value_or(params.quantize_query);
+            auto        calc = tensor::DistanceCalculator::make_with_validation(_attr, *query_tensor, quantize_query);
             const auto& hnsw_params = n.get_hnsw_params();
             queryeval::NearestNeighborBlueprint::HnswParams blueprint_hnsw_params{
                 .explore_additional_hits = n.get_explore_additional_hits(),
@@ -788,7 +794,8 @@ public:
                 .target_hits_max_adjustment_factor =
                     hnsw_params.target_hits_max_adjustment_factor.value_or(params.target_hits_max_adjustment_factor)};
             setResult(std::make_unique<queryeval::NearestNeighborBlueprint>(
-                _field, std::move(calc), n.get_target_num_hits(), n.get_allow_approximate(), blueprint_hnsw_params));
+                _field, std::move(calc), n.get_target_num_hits(), n.get_allow_approximate(), quantize_query,
+                blueprint_hnsw_params));
         } catch (const vespalib::IllegalArgumentException& ex) {
             return fail_nearest_neighbor_term(n, ex.getMessage());
         }

@@ -11,7 +11,8 @@
         "hello": 3,
         "world": 5,
         "test": 4,
-        "additional": 2
+        "additional": 2,
+        "hello\u001fworld": 7
       }
     },
     "nb": {

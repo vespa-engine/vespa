@@ -26,6 +26,7 @@ public class NearestNeighborItem extends SimpleTaggableItem {
     private int hnswExploreAdditionalHits = 0;
     private double distanceThreshold = Double.POSITIVE_INFINITY;
     private boolean approximate = true;
+    private Boolean quantizeQuery = null;
     private String field;
     private final String queryTensorName;
     private Double hnswApproximateThreshold = null;
@@ -79,6 +80,9 @@ public class NearestNeighborItem extends SimpleTaggableItem {
 
     /** Returns whether approximation is allowed */
     public boolean getAllowApproximate() { return approximate; }
+
+    /** Returns whether a quantized representation of the query tensor is used for NNS */
+    public Boolean getQuantizeQuery() { return quantizeQuery; }
 
     /** Returns the name of the query tensor */
     public String getQueryTensorName() { return queryTensorName; }
@@ -137,6 +141,8 @@ public class NearestNeighborItem extends SimpleTaggableItem {
     /** Set whether approximation is allowed */
     public void setAllowApproximate(boolean value) { this.approximate = value; }
 
+    public void setQuantizeQuery(Boolean value) { this.quantizeQuery = value; }
+
     /** Set the approximate threshold for HNSW */
     public void setHnswApproximateThreshold(Double value) { this.hnswApproximateThreshold = value; }
 
@@ -192,6 +198,8 @@ public class NearestNeighborItem extends SimpleTaggableItem {
             buffer.append(",minTargetHits=").append(minTargetHits);
         if ( ! approximate)
             buffer.append(",approximate=").append(approximate);
+        if (quantizeQuery != null)
+            buffer.append(",quantizeQuery=").append(quantizeQuery);
         if (distanceThreshold != Double.POSITIVE_INFINITY)
             buffer.append(",distanceThreshold=").append(distanceThreshold);
         if (hnswApproximateThreshold != null)
@@ -224,6 +232,8 @@ public class NearestNeighborItem extends SimpleTaggableItem {
             discloser.addProperty("minTargetHits", minTargetHits);
         if ( ! approximate)
             discloser.addProperty("approximate", approximate);
+        if (quantizeQuery != null)
+            discloser.addProperty("quantizeQuery", quantizeQuery);
         if (distanceThreshold != Double.POSITIVE_INFINITY)
             discloser.addProperty("distanceThreshold", distanceThreshold);
         if (hnswApproximateThreshold != null)
@@ -252,6 +262,7 @@ public class NearestNeighborItem extends SimpleTaggableItem {
         if (this.hnswExploreAdditionalHits != other.hnswExploreAdditionalHits) return false;
         if (this.distanceThreshold != other.distanceThreshold) return false;
         if (this.approximate != other.approximate) return false;
+        if ( ! Objects.equals(this.quantizeQuery, other.quantizeQuery)) return false;
         if ( ! this.field.equals(other.field)) return false;
         if ( ! this.queryTensorName.equals(other.queryTensorName)) return false;
         if ( ! Objects.equals(this.hnswApproximateThreshold, other.hnswApproximateThreshold)) return false;
@@ -267,7 +278,7 @@ public class NearestNeighborItem extends SimpleTaggableItem {
     public int hashCode() {
         return Objects.hash(super.hashCode(), targetHits, totalTargetHits, minTargetHits,
                             hnswExploreAdditionalHits,
-                            distanceThreshold, approximate, field, queryTensorName,
+                            distanceThreshold, approximate, quantizeQuery, field, queryTensorName,
                             hnswApproximateThreshold, hnswExplorationSlack,
                             hnswFilterFirstExploration, hnswFilterFirstThreshold,
                             hnswPostFilterThreshold, hnswTargetHitsMaxAdjustmentFactor);
@@ -282,6 +293,8 @@ public class NearestNeighborItem extends SimpleTaggableItem {
         builder.setAllowApproximate(approximate);
         builder.setExploreAdditionalHits(hnswExploreAdditionalHits);
         builder.setDistanceThreshold(distanceThreshold);
+        if (quantizeQuery != null)
+            builder.setQuantizeQuery(quantizeQuery);
         if (hnswApproximateThreshold != null)
             builder.setApproximateThreshold(hnswApproximateThreshold);
         if (hnswExplorationSlack != null)

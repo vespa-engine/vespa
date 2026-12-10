@@ -417,6 +417,29 @@ private:
         item->set_allow_approximate(node.get_allow_approximate());
         item->set_explore_additional_hits(node.get_explore_additional_hits());
         item->set_distance_threshold(node.get_distance_threshold());
+        if (node.get_quantize_query().has_value()) {
+            item->set_quantize_query(*node.get_quantize_query());
+        }
+        const auto& src_hnsw_params = node.get_hnsw_params();
+        // `distance_threshold` and `explore_additional_hits` HNSW params are set above
+        if (src_hnsw_params.approximate_threshold.has_value()) {
+            item->set_approximate_threshold(*src_hnsw_params.approximate_threshold);
+        }
+        if (src_hnsw_params.exploration_slack.has_value()) {
+            item->set_exploration_slack(*src_hnsw_params.exploration_slack);
+        }
+        if (src_hnsw_params.filter_first_exploration.has_value()) {
+            item->set_filter_first_exploration(*src_hnsw_params.filter_first_exploration);
+        }
+        if (src_hnsw_params.filter_first_threshold.has_value()) {
+            item->set_filter_first_threshold(*src_hnsw_params.filter_first_threshold);
+        }
+        if (src_hnsw_params.post_filter_threshold.has_value()) {
+            item->set_post_filter_threshold(*src_hnsw_params.post_filter_threshold);
+        }
+        if (src_hnsw_params.target_hits_max_adjustment_factor.has_value()) {
+            item->set_target_hits_max_adjustment_factor(*src_hnsw_params.target_hits_max_adjustment_factor);
+        }
     }
 
     void visit(SparseTensorWandTerm& node) override {

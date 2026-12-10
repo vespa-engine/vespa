@@ -13,9 +13,8 @@
 #include <vespa/searchlib/queryeval/searchiterator.h>
 #include <vespa/vespalib/objects/objectvisitor.h>
 #include <vespa/vespalib/util/priority_queue.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
-#include <cmath>
+#include <format>
 
 namespace search::queryeval {
 template <typename ScoreT> class WeakAndHeapT;
@@ -200,7 +199,7 @@ namespace {
 
 template <typename ITR, typename F>
 [[maybe_unused]] std::string do_stringify(const std::string& title, ITR begin, ITR end, const F& f) {
-    std::string result = vespalib::make_string("[%s]{", title.c_str());
+    std::string result = std::format("[{}]{{", title);
     for (ITR pos = begin; pos != end; ++pos) {
         if (pos != begin) {
             result.append(", ");
@@ -281,7 +280,7 @@ std::vector<ref_t> VectorizedState<IteratorPack>::init_state(const Input& input,
 template <typename IteratorPack> std::string VectorizedState<IteratorPack>::stringify_docid() const {
     auto range = assemble(Ident(), NumericOrder(_docId.size()));
     return do_stringify("state{docid}", range.begin(), range.end(), [this](ref_t ref) {
-        return vespalib::make_string("%u:%u/%u", ref, _docId[ref], _iteratorPack.get_docid(ref));
+        return std::format("{}:{}/{}", ref, _docId[ref], _iteratorPack.get_docid(ref));
     });
 }
 
@@ -467,12 +466,12 @@ template <typename FutureHeap, typename PastHeap> void DualHeap<FutureHeap, Past
 template <typename FutureHeap, typename PastHeap> std::string DualHeap<FutureHeap, PastHeap>::stringify() const {
     return "Heaps: " +
            do_stringify("future", _future, _present,
-                        [this](ref_t ref) { return vespalib::make_string("%u@%u", ref, _futureCmp.get_pos(ref)); }) +
+                        [this](ref_t ref) { return std::format("{}@{}", ref, _futureCmp.get_pos(ref)); }) +
            " " +
            do_stringify("present", _present, _past,
-                        [this](ref_t ref) { return vespalib::make_string("%u@%u", ref, _futureCmp.get_pos(ref)); }) +
+                        [this](ref_t ref) { return std::format("{}@{}", ref, _futureCmp.get_pos(ref)); }) +
            " " + do_stringify("past", _past, _trash, [this](ref_t ref) {
-               return vespalib::make_string("%u@%u", ref, _futureCmp.get_pos(ref));
+               return std::format("{}@{}", ref, _futureCmp.get_pos(ref));
            });
 }
 //-----------------------------------------------------------------------------

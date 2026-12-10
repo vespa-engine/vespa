@@ -22,9 +22,9 @@ public:
     using InternalNodeType = BTreeInternalNode<KeyT, AggrT, TraitsT::INTERNAL_SLOTS>;
     using LeafNodeType = BTreeLeafNode<KeyT, DataT, AggrT, TraitsT::LEAF_SLOTS>;
     using KeyType = KeyT;
-    using DataType = DataT;
-    using InternalNodeTypeRefPair = typename InternalNodeType::RefPair;
-    using LeafNodeTypeRefPair = typename LeafNodeType::RefPair;
+    using DataType = LeafNodeType::DataType;
+    using InternalNodeTypeRefPair = InternalNodeType::RefPair;
+    using LeafNodeTypeRefPair = LeafNodeType::RefPair;
     using Inserter = BTreeInserter<KeyT, DataT, AggrT, CompareT, TraitsT, AggrCalcT>;
 
 private:
@@ -36,7 +36,7 @@ public:
 };
 
 extern template class BTreeInserter<uint32_t, uint32_t, NoAggregated>;
-extern template class BTreeInserter<uint32_t, BTreeNoLeafData, NoAggregated>;
+extern template class BTreeInserter<uint32_t, void, NoAggregated>;
 extern template class BTreeInserter<uint32_t, int32_t, MinMaxAggregated, std::less<uint32_t>, BTreeDefaultTraits,
                                     MinMaxAggrCalc>;
 

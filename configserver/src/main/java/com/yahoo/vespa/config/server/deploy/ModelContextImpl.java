@@ -264,6 +264,8 @@ public class ModelContextImpl implements ModelContext {
         @Override public boolean skipConnectivityChecksAtStartup() { return flag(PermanentFlags.SKIP_CONNECTIVITY_CHECKS_AT_STARTUP).value(); }
         @Override public boolean requireExplicitDocprocCluster() { return flag(Flags.REQUIRE_EXPLICIT_DOCPROC_CLUSTER).value(); }
         @Override public double searchNodeReservedMemoryFactor() { return flag(Flags.SEARCHNODE_RESERVED_MEMORY_FACTOR).value(); }
+        @Override public int clusterControllerHeapManyNodesThreshold() { return flag(Flags.CLUSTER_CONTROLLER_HEAP_MANY_NODES_THRESHOLD).value(); }
+        @Override public double clusterControllerHeapAdjustmentFactorManyNodes() { return flag(Flags.CLUSTER_CONTROLLER_HEAP_ADJUSTMENT_FACTOR_MANY_NODES).value(); }
         @Override public boolean forceDisableOnnxModelOptimization() { return flag(PermanentFlags.FORCE_DISABLE_ONNX_MODEL_OPTIMIZATION).value(); }
         @Override public String allowStructFieldIndex() { return flag(Flags.ALLOW_STRUCT_FIELD_INDEX).value(); }
         @Override public boolean requireStrictlyIncreasingClusterStateVersions() { return flag(PermanentFlags.REQUIRE_STRICTLY_INCREASING_CLUSTER_STATE_VERSIONS).value(); }

@@ -22,8 +22,8 @@ namespace vespalib::datastore {
 namespace uniquestore {
 
 using DefaultDictionaryTraits = btree::BTreeTraits<32, 32, 7, true>;
-using DefaultDictionary = btree::BTree<AtomicEntryRef, btree::BTreeNoLeafData, btree::NoAggregated,
-                                       EntryComparatorWrapper, DefaultDictionaryTraits>;
+using DefaultDictionary =
+    btree::BTree<AtomicEntryRef, void, btree::NoAggregated, EntryComparatorWrapper, DefaultDictionaryTraits>;
 using DefaultUniqueStoreDictionary = UniqueStoreDictionary<DefaultDictionary>;
 
 } // namespace uniquestore

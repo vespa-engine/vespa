@@ -9,7 +9,8 @@
 #include <vespa/searchlib/common/matching_elements.h>
 #include <vespa/searchlib/queryeval/begin_and_end_id.h>
 #include <vespa/vespalib/data/slime/slime.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.docsummary.docsumcontext");
@@ -17,7 +18,6 @@ LOG_SETUP(".proton.docsummary.docsumcontext");
 using document::PositionDataType;
 using search::common::Location;
 using std::string;
-using vespalib::make_string;
 using vespalib::Memory;
 using vespalib::Slime;
 using vespalib::slime::Cursor;
@@ -88,7 +88,7 @@ vespalib::Slime::UP DocsumContext::createSlimeReply() {
         Cursor&        errors = root.setArray(ERRORS);
         Cursor&        timeout = errors.addObject();
         timeout.setString(TYPE, TIMEOUT);
-        timeout.setString(MESSAGE, make_string("Timed out %d summaries with %" PRId64 "us left.", numTimedOut,
+        timeout.setString(MESSAGE, std::format("Timed out {} summaries with {}us left.", numTimedOut,
                                                vespalib::count_us(_request.getTimeLeft())));
     }
     return response;

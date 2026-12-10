@@ -27,6 +27,7 @@ public class Field implements FieldInfo {
     private final MatchType matchType;
     private final Optional<String> inputExpression;
     private final Optional<String> explanation;
+    private final Optional<PredicateBounds> predicateBounds;
 
     public Field(Builder builder) {
         this.name = builder.name;
@@ -38,6 +39,7 @@ public class Field implements FieldInfo {
         this.matchType = builder.matchType;
         this.inputExpression = Optional.ofNullable(builder.inputExpression);
         this.explanation = Optional.ofNullable(builder.explanation);
+        this.predicateBounds = resolvePredicateBounds(type, builder);
     }
 
     @Override
@@ -73,6 +75,12 @@ public class Field implements FieldInfo {
     /** Returns the free text explanation of the content and usage of this field, if any. */
     public Optional<String> explanation() { return explanation; }
 
+    /**
+     * Returns the bounds on range values of this field if it is a predicate field, which are the full long range
+     * unless 'lower-bound' or 'upper-bound' is set in the schema, or empty if this is not a predicate field.
+     */
+    public Optional<PredicateBounds> predicateBounds() { return predicateBounds; }
+
     /** Returns the key and value fields of each fast map search of this field, or an empty list if it has none. */
     public List<FastMapSearchFields> fastMapSearches() {
         return fastMapSearches;
@@ -95,12 +103,13 @@ public class Field implements FieldInfo {
         if ( ! this.matchType.equals(other.matchType)) return false;
         if ( ! this.inputExpression.equals(other.inputExpression)) return false;
         if ( ! this.explanation.equals(other.explanation)) return false;
+        if ( ! this.predicateBounds.equals(other.predicateBounds)) return false;
         return true;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(name, type, isAttribute, isIndex, fastMapSearches, aliases, matchType, inputExpression, explanation);
+        return Objects.hash(name, type, isAttribute, isIndex, fastMapSearches, aliases, matchType, inputExpression, explanation, predicateBounds);
     }
 
     @Override
@@ -413,6 +422,26 @@ public class Field implements FieldInfo {
         return typeString.substring(prefix.length(), typeString.lastIndexOf(">")).trim();
     }
 
+    /** The lower and upper bound (both inclusive) on the range values of a predicate field. */
+    public record PredicateBounds(long lowerBound, long upperBound) {
+
+        /** The bounds of a predicate field which does not set them: the full long range. */
+        public static final PredicateBounds unbounded = new PredicateBounds(Long.MIN_VALUE, Long.MAX_VALUE);
+
+    }
+
+    private static Optional<PredicateBounds> resolvePredicateBounds(Type type, Builder builder) {
+        if (type.kind() == Type.Kind.PREDICATE) {
+            if (builder.predicateBounds != null) {
+                return Optional.of(builder.predicateBounds);
+            } else {
+                return Optional.of(PredicateBounds.unbounded);
+            }
+        }
+
+        return Optional.empty();
+    }
+
     /**
      * The name of the lookup field, and the struct fields holding the key and the value, of a field with
      * fast map search, which is either a map, or an array of a struct acting as a map entry.
@@ -445,6 +474,7 @@ public class Field implements FieldInfo {
         private String explanation = null;
         private MatchType matchType = MatchType.NONE;
         private String inputExpression = null;
+        private PredicateBounds predicateBounds = null;
 
         public Builder(String name, String typeString) {
             this.name = name;
@@ -501,6 +531,16 @@ public class Field implements FieldInfo {
                                                    fastMapSearch.lookupName() + "'");
             }
             this.fastMapSearches.add(fastMapSearch);
+            return this;
+        }
+
+        /** Sets the bounds on range values of this field, which must be a predicate field. */
+        public Builder setPredicateBounds(long lowerBound, long upperBound) {
+            if (type.kind() != Type.Kind.PREDICATE) {
+                throw new IllegalArgumentException("Predicate bounds on " + name + " requires a predicate field, " +
+                                                   "but it is " + type);
+            }
+            this.predicateBounds = new PredicateBounds(lowerBound, upperBound);
             return this;
         }
 

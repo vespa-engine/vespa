@@ -36,10 +36,6 @@ void PostingIteratorPack<IteratorType>::or_hits_into(BitVector& result, uint32_t
     result.invalidateCachedCount();
 }
 
-template <> int32_t PostingIteratorPack<DocidIterator>::get_weight(uint32_t, uint32_t) noexcept {
-    return 1;
-}
-
 template class PostingIteratorPack<DocidIterator>;
 template class PostingIteratorPack<DocidWithWeightIterator>;
 template class PostingIteratorPack<DocidWithFloatWeightIterator>;

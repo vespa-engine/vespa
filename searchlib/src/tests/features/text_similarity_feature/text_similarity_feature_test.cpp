@@ -7,8 +7,8 @@
 #include <vespa/searchlib/fef/test/queryenvironment.h>
 #include <vespa/searchlib/test/ft_test_app_base.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <initializer_list>
 
 using namespace search::fef;
@@ -113,7 +113,7 @@ TEST(TextSimilarityFeatureTest, require_that_setup_can_be_done_on_single_value_i
     TextSimilarityBlueprint f1;
     IndexFixture            f2;
     DummyDependencyHandler  deps(f1);
-    f1.setName(vespalib::make_string("%s(foo)", f1.getBaseName().c_str()));
+    f1.setName(std::format("{}(foo)", f1.getBaseName()));
     EXPECT_TRUE(((Blueprint&)f1).setup(f2.indexEnv, std::vector<std::string>(1, "foo")));
 }
 
@@ -121,7 +121,7 @@ TEST(TextSimilarityFeatureTest, require_that_setup_can_not_be_done_on_weighted_s
     TextSimilarityBlueprint f1;
     IndexFixture            f2;
     DummyDependencyHandler  deps(f1);
-    f1.setName(vespalib::make_string("%s(bar)", f1.getBaseName().c_str()));
+    f1.setName(std::format("{}(bar)", f1.getBaseName()));
     EXPECT_TRUE(!((Blueprint&)f1).setup(f2.indexEnv, std::vector<std::string>(1, "bar")));
 }
 
@@ -129,7 +129,7 @@ TEST(TextSimilarityFeatureTest, require_that_setup_can_not_be_done_on_single_val
     TextSimilarityBlueprint f1;
     IndexFixture            f2;
     DummyDependencyHandler  deps(f1);
-    f1.setName(vespalib::make_string("%s(baz)", f1.getBaseName().c_str()));
+    f1.setName(std::format("{}(baz)", f1.getBaseName()));
     EXPECT_TRUE(!((Blueprint&)f1).setup(f2.indexEnv, std::vector<std::string>(1, "baz")));
 }
 

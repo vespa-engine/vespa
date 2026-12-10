@@ -8,19 +8,22 @@
     </formats>
     <includeBaseDirectory>false</includeBaseDirectory>
     <dependencySets>
+        <!-- The classes of this module are unpacked into the root of the bundle. -->
         <dependencySet>
             <outputDirectory>/</outputDirectory>
             <useProjectArtifact>true</useProjectArtifact>
             <unpack>true</unpack>
+            <includes>
+                <include>com.yahoo.vespa:container-opentelemetry</include>
+            </includes>
+        </dependencySet>
+        <!-- The embedded dependencies are kept as jar files under dependencies/. The paths must match the
+             Bundle-ClassPath that the maven-bundle-plugin writes (Embed-Directory in pom.xml). -->
+        <dependencySet>
+            <outputDirectory>/dependencies</outputDirectory>
+            <useProjectArtifact>false</useProjectArtifact>
+            <unpack>false</unpack>
             <scope>runtime</scope>
-            <unpackOptions>
-                <!-- Strip stray OSGI-INF/MANIFEST.MF files carried in by inlined upstream MR-JARs.
-                     OSGi frameworks read only META-INF/MANIFEST.MF; these copies are inert noise. -->
-                <excludes>
-                    <exclude>OSGI-INF/MANIFEST.MF</exclude>
-                    <exclude>META-INF/versions/*/OSGI-INF/MANIFEST.MF</exclude>
-                </excludes>
-            </unpackOptions>
         </dependencySet>
     </dependencySets>
 </assembly>

@@ -8,7 +8,8 @@
 #include <vespa/searchlib/attribute/integerbase.h>
 #include <vespa/searchlib/test/doc_builder.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP("document_field_populator_test");
@@ -25,7 +26,7 @@ struct DocContext {
     DocBuilder _builder;
     DocContext() : _builder([](auto& builder, auto& header) { header.addField("a1", builder.intTypeRef()); }) {}
     Document::UP create(uint32_t id) {
-        std::string docId = vespalib::make_string("id:searchdocument:searchdocument::%u", id);
+        auto docId = std::format("id:searchdocument:searchdocument::{}", id);
         return _builder.make_document(docId);
     }
 };

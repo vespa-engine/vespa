@@ -7,9 +7,8 @@
 
 #include <vespa/vespalib/stllike/lexical_cast.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
-using vespalib::make_string;
+#include <format>
 
 namespace search::fef {
 
@@ -61,32 +60,30 @@ void ParameterValidator::validateField(ParameterType::Enum type, ParameterDataTy
     const FieldInfo* field = _indexEnv.getFieldByName(_params[i]);
     if (field == nullptr) {
         throw ValidateException(
-            make_string("Param[%zu]: Field '%s' was not found in the index environment", i, _params[i].c_str()));
+            std::format("Param[{}]: Field '{}' was not found in the index environment", i, _params[i]));
     }
     if (type == ParameterType::INDEX_FIELD) {
         if (field->type() != FieldType::INDEX) {
-            throw ValidateException(make_string(
-                "Param[%zu]: Expected field '%s' to be an index field, but it was not", i, _params[i].c_str()));
+            throw ValidateException(
+                std::format("Param[{}]: Expected field '{}' to be an index field, but it was not", i, _params[i]));
         }
     } else if (type == ParameterType::ATTRIBUTE_FIELD) {
         if (field->type() != FieldType::ATTRIBUTE) {
-            throw ValidateException(make_string(
-                "Param[%zu]: Expected field '%s' to be an attribute field, but it was not", i, _params[i].c_str()));
+            throw ValidateException(std::format(
+                "Param[{}]: Expected field '{}' to be an attribute field, but it was not", i, _params[i]));
         }
     } else if (type == ParameterType::ATTRIBUTE) {
         if (!field->hasAttribute()) {
-            throw ValidateException(
-                make_string("Param[%zu]: Expected field '%s' to support attribute lookup, but it does not", i,
-                            _params[i].c_str()));
+            throw ValidateException(std::format(
+                "Param[{}]: Expected field '{}' to support attribute lookup, but it does not", i, _params[i]));
         }
     }
     if (!checkDataType(dataTypeSet, field->get_data_type())) {
-        throw ValidateException(
-            make_string("Param[%zu]: field '%s' has inappropriate data type", i, _params[i].c_str()));
+        throw ValidateException(std::format("Param[{}]: field '{}' has inappropriate data type", i, _params[i]));
     }
     if (!checkCollectionType(collection, field->collection())) {
         throw ValidateException(
-            make_string("Param[%zu]: field '%s' has inappropriate collection type", i, _params[i].c_str()));
+            std::format("Param[{}]: field '{}' has inappropriate collection type", i, _params[i]));
     }
     result.addParameter(Parameter(type, _params[i]).setField(field));
 }
@@ -97,7 +94,7 @@ void ParameterValidator::validateNumber(ParameterType::Enum type, size_t i, Resu
         int64_t intVal = static_cast<int64_t>(doubleVal);
         result.addParameter(Parameter(type, _params[i]).setInteger(intVal).setDouble(doubleVal));
     } catch (const vespalib::IllegalArgumentException&) {
-        throw ValidateException(make_string("Param[%zu]: Could not convert '%s' to a number", i, _params[i].c_str()));
+        throw ValidateException(std::format("Param[{}]: Could not convert '{}' to a number", i, _params[i]));
     }
 }
 
@@ -106,12 +103,12 @@ ParameterValidator::Result ParameterValidator::validate(const ParameterDescripti
     if (desc.hasRepeat()) {
         size_t minParams = desc.getParams().size() - desc.getRepeat(); // the repeat params can occur 0-n times
         if (minParams > _params.size() || ((_params.size() - desc.getParams().size()) % desc.getRepeat() != 0)) {
-            throw ValidateException(make_string("Expected %zd+%zdx parameter(s), but got %zd", minParams,
-                                                desc.getRepeat(), _params.size()));
+            throw ValidateException(
+                std::format("Expected {}+{}x parameter(s), but got {}", minParams, desc.getRepeat(), _params.size()));
         }
     } else if (desc.getParams().size() != _params.size()) {
         throw ValidateException(
-            make_string("Expected %zd parameter(s), but got %zd", desc.getParams().size(), _params.size()));
+            std::format("Expected {} parameter(s), but got {}", desc.getParams().size(), _params.size()));
     }
     for (size_t i = 0; i < _params.size(); ++i) {
         ParamDescItem       param = desc.getParam(i);

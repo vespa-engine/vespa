@@ -89,6 +89,8 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     private boolean ignoreConnectivityChecksAtStartup = false;
     private boolean skipConnectivityChecksAtStartup = false;
     private double searchNodeReservedMemoryFactor = 0.0;
+    private int clusterControllerHeapManyNodesThreshold = 300;
+    private double clusterControllerHeapAdjustmentFactorManyNodes = 0.75;
     private String allowStructFieldIndex = "allow_alone";
     private boolean requireStrictlyIncreasingClusterStateVersions = true;
     private boolean commerceDiscovery = false;
@@ -163,6 +165,8 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     @Override public boolean ignoreConnectivityChecksAtStartup() { return ignoreConnectivityChecksAtStartup; }
     @Override public boolean skipConnectivityChecksAtStartup() { return skipConnectivityChecksAtStartup; }
     @Override public double searchNodeReservedMemoryFactor() { return searchNodeReservedMemoryFactor; }
+    @Override public int clusterControllerHeapManyNodesThreshold() { return clusterControllerHeapManyNodesThreshold; }
+    @Override public double clusterControllerHeapAdjustmentFactorManyNodes() { return clusterControllerHeapAdjustmentFactorManyNodes; }
     @Override public String allowStructFieldIndex() { return allowStructFieldIndex; }
     @Override public boolean requireStrictlyIncreasingClusterStateVersions() { return requireStrictlyIncreasingClusterStateVersions; }
     @Override public boolean commerceDiscovery() { return commerceDiscovery; }
@@ -396,6 +400,16 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
 
     public TestProperties setTritonOnnxPooling(boolean value) {
         this.tritonOnnxPooling = value;
+        return this;
+    }
+
+    public TestProperties setClusterControllerHeapManyNodesThreshold(int value) {
+        this.clusterControllerHeapManyNodesThreshold = value;
+        return this;
+    }
+
+    public TestProperties setClusterControllerHeapAdjustmentFactorManyNodes(double value) {
+        this.clusterControllerHeapAdjustmentFactorManyNodes = value;
         return this;
     }
 

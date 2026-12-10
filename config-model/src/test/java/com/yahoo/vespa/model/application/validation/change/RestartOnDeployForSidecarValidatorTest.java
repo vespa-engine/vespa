@@ -4,25 +4,16 @@ package com.yahoo.vespa.model.application.validation.change;
 import com.yahoo.config.model.api.ApplicationClusterEndpoint;
 import com.yahoo.config.model.api.ConfigChangeAction;
 import com.yahoo.config.model.api.ContainerEndpoint;
-import com.yahoo.config.model.api.HostProvisioner;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.config.model.deploy.TestProperties;
-import com.yahoo.config.provision.Capacity;
-import com.yahoo.config.provision.ClusterMembership;
-import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.config.provision.DockerImage;
-import com.yahoo.config.provision.HostSpec;
-import com.yahoo.config.provision.ProvisionContext;
-import com.yahoo.config.provision.ProvisionLogger;
 import com.yahoo.config.provision.SidecarSpec;
 import com.yahoo.vespa.model.VespaModel;
 import com.yahoo.vespa.model.application.validation.ValidationTester;
 import com.yahoo.vespa.model.test.utils.VespaModelCreatorWithMockPkg;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -123,6 +114,30 @@ public class RestartOnDeployForSidecarValidatorTest {
     void restart_when_sidecar_shm_size_changed() {
         var current = modelWithSidecars(List.of(SIDECAR_1));
         var next = modelWithSidecars(List.of(SIDECAR_1.toBuilder().shmSizeMiB(1024).build()));
+        var result = validate(current, next);
+
+        assertEquals(1, result.size());
+        assertRestartActionProperties(
+                result.get(0),
+                "Need to restart services in cluster 'feed' due to changed sidecars: 'triton' ("
+                        + "shmSizeMiB: default -> 1024)");
+    }
+
+    @Test
+    void no_restart_when_only_sidecar_memory_estimate_changed() {
+        var current = modelWithSidecars(List.of(SIDECAR_1));
+        var next = modelWithSidecars(List.of(SIDECAR_1.toBuilder().memoryEstimateGiB(2.5).build()));
+
+        var result = validate(current, next);
+
+        assertEquals(0, result.size());
+    }
+
+    @Test
+    void restart_when_sidecar_changed_together_with_memory_estimate() {
+        var current = modelWithSidecars(List.of(SIDECAR_1));
+        var next = modelWithSidecars(List.of(SIDECAR_1.toBuilder().shmSizeMiB(1024).memoryEstimateGiB(2.5).build()));
+
         var result = validate(current, next);
 
         assertEquals(1, result.size());

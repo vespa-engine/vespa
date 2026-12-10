@@ -7,7 +7,8 @@
 #include <vespa/searchlib/query/tree/termnodes.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 
@@ -125,8 +126,7 @@ struct TermAsStringVisitor : public QueryVisitor {
 void throwFailure(const search::query::Node& term_node) __attribute((noinline));
 
 void throwFailure(const search::query::Node& term_node) {
-    string err(vespalib::make_string("Trying to convert a non-term node ('%s') to a term string.",
-                                     typeid(term_node).name()));
+    string err(std::format("Trying to convert a non-term node ('{}') to a term string.", typeid(term_node).name()));
     LOG(warning, "%s", err.c_str());
     throw vespalib::IllegalArgumentException(err, VESPA_STRLOC);
 }

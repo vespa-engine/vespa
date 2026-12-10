@@ -15,8 +15,7 @@ class BufferWriter;
 
 using EnumTreeTraits = vespalib::btree::BTreeTraits<16, 16, 10, true>;
 
-using EnumTree = vespalib::btree::BTree<vespalib::datastore::AtomicEntryRef, vespalib::btree::BTreeNoLeafData,
-                                        vespalib::btree::NoAggregated,
+using EnumTree = vespalib::btree::BTree<vespalib::datastore::AtomicEntryRef, void, vespalib::btree::NoAggregated,
                                         const vespalib::datastore::EntryComparatorWrapper, EnumTreeTraits>;
 
 using EnumPostingTree = vespalib::btree::BTree<vespalib::datastore::AtomicEntryRef,

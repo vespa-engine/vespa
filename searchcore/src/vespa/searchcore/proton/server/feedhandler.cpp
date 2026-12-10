@@ -25,6 +25,7 @@
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/lambdatask.h>
 
+#include <format>
 #include <thread>
 
 #include <vespa/log/log.h>
@@ -42,7 +43,6 @@ using storage::spi::Timestamp;
 using storage::spi::UpdateResult;
 using vespalib::Executor;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 using vespalib::makeLambdaTask;
 using namespace vespalib::atomic;
 
@@ -103,7 +103,7 @@ SerialNum TlsMgrWriter::sync(SerialNum syncTo) {
         }
         LOG(debug, "Tls sync incomplete, reached %" PRIu64 ", retrying", syncedTo);
     }
-    throw IllegalStateException(make_string("Failed to sync TLS to token %" PRIu64 ".", syncTo));
+    throw IllegalStateException(std::format("Failed to sync TLS to token {}.", syncTo));
 }
 
 class OnCommitDone : public vespalib::IDestructorCallback {
@@ -507,7 +507,7 @@ FeedHandler::CommitResult FeedHandler::storeOperationSync(const FeedOperation& o
 
 void FeedHandler::tlsPrune(SerialNum oldest_to_keep) {
     if (!_tlsWriter->erase(oldest_to_keep)) {
-        throw IllegalStateException(make_string("Failed to prune TLS to token %" PRIu64 ".", oldest_to_keep));
+        throw IllegalStateException(std::format("Failed to prune TLS to token {}.", oldest_to_keep));
     }
     _prunedSerialNum = oldest_to_keep;
 }
@@ -525,23 +525,23 @@ bool FeedHandler::considerUpdateOperationForRejection(FeedToken& token, UpdateOp
         } catch (document::FieldNotFoundException& e) {
             if (token) {
                 auto message =
-                    make_string("Update operation rejected for document '%s' of type '%s': 'Field not found'",
-                                update.getId().toString().c_str(), _docTypeName.toString().c_str());
+                    std::format("Update operation rejected for document '{}' of type '{}': 'Field not found'",
+                                update.getId().toString(), _docTypeName.toString());
                 token->setResult(make_unique<UpdateResult>(Result::ErrorType::TRANSIENT_ERROR, message), false);
                 token->fail();
             }
             return true;
         } catch (document::DocumentTypeNotFoundException& e) {
-            auto message = make_string(
-                "Update operation rejected for document '%s' of type '%s': 'Uknown document type', expected '%s'",
-                update.getId().toString().c_str(), e.getDocumentTypeName().c_str(), _docTypeName.toString().c_str());
+            auto message = std::format(
+                "Update operation rejected for document '{}' of type '{}': 'Uknown document type', expected '{}'",
+                update.getId().toString(), e.getDocumentTypeName(), _docTypeName.toString());
             token->setResult(make_unique<UpdateResult>(Result::ErrorType::TRANSIENT_ERROR, message), false);
             token->fail();
             return true;
         } catch (document::WrongTensorTypeException& e) {
-            auto message = make_string(
-                "Update operation rejected for document '%s' of type '%s': 'Wrong tensor type: %s'",
-                update.getId().toString().c_str(), _docTypeName.toString().c_str(), e.getMessage().c_str());
+            auto message =
+                std::format("Update operation rejected for document '{}' of type '{}': 'Wrong tensor type: {}'",
+                            update.getId().toString(), _docTypeName.toString(), e.getMessage());
             token->setResult(make_unique<UpdateResult>(Result::ErrorType::TRANSIENT_ERROR, message), false);
             token->fail();
             return true;
@@ -650,7 +650,7 @@ void FeedHandler::syncTls(SerialNum syncTo) {
         }
     }
     if (!_allowSync) {
-        throw IllegalStateException(make_string("Attempted to sync TLS to token %" PRIu64 " at wrong time.", syncTo));
+        throw IllegalStateException(std::format("Attempted to sync TLS to token {} at wrong time.", syncTo));
     }
     SerialNum syncedTo(_tlsWriter->sync(syncTo));
     {

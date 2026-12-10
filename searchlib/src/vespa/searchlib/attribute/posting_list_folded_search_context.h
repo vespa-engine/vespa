@@ -41,7 +41,7 @@ protected:
     void fillBitVector(const ExecuteInfo&) override;
 };
 
-extern template class PostingListFoldedSearchContextT<vespalib::btree::BTreeNoLeafData>;
+extern template class PostingListFoldedSearchContextT<void>;
 extern template class PostingListFoldedSearchContextT<int32_t>;
 
 } // namespace search::attribute

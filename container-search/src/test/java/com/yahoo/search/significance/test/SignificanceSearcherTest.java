@@ -20,6 +20,7 @@ import com.yahoo.language.significance.impl.DefaultSignificanceModelRegistry;
 import com.yahoo.prelude.query.AndItem;
 import com.yahoo.prelude.query.DocumentFrequency;
 import com.yahoo.prelude.query.OrItem;
+import com.yahoo.prelude.query.WordAlternativesItem;
 import com.yahoo.prelude.query.WordItem;
 import com.yahoo.search.Query;
 import com.yahoo.search.Result;
@@ -47,12 +48,12 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 /**
  * Tests significance term in the search chain.
  *
- * @author MariusArhaug
+ * @author Marius Arhaug
  */
 public class SignificanceSearcherTest {
+
     SignificanceModelRegistry significanceModelRegistry;
     SignificanceSearcher searcher;
-
 
     public SignificanceSearcherTest() {
         List<Path> models = new ArrayList<>();
@@ -64,8 +65,7 @@ public class SignificanceSearcherTest {
                         .setUseSignificanceModel(true)
                         .build());
         significanceModelRegistry = new DefaultSignificanceModelRegistry(models);
-        searcher = new SignificanceSearcher(
-                significanceModelRegistry, new SchemaInfo(List.of(schema.build()), List.of()));
+        searcher = new SignificanceSearcher(significanceModelRegistry, new SchemaInfo(List.of(schema.build()), List.of()));
     }
 
     private static class MockLinguistics implements Linguistics {
@@ -124,7 +124,7 @@ public class SignificanceSearcherTest {
 
     private static class MockDetector implements Detector {
 
-        private Language detectionLanguage;
+        private final Language detectionLanguage;
 
         MockDetector(Language detectionLanguage) {
             this.detectionLanguage = detectionLanguage;
@@ -148,12 +148,6 @@ public class SignificanceSearcherTest {
 
     private Execution createExecution(SignificanceSearcher searcher) {
         return new Execution(new Chain<>(searcher), Execution.Context.createContextStub());
-    }
-
-    private Execution createExecution(SignificanceSearcher searcher, Language language) {
-        var context = Execution.Context.createContextStub();
-        context.setLinguistics(new MockLinguistics(language));
-        return new Execution(new Chain<>(searcher), context);
     }
 
     @Test
@@ -214,7 +208,6 @@ public class SignificanceSearcherTest {
 
     @Test
     void testSignificanceValueOnSimpleANDQuery() {
-
         Query q = new Query();
         q.getRanking().setProfile("significance-ranking");
         AndItem root = new AndItem();
@@ -239,6 +232,49 @@ public class SignificanceSearcherTest {
         assertEquals(helloDocumentFrequency, w0.getDocumentFrequency());
         assertEquals(worldDocumentFrequency, w1.getDocumentFrequency());
 
+    }
+
+    @Test
+    void testWordAlternativesGetTheMostCommonAlternativesDocumentFrequency() {
+        Query q = new Query();
+        q.getRanking().setProfile("significance-ranking");
+        // "hello" is in 3 documents of the model and "world" in 5. The model lacks "zebra", which
+        // it therefore gives frequency 1. The item keeps its alternatives sorted by word, so the
+        // most common one is neither the first nor the last.
+        var alternatives = new WordAlternativesItem("", true, null,
+                                                    List.of(new WordAlternativesItem.Alternative("hello", 1.0),
+                                                            new WordAlternativesItem.Alternative("world", 1.0),
+                                                            new WordAlternativesItem.Alternative("zebra", 1.0)));
+        q.getModel().getQueryTree().setRoot(alternatives);
+
+        SignificanceModel model = significanceModelRegistry.getModel(Language.ENGLISH).get();
+        var worldDocumentFrequency = makeDocumentFrequency(model.documentFrequency("world"));
+
+        Result r = createExecution(searcher).search(q);
+
+        var item = (WordAlternativesItem) r.getQuery().getModel().getQueryTree().getRoot();
+        assertEquals(worldDocumentFrequency, item.getDocumentFrequency());
+    }
+
+    @Test
+    void testWordAlternativesGetTheirSharedEntrysDocumentFrequency() {
+        Query q = new Query();
+        q.getRanking().setProfile("significance-ranking");
+        // "hello" is in 3 documents of the model and "world" in 5. The model also holds an entry
+        // for the two together, 7 documents holding either, under "hello" and "world" joined by
+        // U+001F. The item's words are neither sorted nor in lower case.
+        var alternatives = new WordAlternativesItem("", true, null,
+                                                    List.of(new WordAlternativesItem.Alternative("World", 1.0),
+                                                            new WordAlternativesItem.Alternative("hello", 1.0)));
+        q.getModel().getQueryTree().setRoot(alternatives);
+
+        SignificanceModel model = significanceModelRegistry.getModel(Language.ENGLISH).get();
+        long documents = model.documentFrequency("hello").corpusSize();
+
+        Result r = createExecution(searcher).search(q);
+
+        var item = (WordAlternativesItem) r.getQuery().getModel().getQueryTree().getRoot();
+        assertEquals(Optional.of(new DocumentFrequency(7, documents)), item.getDocumentFrequency());
     }
 
     @Test
@@ -278,9 +314,7 @@ public class SignificanceSearcherTest {
         assertEquals(helloDocumentFrequency, w0.getDocumentFrequency());
         assertEquals(testDocumentFrequency, w1.getDocumentFrequency());
         assertEquals(Optional.of(new DocumentFrequency(2, 16)), w3.getDocumentFrequency());
-
     }
-
 
     @Test
     public void failsOnConflictingSignificanceConfiguration() {
@@ -325,13 +359,11 @@ public class SignificanceSearcherTest {
     // Missing word - word not in a model for the specified language or fallback models
     // Existing word - word in a model for the specified language or fallback models
 
-    private Result searchWord(
-            String word,
-            Optional<Language> explicitLanguage,
-            Optional<Language> implicitLanguage,
-            Optional<DocumentFrequency> documentFrequency,
-            Optional<Double> significance
-    ) {
+    private Result searchWord(String word,
+                              Optional<Language> explicitLanguage,
+                              Optional<Language> implicitLanguage,
+                              Optional<DocumentFrequency> documentFrequency,
+                              Optional<Double> significance) {
         var query = new Query();
         explicitLanguage.ifPresent(query.getModel()::setLanguage);
         query.getRanking().setProfile("significance-ranking");
@@ -654,4 +686,5 @@ public class SignificanceSearcherTest {
         assertEquals(getModelDocumentFrequencyWithNorwegian("hello"), helloResult.getDocumentFrequency());
         assertEquals(getModelDocumentFrequencyWithNorwegian("test"), testResult.getDocumentFrequency());
     }
+
 }

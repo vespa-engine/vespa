@@ -30,6 +30,7 @@
 
 #include <cmath>
 #include <filesystem>
+#include <format>
 #include <iostream>
 
 #include <vespa/log/log.h>
@@ -101,7 +102,7 @@ uint64_t stat_save_file_size(const string& fileName, bool pad) {
 }
 
 uint64_t stat_save_files_size(const AttributeVector& a, bool pad) {
-    std::string baseFileName = a.getBaseFileName();
+    const auto& baseFileName = a.getBaseFileName().full_path();
     uint64_t    resultSize = stat_save_file_size(baseFileName + ".dat", pad);
     if (a.hasMultiValue()) {
         resultSize += stat_save_file_size(baseFileName + ".idx", pad);
@@ -315,6 +316,28 @@ void AttributeTest::testBaseName() {
     v = "xxxyyyy/zzz/index.1/1.ready/attribute/attr1/snapshot-X/attr1";
     EXPECT_EQ(v.getAttributeName(), "attr1");
     EXPECT_EQ(v.getDirName(), "xxxyyyy/zzz/index.1/1.ready/attribute/attr1/snapshot-X");
+    EXPECT_EQ(v.full_path(), "xxxyyyy/zzz/index.1/1.ready/attribute/attr1/snapshot-X/attr1");
+    v = "/attr1";
+    EXPECT_EQ(v.getAttributeName(), "attr1");
+    EXPECT_TRUE(v.getDirName().empty());
+    EXPECT_EQ(v.full_path(), "/attr1");
+
+    attribute::BaseName joined("attribute/attr1", "attr1");
+    EXPECT_EQ(joined.getAttributeName(), "attr1");
+    EXPECT_EQ(joined.getDirName(), "attribute/attr1");
+    EXPECT_EQ(joined.full_path(), "attribute/attr1/attr1");
+
+    attribute::BaseName no_dir("", "attr1");
+    EXPECT_EQ(no_dir.getAttributeName(), "attr1");
+    EXPECT_TRUE(no_dir.getDirName().empty());
+    EXPECT_EQ(no_dir.full_path(), "attr1");
+
+    attribute::BaseName copy(joined);
+    joined = "other/attr2";
+    EXPECT_EQ(copy.getAttributeName(), "attr1");
+    EXPECT_EQ(copy.getDirName(), "attribute/attr1");
+    EXPECT_EQ(joined.getAttributeName(), "attr2");
+    EXPECT_EQ(joined.getDirName(), "other");
 }
 
 void AttributeTest::addDocs(const AttributePtr& v, size_t sz) {
@@ -474,7 +497,7 @@ template <typename VectorType, typename BufferType> void AttributeTest::testRelo
         EXPECT_NE(0, a->size_on_disk());
         EXPECT_NE(zero_flush_duration, a->last_flush_duration());
     }
-    EXPECT_TRUE(a->save(b->getBaseFileName()));
+    EXPECT_TRUE(a->save(b->getBaseFileName().full_path()));
     EXPECT_NE(0, a->size_on_disk());
     EXPECT_NE(zero_flush_duration, a->last_flush_duration());
     a->commit(CommitParam::UpdateStats::FORCE);
@@ -504,7 +527,7 @@ template <typename VectorType, typename BufferType> void AttributeTest::testRelo
             EXPECT_LE(actSize * 1.0, estSize * 1.3);
             EXPECT_GE(actSize * 1.0, estSize * 0.7);
         }
-        EXPECT_TRUE(a->save(c->getBaseFileName()));
+        EXPECT_TRUE(a->save(c->getBaseFileName().full_path()));
         if (preciseEstimatedSize(*a)) {
             EXPECT_EQ(statSize(*c), a->getEstimatedSaveByteSize());
         }
@@ -677,8 +700,8 @@ template <typename VectorType, typename BufferType> void AttributeTest::testMemo
 
     auto                      b = createAttribute(replace_suffix(*a, "2ms"), a->getConfig());
     AttributeMemorySaveTarget saveTarget;
-    EXPECT_TRUE(a->save(saveTarget, b->getBaseFileName()));
-    std::string datFile = vespalib::make_string("%s.dat", b->getBaseFileName().c_str());
+    EXPECT_TRUE(a->save(saveTarget, b->getBaseFileName().full_path()));
+    auto datFile = std::format("{}.dat", b->getBaseFileName().full_path());
     EXPECT_FALSE(fs::exists(fs::path(datFile)));
     EXPECT_TRUE(saveTarget.writeToFile(TuneFileAttributes(), DummyFileHeaderContext()));
     EXPECT_TRUE(fs::exists(fs::path(datFile)));
@@ -2144,7 +2167,7 @@ void AttributeTest::requireThatAddressSpaceUsageIsReported(const Config& config,
     uint32_t    numDocs = 10;
     std::string attrName = asuDir + "/" + config.basicType().asString() + "-" + config.collectionType().asString() +
                            (fastSearch ? "-fs" : "");
-    Config cfg = config;
+    Config      cfg = config;
     cfg.setFastSearch(fastSearch);
 
     AttributePtr attrPtr = AttributeFactory::createAttribute(attrName, cfg);

@@ -5,6 +5,7 @@ import ai.vespa.llm.clients.TritonConfig;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yahoo.language.process.Embedder;
 import com.yahoo.language.process.InvalidInputException;
 import com.yahoo.language.process.OverloadException;
 import com.yahoo.language.process.TimeoutException;
@@ -17,6 +18,8 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
@@ -54,9 +57,29 @@ class TritonLlamacppClient implements AutoCloseable {
 
     float[] embed(String modelName, String text, Optional<Instant> deadline) {
         var response = post("/v1/embeddings", Map.of("model", modelName, "input", new String[] { text }), deadline);
+        return embeddingOf(response, modelName);
+    }
+
+    /**
+     * Returns the model's embedding of a text, an image and a text, as one input in llama-server's multimodal format.
+     * llama-server applies no template, so the model reads them in this order.
+     * This method leaves out an empty text.
+     */
+    float[] embed(String modelName, String textBefore, Embedder.Image image, String textAfter, Optional<Instant> deadline) {
+        var content = new ArrayList<Map<String, Object>>();
+        if ( ! textBefore.isEmpty()) content.add(Map.of("type", "text", "text", textBefore));
+        content.add(Map.of("type", "image_url", "image_url", Map.of("url", image.dataUrl())));
+        if ( ! textAfter.isEmpty()) content.add(Map.of("type", "text", "text", textAfter));
+
+        var response = post("/v1/embeddings", Map.of("model", modelName, "input", List.of(Map.of("content", content))), deadline);
+        return embeddingOf(response, modelName);
+    }
+
+    private static float[] embeddingOf(JsonNode response, String modelName) {
         var embedding = response.path("data").path(0).path("embedding");
         if ( ! embedding.isArray())
             throw new TritonException("No embedding in the response of model " + modelName + ": " + response);
+
         var result = new float[embedding.size()];
         for (int i = 0; i < result.length; i++)
             result[i] = (float) embedding.get(i).asDouble();
@@ -110,13 +133,15 @@ class TritonLlamacppClient implements AutoCloseable {
             var responseBody = response.body() != null ? response.body().string() : "";
             if (response.isSuccessful()) return objectMapper.readTree(responseBody);
             // 503: Triton is loading or restarting the model.
-            // 400, or 500 "too large to process", with {"error": {"message": ...}}: llama.cpp rejects the input.
+            // 400 with {"error": {"message": ...}}: llama.cpp rejects the input.
+            // 500 with {"error": {"message": ...}}: llama.cpp also reports some invalid inputs as server errors,
+            // see isInvalidInputMessage.
             // 400 with {"detail": ...}: Triton's own error, e.g. an unknown model.
             if (response.code() == 503)
                 throw new OverloadException("llama.cpp in Triton is unavailable, e.g. while loading or restarting the model: " + responseBody);
             var message = llamacppErrorMessage(responseBody);
             if (message.isPresent() &&
-                (response.code() == 400 || (response.code() == 500 && message.get().contains("too large to process"))))
+                (response.code() == 400 || (response.code() == 500 && isInvalidInputMessage(message.get()))))
                 throw new InvalidInputException("llama.cpp in Triton rejected the input: " + message.get());
             throw new TritonException(
                     "Request to " + path + " failed with status " + response.code() + ": " + responseBody);
@@ -145,6 +170,14 @@ class TritonLlamacppClient implements AutoCloseable {
         } catch (JsonProcessingException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * Returns whether llama.cpp's message of a 500 response is about the input.
+     * llama-server reports an input longer than a physical batch, and an image it cannot decode, as server errors.
+     */
+    static boolean isInvalidInputMessage(String llamacppMessage) {
+        return llamacppMessage.contains("too large to process") || llamacppMessage.contains("Failed to load image");
     }
 
     @Override

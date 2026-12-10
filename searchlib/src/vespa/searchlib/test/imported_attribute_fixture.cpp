@@ -6,8 +6,8 @@
 
 #include <vespa/check_require.h>
 #include <vespa/searchlib/query/query_term_ucs4.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <future>
 
 namespace search {
@@ -50,7 +50,7 @@ std::shared_ptr<MockDocumentMetaStoreContext> create_document_meta_store() {
 }
 
 GlobalId dummy_gid(uint32_t doc_index) {
-    return DocumentId(vespalib::make_string("id:foo:bar::%u", doc_index)).getGlobalId();
+    return DocumentId(std::format("id:foo:bar::{}", doc_index)).getGlobalId();
 }
 
 std::unique_ptr<QueryTermSimple> word_term(std::string_view term) {

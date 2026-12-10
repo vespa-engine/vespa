@@ -17,8 +17,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,6 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class GgufEmbedderRuntimeTest {
 
     private static final String MODEL = "models/embedder.gguf";
+    private static final String MMPROJ = "models/mmproj.gguf";
+    private static final Embedder.Image IMAGE = new Embedder.Image(new byte[] { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1 });
     private static final TensorType TYPE = TensorType.fromSpec("tensor<float>(x[3])");
 
     @Test
@@ -133,6 +137,109 @@ class GgufEmbedderRuntimeTest {
         assertEquals("engine failed", e.getMessage());
     }
 
+    @Test
+    void projector_and_image_tokens_go_to_the_runtime() {
+        var runtime = new FakeRuntime();
+        new GgufEmbedder(withProjector().imageMinTokens(250).imageMaxTokens(280).build(),
+                         ModelReference::value, runtime).deconstruct();
+
+        assertEquals(Optional.of(MMPROJ), runtime.mmprojPath);
+        assertEquals(250, runtime.options.imageMinTokens());
+        assertEquals(280, runtime.options.imageMaxTokens());
+    }
+
+    @Test
+    void embeds_text_only_without_a_projector() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(config().build(), ModelReference::value, runtime);
+
+        assertEquals(Set.of(Set.of(Embedder.Modality.TEXT)), embedder.supportedModalities());
+
+        var e = assertThrows(IllegalArgumentException.class,
+                             () -> embedder.embed(Embedder.Input.of(IMAGE), document(), TYPE));
+        assertEquals("This embedder accepts text, but is given image", e.getMessage());
+
+        assertEquals(Tensor.from(TYPE, "[3, 0, 4]"), embedder.embed(Embedder.Input.of("A title"), document(), TYPE));
+        assertEquals(List.of("A title"), runtime.evaluator.embedded);
+    }
+
+    @Test
+    void projector_is_not_resolved_for_a_runtime_which_does_not_load_it() {
+        var runtime = new FakeRuntime();
+        runtime.loadsMmproj = false;
+        var resolved = new ArrayList<String>();
+        var embedder = new GgufEmbedder(withProjector().build(), reference -> { resolved.add(reference.value().toString()); return reference.value(); },
+                                        runtime);
+
+        assertEquals(List.of(MODEL), resolved);
+        assertEquals(Optional.empty(), runtime.mmprojPath);
+        assertEquals(Set.of(Set.of(Embedder.Modality.TEXT)), embedder.supportedModalities());
+    }
+
+    @Test
+    void image_first_layout_reads_the_prefix_then_the_image_then_the_text() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(withProjector().imageFirst(true).prependDocument("passage: ").build(),
+                                        ModelReference::value, runtime);
+
+        assertEquals(Set.of(Set.of(Embedder.Modality.TEXT), Set.of(Embedder.Modality.IMAGE),
+                            Set.of(Embedder.Modality.TEXT, Embedder.Modality.IMAGE)),
+                     embedder.supportedModalities());
+
+        assertEquals(Tensor.from(TYPE, "[3, 0, 4]"), embedder.embed(Embedder.Input.of("A title", IMAGE), document(), TYPE));
+        embedder.embed(Embedder.Input.of(IMAGE), document(), TYPE);
+        assertEquals(List.of(new ImageInput("passage: ", IMAGE, " A title"), new ImageInput("passage: ", IMAGE, "")),
+                     runtime.evaluator.imageInputs);
+    }
+
+    @Test
+    void text_first_layout_reads_the_text_then_the_image() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(withProjector().prependQuery("query: ").build(), ModelReference::value, runtime);
+
+        embedder.embed(Embedder.Input.of("A title", IMAGE), document(), TYPE);
+        embedder.embed(Embedder.Input.of("A title", IMAGE), new Embedder.Context("query(q)"), TYPE);
+        embedder.embed(Embedder.Input.of(IMAGE), document(), TYPE);
+
+        assertEquals(List.of(new ImageInput("A title ", IMAGE, ""), new ImageInput("query: A title ", IMAGE, ""),
+                             new ImageInput("", IMAGE, "")),
+                     runtime.evaluator.imageInputs);
+    }
+
+    @Test
+    void blank_text_with_an_image_is_laid_out_as_the_image_alone() {
+        var runtime = new FakeRuntime();
+        var imageFirst = new GgufEmbedder(withProjector().imageFirst(true).prependDocument("passage: ").build(),
+                                          ModelReference::value, runtime);
+        var textFirst = new GgufEmbedder(withProjector().prependDocument("passage: ").build(), ModelReference::value, runtime);
+
+        for (var embedder : List.of(imageFirst, textFirst)) {
+            embedder.embed(Embedder.Input.of("", IMAGE), document(), TYPE);
+            embedder.embed(Embedder.Input.of(" ", IMAGE), document(), TYPE);
+        }
+        assertEquals(Collections.nCopies(4, new ImageInput("passage: ", IMAGE, "")), runtime.evaluator.imageInputs);
+    }
+
+    @Test
+    void max_prompt_tokens_truncates_the_text_alone_with_an_image() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(withProjector().imageFirst(true).maxPromptTokens(4).prependDocument("passage: ").build(),
+                                        ModelReference::value, runtime);
+
+        embedder.embed(Embedder.Input.of("a b c d e", IMAGE), document(), TYPE);
+        assertEquals(List.of(new ImageInput("passage: ", IMAGE, " a b")), runtime.evaluator.imageInputs);
+    }
+
+    private static GgufEmbedderConfig.Builder withProjector() {
+        var projector = new GgufEmbedderConfig.MultimodalProjector.Builder().model(ModelReference.valueOf(MMPROJ));
+        return config().multimodalProjector(projector);
+    }
+
+    // A new context for each input, since a context caches embeddings
+    private static Embedder.Context document() { return new Embedder.Context("product.embedding"); }
+
+    private record ImageInput(String textBefore, Embedder.Image image, String textAfter) { }
+
     private static GgufEmbedderConfig.Builder config() {
         return new GgufEmbedderConfig.Builder().embeddingModel(ModelReference.valueOf(MODEL));
     }
@@ -141,11 +248,22 @@ class GgufEmbedderRuntimeTest {
 
         final FakeEvaluator evaluator = new FakeEvaluator();
         String modelPath;
+        Optional<String> mmprojPath;
         LlamacppOptions options;
+        boolean loadsMmproj = true;
+
+        @Override
+        public boolean loadsMmproj() { return loadsMmproj; }
 
         @Override
         public LlamacppEvaluator evaluatorOf(String modelPath, LlamacppOptions options) {
+            return evaluatorOf(modelPath, Optional.empty(), options);
+        }
+
+        @Override
+        public LlamacppEvaluator evaluatorOf(String modelPath, Optional<String> mmprojPath, LlamacppOptions options) {
             this.modelPath = modelPath;
+            this.mmprojPath = mmprojPath;
             this.options = options;
             return evaluator;
         }
@@ -156,6 +274,7 @@ class GgufEmbedderRuntimeTest {
     private static class FakeEvaluator implements LlamacppEvaluator {
 
         final List<String> embedded = new ArrayList<>();
+        final List<ImageInput> imageInputs = new ArrayList<>();
         final List<Optional<Instant>> deadlines = new ArrayList<>();
         RuntimeException failure;
         boolean closed;
@@ -165,6 +284,12 @@ class GgufEmbedderRuntimeTest {
             if (failure != null) throw failure;
             embedded.add(text);
             deadlines.add(deadline);
+            return new float[] { 3, 0, 4 };
+        }
+
+        @Override
+        public float[] embed(String textBefore, Embedder.Image image, String textAfter, Optional<Instant> deadline) {
+            imageInputs.add(new ImageInput(textBefore, image, textAfter));
             return new float[] { 3, 0, 4 };
         }
 

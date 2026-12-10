@@ -406,7 +406,7 @@ template <typename Attribute> void testSingleValue(Attribute& svsa, Config& cfg)
     }
 
     Attribute load(make_attribute_name("load"), cfg);
-    svsa.save(load.getBaseFileName());
+    svsa.save(load.getBaseFileName().full_path());
     load.load();
     EXPECT_EQ(svsa.size_on_disk(), load.size_on_disk());
     EXPECT_NE(zero_flush_duration, load.last_flush_duration());

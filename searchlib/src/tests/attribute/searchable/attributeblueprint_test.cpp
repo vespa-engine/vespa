@@ -316,7 +316,7 @@ public:
         query::NearestNeighborTerm::HnswParams hnsw_params;
         hnsw_params.distance_threshold = 100100.25;
         hnsw_params.explore_additional_hits = 33;
-        query::NearestNeighborTerm term("query_tensor", attr_name, 0, Weight(0), 7, true, hnsw_params);
+        query::NearestNeighborTerm term("query_tensor", attr_name, 0, Weight(0), 7, true, std::nullopt, hnsw_params);
         return BlueprintFactoryFixture::create_blueprint(term);
     }
 };
@@ -331,6 +331,7 @@ void expect_nearest_neighbor_blueprint(const std::string& attribute_tensor_type_
     EXPECT_EQ(attribute_tensor_type_spec, nearest.get_attribute_tensor().getTensorType().to_spec());
     EXPECT_EQ(converted_query_tensor, spec_from_value(nearest.get_query_tensor()));
     EXPECT_EQ(7u, nearest.get_target_hits());
+    EXPECT_FALSE(nearest.get_quantize_query());
 }
 
 TEST(AttributeBlueprintTest, nearest_neighbor_blueprint_is_created_by_attribute_blueprint_factory) {
@@ -474,6 +475,21 @@ TEST(AttributeBlueprintTest, empty_blueprint_is_created_when_sparse_tensor_dot_p
     EXPECT_TRUE(is_empty(make_sparse_tensor_dot_product_blueprint(make_tensor_attribute(field, "tensor(x{},y{})"))));
     ASSERT_EQ(3u, issues.list.size());
     EXPECT_EQ("SparseTensorDotProductTerm(field): Attribute is not a tensor. Returning empty blueprint",
+              issues.list[0]);
+}
+
+TEST(AttributeBlueprintTest, empty_blueprint_is_created_when_term_weight_is_too_big_to_encode) {
+    MyIssues                issues;
+    BlueprintFactoryFixture f(make_string_attribute({"foo", "x", "foo"}));
+    auto is_empty = [](const Blueprint::UP& bp) { return dynamic_cast<EmptyBlueprint*>(bp.get()) != nullptr; };
+    SimpleStringTerm ok_term("foo", field, 0, Weight((1 << 29) - 1));
+    EXPECT_FALSE(is_empty(f.create_blueprint(ok_term)));
+    EXPECT_TRUE(issues.list.empty());
+    SimpleStringTerm big_term("foo", field, 0, Weight(1 << 29));
+    EXPECT_TRUE(is_empty(f.create_blueprint(big_term)));
+    ASSERT_EQ(1u, issues.list.size());
+    EXPECT_EQ("Failed to create blueprint for term in attribute field 'field': "
+              "Number '536870912' too big, must extend encoding. Returning empty blueprint",
               issues.list[0]);
 }
 

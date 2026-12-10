@@ -7,9 +7,8 @@
 #include "integerresultnode.h"
 #include "resultvector.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
-
 #include <cmath>
+#include <format>
 #include <limits>
 #include <stdexcept>
 
@@ -94,7 +93,7 @@ void FixedWidthBucketFunctionNode::onPrepareResult() {
         _bucketHandler.reset(new FloatVectorBucketHandler(_width->getFloat()));
     } else {
         throw std::runtime_error(
-            vespalib::make_string("cannot create appropriate bucket for type '%s'", input.getClass().name()));
+            std::format("cannot create appropriate bucket for type '{}'", input.getClass().name()));
     }
 }
 

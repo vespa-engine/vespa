@@ -30,7 +30,6 @@
 #include <vespa/searchlib/attribute/single_raw_attribute.h>
 #include <vespa/searchlib/tensor/tensor_attribute.h>
 #include <vespa/vespalib/util/classname.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/searchlib/attribute/attributevector.hpp>
 #include <vespa/searchlib/attribute/changevector.hpp>
@@ -49,7 +48,6 @@ using search::attribute::SingleRawAttribute;
 using search::tensor::PrepareResult;
 using search::tensor::TensorAttribute;
 using vespalib::getClassName;
-using vespalib::make_string;
 
 namespace {
 std::string toString(const FieldUpdate& update) {
@@ -182,8 +180,8 @@ void AttributeUpdater::handleUpdateT(V& vec, Accessor, uint32_t lid, const Value
         } else if (op == ValueUpdate::Map) {
             const MapValueUpdate& map(static_cast<const MapValueUpdate&>(upd));
             if (!vec.AttributeVector::apply(lid, map)) {
-                throw UpdateException(make_string("attribute map(%s, %s) failed: %s[%u]", map.getKey().className(),
-                                                  map.getUpdate().className(), vec.getName().c_str(), lid));
+                throw UpdateException(std::format("attribute map({}, {}) failed: {}[{}]", map.getKey().className(),
+                                                  map.getUpdate().className(), vec.getName(), lid));
             }
         } else {
             LOG(warning, "Unsupported value update operation %s on multivalue vector %s", upd.className(),
@@ -198,7 +196,7 @@ void AttributeUpdater::handleUpdateT(V& vec, Accessor, uint32_t lid, const Value
         } else if (op == ValueUpdate::Arithmetic) {
             const ArithmeticValueUpdate& arithmetic(static_cast<const ArithmeticValueUpdate&>(upd));
             if (!vec.apply(lid, arithmetic)) {
-                throw UpdateException(make_string("attribute arithmetic failed: %s[%u]", vec.getName().c_str(), lid));
+                throw UpdateException(std::format("attribute arithmetic failed: {}[{}]", vec.getName(), lid));
             }
         } else if (op == ValueUpdate::Clear) {
             vec.clearDoc(lid);
@@ -428,51 +426,48 @@ void AttributeUpdater::handleValueT(V& vec, Accessor, uint32_t lid, const FieldV
 void AttributeUpdater::appendValue(IntegerAttribute& vec, uint32_t lid, const FieldValue& val, int weight) {
     int64_t v = val.getAsLong();
     if (!vec.append(lid, v, weight)) {
-        throw UpdateException(
-            make_string("attribute append failed: %s[%u] = %" PRIu64, vec.getName().c_str(), lid, v));
+        throw UpdateException(std::format("attribute append failed: {}[{}] = {}", vec.getName(), lid, v));
     }
 }
 
 void AttributeUpdater::removeValue(IntegerAttribute& vec, uint32_t lid, const FieldValue& val) {
     int64_t v = val.getAsLong();
     if (!vec.remove(lid, v, 1)) {
-        throw UpdateException(
-            make_string("attribute remove failed: %s[%u] = %" PRIu64, vec.getName().c_str(), lid, v));
+        throw UpdateException(std::format("attribute remove failed: {}[{}] = {}", vec.getName(), lid, v));
     }
 }
 
 void AttributeUpdater::updateValue(IntegerAttribute& vec, uint32_t lid, const FieldValue& val) {
     int64_t v = val.getAsLong();
     if (!vec.update(lid, v)) {
-        throw UpdateException(
-            make_string("attribute update failed: %s[%u] = %" PRIu64, vec.getName().c_str(), lid, v));
+        throw UpdateException(std::format("attribute update failed: {}[{}] = {}", vec.getName(), lid, v));
     }
 }
 
 void AttributeUpdater::appendValue(FloatingPointAttribute& vec, uint32_t lid, const FieldValue& val, int weight) {
     double v = val.getAsDouble();
     if (!vec.append(lid, v, weight)) {
-        throw UpdateException(make_string("attribute append failed: %s[%u] = %g", vec.getName().c_str(), lid, v));
+        throw UpdateException(std::format("attribute append failed: {}[{}] = {:g}", vec.getName(), lid, v));
     }
 }
 
 template <typename V, typename Accessor> void AttributeUpdater::appendValue(V& vec, uint32_t lid, Accessor& ac) {
     if (!vec.append(lid, ac)) {
-        throw UpdateException(make_string("attribute append failed: %s[%u]", vec.getName().c_str(), lid));
+        throw UpdateException(std::format("attribute append failed: {}[{}]", vec.getName(), lid));
     }
 }
 
 void AttributeUpdater::removeValue(FloatingPointAttribute& vec, uint32_t lid, const FieldValue& val) {
     double v = val.getAsDouble();
     if (!vec.remove(lid, v, 1)) {
-        throw UpdateException(make_string("attribute remove failed: %s[%u] = %g", vec.getName().c_str(), lid, v));
+        throw UpdateException(std::format("attribute remove failed: {}[{}] = {:g}", vec.getName(), lid, v));
     }
 }
 
 void AttributeUpdater::updateValue(FloatingPointAttribute& vec, uint32_t lid, const FieldValue& val) {
     double v = val.getAsDouble();
     if (!vec.update(lid, v)) {
-        throw UpdateException(make_string("attribute update failed: %s[%u] = %g", vec.getName().c_str(), lid, v));
+        throw UpdateException(std::format("attribute update failed: {}[{}] = {:g}", vec.getName(), lid, v));
     }
 }
 
@@ -481,8 +476,8 @@ namespace {
 const std::string& getString(const search::StringAttribute& attr, uint32_t lid, const FieldValue& val) {
     if (!val.isLiteral()) {
         throw UpdateException(
-            make_string("Can not update a string attribute '%s' for lid=%d from a non-literal fieldvalue: %s",
-                        attr.getName().c_str(), lid, val.toString().c_str()));
+            std::format("Can not update a string attribute '{}' for lid={} from a non-literal fieldvalue: {}",
+                        attr.getName(), lid, val.toString()));
     }
     return static_cast<const LiteralFieldValueB&>(val).getValue();
 }
@@ -492,24 +487,21 @@ const std::string& getString(const search::StringAttribute& attr, uint32_t lid, 
 void AttributeUpdater::appendValue(StringAttribute& vec, uint32_t lid, const FieldValue& val, int weight) {
     const std::string& s = getString(vec, lid, val);
     if (!vec.append(lid, s, weight)) {
-        throw UpdateException(
-            make_string("attribute append failed: %s[%u] = %s", vec.getName().c_str(), lid, s.c_str()));
+        throw UpdateException(std::format("attribute append failed: {}[{}] = {}", vec.getName(), lid, s));
     }
 }
 
 void AttributeUpdater::removeValue(StringAttribute& vec, uint32_t lid, const FieldValue& val) {
     const std::string& v = getString(vec, lid, val);
     if (!vec.remove(lid, v, 1)) {
-        throw UpdateException(
-            make_string("attribute remove failed: %s[%u] = %s", vec.getName().c_str(), lid, v.c_str()));
+        throw UpdateException(std::format("attribute remove failed: {}[{}] = {}", vec.getName(), lid, v));
     }
 }
 
 void AttributeUpdater::updateValue(StringAttribute& vec, uint32_t lid, const FieldValue& val) {
     const std::string& v = getString(vec, lid, val);
     if (!vec.update(lid, v)) {
-        throw UpdateException(
-            make_string("attribute update failed: %s[%u] = %s", vec.getName().c_str(), lid, v.c_str()));
+        throw UpdateException(std::format("attribute update failed: {}[{}] = {}", vec.getName(), lid, v));
     }
 }
 
@@ -577,8 +569,8 @@ namespace {
 void validate_field_value_type(FieldValue::Type expectedType, const FieldValue& val, const std::string& attr_type,
                                const std::string& value_type) {
     if (!val.isA(expectedType)) {
-        throw UpdateException(make_string("%s must be updated with %s, but was '%s'", attr_type.c_str(),
-                                          value_type.c_str(), val.toString(false).c_str()));
+        throw UpdateException(
+            std::format("{} must be updated with {}, but was '{}'", attr_type, value_type, val.toString(false)));
     }
 }
 
@@ -606,9 +598,9 @@ void AttributeUpdater::updateValue(TensorAttribute& vec, uint32_t lid, const Fie
 void AttributeUpdater::updateValue(ReferenceAttribute& vec, uint32_t lid, const FieldValue& val) {
     if (!val.isA(FieldValue::Type::REFERENCE)) {
         vec.clearDoc(lid);
-        throw UpdateException(make_string("ReferenceAttribute must be updated with "
-                                          "ReferenceFieldValue, but was '%s'",
-                                          val.toString(false).c_str()));
+        throw UpdateException(std::format("ReferenceAttribute must be updated with "
+                                          "ReferenceFieldValue, but was '{}'",
+                                          val.toString(false)));
     }
     const auto& reffv = static_cast<const ReferenceFieldValue&>(val);
     if (reffv.hasValidDocumentId()) {
@@ -621,9 +613,9 @@ void AttributeUpdater::updateValue(ReferenceAttribute& vec, uint32_t lid, const 
 void AttributeUpdater::updateValue(SingleRawAttribute& vec, uint32_t lid, const FieldValue& val) {
     if (!val.isA(FieldValue::Type::RAW)) {
         vec.clearDoc(lid);
-        throw UpdateException(make_string("SingleRawAttribute must be updated with "
-                                          "RawFieldValue, but was '%s'",
-                                          val.toString(false).c_str()));
+        throw UpdateException(std::format("SingleRawAttribute must be updated with "
+                                          "RawFieldValue, but was '{}'",
+                                          val.toString(false)));
     }
     const auto& raw_fv = static_cast<const RawFieldValue&>(val);
     auto        raw = raw_fv.getValueRef();
@@ -660,8 +652,8 @@ namespace {
 
 void validate_tensor_attribute_type(AttributeVector& attr) {
     if (!attr.isTensorType()) {
-        throw UpdateException(make_string("Expected attribute vector '%s' to be a TensorAttribute, but was '%s'",
-                                          attr.getName().c_str(), getClassName(attr).c_str()));
+        throw UpdateException(std::format("Expected attribute vector '{}' to be a TensorAttribute, but was '{}'",
+                                          attr.getName(), getClassName(attr)));
     }
 }
 

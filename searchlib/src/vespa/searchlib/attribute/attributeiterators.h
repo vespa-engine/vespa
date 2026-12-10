@@ -176,8 +176,7 @@ public:
     Trinary is_strict() const override { return Trinary::True; }
 };
 
-using InnerAttributePostingListIterator =
-    attribute::PostingListTraits<vespalib::btree::BTreeNoLeafData>::const_iterator;
+using InnerAttributePostingListIterator = attribute::PostingListTraits<void>::const_iterator;
 
 using WeightedInnerAttributePostingListIterator = attribute::PostingListTraits<int32_t>::const_iterator;
 

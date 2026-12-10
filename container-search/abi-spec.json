@@ -421,6 +421,7 @@
       "public int encode(java.nio.ByteBuffer, com.yahoo.prelude.query.SerializationContext)",
       "protected void encodeThis(java.nio.ByteBuffer, com.yahoo.prelude.query.SerializationContext)",
       "protected int encodingArity()",
+      "protected void appendHeadingString(java.lang.StringBuilder)",
       "protected void appendBodyString(java.lang.StringBuilder)",
       "protected boolean shouldParenthesize()",
       "public com.yahoo.prelude.query.CompositeItem clone()",
@@ -472,7 +473,8 @@
     ],
     "methods" : [
       "public void <init>(long, long)",
-      "public final java.lang.String toString()",
+      "public java.lang.String toString()",
+      "public static com.yahoo.prelude.query.DocumentFrequency from(com.yahoo.language.significance.DocumentFrequency)",
       "public final int hashCode()",
       "public final boolean equals(java.lang.Object)",
       "public long frequency()",
@@ -1106,6 +1108,7 @@
       "public double getDistanceThreshold()",
       "public int getHnswExploreAdditionalHits()",
       "public boolean getAllowApproximate()",
+      "public java.lang.Boolean getQuantizeQuery()",
       "public java.lang.String getQueryTensorName()",
       "public java.lang.Double getHnswApproximateThreshold()",
       "public java.lang.Double getHnswExplorationSlack()",
@@ -1120,6 +1123,7 @@
       "public void setDistanceThreshold(double)",
       "public void setHnswExploreAdditionalHits(int)",
       "public void setAllowApproximate(boolean)",
+      "public void setQuantizeQuery(java.lang.Boolean)",
       "public void setHnswApproximateThreshold(java.lang.Double)",
       "public void setHnswExplorationSlack(java.lang.Double)",
       "public void setHnswFilterFirstExploration(java.lang.Double)",
@@ -9405,6 +9409,7 @@
       "public com.yahoo.search.schema.Field$Builder setIndex(boolean)",
       "public com.yahoo.search.schema.Field$Builder addFastMapSearch(java.lang.String)",
       "public com.yahoo.search.schema.Field$Builder addFastMapSearch(com.yahoo.search.schema.Field$FastMapSearchFields)",
+      "public com.yahoo.search.schema.Field$Builder setPredicateBounds(long, long)",
       "public com.yahoo.search.schema.Field build()"
     ],
     "fields" : [ ]
@@ -9465,6 +9470,26 @@
       "public static final enum com.yahoo.search.schema.Field$MatchType WORD",
       "public static final enum com.yahoo.search.schema.Field$MatchType EXACT",
       "public static final enum com.yahoo.search.schema.Field$MatchType GRAM"
+    ]
+  },
+  "com.yahoo.search.schema.Field$PredicateBounds" : {
+    "superClass" : "java.lang.Record",
+    "interfaces" : [ ],
+    "attributes" : [
+      "public",
+      "final",
+      "record"
+    ],
+    "methods" : [
+      "public void <init>(long, long)",
+      "public final java.lang.String toString()",
+      "public final int hashCode()",
+      "public final boolean equals(java.lang.Object)",
+      "public long lowerBound()",
+      "public long upperBound()"
+    ],
+    "fields" : [
+      "public static final com.yahoo.search.schema.Field$PredicateBounds unbounded"
     ]
   },
   "com.yahoo.search.schema.Field$ReferenceFieldType" : {
@@ -9593,6 +9618,7 @@
       "public com.yahoo.search.schema.Field$MatchType matchType()",
       "public java.util.Optional inputExpression()",
       "public java.util.Optional explanation()",
+      "public java.util.Optional predicateBounds()",
       "public java.util.List fastMapSearches()",
       "public java.util.Optional fastMapSearch(java.lang.String)",
       "public boolean equals(java.lang.Object)",

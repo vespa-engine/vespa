@@ -20,7 +20,6 @@
 #include <vespa/vespalib/datastore/unique_store_string_allocator.h>
 #include <vespa/vespalib/stllike/allocator.h>
 #include <vespa/vespalib/util/buffer.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <cmath>
 
@@ -246,7 +245,7 @@ extern template class DataStoreT<search::IEnumStore::Index>;
 
 namespace vespalib::btree {
 
-extern template class BTreeBuilder<search::IEnumStore::Index, BTreeNoLeafData, NoAggregated,
+extern template class BTreeBuilder<search::IEnumStore::Index, void, NoAggregated,
                                    search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;
 extern template class BTreeBuilder<search::IEnumStore::Index, vespalib::datastore::EntryRef, NoAggregated,
                                    search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;

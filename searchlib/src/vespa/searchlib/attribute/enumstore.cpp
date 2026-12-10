@@ -66,8 +66,8 @@ template class DataStoreT<search::IEnumStore::InternalIndex>;
 
 namespace vespalib::btree {
 
-template class BTreeBuilder<search::IEnumStore::Index, BTreeNoLeafData, NoAggregated,
-                            search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;
+template class BTreeBuilder<search::IEnumStore::Index, void, NoAggregated, search::EnumTreeTraits::INTERNAL_SLOTS,
+                            search::EnumTreeTraits::LEAF_SLOTS>;
 
 template class BTreeBuilder<search::IEnumStore::Index, vespalib::datastore::EntryRef, NoAggregated,
                             search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;

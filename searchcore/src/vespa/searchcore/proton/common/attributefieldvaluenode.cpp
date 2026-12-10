@@ -11,6 +11,8 @@
 #include <vespa/searchlib/tensor/i_tensor_attribute.h>
 #include <vespa/vespalib/util/exceptions.h>
 
+#include <format>
+
 namespace proton {
 
 using document::select::Context;
@@ -27,7 +29,6 @@ using search::attribute::BasicType;
 using search::attribute::IAttributeVector;
 using vespalib::IllegalArgumentException;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 
 AttributeFieldValueNode::AttributeFieldValueNode(const std::string& doctype, const std::string& field,
                                                  uint32_t attr_guard_index)
@@ -70,11 +71,11 @@ std::unique_ptr<document::select::Value> AttributeFieldValueNode::getValue(const
     case BasicType::PREDICATE:
     case BasicType::REFERENCE:
     case BasicType::RAW:
-        throw IllegalArgumentException(make_string("Attribute '%s' of type '%s' cannot be used for selection",
-                                                   v.getName().c_str(), BasicType(v.getBasicType()).asString()));
+        throw IllegalArgumentException(std::format("Attribute '{}' of type '{}' cannot be used for selection",
+                                                   v.getName(), BasicType(v.getBasicType()).asString()));
     case BasicType::MAX_TYPE:
         throw IllegalStateException(
-            make_string("Attribute '%s' has illegal type '%d'", v.getName().c_str(), v.getBasicType()));
+            std::format("Attribute '{}' has illegal type '{}'", v.getName(), static_cast<uint8_t>(v.getBasicType())));
     }
     return std::make_unique<NullValue>();
 }

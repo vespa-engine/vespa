@@ -1264,7 +1264,7 @@ TEST(QueryTest, nearest_neighbor_term_needs_ranking) {
     search::query::NearestNeighborTerm::HnswParams hnsw_params;
     hnsw_params.distance_threshold = 1.5;
     hnsw_params.explore_additional_hits = 100;
-    builder.add_nearest_neighbor_term("qtensor", "f1", 1, Weight(1), 10, true, hnsw_params);
+    builder.add_nearest_neighbor_term("qtensor", "f1", 1, Weight(1), 10, true, std::nullopt, hnsw_params);
     EXPECT_TRUE(query_needs_ranking(StackDumpCreator::create(*builder.build())));
 }
 
@@ -1326,7 +1326,7 @@ public:
         QueryBuilder<ProtonNodeTypes>                  builder;
         search::query::NearestNeighborTerm::HnswParams hnsw_params;
         hnsw_params.approximate_threshold = 0.05;
-        builder.add_nearest_neighbor_term("qtensor", nn_field, 1, Weight(1), 10, approximate, hnsw_params);
+        builder.add_nearest_neighbor_term("qtensor", nn_field, 1, Weight(1), 10, approximate, std::nullopt, hnsw_params);
         auto serialized_query_tree = StackDumpCreator::createSerializedQueryTree(*builder.build());
         query.buildTree(*serialized_query_tree, "", ViewResolver(), index_env);
         query.setWhiteListBlueprint(std::make_unique<ExpensiveWhiteListBlueprint>(active_docs));

@@ -8,7 +8,8 @@
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/locale/c.h>
 #include <vespa/vespalib/util/stash.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 namespace search::features {
 
@@ -142,7 +143,7 @@ bool JaroWinklerDistanceBlueprint::setup(const search::fef::IIndexEnvironment& e
     std::string prefixSize = env.getProperties().lookup(getName(), "prefixSize").getAt(0);
     _config.prefixSize = prefixSize.empty() ? 4 : atoi(prefixSize.c_str());
 
-    defineInput(vespalib::make_string("fieldLength(%s)", params[0].getValue().c_str()));
+    defineInput(std::format("fieldLength({})", params[0].getValue()));
     describeOutput("out", "JaroWinklerDistance distance measure.");
     return true;
 }

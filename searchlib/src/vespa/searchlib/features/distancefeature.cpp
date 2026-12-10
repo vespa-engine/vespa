@@ -54,7 +54,7 @@ void ConvertRawscoreToDistance::execute(uint32_t docId) {
     for (const auto& elem : _bundle.elements()) {
         const TermFieldMatchData* tfmd = _md->resolveTermField(elem.handle);
         if (tfmd->has_ranking_data(docId)) {
-            feature_t invdist = tfmd->getRawScore();
+            feature_t invdist = tfmd->getRawScore().value_or(0.0);
             feature_t converted = elem.calc ? elem.calc->function().to_distance(invdist) : ((1.0 / invdist) - 1.0);
             min_distance = std::min(min_distance, converted);
         } else if (elem.calc) {

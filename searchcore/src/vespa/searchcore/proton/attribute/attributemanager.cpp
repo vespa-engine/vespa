@@ -32,6 +32,8 @@
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
+#include <format>
+
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.attribute.attributemanager");
 
@@ -347,9 +349,9 @@ void AttributeManager::padAttribute(AttributeVector& v, uint32_t docIdLimit) {
     uint32_t docId(v.getNumDocs());
     while (v.getNumDocs() < docIdLimit) {
         if (!v.addDoc(docId)) {
-            throw vespalib::IllegalStateException(vespalib::make_string("Failed to pad doc %u/%u to "
-                                                                        "attribute vector '%s'",
-                                                                        docId, docIdLimit, v.getName().c_str()));
+            throw vespalib::IllegalStateException(std::format("Failed to pad doc {}/{} to "
+                                                              "attribute vector '{}'",
+                                                              docId, docIdLimit, v.getName()));
         }
         v.clearDoc(docId);
         if (++needCommit >= 1024) {

@@ -4,6 +4,8 @@
 
 #include <vespa/vespalib/objects/hexdump.h>
 
+#include <format>
+
 #include <vespa/log/log.h>
 LOG_SETUP(".searchlib.query.tree.stackdumpquerycreator");
 
@@ -24,13 +26,13 @@ void StackDumpQueryCreatorHelper::populateMultiTerm(QueryStackIterator& querySta
             mt.addTerm(queryStack.getTerm(), queryStack.GetWeight());
             break;
         default:
-            builder.reportError(
-                vespalib::make_string("Got unexpected node %d for multiterm node at child term %d", type, added));
+            builder.reportError(std::format("Got unexpected node {} for multiterm node at child term {}",
+                                            static_cast<int32_t>(type), added));
             return;
         }
     }
     if (added < mt.getNumTerms()) {
-        builder.reportError(vespalib::make_string("Too few nodes(%d) for multiterm(%d)", added, mt.getNumTerms()));
+        builder.reportError(std::format("Too few nodes({}) for multiterm({})", added, mt.getNumTerms()));
     }
 }
 

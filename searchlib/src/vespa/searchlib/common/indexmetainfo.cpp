@@ -5,10 +5,11 @@
 #include <vespa/check_require.h>
 #include <vespa/vespalib/io/fileutil.h>
 #include <vespa/vespalib/util/guard.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <algorithm>
+#include <cinttypes>
 #include <filesystem>
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".indexmetainfo");
@@ -158,9 +159,9 @@ std::string IndexMetaInfo::makeFileName(const std::string& baseName) {
     if (_path.length() == 0 || _path == ".") {
         return baseName;
     } else if (_path[_path.length() - 1] == '/') {
-        return vespalib::make_string("%s%s", _path.c_str(), baseName.c_str());
+        return std::format("{}{}", _path, baseName);
     }
-    return vespalib::make_string("%s/%s", _path.c_str(), baseName.c_str());
+    return std::format("{}/{}", _path, baseName);
 }
 
 IndexMetaInfo::Snapshot& IndexMetaInfo::getCreateSnapshot(uint32_t idx) {

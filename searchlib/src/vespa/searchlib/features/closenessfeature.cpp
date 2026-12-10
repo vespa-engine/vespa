@@ -46,7 +46,7 @@ void ConvertRawScoreToCloseness::execute(uint32_t docId) {
     for (const auto& elem : _bundle.elements()) {
         const TermFieldMatchData* tfmd = _md->resolveTermField(elem.handle);
         if (tfmd->has_ranking_data(docId)) {
-            feature_t converted = tfmd->getRawScore();
+            feature_t converted = tfmd->getRawScore().value_or(0.0);
             max_closeness = std::max(max_closeness, converted);
         } else if (elem.calc) {
             feature_t converted = elem.calc->calc_raw_score<false>(docId);

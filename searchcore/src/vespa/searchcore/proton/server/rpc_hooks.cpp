@@ -16,6 +16,7 @@
 #include <vespa/vespalib/util/lambdatask.h>
 
 #include <cstdlib>
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.server.rtchooks");
@@ -47,7 +48,7 @@ void RPCHooksBase::reportState(FRT_RPCRequest* req) {
     }
 
     res.emplace_back(delayed_configs_string, delayedConfigs);
-    res.emplace_back("onlineDocs", make_string("%" PRId64, numDocs));
+    res.emplace_back("onlineDocs", std::format("{}", numDocs));
 
     FRT_Values&      ret = *req->GetReturn();
     FRT_StringValue* k = ret.AddStringArray(res.size());

@@ -14,6 +14,8 @@
 #include <vespa/searchlib/test/weightedchildrenverifiers.h>
 #include <vespa/vespalib/gtest/gtest.h>
 
+#include <format>
+
 using namespace search;
 using namespace search::query;
 using namespace search::fef;
@@ -25,9 +27,9 @@ namespace {
 
 void setupFakeSearchable(FakeSearchable& fake) {
     for (size_t docid = 1; docid < 10; ++docid) {
-        std::string token1 = vespalib::make_string("%zu", docid);
-        std::string token2 = vespalib::make_string("1%zu", docid);
-        std::string token3 = vespalib::make_string("2%zu", docid);
+        auto token1 = std::format("{}", docid);
+        auto token2 = std::format("1{}", docid);
+        auto token3 = std::format("2{}", docid);
 
         fake.addResult("field", token1, FakeResult().doc(docid));
         fake.addResult("multi-field", token1, FakeResult().doc(docid));

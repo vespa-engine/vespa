@@ -6,9 +6,10 @@
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/process/process.h>
 #include <vespa/vespalib/test/test_path.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <cstdarg>
 #include <filesystem>
+#include <format>
 #include <initializer_list>
 #include <map>
 #include <set>
@@ -27,8 +28,6 @@ using namespace search::index;
 using search::fef::OnnxModel;
 using search::index::schema::CollectionType;
 using search::index::schema::DataType;
-
-using vespalib::make_string_short::fmt;
 
 enum class SearchMode { INDEXED, STREAMING, BOTH };
 
@@ -87,17 +86,17 @@ struct CommonSetup {
     }
     void property(const std::string& name, const std::string& val) { properties[name] = val; }
     void query_feature_type(const std::string& name, const std::string& type) {
-        property(fmt("vespa.type.query.%s", name.c_str()), type);
+        property(std::format("vespa.type.query.{}", name), type);
     }
     void query_feature_default_value(const std::string& name, const std::string& expr) {
-        property(fmt("query(%s)", name.c_str()), expr);
+        property(std::format("query({})", name), expr);
     }
     void rank_expr(const std::string& name, const std::string& expr) {
-        property(fmt("rankingExpression(%s).rankingScript", name.c_str()), expr);
+        property(std::format("rankingExpression({}).rankingScript", name), expr);
     }
     void ext_rank_expr(const std::string& name, const std::string& file) {
-        auto expr_name = fmt("my_expr_%s", name.c_str());
-        property(fmt("rankingExpression(%s).expressionName", name.c_str()), expr_name);
+        auto expr_name = std::format("my_expr_{}", name);
+        property(std::format("rankingExpression({}).expressionName", name), expr_name);
         ranking_expressions.insert_or_assign(expr_name, TEST_PATH(file));
     }
     void first_phase(const std::string& feature) { property(rank::FirstPhase::NAME, feature); }
@@ -252,7 +251,7 @@ struct CommonSetup {
     bool verify_mode(SearchMode mode) {
         generate();
         vespalib::Process process(
-            fmt("%s dir:%s%s", prog, gen_dir.c_str(), (mode == SearchMode::STREAMING ? " -S" : "")), true);
+            std::format("{} dir:{}{}", prog, gen_dir, (mode == SearchMode::STREAMING ? " -S" : "")), true);
         for (auto line = process.read_line(); !line.empty(); line = process.read_line()) {
             fprintf(stderr, "> %s\n", line.c_str());
         }
@@ -342,7 +341,7 @@ void VerifyRankSetupTest::TearDownTestSuite() {
 }
 
 TEST_F(VerifyRankSetupTest, print_usage) {
-    EXPECT_TRUE(!vespalib::Process::run(fmt("%s", prog)));
+    EXPECT_TRUE(!vespalib::Process::run(prog));
 }
 
 //-----------------------------------------------------------------------------

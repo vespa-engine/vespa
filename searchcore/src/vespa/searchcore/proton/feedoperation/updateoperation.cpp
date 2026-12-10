@@ -5,6 +5,8 @@
 #include <vespa/document/base/exceptions.h>
 #include <vespa/document/update/documentupdate.h>
 
+#include <format>
+
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.feedoperation.updateoperation");
 
@@ -12,7 +14,6 @@ using document::BucketId;
 using document::DocumentType;
 using document::DocumentTypeRepo;
 using document::DocumentUpdate;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -70,9 +71,20 @@ void UpdateOperation::verifyUpdate(const DocumentTypeRepo& repo) {
     _upd->eagerDeserialize(); // Will trigger exceptions if incompatible
 }
 
+namespace {
+
+std::string_view to_string(FeedOperation::Type type) {
+    if (type == FeedOperation::UPDATE_42) {
+        return "Update42";
+    }
+    return "Update";
+}
+
+} // namespace
+
 std::string UpdateOperation::toString() const {
-    return make_string("%s(%s, %s)", ((getType() == FeedOperation::UPDATE_42) ? "Update42" : "Update"),
-                       _upd.get() ? _upd->getId().getScheme().toString().c_str() : "NULL", docArgsToString().c_str());
+    return std::format("{}({}, {})", to_string(getType()), _upd.get() ? _upd->getId().getScheme().toString() : "NULL",
+                       docArgsToString());
 }
 
 } // namespace proton

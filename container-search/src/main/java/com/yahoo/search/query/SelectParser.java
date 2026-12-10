@@ -78,7 +78,6 @@ import com.yahoo.slime.SlimeUtils;
 import com.yahoo.slime.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -88,6 +87,7 @@ import java.util.function.Function;
 
 import static com.yahoo.search.yql.YqlParser.MAX_EDIT_DISTANCE;
 import static com.yahoo.search.yql.YqlParser.PREFIX_LENGTH;
+import static com.yahoo.search.yql.YqlParser.QUANTIZE_QUERY;
 import static com.yahoo.slime.Type.ARRAY;
 import static com.yahoo.slime.Type.BOOL;
 import static com.yahoo.slime.Type.DOUBLE;
@@ -186,6 +186,7 @@ public class SelectParser implements Parser {
     private static final String GRAMMAR_SYNTAX = "grammar." + QueryType.SYNTAX;
     private static final String GRAMMAR_PROFILE = "grammar." + QueryType.PROFILE;
     private static final String ALLOW_EMPTY = "allowEmpty";
+    private static final String MATCH_EMPTY = "matchEmpty";
 
     Parsable query;
     private final ParserEnvironment environment;
@@ -714,6 +715,10 @@ public class SelectParser implements Parser {
                 if (APPROXIMATE.equals(annotation_name)) {
                     boolean allowApproximate = annotation_value.asBool();
                     item.setAllowApproximate(allowApproximate);
+                }
+                if (QUANTIZE_QUERY.equals(annotation_name)) {
+                    boolean quantizeQueryTensor = annotation_value.asBool();
+                    item.setQuantizeQuery(quantizeQueryTensor);
                 }
                 if (LABEL.equals(annotation_name)) {
                     item.setLabel(annotation_value.asString());
@@ -1407,6 +1412,10 @@ public class SelectParser implements Parser {
             if (allowEmpty) return new NullItem();
             throw new IllegalArgumentException("Parsing '" + wordData + "' produced no result.");
         }
+
+        boolean matchEmpty = getBoolAnnotation(MATCH_EMPTY, annotations, Boolean.TRUE);
+        if ( ! matchEmpty && item instanceof CompositeItem composite && composite.getItemCount() == 0)
+            return new FalseItem();
 
         // 8. Mark language if explicitly set or non-default
         if (explicitLanguage || language != Language.ENGLISH)

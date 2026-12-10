@@ -4,9 +4,12 @@ package com.yahoo.search.schema;
 import com.yahoo.tensor.TensorType;
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * @author johsol
@@ -45,6 +48,17 @@ public class FieldTest {
         var withMappedTensor = assertMapType("map<string,tensor<float>(a{},b{})>", Field.Type.Kind.STRING, Field.Type.Kind.TENSOR);
         var mappedTensorType = assertInstanceOf(Field.TensorFieldType.class, withMappedTensor.valueType());
         assertEquals(TensorType.fromSpec("tensor<float>(a{},b{})"), mappedTensorType.tensorType());
+    }
+
+    @Test
+    public void requirePredicateBoundsOnlyOnPredicateFields() {
+        assertEquals(Optional.of(Field.PredicateBounds.unbounded),
+                     new Field.Builder("p", "predicate").build().predicateBounds(),
+                     "A predicate field without bounds has the full long range");
+        assertEquals(Optional.of(new Field.PredicateBounds(3, 200)),
+                     new Field.Builder("p", "predicate").setPredicateBounds(3, 200).build().predicateBounds());
+        assertEquals(Optional.empty(), new Field.Builder("i", "int").build().predicateBounds());
+        assertThrows(IllegalArgumentException.class, () -> new Field.Builder("i", "int").setPredicateBounds(3, 200));
     }
 
     @Test

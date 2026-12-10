@@ -10,9 +10,10 @@
 #include <vespa/searchlib/queryeval/termwise_search.h>
 #include <vespa/searchlib/test/searchiteratorverifier.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/vespalib/objects/visit.hpp>
+
+#include <format>
 
 using namespace vespalib;
 using namespace search;
@@ -234,8 +235,8 @@ TEST(TermwiseEvalTest, require_that_termwise_and_or_or_search_produces_appropria
         for (uint32_t end : {6, 7, 10}) {
             for (bool strict_search : {true, false}) {
                 for (bool strict_wrapper : {true, false}) {
-                    auto label = make_string("begin: %u, end: %u, strict_search: %s, strict_wrapper: %s", begin, end,
-                                             strict_search ? "true" : "false", strict_wrapper ? "true" : "false");
+                    auto label = std::format("begin: {}, end: {}, strict_search: {}, strict_wrapper: {}", begin, end,
+                                             strict_search, strict_wrapper);
                     auto search = make_termwise(make_search(strict_search), strict_wrapper);
                     verify(make_expect(begin, end), *search, begin, end, label);
                 }
@@ -249,8 +250,8 @@ TEST(TermwiseEvalTest, require_that_termwise_filter_search_produces_appropriate_
         for (uint32_t end : {6, 7, 10}) {
             for (bool strict_search : {true, false}) {
                 for (bool strict_wrapper : {true, false}) {
-                    auto label = make_string("begin: %u, end: %u, strict_search: %s, strict_wrapper: %s", begin, end,
-                                             strict_search ? "true" : "false", strict_wrapper ? "true" : "false");
+                    auto label = std::format("begin: {}, end: {}, strict_search: {}, strict_wrapper: {}", begin, end,
+                                             strict_search, strict_wrapper);
                     auto search = make_termwise(make_filter_search(strict_search), strict_wrapper);
                     verify(make_expect(begin, end), *search, begin, end, label);
                 }

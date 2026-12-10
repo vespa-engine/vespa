@@ -4,14 +4,13 @@
 
 #include <vespa/eval/eval/value_type_spec.h>
 #include <vespa/searchlib/fef/featurenamebuilder.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <memory>
 
 namespace search::features {
 
 using fef::FeatureNameBuilder;
-using vespalib::make_string;
 using vespalib::eval::CellType;
 using vespalib::eval::ValueType;
 
@@ -46,11 +45,11 @@ std::optional<std::string> ElementwiseUtils::build_output_tensor_type(ValueType&
                                                                       const std::string& cell_type_name) {
     auto cell_type = vespalib::eval::value_type::cell_type_from_name(cell_type_name);
     if (!cell_type.has_value()) {
-        return make_string("'%s' is not a valid tensor cell type", cell_type_name.c_str());
+        return std::format("'{}' is not a valid tensor cell type", cell_type_name);
     }
     output_tensor_type = ValueType::make_type(cell_type.value(), {{dimension_name}});
     if (output_tensor_type.is_error()) {
-        return make_string("'%s' is not a valid tensor dimension name", dimension_name.c_str());
+        return std::format("'{}' is not a valid tensor dimension name", dimension_name);
     }
     return std::nullopt;
 }

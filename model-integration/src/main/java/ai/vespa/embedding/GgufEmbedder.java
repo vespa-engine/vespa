@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 
@@ -36,6 +37,8 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
     private final int maxPromptTokens;
     private final TextPrepender prepender;
     private final boolean normalize;
+    private final boolean imageFirst;
+    private final Set<Set<Modality>> supportedModalities;
 
     public static class Exception extends RuntimeException {
         public Exception(Throwable cause) { super(cause.getMessage(), cause); }
@@ -49,10 +52,29 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
     public GgufEmbedder(GgufEmbedderConfig config, ModelPathHelper helper, LlamacppRuntime runtime) {
         log.fine(() -> Text.format("Config: %s", config));
         var modelPath = helper.getModelPathResolvingIfNecessary(config.embeddingModelReference()).toString();
-        evaluator = runtime.evaluatorOf(modelPath, toLlamacppOptions(config));
+
+        if (config.multimodalProjector().size() > 1)
+            throw new IllegalArgumentException("A GGUF embedder has at most one multimodal projector, but got " +
+                                               config.multimodalProjector().size());
+        if ( ! config.multimodalProjector().isEmpty() && ! runtime.loadsMmproj())
+            log.warning("The llama.cpp runtime of this container does not load the multimodal projector of " + modelPath +
+                        ", so the embedder embeds text only");
+
+        // A projector can be a large download, so the embedder resolves it only for a runtime which loads it.
+        var mmprojPath = config.multimodalProjector().stream()
+                               .filter(__ -> runtime.loadsMmproj())
+                               .map(projector -> helper.getModelPathResolvingIfNecessary(projector.modelReference()).toString())
+                               .findFirst();
+        evaluator = runtime.evaluatorOf(modelPath, mmprojPath, toLlamacppOptions(config));
+
         maxPromptTokens = config.maxPromptTokens();
         prepender = new TextPrepender(config.prependQuery(), config.prependDocument());
         normalize = config.normalize();
+        imageFirst = config.imageFirst();
+
+        supportedModalities = mmprojPath.isEmpty()
+                ? Set.of(Set.of(Modality.TEXT))
+                : Set.of(Set.of(Modality.TEXT), Set.of(Modality.IMAGE), Set.of(Modality.TEXT, Modality.IMAGE));
     }
 
     static LlamacppOptions toLlamacppOptions(GgufEmbedderConfig config) {
@@ -68,7 +90,9 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
                                 config.seed(),
                                 config.threads() != 0 ? calculateThreadCount(config.threads()) : 0,
                                 config.batchThreads() != 0 ? calculateThreadCount(config.batchThreads()) : 0,
-                                config.continuousBatching());
+                                config.continuousBatching(),
+                                config.imageMinTokens(),
+                                config.imageMaxTokens());
     }
 
     @Override
@@ -77,6 +101,10 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         record CacheKey(String embedderId, String text){}
         var cacheKey = new CacheKey(context.getEmbedderId(), prompt);
         var rawEmbedding = context.computeCachedValueIfAbsent(cacheKey, () -> generateRawEmbedding(prompt, context));
+        return toTensor(rawEmbedding, tensorType);
+    }
+
+    private Tensor toTensor(float[] rawEmbedding, TensorType tensorType) {
         if (tensorType.dimensions().size() != 1) {
             throw new IllegalArgumentException(
                     Text.format("Error in embedding to type '%s': should only have one dimension.", tensorType));
@@ -100,6 +128,37 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
     }
 
     @Override
+    public Set<Set<Modality>> supportedModalities() { return supportedModalities; }
+
+    /**
+     * Embeds a text, an image, or a text with an image, as one input.
+     * The input has this layout:
+     * - the prefix
+     * - the image and the text, in the order of imageFirst, with a space between them
+     * llama.cpp applies no template to embeddings, so the prefix and imageFirst must give the layout
+     * the model was trained with.
+     * The embedder leaves out a blank text, so that the model reads the image alone, without a space.
+     * llama.cpp cannot count the tokens of an image before the embedding, so maxPromptTokens truncates the text alone.
+     */
+    @Override
+    public Tensor embed(Input input, Context context, TensorType tensorType) {
+        if (input.image().isEmpty() || ! supportedModalities.contains(input.modalities()))
+            return Embedder.super.embed(input, context, tensorType);
+
+        var image = input.image().get();
+        var prefix = prepender.prepend("", context);
+        var text = input.text().filter(t -> ! t.isBlank()).map(t -> truncate(t, context));
+        var textBefore = text.isPresent() && ! imageFirst ? prefix + text.get() + " " : prefix;
+        var textAfter = text.isPresent() && imageFirst ? " " + text.get() : "";
+
+        record CacheKey(String embedderId, String textBefore, Image image, String textAfter) { }
+        var rawEmbedding = context.computeCachedValueIfAbsent(
+                new CacheKey(context.getEmbedderId(), textBefore, image, textAfter),
+                () -> wrapRuntimeException(() -> evaluator.embed(textBefore, image, textAfter, deadline(context))));
+        return toTensor(rawEmbedding, tensorType);
+    }
+
+    @Override
     public List<Integer> embed(String text, Context context) {
         return Arrays.stream(wrapRuntimeException(() -> evaluator.tokenize(text, deadline(context))))
                 .boxed().toList();
@@ -116,12 +175,15 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         evaluator.close();
     }
 
-    /**
-     * Add prefix to prompt if configured, then do naive truncation of the prompt to the maximum number of tokens.
-     * Tokens are assumed to be independent and that the token sequence can be safely truncated at any position.
-     */
     private String prependAndTruncatePrompt(String text, Context context) {
-        var prompt = prepender.prepend(text, context);
+        return truncate(prepender.prepend(text, context), context);
+    }
+
+    /**
+     * Truncates the prompt naively to the maximum number of tokens.
+     * This method assumes that the tokens are independent, and that it can cut the token sequence at any position.
+     */
+    private String truncate(String prompt, Context context) {
         if (maxPromptTokens <= 0) return prompt;
         var tokens = wrapRuntimeException(() -> evaluator.tokenize(prompt, deadline(context)));
         var maxTruncatedLength = maxPromptTokens - 2; // Reserve space for start and end token

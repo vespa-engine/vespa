@@ -11,7 +11,6 @@
 #include <vespa/searchlib/util/url.h>
 #include <vespa/vespalib/text/lowercase.h>
 #include <vespa/vespalib/text/utf8.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <stdexcept>
 
@@ -57,7 +56,6 @@ using document::WeightedSetFieldValue;
 using search::index::Schema;
 using search::index::schema::CollectionType;
 using search::util::URL;
-using vespalib::make_string;
 
 void UrlFieldInverter::startDoc(uint32_t docId) {
     _all->startDoc(docId);

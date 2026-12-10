@@ -10,7 +10,8 @@
 #include <vespa/eval/eval/vm_forest.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/benchmark_timer.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using namespace vespalib::eval;
 using namespace vespalib::eval::nodes;
@@ -90,7 +91,7 @@ struct Result {
 struct Segment {
     double min;
     Option option;
-    std::string build() const { return vespalib::make_string("{%g, %zu}", min, option.id); }
+    std::string build() const { return std::format("{{{:g}, {}}}", min, option.id); }
 };
 
 struct Plan {

@@ -21,7 +21,6 @@ using std::unordered_map;
 using std::vector;
 using vespalib::DataBuffer;
 using vespalib::Generation;
-using vespalib::btree::BTreeNoLeafData;
 using vespalib::datastore::ArrayStore;
 using vespalib::datastore::ArrayStoreConfig;
 using vespalib::datastore::EntryRef;
@@ -88,7 +87,7 @@ void deserializeWords(DataBuffer& buffer, memoryindex::WordStore& word_store, Wo
         word.resize(size);
         buffer.readBytes(&word[0], size);
         word_refs.push_back(word_store.addWord(std::string_view(&word[0], size)));
-        word_index.insert(word_refs.back(), BTreeNoLeafData(), cmp);
+        CHECK(word_index.insert(word_refs.back(), cmp));
     }
 }
 
@@ -188,7 +187,7 @@ void DocumentFeaturesStore::insert(const PredicateTreeAnnotations& annotations, 
                 ref = word_it.getKey();
             } else {
                 ref = _word_store.addWord(word);
-                _word_index.insert(ref, BTreeNoLeafData(), cmp);
+                CHECK(_word_index.insert(ref, cmp));
             }
             ranges.push_back({ref, range.from, range.to});
         }

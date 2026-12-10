@@ -1,5 +1,6 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package com.yahoo.search.significance;
+
 import java.util.Locale;
 
 import com.yahoo.component.annotation.Inject;
@@ -17,7 +18,6 @@ import com.yahoo.prelude.query.WordItem;
 import com.yahoo.search.Query;
 import com.yahoo.search.Result;
 import com.yahoo.search.Searcher;
-import com.yahoo.search.query.ranking.Significance;
 import com.yahoo.search.result.ErrorMessage;
 import com.yahoo.search.schema.RankProfile;
 import com.yahoo.search.schema.Schema;
@@ -26,8 +26,7 @@ import com.yahoo.search.searchchain.Execution;
 
 import java.util.HashSet;
 import java.util.Optional;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import static com.yahoo.prelude.querytransform.StemmingSearcher.STEMMING;
@@ -36,6 +35,7 @@ import static com.yahoo.prelude.querytransform.StemmingSearcher.STEMMING;
  * Sets significance values on word items in the query tree.
  *
  * @author Marius Arhaug
+ * @author bratseth
  */
 @Provides(SignificanceSearcher.SIGNIFICANCE)
 @Before(STEMMING)
@@ -43,7 +43,12 @@ public class SignificanceSearcher extends Searcher {
 
     public final static String SIGNIFICANCE = "Significance";
 
-    private static final Logger log = Logger.getLogger(SignificanceSearcher.class.getName());
+    /**
+     * The character between the words of a word alternatives item in the key of their shared
+     * entry in a significance model. The key is the item's words in lower case, in their natural
+     * String order, joined by this character.
+     */
+    private static final String ALTERNATIVES_SEPARATOR = "\u001F";
 
     private final SignificanceModelRegistry significanceModelRegistry;
     private final SchemaInfo schemaInfo;
@@ -61,20 +66,19 @@ public class SignificanceSearcher extends Searcher {
 
         Optional<Boolean> useSignificanceModelOverride = ranking.getSignificance().getUseModel();
 
-        if (useSignificanceModelOverride.isPresent() && !useSignificanceModelOverride.get()) {
+        if (useSignificanceModelOverride.isPresent() && !useSignificanceModelOverride.get())
             return execution.search(query);
-        }
-        if (useSignificanceModelOverride.isPresent()) {
+        if (useSignificanceModelOverride.isPresent())
             return calculateAndSetSignificance(query, execution);
-        }
+
         // Determine significance setup per schema for the given rank profile
         var perSchemaSetup = schemaInfo.newSession(query).schemas().stream()
-                .collect(Collectors.toMap(Schema::name, schema ->
-                        // Fallback to disabled if the rank profile is not found in the schema
-                        // This will result in a failure later (in a "backend searcher") anyway.
-                        Optional.ofNullable(schema.rankProfiles().get(rankProfileName))
-                                .map(RankProfile::useSignificanceModel).orElse(false)));
-        log.log(Level.FINE, () -> "Significance setup per schema: " + perSchemaSetup);
+                                       .collect(Collectors.toMap(Schema::name,
+                                                                 schema ->
+                                                                         // Fallback to disabled if the rank profile is not found in the schema
+                                                                         // This will result in a failure later (in a "backend searcher") anyway.
+                                                                         Optional.ofNullable(schema.rankProfiles().get(rankProfileName))
+                                                                                 .map(RankProfile::useSignificanceModel).orElse(false)));
         var uniqueSetups = new HashSet<>(perSchemaSetup.values());
 
         // Fail if the significance setup for the selected schemas are conflicting
@@ -83,19 +87,18 @@ public class SignificanceSearcher extends Searcher {
             result.hits().addError(
                     ErrorMessage.createIllegalQuery(
                             String.format(Locale.ROOT,
-                                    "Inconsistent 'significance' configuration for the rank profile '%s' in the schemas %s. " +
-                                    "Use 'restrict' to limit the query to a subset of schemas " +
-                                    "(https://docs.vespa.ai/en/basics/schemas.html#multiple-schemas). " +
-                                    "Specify same 'significance' configuration for all selected schemas " +
-                                    "(https://docs.vespa.ai/en/reference/schemas/schemas.html#significance).",
-                                    rankProfileName, perSchemaSetup.keySet())));
+                                          "Inconsistent 'significance' configuration for the rank profile '%s' in the schemas %s. " +
+                                          "Use 'restrict' to limit the query to a subset of schemas " +
+                                          "(https://docs.vespa.ai/en/basics/schemas.html#multiple-schemas). " +
+                                          "Specify same 'significance' configuration for all selected schemas " +
+                                          "(https://docs.vespa.ai/en/reference/schemas/schemas.html#significance).",
+                                          rankProfileName, perSchemaSetup.keySet())));
             return result;
         }
 
         if (perSchemaSetup.isEmpty()) return execution.search(query);
         var useSignificanceModel = uniqueSetups.iterator().next();
         if (!useSignificanceModel) return execution.search(query);
-
         return calculateAndSetSignificance(query, execution);
     }
 
@@ -103,45 +106,37 @@ public class SignificanceSearcher extends Searcher {
         try {
             var defaultModel = getSignificanceModelFromQueryLanguage(query);
             var defaultLanguage = query.getModel().getParsingLanguage();
-            log.log(Level.FINE, () -> String.format(Locale.ROOT, "Got default model for language %s: %s",
-                    defaultLanguage, defaultModel.getId()));
-
-            setIDF(query.getModel().getQueryTree().getRoot(), defaultLanguage, defaultModel);
-
+            setIdf(query.getModel().getQueryTree().getRoot(), defaultLanguage, defaultModel);
             return execution.search(query);
         } catch (IllegalArgumentException e) {
             var result = new Result(query);
-            result.hits().addError(
-                    ErrorMessage.createIllegalQuery(e.getMessage()));
+            result.hits().addError(ErrorMessage.createIllegalQuery(e.getMessage()));
             return result;
         }
     }
 
+    /**
+     * Returns the model to use:
+     * - When language is explicitly tagged on query
+     *   - Use language if available from the model registry, fail otherwise.
+     *   - If “un” try both “un” and “en”.
+     * - When language is implicitly detected
+     *   - Use language if available from the model registry. Fallback to “un” then “en”, fail if none are available.
+     */
     private SignificanceModel getSignificanceModelFromQueryLanguage(Query query) throws IllegalArgumentException {
-        /*
-        Implements the following model resolving logic:
-        - When language is explicitly tagged on query
-            - Use language if available from the model registry, fail otherwise.
-            - If “un” try both “un” and “en”.
-        - When language is implicitly detected
-            - Use language if available from the model registry. Fallback to “un” then “en”, fail if none are available.
-         */
-
         Language explicitLanguage = query.getModel().getLanguage();
         Language implicitLanguage = query.getModel().getParsingLanguage();
 
-        if (explicitLanguage == null && implicitLanguage == null) {
+        if (explicitLanguage == null && implicitLanguage == null)
             throw new IllegalArgumentException("No language found in query");
-        }
 
         if (explicitLanguage != null) {
-            if (explicitLanguage == Language.UNKNOWN) {
+            if (explicitLanguage == Language.UNKNOWN)
                 return handleFallBackToUnknownLanguage();
-            }
             var model = significanceModelRegistry.getModel(explicitLanguage);
-            if (model.isEmpty()) {
+            if (model.isEmpty())
                 throw new IllegalArgumentException("No significance model available for set language " + explicitLanguage);
-            }
+            query.trace("Using significance model '" + model.get().getId() + "'", 2);
             return model.get();
         }
 
@@ -153,56 +148,51 @@ public class SignificanceSearcher extends Searcher {
         var unknownModel = significanceModelRegistry.getModel(Language.UNKNOWN);
         var englishModel = significanceModelRegistry.getModel(Language.ENGLISH);
 
-        if (unknownModel.isEmpty() && englishModel.isEmpty()) {
+        if (unknownModel.isEmpty() && englishModel.isEmpty())
             throw new IllegalArgumentException("No significance model available for unknown or english language");
-        }
 
         return unknownModel.orElseGet(englishModel::get);
     }
 
-    private void setIDF(Item root, Language language, SignificanceModel defaultModel) {
-        if (root == null || root instanceof NullItem) return;
-
-        // Use per-clause language if explicitly set on this item
-        if (root.getLanguage() != Language.UNKNOWN)
-            language = root.getLanguage();
-
-        // Resolve model for effective language, falling back to default model
+    private void setIdf(Item item, Language defaultLanguage, SignificanceModel defaultModel) {
+        if (item == null || item instanceof NullItem) return;
+        var language = item.getLanguage() == Language.UNKNOWN ? defaultLanguage : item.getLanguage();
         var model = significanceModelRegistry.getModel(language).orElse(defaultModel);
+        if (item instanceof WordItem wordItem)
+            setIdf(wordItem, model);
+        else if (item instanceof WordAlternativesItem alternativesItem)
+            setIdf(alternativesItem, model);
+        else if (item instanceof CompositeItem compositeItem)
+            compositeItem.items().forEach(child -> setIdf(child, language, defaultModel));
+    }
 
-        if (root instanceof WordItem wi) {
-            if (wi.getDocumentFrequency().isPresent() || wi.hasExplicitSignificance())
-                return;
+    private void setIdf(WordItem word, SignificanceModel model) {
+        if (word.getDocumentFrequency().isPresent() || word.hasExplicitSignificance()) return;
 
-            var word = wi.getWord();
-            var documentFrequency = model.documentFrequency(word.toLowerCase(Locale.ROOT));
-            long N                = documentFrequency.corpusSize();
-            long nq_i             = documentFrequency.frequency();
-            log.log(Level.FINE, () -> "Setting document frequency for " + word + " to {frequency: " + nq_i + ", count: " + N + "}");
-            wi.setDocumentFrequency(new DocumentFrequency(nq_i, N));
-        } else if (root instanceof WordAlternativesItem wai) {
-            if (wai.getDocumentFrequency().isPresent() || wai.hasExplicitSignificance())
-                return;
-            long best_freq = Long.MAX_VALUE;
-            long best_count = 0;
-            for (var alternative : wai.getAlternatives()) {
-                var documentFrequency = model.documentFrequency(alternative.word.toLowerCase(Locale.ROOT));
-                long N                = documentFrequency.corpusSize();
-                long nq_i             = documentFrequency.frequency();
-                if (nq_i < best_freq) {
-                    best_freq = nq_i;
-                    best_count = N;
-                }
+        var documentFrequency = model.documentFrequency(word.getWord().toLowerCase(Locale.ROOT));
+        word.setDocumentFrequency(new DocumentFrequency(documentFrequency.frequency(), documentFrequency.corpusSize()));
+    }
+
+    private void setIdf(WordAlternativesItem alternativesItem, SignificanceModel model) {
+        if (alternativesItem.getDocumentFrequency().isPresent() || alternativesItem.hasExplicitSignificance()) return;
+        var alternatives = new TreeSet<String>();
+        for (var alternative : alternativesItem.getAlternatives())
+            alternatives.add(alternative.word.toLowerCase(Locale.ROOT));
+
+        var combinedDocumentFrequency = model.documentFrequency(String.join(ALTERNATIVES_SEPARATOR, alternatives));
+        if (combinedDocumentFrequency.frequency() > 1) { // is present
+            alternativesItem.setDocumentFrequency(DocumentFrequency.from(combinedDocumentFrequency));
+        }
+        else {
+            com.yahoo.language.significance.DocumentFrequency bestFrequency = null;
+            for (var alternative : alternatives) {
+                var documentFrequency = model.documentFrequency(alternative);
+                if (bestFrequency == null || documentFrequency.frequency() > bestFrequency.frequency())
+                    bestFrequency = documentFrequency;
             }
-            if (best_freq < best_count) {
-                var df = new DocumentFrequency(best_freq, best_count);
-                log.log(Level.FINE, () -> "Setting document frequency for " + wai + " to " + df);
-                wai.setDocumentFrequency(df);
-            }
-        } else if (root instanceof CompositeItem ci) {
-            for (int i = 0; i < ci.getItemCount(); i++) {
-                setIDF(ci.getItem(i), language, defaultModel);
-            }
+            if (bestFrequency != null)
+                alternativesItem.setDocumentFrequency(DocumentFrequency.from(bestFrequency));
         }
     }
+
 }

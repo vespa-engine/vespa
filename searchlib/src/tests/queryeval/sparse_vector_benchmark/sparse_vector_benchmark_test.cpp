@@ -16,8 +16,10 @@
 #include <vespa/searchlib/queryeval/weighted_set_term_search.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/box.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/time.h>
+
+#include <cstdarg>
+#include <format>
 
 using namespace search::fef;
 using namespace search::queryeval;
@@ -95,10 +97,8 @@ public:
     using UP = std::unique_ptr<Plot>;
 
     explicit Plot(const std::string& title)
-        : _name(vespalib::make_string("plot.%d", _plots++)),
-          _graphs(0),
-          _writer(vespalib::make_string("%s.gnuplot", _name.c_str())) {
-        std::string png_file = vespalib::make_string("%s.png", _name.c_str());
+        : _name(std::format("plot.{}", _plots++)), _graphs(0), _writer(std::format("{}.gnuplot", _name)) {
+        auto png_file = std::format("{}.png", _name);
         _writer.fmt("set term png size 1200,800\n");
         _writer.fmt("set output '%s'\n", png_file.c_str());
         _writer.fmt("set title '%s'\n", title.c_str());
@@ -110,7 +110,7 @@ public:
     ~Plot() { _writer.fmt("\n"); }
 
     Graph::UP createGraph(const std::string& legend) {
-        std::string file = vespalib::make_string("%s.graph.%d", _name.c_str(), _graphs);
+        auto file = std::format("{}.graph.{}", _name, _graphs);
         _writer.fmt("%s '%s' using 1:2 title '%s' w lines", (_graphs == 0) ? "plot " : ",", file.c_str(),
                     legend.c_str());
         ++_graphs;
@@ -179,7 +179,7 @@ struct ModSearchFactory : ChildFactory {
     uint32_t bias;
     ModSearchFactory() : bias(1) {}
     explicit ModSearchFactory(int b) : bias(b) {}
-    std::string name() const override { return vespalib::make_string("ModSearch(%u)", bias); }
+    std::string name() const override { return std::format("ModSearch({})", bias); }
     SearchIterator::UP createChild(uint32_t idx, uint32_t limit) const override {
         return SearchIterator::UP(new ModSearch(bias + idx, limit));
     }
@@ -191,7 +191,7 @@ struct VespaWandFactory : SparseVectorFactory {
     mutable std::unique_ptr<SharedWeakAndPriorityQueue> _scores;
     uint32_t                                            n;
     explicit VespaWandFactory(uint32_t n_in) : _scores(), n(n_in) {}
-    std::string name() const override { return vespalib::make_string("VespaWand(%u)", n); }
+    std::string name() const override { return std::format("VespaWand({})", n); }
     SearchIterator::UP createSparseVector(ChildFactory& childFactory, uint32_t childCnt,
                                           uint32_t limit) const override {
         wand::Terms terms;
@@ -207,7 +207,7 @@ struct VespaWandFactory : SparseVectorFactory {
 struct RiseWandFactory : SparseVectorFactory {
     uint32_t n;
     explicit RiseWandFactory(uint32_t n_in) : n(n_in) {}
-    std::string name() const override { return vespalib::make_string("RiseWand(%u)", n); }
+    std::string name() const override { return std::format("RiseWand({})", n); }
     SearchIterator::UP createSparseVector(ChildFactory& childFactory, uint32_t childCnt,
                                           uint32_t limit) const override {
         wand::Terms terms;
@@ -231,8 +231,8 @@ struct WeightedSetFactory : SparseVectorFactory {
     }
     ~WeightedSetFactory() override;
     std::string name() const override {
-        return vespalib::make_string("WeightedSet%s%s", (field_is_filter ? "-filter" : ""),
-                                     (tfmd.isNotNeeded() ? "-unranked" : ""));
+        return std::format("WeightedSet{}{}", (field_is_filter ? "-filter" : ""),
+                           (tfmd.isNotNeeded() ? "-unranked" : ""));
     }
     SearchIterator::UP createSparseVector(ChildFactory& childFactory, uint32_t childCnt,
                                           uint32_t limit) const override {
@@ -259,8 +259,8 @@ struct DotProductFactory : SparseVectorFactory {
         }
     }
     std::string name() const override {
-        return vespalib::make_string("DotProduct%s%s", (field_is_filter ? "-filter" : ""),
-                                     (tfmd.isNotNeeded() ? "-unranked" : ""));
+        return std::format("DotProduct{}{}", (field_is_filter ? "-filter" : ""),
+                           (tfmd.isNotNeeded() ? "-unranked" : ""));
     }
     SearchIterator::UP createSparseVector(ChildFactory& childFactory, uint32_t childCnt,
                                           uint32_t limit) const override {
@@ -283,7 +283,7 @@ struct DotProductFactory : SparseVectorFactory {
 };
 
 struct OrFactory : SparseVectorFactory {
-    std::string name() const override { return vespalib::make_string("Or"); }
+    std::string name() const override { return "Or"; }
     SearchIterator::UP createSparseVector(ChildFactory& childFactory, uint32_t childCnt,
                                           uint32_t limit) const override {
         OrSearch::Children children;
@@ -297,7 +297,7 @@ struct OrFactory : SparseVectorFactory {
 //-----------------------------------------------------------------------------
 
 struct NoFilterStrategy : FilterStrategy {
-    std::string name() const override { return vespalib::make_string("NoFilter"); }
+    std::string name() const override { return "NoFilter"; }
     SearchIterator::UP createRoot(SparseVectorFactory& vectorFactory, ChildFactory& childFactory, uint32_t childCnt,
                                   uint32_t limit) const override {
         return vectorFactory.createSparseVector(childFactory, childCnt, limit);
@@ -305,7 +305,7 @@ struct NoFilterStrategy : FilterStrategy {
 };
 
 struct PositiveFilterBeforeStrategy : FilterStrategy {
-    std::string name() const override { return vespalib::make_string("PositiveBefore"); }
+    std::string name() const override { return "PositiveBefore"; }
     SearchIterator::UP createRoot(SparseVectorFactory& vectorFactory, ChildFactory& childFactory, uint32_t childCnt,
                                   uint32_t limit) const override {
         AndSearch::Children children;
@@ -316,7 +316,7 @@ struct PositiveFilterBeforeStrategy : FilterStrategy {
 };
 
 struct NegativeFilterAfterStrategy : FilterStrategy {
-    std::string name() const override { return vespalib::make_string("NegativeAfter"); }
+    std::string name() const override { return "NegativeAfter"; }
     SearchIterator::UP createRoot(SparseVectorFactory& vectorFactory, ChildFactory& childFactory, uint32_t childCnt,
                                   uint32_t limit) const override {
         AndNotSearch::Children children;
@@ -341,9 +341,7 @@ struct Result {
             time = std::min(time, r.time);
         }
     }
-    std::string toString() const {
-        return vespalib::make_string("%u hits, %" PRId64 " ms", num_hits, vespalib::count_ms(time));
-    }
+    std::string toString() const { return std::format("{} hits, {} ms", num_hits, vespalib::count_ms(time)); }
 };
 
 Result run_single_benchmark(FilterStrategy& filterStrategy, SparseVectorFactory& vectorFactory,
@@ -371,8 +369,7 @@ private:
     Plot::UP        _plot;
 
     std::string make_title() const {
-        return vespalib::make_string("%u docs, filter:%s, terms:%s", _limit, _filterStrategy.name().c_str(),
-                                     _childFactory.name().c_str());
+        return std::format("{} docs, filter:{}, terms:{}", _limit, _filterStrategy.name(), _childFactory.name());
     }
 
 public:

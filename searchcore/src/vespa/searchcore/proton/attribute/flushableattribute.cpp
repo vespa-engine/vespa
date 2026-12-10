@@ -19,10 +19,10 @@
 #include <vespa/searchlib/util/filekit.h>
 #include <vespa/vespalib/io/fileutil.h>
 #include <vespa/vespalib/util/isequencedtaskexecutor.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <chrono>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <future>
 
@@ -180,7 +180,7 @@ FlushableAttribute::FlushableAttribute(AttributeVectorSP attr, const std::shared
                                        const FileHeaderContext&                   fileHeaderContext,
                                        vespalib::ISequencedTaskExecutor&          attributeFieldWriter,
                                        const vespalib::HwInfo&                    hwInfo)
-    : LeafFlushTarget(make_string("attribute.flush.%s", attr->getName().c_str()), Type::SYNC, Component::ATTRIBUTE),
+    : LeafFlushTarget(std::format("attribute.flush.{}", attr->getName()), Type::SYNC, Component::ATTRIBUTE),
       _attr(attr),
       _cleanUpAfterFlush(true),
       _lastStats(),

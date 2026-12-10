@@ -11,23 +11,22 @@
 
 namespace vespalib::btree {
 
-using NoD = search::attribute::PostingListTraits<BTreeNoLeafData>;
+using NoD = search::attribute::PostingListTraits<void>;
 using WD = search::attribute::PostingListTraits<int32_t>;
 using FWD = search::attribute::PostingListTraits<float>;
 
-template class BTreeStore<uint32_t, BTreeNoLeafData, NoD::AggregatedType, std::less<uint32_t>, NoD::BTreeTraits,
+template class BTreeStore<uint32_t, void, NoD::AggregatedType, std::less<uint32_t>, NoD::BTreeTraits,
                           NoD::AggrCalcType>;
-template class BTreeRoot<uint32_t, BTreeNoLeafData, NoD::AggregatedType, std::less<uint32_t>, NoD::BTreeTraits,
+template class BTreeRoot<uint32_t, void, NoD::AggregatedType, std::less<uint32_t>, NoD::BTreeTraits,
                          NoD::AggrCalcType>;
-template class BTreeRootT<uint32_t, BTreeNoLeafData, NoD::AggregatedType, std::less<uint32_t>, NoD::BTreeTraits>;
-template class BTreeNodeAllocator<uint32_t, BTreeNoLeafData, NoD::AggregatedType, NoD::BTreeTraits::INTERNAL_SLOTS,
+template class BTreeRootT<uint32_t, void, NoD::AggregatedType, std::less<uint32_t>, NoD::BTreeTraits>;
+template class BTreeNodeAllocator<uint32_t, void, NoD::AggregatedType, NoD::BTreeTraits::INTERNAL_SLOTS,
                                   NoD::BTreeTraits::LEAF_SLOTS>;
-template class BTreeBuilder<uint32_t, BTreeNoLeafData, NoD::AggregatedType, NoD::BTreeTraits::INTERNAL_SLOTS,
+template class BTreeBuilder<uint32_t, void, NoD::AggregatedType, NoD::BTreeTraits::INTERNAL_SLOTS,
                             NoD::BTreeTraits::LEAF_SLOTS, NoD::AggrCalcType>;
-template class BTreeIteratorBase<uint32_t, BTreeNoLeafData, NoD::AggregatedType, NoD::BTreeTraits::INTERNAL_SLOTS,
+template class BTreeIteratorBase<uint32_t, void, NoD::AggregatedType, NoD::BTreeTraits::INTERNAL_SLOTS,
                                  NoD::BTreeTraits::LEAF_SLOTS, NoD::BTreeTraits::PATH_SIZE>;
-template class BTreeConstIterator<uint32_t, BTreeNoLeafData, NoD::AggregatedType, std::less<uint32_t>,
-                                  NoD::BTreeTraits>;
+template class BTreeConstIterator<uint32_t, void, NoD::AggregatedType, std::less<uint32_t>, NoD::BTreeTraits>;
 
 template class BTreeStore<uint32_t, int32_t, WD::AggregatedType, std::less<uint32_t>, WD::BTreeTraits,
                           WD::AggrCalcType>;

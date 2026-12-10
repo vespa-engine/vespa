@@ -180,7 +180,7 @@
                         </Export-Package>
                         <!-- Removing io.opentelemetry.sdk.* from Export-Package is NOT enough. opentelemetry-sdk-trace
                              ships 7 shaded-jctools package-info.class files annotated @org.osgi.annotation.bundle.Export;
-                             Embed-Dependency inline=true makes them our content, and bnd's Analyzer.getExportedByAnnotation()
+                             Embed-Dependency puts that jar on the Bundle-ClassPath, so they are bundle content, and bnd's Analyzer.getExportedByAnnotation()
                              re-exports them regardless of Export-Package. Listing all 7 EXPLICITLY here strips them from the
                              annotation-derived export set (Analyzer removeAll, before the export filter is built) without
                              changing bundle content. The wildcard form (...jctools.*) SILENTLY no-ops (string set-difference
@@ -196,8 +196,13 @@
                             io.opentelemetry.sdk.trace.internal.shaded.jctools.util
                         </Private-Package>
                         <!-- compile|runtime: exporter-otlp-common/exporter-common/sdk-common arrive as
-                             runtime transitives; they must be embedded (and thus made private) too. -->
-                        <Embed-Dependency>*;scope=compile|runtime;type=!pom;inline=true</Embed-Dependency>
+                             runtime transitives; they must be embedded (and thus made private) too.
+                             The jars are embedded as jar files under dependencies/ (the same layout as the bundles
+                             built by the bundle-plugin), not unpacked. This plugin only writes the manifest
+                             (Bundle-ClassPath); src/main/assembly/jar-with-dependencies.xml must put the jars at
+                             the same paths. -->
+                        <Embed-Dependency>*;scope=compile|runtime;type=!pom</Embed-Dependency>
+                        <Embed-Directory>dependencies</Embed-Directory>
                         <Embed-Transitive>true</Embed-Transitive>
                         <!-- bnd does NOT auto-mark these optional. Everything we actually use at runtime is
                              embedded (private) above. The only mandatory external package is jackson.core,

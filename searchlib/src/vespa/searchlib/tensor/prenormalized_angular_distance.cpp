@@ -93,6 +93,12 @@ QuantizedPrenormalizedAngularDistanceFunctionFactory::for_query_vector(TypedCell
 }
 
 BoundDistanceFunction::UP
+QuantizedPrenormalizedAngularDistanceFunctionFactory::for_query_vector_with_quantization(TypedCells lhs) const {
+    using DFT = BoundPrenormalizedAngularDistance<ImplicitQuantizedLhsDistanceFunctionVectorAccess>;
+    return std::make_unique<DFT>(lhs, _dimensions, _bits, _seed, vespalib::quant::QuantMode::InnerProduct);
+}
+
+BoundDistanceFunction::UP
 QuantizedPrenormalizedAngularDistanceFunctionFactory::for_insertion_vector(TypedCells lhs) const {
     using DFT = BoundPrenormalizedAngularDistance<QuantizedLhsAndRhsVectorAccess>;
     return std::make_unique<DFT>(lhs, _dimensions, _bits, _seed);

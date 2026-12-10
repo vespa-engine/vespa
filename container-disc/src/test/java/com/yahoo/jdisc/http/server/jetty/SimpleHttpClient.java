@@ -181,7 +181,7 @@ public class SimpleHttpClient implements AutoCloseable {
                 this.response = response;
 
                 HttpEntity entity = response.getEntity();
-                this.content = entity == null ? null : EntityUtils.toString(entity, StandardCharsets.UTF_8);
+                this.content = entity == null ? null : EntityUtils.toString(entity, StandardCharsets.UTF_8, Integer.MAX_VALUE);
             } catch (ParseException e) {
                 throw new IOException(e);
             }

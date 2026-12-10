@@ -294,9 +294,9 @@ bool FileStorHandlerImpl::messageMayBeAborted(const api::StorageMessage& msg) {
 void FileStorHandlerImpl::abortQueuedOperations(const AbortBucketOperationsCommand& cmd) {
     // Do queue clearing and active operation waiting in two passes
     // to allow disk threads to drain running operations in parallel.
-    api::ReturnCode                                 abortedCode(api::ReturnCode::ABORTED,
-                                                                "Sending distributor no longer owns bucket operation was bound to, "
-                                                                                                "or storage node went down");
+    api::ReturnCode abortedCode(api::ReturnCode::ABORTED,
+                                "Sending distributor no longer owns bucket operation was bound to, "
+                                "or storage node went down");
     std::vector<std::shared_ptr<api::StorageReply>> aborted;
     for (auto& stripe : _stripes) {
         stripe.abort(aborted, cmd);
@@ -343,6 +343,9 @@ void FileStorHandlerImpl::updateMetrics(const MetricLockGuard&) {
     _metrics->throttle_window_size.addValue(operation_throttler().current_window_size());
     _metrics->throttle_waiting_threads.addValue(operation_throttler().waiting_threads());
     _metrics->throttle_active_tokens.addValue(operation_throttler().current_active_token_count());
+    _metrics->maintenance_throttle_window_size.addValue(maintenance_throttler().current_window_size());
+    _metrics->maintenance_throttle_waiting_threads.addValue(maintenance_throttler().waiting_threads());
+    _metrics->maintenance_throttle_active_tokens.addValue(maintenance_throttler().current_active_token_count());
 
     for (const auto& stripe : _metrics->stripes) {
         const auto& m = stripe->averageQueueWaitingTime;
