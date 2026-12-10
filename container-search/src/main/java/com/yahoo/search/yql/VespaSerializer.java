@@ -553,53 +553,38 @@ public class VespaSerializer {
 
         @Override
         boolean serialize(StringBuilder destination, FuzzyItem fuzzy, Scope scope) {
-            String annotations = fuzzyAnnotations(fuzzy);
-
             serializeField(fuzzy, scope, destination);
 
-            if (!annotations.isEmpty()) {
-                destination.append('(').append(annotations);
-            }
-
+            boolean addedAnnotations = addAnnotations(destination, fuzzy, fuzzyAnnotations(fuzzy));
             destination.append(FUZZY).append('(');
             destination.append('"');
             escape(fuzzy.getIndexedString(), destination).append('"');
             destination.append(')');
 
-            if (!annotations.isEmpty()) {
+            if (addedAnnotations) {
                 destination.append(')');
             }
             return false;
         }
 
+        /** Returns the annotations specific to fuzzy, without braces. */
         static String fuzzyAnnotations(FuzzyItem fuzzyItem) {
             boolean isMaxEditDistanceSet = fuzzyItem.getMaxEditDistance() != FuzzyItem.DEFAULT_MAX_EDIT_DISTANCE;
             boolean isPrefixLengthSet = fuzzyItem.getPrefixLength() != FuzzyItem.DEFAULT_PREFIX_LENGTH;
             boolean isPrefixMatch = fuzzyItem.isPrefixMatch();
-            boolean anyAnnotationSet = isMaxEditDistanceSet || isPrefixLengthSet || isPrefixMatch;
-
-            if (!anyAnnotationSet) {
-                return "";
-            }
 
             StringBuilder builder = new StringBuilder();
-            builder.append("{");
             if (isMaxEditDistanceSet) {
-                builder.append(MAX_EDIT_DISTANCE + ":").append(fuzzyItem.getMaxEditDistance());
-                if (isPrefixLengthSet || isPrefixMatch) {
-                    builder.append(",");
-                }
+                annotationKey(builder, MAX_EDIT_DISTANCE).append(fuzzyItem.getMaxEditDistance());
             }
             if (isPrefixLengthSet) {
-                builder.append(PREFIX_LENGTH + ":").append(fuzzyItem.getPrefixLength());
-                if (isPrefixMatch) {
-                    builder.append(",");
-                }
+                comma(builder, 0);
+                annotationKey(builder, PREFIX_LENGTH).append(fuzzyItem.getPrefixLength());
             }
             if (isPrefixMatch) {
-                builder.append(PREFIX).append(':').append(fuzzyItem.isPrefixMatch());
+                comma(builder, 0);
+                annotationKey(builder, PREFIX).append(true);
             }
-            builder.append("}");
             return builder.toString();
         }
     }
@@ -952,11 +937,14 @@ public class VespaSerializer {
 
         @Override
         boolean serialize(StringBuilder destination, PredicateQueryItem item, Scope scope) {
+            boolean addedAnnotations = addAnnotations(destination, item, "");
             destination.append("predicate(").append(item.getIndexName()).append(',');
             appendFeatures(destination, item.getFeatures());
             destination.append(',');
             appendFeatures(destination, item.getRangeFeatures());
             destination.append(')');
+            if (addedAnnotations)
+                destination.append(')');
             return false;
         }
 

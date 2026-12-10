@@ -301,6 +301,8 @@ public class VespaSerializerTestCase {
         parseAndConfirm("predicate(boolean,0,0)");
         parseAndConfirm("predicate(boolean,0,0)", "predicate(boolean,null,void)");
         parseAndConfirm("predicate(boolean,0,0)", "predicate(boolean,{},{})");
+        parseAndConfirm("({label: \"l\"}predicate(boolean,{\"gender\":\"male\"},{\"age\":25L}))");
+        parseAndConfirm("({ranked: false, weight: 50}predicate(boolean,0,0))");
     }
 
     @Test
@@ -690,12 +692,15 @@ public class VespaSerializerTestCase {
 
     @Test
     void testFuzzyAnnotations() {
-        parseAndConfirm("foo contains ({maxEditDistance:3}fuzzy(\"a\"))");
-        parseAndConfirm("foo contains ({maxEditDistance:3,prefixLength:5}fuzzy(\"a\"))");
-        parseAndConfirm("foo contains ({maxEditDistance:3,prefixLength:5,prefix:true}fuzzy(\"a\"))");
-        parseAndConfirm("foo contains ({prefixLength:5,prefix:true}fuzzy(\"a\"))");
-        parseAndConfirm("foo contains ({maxEditDistance:3,prefix:true}fuzzy(\"a\"))");
-        parseAndConfirm("foo contains ({prefix:true}fuzzy(\"a\"))");
+        parseAndConfirm("foo contains ({maxEditDistance: 3}fuzzy(\"a\"))");
+        parseAndConfirm("foo contains ({maxEditDistance: 3, prefixLength: 5}fuzzy(\"a\"))");
+        parseAndConfirm("foo contains ({maxEditDistance: 3, prefixLength: 5, prefix: true}fuzzy(\"a\"))");
+        parseAndConfirm("foo contains ({prefixLength: 5, prefix: true}fuzzy(\"a\"))");
+        parseAndConfirm("foo contains ({maxEditDistance: 3, prefix: true}fuzzy(\"a\"))");
+        parseAndConfirm("foo contains ({prefix: true}fuzzy(\"a\"))");
+        parseAndConfirm("foo contains ({label: \"l\"}fuzzy(\"a\"))");
+        parseAndConfirm("foo contains ({filter: true, ranked: false, label: \"l\", weight: 50}fuzzy(\"a\"))");
+        parseAndConfirm("foo contains ({label: \"l\", maxEditDistance: 3, prefix: true}fuzzy(\"a\"))");
     }
 
     @Test
