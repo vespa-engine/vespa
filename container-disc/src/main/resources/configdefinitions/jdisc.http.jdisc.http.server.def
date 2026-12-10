@@ -4,6 +4,7 @@ namespace=jdisc.http
 # Whether to enable developer mode, where stack traces etc are visible in response bodies.
 developerMode                         bool   default=false
 
+# Compression level for gzip compressed responses, -1 is the zlib default
 responseCompressionLevel              int    default=-1 range=[-1,9]
 
 # Whether the request body of POSTed forms should be removed (form parameters are available as request parameters).
