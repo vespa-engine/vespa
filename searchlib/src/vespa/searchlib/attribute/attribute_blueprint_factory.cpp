@@ -619,8 +619,15 @@ public:
     template <class TermNode> void visitTerm(TermNode& n) {
         SearchContextParams scParams = createContextParams(_field.isFilter());
         scParams.fuzzy_matching_algorithm(getRequestContext().get_create_blueprint_params().fuzzy_matching_algorithm);
-        const string stack = StackDumpCreator::create(n);
-        setResult(std::make_unique<AttributeFieldBlueprint>(_field, _attr, stack, scParams));
+        try {
+            const string stack = StackDumpCreator::create(n);
+            setResult(std::make_unique<AttributeFieldBlueprint>(_field, _attr, stack, scParams));
+        } catch (const vespalib::IllegalArgumentException& ex) {
+            Issue::report(
+                "Failed to create blueprint for term in attribute field '%s': %s. Returning empty blueprint",
+                _field.getName().c_str(), ex.getMessage().c_str());
+            setResult(std::make_unique<queryeval::EmptyBlueprint>(_field));
+        }
     }
 
     void visitLocation(LocationTerm& node) {

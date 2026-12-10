@@ -478,6 +478,21 @@ TEST(AttributeBlueprintTest, empty_blueprint_is_created_when_sparse_tensor_dot_p
               issues.list[0]);
 }
 
+TEST(AttributeBlueprintTest, empty_blueprint_is_created_when_term_weight_is_too_big_to_encode) {
+    MyIssues                issues;
+    BlueprintFactoryFixture f(make_string_attribute({"foo", "x", "foo"}));
+    auto is_empty = [](const Blueprint::UP& bp) { return dynamic_cast<EmptyBlueprint*>(bp.get()) != nullptr; };
+    SimpleStringTerm ok_term("foo", field, 0, Weight((1 << 29) - 1));
+    EXPECT_FALSE(is_empty(f.create_blueprint(ok_term)));
+    EXPECT_TRUE(issues.list.empty());
+    SimpleStringTerm big_term("foo", field, 0, Weight(1 << 29));
+    EXPECT_TRUE(is_empty(f.create_blueprint(big_term)));
+    ASSERT_EQ(1u, issues.list.size());
+    EXPECT_EQ("Failed to create blueprint for term in attribute field 'field': "
+              "Number '536870912' too big, must extend encoding. Returning empty blueprint",
+              issues.list[0]);
+}
+
 TEST(AttributeBlueprintTest, attribute_field_blueprint_creates_exact_filter_search) {
     BlueprintFactoryFixture f(make_string_attribute({"foo", "x", "foo"}));
     SimpleStringTerm        term("foo", field, 0, Weight(0));
