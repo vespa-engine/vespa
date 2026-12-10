@@ -246,6 +246,30 @@ public class GroupingRewriteSearcherTestCase {
                 "in(map$lookup, %s, %s)".formatted(keyValue16Pair("5", 15), keyValue16Pair("-10", 100))
         };
         assertRewritten("long", inNumerical, encodedLong);
+
+        String[] inIntBounds = {
+                "in(fastsearchmap.decode(map.lookup), \"a:2147483647\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:-2147483648\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:0\")"
+        };
+        String[] encodedIntBounds = {
+                "in(map$lookup, %s)".formatted(keyValue8Pair("a", Integer.MAX_VALUE)),
+                "in(map$lookup, %s)".formatted(keyValue8Pair("a", Integer.MIN_VALUE)),
+                "in(map$lookup, %s)".formatted(keyValue8Pair("a", 0))
+        };
+        assertRewritten("int", inIntBounds, encodedIntBounds);
+
+        String[] inLongBounds = {
+                "in(fastsearchmap.decode(map.lookup), \"a:9223372036854775807\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:-9223372036854775808\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:2147483648\")" // Beyond int, but fine for long
+        };
+        String[] encodedLongBounds = {
+                "in(map$lookup, %s)".formatted(keyValue16Pair("a", Long.MAX_VALUE)),
+                "in(map$lookup, %s)".formatted(keyValue16Pair("a", Long.MIN_VALUE)),
+                "in(map$lookup, %s)".formatted(keyValue16Pair("a", 2147483648L))
+        };
+        assertRewritten("long", inLongBounds, encodedLongBounds);
     }
 
     @Test
@@ -276,12 +300,20 @@ public class GroupingRewriteSearcherTestCase {
                 "in(fastsearchmap.decode(map.lookup), \"a:1.\")",
                 "in(fastsearchmap.decode(map.lookup), \"a:1:\")",
                 "in(fastsearchmap.decode(map.lookup), \"a:1:0\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:-0\")", // Parses, but is not canonical
+                "in(fastsearchmap.decode(map.lookup), \"a:\u0665\")", // Arabic-Indic 5, which parseInt accepts
+                "in(fastsearchmap.decode(map.lookup), \"a: 1\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:-\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:9223372036854775808\")", // Overflows long
         };
 
         for (String op : inNumerical) {
             assertFilterUnchangedByRewrite("int", op);
             assertFilterUnchangedByRewrite("long", op);
         }
+
+        // Overflows int, but is rewritten for long above
+        assertFilterUnchangedByRewrite("int", "in(fastsearchmap.decode(map.lookup), \"a:2147483648\")");
     }
 
     @Test
