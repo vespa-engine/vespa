@@ -53,6 +53,7 @@ public:
 
     BTreeKeyData() noexcept : _key() {}
 
+    explicit BTreeKeyData(const KeyType& key) noexcept : _key(key) {}
     BTreeKeyData(const KeyType& key, const DataType&) noexcept : _key(key) {}
 
     void setData(const DataType&) {}

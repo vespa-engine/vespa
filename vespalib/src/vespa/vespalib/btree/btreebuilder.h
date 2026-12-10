@@ -47,6 +47,8 @@ public:
     ~BTreeBuilder();
 
     void recursiveDelete(NodeRef node);
+    void insert(const KeyType& key)
+        requires(NoBTreeData<DataT>);
     void insert(const KeyType& key, const DataType& data);
     [[nodiscard]] NodeRef handover();
     void reuse();
