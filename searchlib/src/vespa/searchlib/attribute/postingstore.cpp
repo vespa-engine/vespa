@@ -18,7 +18,6 @@
 
 namespace search::attribute {
 
-using vespalib::btree::BTreeNoLeafData;
 using vespalib::datastore::EntryRefFilter;
 
 PostingStoreBase2::PostingStoreBase2(IPostingListRefs& dictionary, Status& status, const Config& config)

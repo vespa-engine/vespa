@@ -327,6 +327,18 @@ void BTreeBuilder<KeyT, DataT, AggrT, INTERNAL_SLOTS, LEAF_SLOTS, AggrCalcT>::al
 }
 
 template <typename KeyT, typename DataT, typename AggrT, size_t INTERNAL_SLOTS, size_t LEAF_SLOTS, class AggrCalcT>
+void BTreeBuilder<KeyT, DataT, AggrT, INTERNAL_SLOTS, LEAF_SLOTS, AggrCalcT>::insert(const KeyType& key)
+    requires(NoBTreeData<DataT>)
+{
+    if (_leaf.data->validSlots() >= LeafNodeType::maxSlots()) {
+        allocNewLeafNode();
+    }
+    LeafNodeType* leaf = _leaf.data;
+    leaf->insert(leaf->validSlots(), key, DataType());
+    ++_numInserts;
+}
+
+template <typename KeyT, typename DataT, typename AggrT, size_t INTERNAL_SLOTS, size_t LEAF_SLOTS, class AggrCalcT>
 void BTreeBuilder<KeyT, DataT, AggrT, INTERNAL_SLOTS, LEAF_SLOTS, AggrCalcT>::insert(const KeyType&  key,
                                                                                      const DataType& data) {
     if (_leaf.data->validSlots() >= LeafNodeType::maxSlots()) {

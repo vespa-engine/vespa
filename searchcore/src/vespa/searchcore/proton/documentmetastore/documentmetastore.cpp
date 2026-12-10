@@ -67,7 +67,6 @@ using vespalib::GenerationGuard;
 using vespalib::GenerationHeldBase;
 using vespalib::IllegalStateException;
 using vespalib::MemoryUsage;
-using vespalib::btree::BTreeNoLeafData;
 using vespalib::datastore::EntryRef;
 
 namespace proton {
@@ -224,7 +223,7 @@ void DocumentMetaStore::insert(GidToLidMapKey key, const RawDocumentMetadata& me
     auto lid = key.get_lid();
     ensureSpace(lid);
     _metadataStore[lid] = metadata;
-    _gidToLidMap.insert(_gid_to_lid_map_write_itr, key, BTreeNoLeafData());
+    _gidToLidMap.insert(_gid_to_lid_map_write_itr, key);
     // flush writes to meta store type stable vector before new entry is visible
     // from frozen root or lid based scan
     std::atomic_thread_fence(std::memory_order_release);
@@ -362,7 +361,7 @@ DocumentMetaStore::DocId DocumentMetaStore::readNextDoc(documentmetastore::Reade
         const auto ref = add_docid_string(docid_reader->get_next_docid());
         meta.set_docid_ref(ref);
     }
-    treeBuilder.insert(GidToLidMapKey(lid, meta.getGid()), BTreeNoLeafData());
+    treeBuilder.insert(GidToLidMapKey(lid, meta.getGid()));
     CHECK(!validLid(lid));
     _lidAlloc.registerLid(lid);
     return lid;

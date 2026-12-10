@@ -277,7 +277,7 @@ void AttributePostingListTest::insertRandomValues(Tree& tree, TreeManager& treeM
         /* TODO: Insert docid to postinglist */
         PostingIdx                    oldIdx = itr.getData();
         PostingIdx                    newIdx = oldIdx;
-        AttributePosting              newPosting(i->_docId, vespalib::btree::BTreeNoLeafData());
+        AttributePosting              newPosting(i->_docId);
         std::vector<AttributePosting> additions;
         std::vector<uint32_t>         removals;
         additions.push_back(newPosting);

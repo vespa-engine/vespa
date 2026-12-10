@@ -436,7 +436,7 @@ public:
 };
 
 extern template class BTreeNodeDataWrap<uint32_t, 16>;
-extern template class BTreeNodeDataWrap<BTreeNoLeafData, 16>;
+extern template class BTreeNodeDataWrap<void, 16>;
 extern template class BTreeNodeT<uint32_t, 16>;
 extern template class BTreeNodeTT<uint32_t, uint32_t, NoAggregated, 16>;
 extern template class BTreeNodeTT<uint32_t, void, NoAggregated, 16>;

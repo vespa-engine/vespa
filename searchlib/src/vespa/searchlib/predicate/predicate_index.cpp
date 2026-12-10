@@ -114,7 +114,7 @@ PredicateIndex::PredicateIndex(GenerationHolder& genHolder, const DocIdLimitProv
     for (size_t i = 0; i < zero_constraint_doc_count; ++i) {
         uint32_t raw_id = buffer.readInt32();
         uint32_t doc_id = version == 0 ? raw_id >> 6 : raw_id;
-        builder.insert(doc_id, vespalib::btree::BTreeNoLeafData::_instance);
+        builder.insert(doc_id);
         observer.notifyInsert(0, doc_id, 0);
     }
     _zero_constraint_docs.assign(builder);
@@ -151,7 +151,7 @@ void PredicateIndex::indexDocument(uint32_t doc_id, const PredicateTreeAnnotatio
 }
 
 void PredicateIndex::indexEmptyDocument(uint32_t doc_id) {
-    CHECK(_zero_constraint_docs.insert(doc_id, vespalib::btree::BTreeNoLeafData::_instance));
+    CHECK(_zero_constraint_docs.insert(doc_id));
 }
 
 namespace {

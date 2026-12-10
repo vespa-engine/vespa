@@ -65,7 +65,7 @@ public:
 
 template <> inline void PostingChange<AttributePosting>::add(uint32_t docId, int32_t weight) {
     (void)weight;
-    _additions.push_back(AttributePosting(docId, vespalib::btree::BTreeNoLeafData()));
+    _additions.push_back(AttributePosting(docId));
 }
 
 template <> inline void PostingChange<AttributeWeightPosting>::add(uint32_t docId, int32_t weight) {
