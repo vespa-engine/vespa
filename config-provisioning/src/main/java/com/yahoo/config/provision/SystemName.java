@@ -30,8 +30,11 @@ public enum SystemName {
     /** Public Vespa Cloud CD */
     PublicCd,
 
-    /** A personal Vespa Cloud system run by a developer in their own cloud account, like PublicCd but smaller */
-    DevCloud,
+    /**
+     * MiniCloud: a personal Vespa Cloud system run by a developer in their own cloud account, like PublicCd but smaller.
+     * Its value is being changed from "devcloud" to "mini": {@link #from(String)} already accepts both, see {@link #aliases()}.
+     */
+    Mini,
 
     /** Local development system */
     dev,
@@ -51,7 +54,7 @@ public enum SystemName {
 
     public static SystemName from(String value) {
         return Arrays.stream(values())
-                .filter(systemName -> systemName.value().equals(value))
+                .filter(systemName -> systemName.value().equals(value) || systemName.aliases().contains(value))
                 .findAny()
                 .orElseThrow(() -> new IllegalArgumentException(Text.format("'%s' is not a valid system", value)));
     }
@@ -63,28 +66,40 @@ public enum SystemName {
             case main -> "main";
             case Public -> "public";
             case PublicCd -> "publiccd";
-            case DevCloud -> "devcloud";
+            case Mini -> "devcloud"; // TODO: Change to "mini" when all readers accept it, and move "devcloud" to aliases()
             case kubernetes -> "kubernetes";
             case kubernetesCd -> "kubernetescd";
             case Default -> "default";
         };
     }
 
+    /**
+     * Values accepted by {@link #from(String)} in addition to {@link #value()}. This lets a system be renamed without
+     * breaking compatibility: first add the new name here, then, once all readers accept it, change {@link #value()}
+     * and keep the old one here for as long as it may still be read.
+     */
+    private Set<String> aliases() {
+        return switch (this) {
+            case Mini -> Set.of("mini");
+            default -> Set.of();
+        };
+    }
+
     /** Whether the system is similar to Public, e.g. PublicCd. */
-    public boolean isPublicCloudLike() { return this == Public || this == PublicCd || this == DevCloud; }
+    public boolean isPublicCloudLike() { return this == Public || this == PublicCd || this == Mini; }
 
     public boolean isYahooLike() { return this == main || this == cd; }
 
     public boolean isKubernetesLike() { return this == kubernetes || this == kubernetesCd; }
 
-    public boolean isCdLike() { return this == cd || this == PublicCd || this == kubernetesCd || this == DevCloud; }
+    public boolean isCdLike() { return this == cd || this == PublicCd || this == kubernetesCd || this == Mini; }
 
     public boolean isProductionLike() { return this == main || this == Public || this == kubernetes; }
 
-    public boolean isHostedLike() { return this == main || this == cd || this == Public || this == PublicCd || this == DevCloud; }
+    public boolean isHostedLike() { return this == main || this == cd || this == Public || this == PublicCd || this == Mini; }
 
-    /** Whether this is a personal development system, see {@link #DevCloud}. */
-    public boolean isDevCloud() { return this == DevCloud; }
+    /** Whether this is a personal development system, see {@link #Mini}. */
+    public boolean isMini() { return this == Mini; }
 
     public static Set<SystemName> all() { return EnumSet.allOf(SystemName.class); }
 
@@ -93,6 +108,6 @@ public enum SystemName {
     }
 
     /** Managed systems hosted by Vespa.ai */
-    public static Set<SystemName> hostedVespa() { return EnumSet.of(main, cd, Public, PublicCd, DevCloud); }
+    public static Set<SystemName> hostedVespa() { return EnumSet.of(main, cd, Public, PublicCd, Mini); }
 
 }
