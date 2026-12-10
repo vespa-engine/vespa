@@ -173,6 +173,9 @@ struct LabeledFixture {
         index_builder.addField(FieldType::ATTRIBUTE, CollectionType::SINGLE, "pos_zcurve");
         // an ordinary attribute with a name like a zcurve attribute
         index_builder.addField(FieldType::ATTRIBUTE, CollectionType::SINGLE, "manual_zcurve");
+        index_builder.addField(FieldType::ATTRIBUTE, CollectionType::WEIGHTEDSET, "wset");
+        // an array of struct field, searched by sameElement
+        index_builder.addField(FieldType::VIRTUAL, CollectionType::ARRAY, "structs");
         auto& builder = test.getQueryEnv().getBuilder();
         auto* t0 = builder.addIndexNode({"foo"});
         t0->setUniqueId(11);
@@ -237,6 +240,7 @@ struct LabeledFixture {
         tfmd(term_id, field_id)->setRawScore(1, score);
     }
     TensorSpec execute() { return spec_from_value(test.resolveObjectFeature(1)); }
+    uint32_t field_id(const std::string& name) { return test.getIndexEnv().getFieldByName(name)->id(); }
 };
 
 LabeledFixture::~LabeledFixture() = default;
@@ -470,6 +474,51 @@ TEST(LabeledItemTest, large_element_ids_are_reported) {
     EXPECT_EQ(
         TensorSpec("tensor<float>(e{},l{})").add({{"e", "7"}, {"l", "z"}}, 1).add({{"e", "12345678"}, {"l", "z"}}, 1),
         f.execute());
+}
+
+TEST(LabeledItemTest, multi_value_attribute_match_is_skipped_with_elements_dimension) {
+    for (bool elements : {false, true}) {
+        SCOPED_TRACE(elements);
+        LabeledFixture f(elements ? R"(labeled(item,"label:l","elements:e"))" : R"(labeled(item,"label:l"))");
+        auto*          term = f.test.getQueryEnv().getBuilder().addAttributeNode("wset");
+        term->setUniqueId(16);
+        f.add_label("s", {16});
+        f.add_label("x", {14});
+        f.setup();
+        // a term searching a multi-value attribute has a single position in element 0, whatever element matched
+        f.match_positions(5, f.field_id("wset"), {{0, 1}});
+        f.match(3, 3); // single-value attribute
+        if (elements) {
+            EXPECT_EQ(TensorSpec("tensor<float>(e{},l{})").add({{"e", "0"}, {"l", "x"}}, 1), f.execute());
+        } else {
+            EXPECT_EQ(TensorSpec("tensor<float>(l{})").add({{"l", "s"}}, 1).add({{"l", "x"}}, 1), f.execute());
+        }
+    }
+}
+
+TEST(LabeledItemTest, raw_score_of_multi_value_attribute_is_in_element_zero) {
+    LabeledFixture f(R"(labeled(item,"label:l","elements:e"))");
+    // like dotProduct searching a weighted set attribute
+    auto* term = f.test.getQueryEnv().getBuilder().addAttributeNode("wset");
+    term->setUniqueId(16);
+    f.add_label("s", {16});
+    f.setup();
+    f.match_raw(5, f.field_id("wset"), 2.5);
+    EXPECT_EQ(TensorSpec("tensor<float>(e{},l{})").add({{"e", "0"}, {"l", "s"}}, 2.5), f.execute());
+}
+
+TEST(LabeledItemTest, labeled_same_element_item_gives_matched_elements) {
+    LabeledFixture f(R"(labeled(item,"label:l","fields:f","elements:e"))");
+    auto*          term = f.test.getQueryEnv().getBuilder().add_virtual_node("structs");
+    term->setUniqueId(16);
+    f.add_label("s", {16});
+    f.setup();
+    // the sameElement iterator unpacks one position per matching element
+    f.match_positions(5, f.field_id("structs"), {{1, 1}, {4, 1}});
+    EXPECT_EQ(TensorSpec("tensor<float>(e{},f{},l{})")
+                  .add({{"e", "1"}, {"f", "structs"}, {"l", "s"}}, 1)
+                  .add({{"e", "4"}, {"f", "structs"}, {"l", "s"}}, 1),
+              f.execute());
 }
 
 TEST(LabeledItemTest, labels_are_split_on_comma) {

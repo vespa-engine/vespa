@@ -97,10 +97,15 @@ void LabeledExecutor::execute_item(const Entry& entry) {
         cell(entry, 0).sum += raw_score.value();
         return;
     }
+    if (entry.no_element_ids) {
+        // A multi-value attribute without element ids in its match data: skipped, rather than reported in a
+        // wrong element.
+        return;
+    }
     if (!_elem_pos.has_value() || tfmd.begin() == tfmd.end()) {
         // Without position data we only know that the field matched, which is reported as a match in
-        // element "0". Note that this is also done for multi-value fields without position data, where
-        // the match may actually be in another element.
+        // element "0". Note that this is also done for multi-value index fields without position data
+        // (e.g. matched by a bitvector), where the match may actually be in another element.
         cell(entry, 0).matched = true;
         return;
     }

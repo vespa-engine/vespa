@@ -402,12 +402,12 @@ FeatureExecutor& LabeledBlueprint::createExecutor(const fef::IQueryEnvironment& 
                     idf = Bm25Utils::get_inverse_document_frequency(tfd, env, *term);
                     k1 = field.k1;
                 }
+                const FieldInfo*         info = wrapper ? nullptr : index_env.getField(field_id);
                 LabeledExecutor::Address address = base;
                 if (_field_pos.has_value()) {
                     if (wrapper) {
                         address[_field_pos.value()] = resolve(wrapper_field_name);
                     } else {
-                        const FieldInfo* info = index_env.getField(field_id);
                         address[_field_pos.value()] =
                             resolve(info != nullptr ? field_label(*info, geo_fields) : std::string_view());
                     }
@@ -415,7 +415,12 @@ FeatureExecutor& LabeledBlueprint::createExecutor(const fef::IQueryEnvironment& 
                 if (!added.emplace(address, handle).second) {
                     continue;
                 }
-                setup.entries.push_back({address, Bm25Utils::QueryTerm(handle, idf, k1), scorer_idx});
+                // The match data of a term searching a multi-value attribute has no element ids (its single
+                // position is always in element 0), so with an element dimension its plain matches are skipped.
+                bool no_element_ids = _elem_pos.has_value() && info != nullptr &&
+                                      info->type() == FieldType::ATTRIBUTE &&
+                                      info->collection() != FieldInfo::CollectionType::SINGLE;
+                setup.entries.push_back({address, Bm25Utils::QueryTerm(handle, idf, k1), scorer_idx, no_element_ids});
             }
         }
     }

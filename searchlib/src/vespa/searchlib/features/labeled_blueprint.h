@@ -44,9 +44,14 @@ namespace search::features {
  * query item wrappers. Other matching labeled terms give 1.0, like 'matches'. A raw score has no element,
  * so it is reported in element "0". The wrappers search no field of their own: they have
  * the field name '-' (which cannot be the name of a real field) and element "0", so they are only
- * included with no field or field '-' given. With an element dimension, a match
- * without position data is reported in element "0". That is right for single-value fields, but it is
- * also done for multi-value fields without position data, where the match may be in another element.
+ * included with no field or field '-' given.
+ *
+ * With an element dimension, the elements come from the positions in the match data. A labeled sameElement
+ * item gives the elements it matched. The match data of a term searching a multi-value attribute has no
+ * element ids, so its plain matches are skipped (giving no cells) rather than reported in a wrong element;
+ * a raw score is still reported in element "0". A match without position data in another field is
+ * reported in element "0". That is right for single-value fields, but it is also done for multi-value
+ * index fields without position data, where the match may be in another element.
  */
 class LabeledBlueprint : public fef::Blueprint {
 public:

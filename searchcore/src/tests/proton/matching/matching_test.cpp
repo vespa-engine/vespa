@@ -209,9 +209,10 @@ std::string make_simple_stack_dump(const std::string& field, const std::string& 
 }
 
 std::string make_same_element_stack_dump(const std::string& view, const std::string& field1, const std::string& term1,
-                                         const std::string& field2, const std::string& term2) {
+                                         const std::string& field2, const std::string& term2,
+                                         int32_t same_element_id = 0) {
     QueryBuilder<ProtonNodeTypes> builder;
-    builder.addSameElement(2, view, 0, Weight(1));
+    builder.addSameElement(2, view, same_element_id, Weight(1));
     builder.addStringTerm(term1, field1, 1, Weight(1));
     builder.addStringTerm(term2, field2, 2, Weight(1));
     return StackDumpCreator::create(*builder.build());
@@ -2486,6 +2487,28 @@ TEST_F(MatchingTest, require_that_elementwise_matches_reports_matching_elements_
     };
     // doc 20 has my.a1 matching elements {2,3} and my.f1 matching elements {1,2}; only element 2 matches both
     EXPECT_EQ(decode("elementwise(matches(my),x)"), TensorSpec("tensor<float>(x{})").add({{"x", "2"}}, 1.0));
+}
+
+TEST_F(MatchingTest, require_that_labeled_reports_matching_elements_of_labeled_same_element_item) {
+    MyWorld world(shared_state());
+    world.basicSetup();
+    world.add_same_element_results("foo", "bar");
+    const std::string name = R"(labeled(item,"label:l","fields:f","elements:e"))";
+    world.config.add(indexproperties::match::Feature::NAME, name);
+    auto request = MyWorld::createRequest(make_same_element_stack_dump("my", "a1", "foo", "f1", "bar", 7));
+    request->propertiesMap.lookupCreate(MapNames::RANK).add("vespa.label.s.id", "7");
+    SearchReply::UP reply = world.performSearch(*request, 1);
+    ASSERT_EQ(1u, reply->hits.size());
+    EXPECT_EQ(document::DocumentId("id:ns:searchdocument::20").getGlobalId(), reply->hits[0].gid);
+    const auto& names = reply->match_features.names;
+    ASSERT_EQ(names.size(), 1u);
+    ASSERT_EQ(reply->match_features.values.size(), names.size());
+    const auto& value = reply->match_features.values[feature_index(names, name)];
+    ASSERT_TRUE(value.is_data());
+    nbostream buf(value.as_data().data, value.as_data().size);
+    // doc 20 has my.a1 matching elements {2,3} and my.f1 matching elements {1,2}; only element 2 matches both
+    EXPECT_EQ(spec_from_value(*SimpleValue::from_stream(buf)),
+              TensorSpec("tensor<float>(e{},f{},l{})").add({{"e", "2"}, {"f", "my"}, {"l", "s"}}, 1.0));
 }
 
 TEST_F(MatchingTest, require_that_same_element_search_works_for_virtual_field_with_only_indexes) {

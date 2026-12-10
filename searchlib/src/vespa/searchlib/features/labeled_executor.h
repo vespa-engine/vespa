@@ -36,8 +36,9 @@ public:
 
     struct Entry {
         Address              address;
-        Bm25Utils::QueryTerm term;        // idf is only used by the bm25 variant
-        uint32_t             bm25_scorer; // index into bm25 scorers (bm25 variant only)
+        Bm25Utils::QueryTerm term;           // idf is only used by the bm25 variant
+        uint32_t             bm25_scorer;    // index into bm25 scorers (bm25 variant only)
+        bool                 no_element_ids; // the match data has no element ids: skip plain matches (item variant)
     };
 
     struct Setup {
