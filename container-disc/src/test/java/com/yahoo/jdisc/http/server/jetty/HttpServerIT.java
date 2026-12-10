@@ -841,7 +841,7 @@ public class HttpServerIT {
             var req = new HttpGet("http://localhost:" + listenPort + "/");
             client.execute(req, (HttpClientResponseHandler<Void>) response -> {
                 assertEquals(BAD_REQUEST, response.getCode());
-                var content = EntityUtils.toString(response.getEntity());
+                var content = EntityUtils.toString(response.getEntity(), Integer.MAX_VALUE);
                 assertTrue(content.contains("HTTP ERROR 400 No Host"), content);
                 return null;
             });
@@ -853,7 +853,7 @@ public class HttpServerIT {
             var req = new HttpGet("http://localhost:" + listenPort + "/");
             client.execute(req, (HttpClientResponseHandler<Void>) response -> {
                 assertEquals(BAD_REQUEST, response.getCode());
-                var content = EntityUtils.toString(response.getEntity());
+                var content = EntityUtils.toString(response.getEntity(), Integer.MAX_VALUE);
                 assertTrue(content.contains("HTTP ERROR 400 Blank Host"), content);
                 return null;
             });
