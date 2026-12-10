@@ -230,7 +230,7 @@ select_source
 	;
 
 select_source_all
-	:   FROM SOURCES STAR
+	:   FROM SOURCES? STAR
 	;
 
 select_source_multi

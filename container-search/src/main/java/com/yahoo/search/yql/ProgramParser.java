@@ -264,10 +264,10 @@ final class ProgramParser {
 
         if (sourceNode != null) {
             switch (getParseTreeIndex(sourceNode)) {
-                // ALL_SOURCE and MULTI_SOURCE are how FROM SOURCES
-                // *|source_name,... are parsed
+                // ALL_SOURCE and MULTI_SOURCE are how FROM [SOURCES] *
+                // and FROM SOURCES source_name,... are parsed
                 case yqlplusParser.RULE_select_source_all -> {
-                    Location location = toLocation(scope, sourceNode.getChild(2));
+                    Location location = toLocation(scope, sourceNode.getChild(sourceNode.getChildCount() - 1));
                     source = OperatorNode.create(location, SequenceOperator.ALL);
                     source.putAnnotation("alias", "row");
                     scope.defineDataSource(location, "row");
