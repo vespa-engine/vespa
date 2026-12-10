@@ -53,7 +53,7 @@ public interface HttpClient extends Closeable {
     /** Reads the response body, throwing an {@link UncheckedIOException} if this fails, or {@code null} if there is none. */
     static byte[] getBytes(ClassicHttpResponse response) {
         try {
-            return response.getEntity() == null ? null : EntityUtils.toByteArray(response.getEntity());
+            return response.getEntity() == null ? null : EntityUtils.toByteArray(response.getEntity(), Integer.MAX_VALUE);
         }
         catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -207,7 +207,7 @@ public interface HttpClient extends Closeable {
         default void verify(ClassicHttpResponse response, ClassicHttpRequest request) throws IOException {
             if (isError(response.getCode())) {
                 try (response) {
-                    byte[] body = response.getEntity() == null ? new byte[0] : EntityUtils.toByteArray(response.getEntity());
+                    byte[] body = response.getEntity() == null ? new byte[0] : EntityUtils.toByteArray(response.getEntity(), Integer.MAX_VALUE);
                     RuntimeException exception = toException(response.getCode(), body, request);
                     throw shouldRetry(response.getCode()) ? new RetryException(exception) : exception;
                 }

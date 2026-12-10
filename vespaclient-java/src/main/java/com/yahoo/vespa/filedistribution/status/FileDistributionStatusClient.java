@@ -89,7 +89,7 @@ public class FileDistributionStatusClient {
             request.setConfig(config);
             CloseableHttpResponse response = httpClient.execute(request);
             HttpEntity entity = response.getEntity();
-            String content = EntityUtils.toString(entity);
+            String content = EntityUtils.toString(entity, Integer.MAX_VALUE);
             if (debug)
                 System.out.println("response:" + content);
             if (response.getCode() == 200) {
