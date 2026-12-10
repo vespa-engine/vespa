@@ -9,12 +9,12 @@
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/stllike/hash_set.h>
 #include <vespa/vespalib/util/issue.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
 #include <algorithm>
 #include <charconv>
+#include <cinttypes>
 #include <cmath>
 #include <ostream>
 

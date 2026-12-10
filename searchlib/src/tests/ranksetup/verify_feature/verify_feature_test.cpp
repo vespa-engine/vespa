@@ -5,14 +5,12 @@
 #include <vespa/searchlib/fef/test/plugin/setup.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/stllike/asciistream.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <regex>
 
 using namespace search::features;
 using namespace search::fef::test;
 using namespace search::fef;
-using vespalib::make_string_short::fmt;
 
 typedef bool (*cmp)(const std::string& a, const std::string& b);
 

@@ -30,6 +30,8 @@
 #include <vespa/searchlib/queryeval/wand/parallel_weak_and_search.h>
 #include <vespa/vespalib/gtest/gtest.h>
 
+#include <format>
+
 #include <vespa/log/log.h>
 LOG_SETUP("attribute_searchable_adapter_test");
 
@@ -72,7 +74,6 @@ using search::queryeval::PostingInfo;
 using search::queryeval::SearchIterator;
 using std::string;
 using std::vector;
-using vespalib::make_string;
 using namespace search::attribute;
 using namespace search;
 
@@ -763,9 +764,9 @@ TEST(AttributeSearchableAdapterTest, require_that_diversity_range_searches_work_
             for (bool other_fast_search : std::vector<bool>({true, false})) {
                 MyAttributeManager manager = make_diversity_setup(field_type, true, other_type, other_fast_search);
                 for (bool strict : std::vector<bool>({true, false})) {
-                    SCOPED_TRACE(make_string("field_type: %s, other_type: %s, other_fast_search: %s, strict: %s",
+                    SCOPED_TRACE(std::format("field_type: {}, other_type: {}, other_fast_search: {}, strict: {}",
                                              BasicType(field_type).asString(), BasicType(other_type).asString(),
-                                             other_fast_search ? "true" : "false", strict ? "true" : "false")
+                                             other_fast_search, strict)
                                      .c_str());
                     EXPECT_EQ(999u, diversity_hits(manager, "[;;1000;other;10]", strict));
                     EXPECT_EQ(999u, diversity_hits(manager, "[;;-1000;other;10]", strict));

@@ -5,7 +5,8 @@
 #include "simple_index_saver.h"
 
 #include <vespa/check_require.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 namespace search::predicate {
 
@@ -200,11 +201,11 @@ void SimpleIndex<Posting, Key, DocId>::logVector(const char* action, Key key, si
     if (!simpleindex::log_enabled()) {
         return;
     }
-    auto msg = vespalib::make_string("%s vector for key '%016" PRIx64 "' with length %zu. Contains %zu documents "
-                                     "(doc id limit %u, committed doc id limit %u, ratio %f, "
-                                     "vector count %zu)",
-                                     action, key, vector_length, document_count, _limit_provider.getDocIdLimit(),
-                                     _limit_provider.getCommittedDocIdLimit(), ratio, _vector_posting_lists.size());
+    auto msg = std::format("{} vector for key '{:016x}' with length {}. Contains {} documents "
+                           "(doc id limit {}, committed doc id limit {}, ratio {}, "
+                           "vector count {})",
+                           action, key, vector_length, document_count, _limit_provider.getDocIdLimit(),
+                           _limit_provider.getCommittedDocIdLimit(), ratio, _vector_posting_lists.size());
     simpleindex::log_debug(msg);
 }
 

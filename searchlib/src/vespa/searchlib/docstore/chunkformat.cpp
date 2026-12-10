@@ -5,7 +5,6 @@
 #include <vespa/check_require.h>
 #include <vespa/vespalib/data/memorydatastore.h>
 #include <vespa/vespalib/util/compressor.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <format>
 
@@ -61,7 +60,7 @@ size_t ChunkFormat::getMaxPackSize(CompressionConfig compression) const {
 
 void ChunkFormat::verifyCompression(uint8_t type) {
     if ((type != CompressionConfig::LZ4) && (type != CompressionConfig::ZSTD) && (type != CompressionConfig::NONE)) {
-        throw ChunkException(std::format("Unknown compressiontype {}", type), VESPA_STRLOC);
+        throw ChunkException(std::format("Unknown compressiontype {}", type), VESPA_STRLOC_F);
     }
 }
 
@@ -76,7 +75,7 @@ ChunkFormat::UP ChunkFormat::deserialize(std::span<const std::byte> buffer, Memo
     if (raw.size() < minimumRequiredSpace) {
         throw ChunkException(
             std::format("Available space ({}) is less than required ({})", raw.size(), minimumRequiredSpace),
-            VESPA_STRLOC);
+            VESPA_STRLOC_F);
     }
     raw >> version;
     size_t currPos = raw.rp();
@@ -89,7 +88,7 @@ ChunkFormat::UP ChunkFormat::deserialize(std::span<const std::byte> buffer, Memo
     } else if (version == ChunkFormatV2::VERSION) {
         return std::make_unique<ChunkFormatV2>(raw, crc32, memory_data_store);
     } else {
-        throw ChunkException(std::format("Unknown version {}", version), VESPA_STRLOC);
+        throw ChunkException(std::format("Unknown version {}", version), VESPA_STRLOC_F);
     }
 }
 
@@ -105,7 +104,7 @@ void ChunkFormat::verifyCrc(const vespalib::nbostream& is, uint32_t expectedCrc)
     if (expectedCrc != computedCrc32) {
         throw ChunkException(
             std::format("Crc32 mismatch. Expected ({:x}), computed ({:x})", expectedCrc, computedCrc32),
-            VESPA_STRLOC);
+            VESPA_STRLOC_F);
     }
 }
 
@@ -117,7 +116,7 @@ void ChunkFormat::deserializeBody(vespalib::nbostream& is, MemoryDataStore* memo
         const uint32_t required(serializedSize - alreadyRead);
         if ((is.size() + alreadyRead) < serializedSize) {
             throw ChunkException(std::format("Not enough data({}) available in stream({})", required, is.size()),
-                                 VESPA_STRLOC);
+                                 VESPA_STRLOC_F);
         }
     }
     uint8_t type(0);

@@ -18,7 +18,6 @@
 #include <vespa/searchlib/tensor/distance_function_factory.h>
 #include <vespa/searchlib/tensor/serialized_fast_value_attribute.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #define EPS 1.0e-6
 
@@ -130,9 +129,9 @@ SimpleResult find_matches_impl(std::shared_ptr<QueryEvalStats> stats, Fixture& e
     NearestNeighborDistanceHeap dh(2);
     dh.set_distance_threshold(threshold);
     const GlobalFilter& filter = *env._global_filter;
-    auto                search = ExactNearestNeighborIterator::create(std::move(stats), strict, tfmd,
-                                                                      std::make_unique<DistanceCalculator>(attr, qtv), dh, filter,
-                                                                      env._matching_phase != MatchingPhase::FIRST_PHASE);
+    auto search = ExactNearestNeighborIterator::create(std::move(stats), strict, tfmd,
+                                                       std::make_unique<DistanceCalculator>(attr, qtv), dh, filter,
+                                                       env._matching_phase != MatchingPhase::FIRST_PHASE);
     return SimpleResult().search(*search, attr.getNumDocs());
 }
 
