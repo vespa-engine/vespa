@@ -2,6 +2,7 @@
 package com.yahoo.search.grouping.vespa;
 
 import com.yahoo.component.chain.Chain;
+import com.yahoo.javacc.UnicodeUtilities;
 import com.yahoo.prelude.Index;
 import com.yahoo.prelude.IndexFacts;
 import com.yahoo.prelude.IndexModel;
@@ -21,6 +22,7 @@ import com.yahoo.search.schema.Field;
 import com.yahoo.search.schema.Schema;
 import com.yahoo.search.schema.SchemaInfo;
 import com.yahoo.search.searchchain.Execution;
+import com.yahoo.searchlib.document.FastMapSearch;
 import com.yahoo.vespa.config.search.AttributesConfig;
 import org.junit.jupiter.api.Test;
 
@@ -164,13 +166,42 @@ public class GroupingRewriteSearcherTestCase {
         assertEquals(beforeString, afterString);
     }
 
-    @Test
-    void fastMapPredicateIsRewrittenForStringValues() {
+    private static String keyValuePair(String key, String value) {
+        return UnicodeUtilities.quote(FastMapSearch.toKeyValueTerm(key, value), '"');
+    }
+
+    private static String keyValue8Pair(String key, int value) {
+        return UnicodeUtilities.quote(FastMapSearch.toKeyValue8Term(key, value), '"');
+    }
+
+    private static String keyValue16Pair(String key, long value) {
+        return UnicodeUtilities.quote(FastMapSearch.toKeyValue16Term(key, value), '"');
+    }
+
+    private static void assertRewritten(String valueType, String[] in, String[] encoded) {
         String filterUnrelated = "(%s and in(map.key, \"foo\") and regex(\"bar.*\", some_field))";
         String filterOr = "(%s or %s)";
         String filterAnd = "(%s and %s)";
         String filterAndComplex = "((%s or %s) and (%s or %s))";
         String filterNotComplex = "(not ((%s and %s) or ((not %s) and (not %s))))";
+
+        int length = in.length;
+        for (int i = 0; i < length; ++i) {
+            assertFilterRewritten(valueType, encoded[i], in[i]);
+            assertFilterRewritten(valueType, filterUnrelated.formatted(encoded[i]), filterUnrelated.formatted(in[i]));
+            assertFilterRewritten(valueType, filterOr.formatted(encoded[i], encoded[(i + 1) % length]),
+                    filterOr.formatted(in[i], in[(i + 1) % length]));
+            assertFilterRewritten(valueType, filterAnd.formatted(encoded[i], encoded[(i + 1) % length]),
+                    filterAnd.formatted(in[i], in[(i + 1) % length]));
+            assertFilterRewritten(valueType, filterAndComplex.formatted(encoded[i], encoded[(i + 1) % length], encoded[(i + 2) % length], encoded[(i + 3) % length]),
+                    filterAndComplex.formatted(in[i], in[(i + 1) % length], in[(i + 2) % length], in[(i + 3) % length]));
+            assertFilterRewritten(valueType, filterNotComplex.formatted(encoded[i], encoded[(i + 1) % length], encoded[(i + 2) % length], encoded[(i + 3) % length]),
+                    filterNotComplex.formatted(in[i], in[(i + 1) % length], in[(i + 2) % length], in[(i + 3) % length]));
+        }
+    }
+
+    @Test
+    void fastMapPredicateIsRewrittenForSupportedValues() {
         String[] in = {
                 "in(fastsearchmap.decode(map.lookup), \":\")",
                 "in(fastsearchmap.decode(map.lookup), \"a:\")",
@@ -181,25 +212,40 @@ public class GroupingRewriteSearcherTestCase {
                 "in(fastsearchmap.decode(map.lookup, \" -> \"), \"key -> value\", \"foo -> bar\")"
         };
         String[] encoded = {
-                "in(map$lookup, \"\\u007f\")",
-                "in(map$lookup, \"a\\u007f\")",
-                "in(map$lookup, \"\\u007fb\")",
-                "in(map$lookup, \"a\\u007fb\")",
-                "in(map$lookup, \"a\\u007fb\")",
-                "in(map$lookup, \"k\\u007fv\")",
-                "in(map$lookup, \"key\\u007fvalue\", \"foo\\u007fbar\")"
+                "in(map$lookup, %s)".formatted(keyValuePair("", "")),
+                "in(map$lookup, %s)".formatted(keyValuePair("a", "")),
+                "in(map$lookup, %s)".formatted(keyValuePair("", "b")),
+                "in(map$lookup, %s)".formatted(keyValuePair("a", "b")),
+                "in(map$lookup, %s)".formatted(keyValuePair("a", "b")),
+                "in(map$lookup, %s)".formatted(keyValuePair("k", "v")),
+                "in(map$lookup, %s, %s)".formatted(keyValuePair("key", "value"), keyValuePair("foo", "bar"))
         };
+        assertRewritten("string", in, encoded);
 
-        for (int i = 0; i < in.length; ++i) {
-            assertFilterRewritten("string", encoded[i], in[i]);
-            assertFilterRewritten("string", filterUnrelated.formatted(encoded[i]), filterUnrelated.formatted(in[i]));
-        }
-        assertFilterRewritten("string", filterOr.formatted(encoded[0], encoded[1]), filterOr.formatted(in[0], in[1]));
-        assertFilterRewritten("string", filterAnd.formatted(encoded[1], encoded[2]), filterAnd.formatted(in[1], in[2]));
-        assertFilterRewritten("string", filterAndComplex.formatted(encoded[0], encoded[1], encoded[2], encoded[3]),
-                                        filterAndComplex.formatted(in[0], in[1], in[2], in[3]));
-        assertFilterRewritten("string", filterNotComplex.formatted(encoded[0], encoded[1], encoded[2], encoded[3]),
-                                        filterNotComplex.formatted(in[0], in[1], in[2], in[3]));
+        String[] inNumerical = {
+                "in(fastsearchmap.decode(map.lookup), \":42\")",
+                "in(fastsearchmap.decode(map.lookup), \"-3:-42\")",
+                "in(fastsearchmap.decode(map.lookup, \"::\"), \"-3::-42\")",
+                "in(fastsearchmap.decode(map.lookup, \"=\"), \"=42\")",
+                "in(fastsearchmap.decode(map.lookup, \" -> \"), \"5 -> 15\", \"-10 -> 100\")"
+        };
+        String[] encodedInt = {
+                "in(map$lookup, %s)".formatted(keyValue8Pair("", 42)),
+                "in(map$lookup, %s)".formatted(keyValue8Pair("-3", -42)),
+                "in(map$lookup, %s)".formatted(keyValue8Pair("-3", -42)),
+                "in(map$lookup, %s)".formatted(keyValue8Pair("", 42)),
+                "in(map$lookup, %s, %s)".formatted(keyValue8Pair("5", 15), keyValue8Pair("-10", 100))
+        };
+        assertRewritten("int", inNumerical, encodedInt);
+
+        String[] encodedLong = {
+                "in(map$lookup, %s)".formatted(keyValue16Pair("", 42)),
+                "in(map$lookup, %s)".formatted(keyValue16Pair("-3", -42)),
+                "in(map$lookup, %s)".formatted(keyValue16Pair("-3", -42)),
+                "in(map$lookup, %s)".formatted(keyValue16Pair("", 42)),
+                "in(map$lookup, %s, %s)".formatted(keyValue16Pair("5", 15), keyValue16Pair("-10", 100))
+        };
+        assertRewritten("long", inNumerical, encodedLong);
     }
 
     @Test
@@ -219,19 +265,33 @@ public class GroupingRewriteSearcherTestCase {
         for (String op : in) {
             assertFilterUnchangedByRewrite("string", op);
         }
+
+        String[] inNumerical = {
+                "in(fastsearchmap.decode(map.lookup), \"a:\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:000\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:015\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:--1\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:+1\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:1.0\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:1.\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:1:\")",
+                "in(fastsearchmap.decode(map.lookup), \"a:1:0\")",
+        };
+
+        for (String op : inNumerical) {
+            assertFilterUnchangedByRewrite("int", op);
+            assertFilterUnchangedByRewrite("long", op);
+        }
     }
 
     @Test
     void fastMapInPredicateIsNotRewrittenForUnsupportedTypes() {
         String[] in = {
-                "in(fastsearchmap.decode(map.lookup), \"a:42\")",
                 "in(fastsearchmap.decode(map.lookup), \"a:42.0\")"
         };
 
-        assertFilterUnchangedByRewrite("int", in[0]);
-        assertFilterUnchangedByRewrite("long", in[0]);
-        assertFilterUnchangedByRewrite("float", in[1]);
-        assertFilterUnchangedByRewrite("double", in[1]);
+        assertFilterUnchangedByRewrite("float", in[0]);
+        assertFilterUnchangedByRewrite("double", in[0]);
     }
 
     @Test
