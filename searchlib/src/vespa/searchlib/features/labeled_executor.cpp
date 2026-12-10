@@ -56,7 +56,7 @@ LabeledExecutor::LabeledExecutor(Setup setup, const vespalib::eval::Value& empty
       _entries(std::move(setup.entries)),
       _bm25_scorers(std::move(setup.bm25_scorers)),
       _handles(std::move(setup.handles)),
-      _element_ids(),
+      _element_handles(),
       _cells(),
       _view_labels(),
       _view_cells(),
@@ -73,20 +73,20 @@ void LabeledExecutor::handle_bind_match_data(const fef::MatchData& match_data) {
     }
 }
 
-vespalib::string_id LabeledExecutor::element_id(uint32_t element) {
-    while (_element_ids.size() <= element) {
-        _element_ids.push_back(SharedStringRepo::Handle::handle_from_number(_element_ids.size()));
-    }
-    return _element_ids[element].id();
-}
-
 LabeledExecutor::Cell& LabeledExecutor::cell(const Entry& entry, uint32_t element) {
     if (!_elem_pos.has_value()) {
         return _cells[entry.address];
     }
     Address address = entry.address;
-    address[_elem_pos.value()] = element_id(element);
-    return _cells[address];
+    auto    handle = SharedStringRepo::Handle::handle_from_number(element);
+    address[_elem_pos.value()] = handle.id();
+    size_t num_cells = _cells.size();
+    Cell&  result = _cells[address];
+    if (_cells.size() > num_cells) {
+        // keep the element id alive as long as the cell refers to it
+        _element_handles.push_back(std::move(handle));
+    }
+    return result;
 }
 
 void LabeledExecutor::execute_item(const Entry& entry) {
@@ -152,6 +152,7 @@ void LabeledExecutor::execute_bm25(const Entry& entry) {
 
 void LabeledExecutor::execute(uint32_t doc_id) {
     _cells.clear();
+    _element_handles.clear();
     for (const auto& entry : _entries) {
         if (!entry.term.tfmd->has_ranking_data(doc_id)) {
             continue;

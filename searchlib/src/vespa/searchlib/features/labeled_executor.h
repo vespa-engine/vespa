@@ -72,22 +72,21 @@ private:
     struct BuildCells;
     friend struct BuildCells;
 
-    Variant                                         _variant;
-    size_t                                          _num_dims;
-    std::optional<size_t>                           _elem_pos;
-    std::vector<Entry>                              _entries;
-    std::vector<Bm25Utils::TermScorer>              _bm25_scorers;
-    vespalib::SharedStringRepo::Handles             _handles;
-    std::vector<vespalib::SharedStringRepo::Handle> _element_ids; // cache, indexed by element id
-    vespalib::hash_map<Address, Cell, AddressHash>  _cells;
-    vespalib::StringIdVector                        _view_labels;
+    Variant                                        _variant;
+    size_t                                         _num_dims;
+    std::optional<size_t>                          _elem_pos;
+    std::vector<Entry>                             _entries;
+    std::vector<Bm25Utils::TermScorer>             _bm25_scorers;
+    vespalib::SharedStringRepo::Handles            _handles;
+    vespalib::SharedStringRepo::Handles            _element_handles; // element ids in the cells of this document
+    vespalib::hash_map<Address, Cell, AddressHash> _cells;
+    vespalib::StringIdVector                       _view_labels;
     std::variant<std::monostate, std::vector<double>, std::vector<float>, std::vector<vespalib::BFloat16>,
                  std::vector<vespalib::eval::Int8Float>>
                                            _view_cells;
     const vespalib::eval::Value&           _empty_output;
     std::unique_ptr<vespalib::eval::Value> _output;
 
-    vespalib::string_id element_id(uint32_t element);
     Cell& cell(const Entry& entry, uint32_t element);
     void execute_item(const Entry& entry);
     void execute_bm25(const Entry& entry);

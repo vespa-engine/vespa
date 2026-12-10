@@ -225,7 +225,7 @@ public:
      * @return raw score, or nullopt if no raw score has been set (e.g. for a plain term match with positions)
      **/
     std::optional<feature_t> getRawScore() const noexcept {
-        if (__builtin_expect(isRawScore(), true)) {
+        if (isRawScore()) {
             return _data._rawScore;
         }
         return std::nullopt;

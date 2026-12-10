@@ -461,6 +461,17 @@ TEST(LabeledItemTest, elements_dimension_gives_element_ids) {
               f.execute());
 }
 
+TEST(LabeledItemTest, large_element_ids_are_reported) {
+    // element ids above 9999999 are not encoded directly in the string id, but stored in the shared string repo
+    LabeledFixture f(R"(labeled(item,"label:l","elements:e"))");
+    f.add_label("z", {12});
+    f.setup();
+    f.match_positions(1, 2, {{7, 5}, {12345678, 5}});
+    EXPECT_EQ(
+        TensorSpec("tensor<float>(e{},l{})").add({{"e", "7"}, {"l", "z"}}, 1).add({{"e", "12345678"}, {"l", "z"}}, 1),
+        f.execute());
+}
+
 TEST(LabeledItemTest, labels_are_split_on_comma) {
     LabeledFixture f(R"(labeled(item,"label.1:p","label.2:q","celltype:double"))");
     f.add_label("a,b", {11});
