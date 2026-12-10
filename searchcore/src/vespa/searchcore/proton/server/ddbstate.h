@@ -25,6 +25,7 @@ public:
     enum class State {
         CONSTRUCT,
         LOAD,
+        WAIT_FOR_REPLAY_LIMITER_TOKEN,
         REPLAY_TRANSACTION_LOG,
         REDO_REPROCESS,
         DOC_STORE_VALIDATION,
@@ -50,8 +51,9 @@ private:
     std::condition_variable _cond;
 
     std::atomic<time_point> _load_time;
-    std::atomic<time_point> _online_time;
+    std::atomic<time_point> _wait_for_replay_limiter_token_time;
     std::atomic<time_point> _replay_time;
+    std::atomic<time_point> _online_time;
 
     DocTypeName                                 _doc_type_name;
     std::shared_ptr<opentelemetry::trace::Span> _multistate_span; // Init states or shutdown states
@@ -73,6 +75,7 @@ public:
      * being shut down.
      */
     bool enterLoadState();
+    bool enter_wait_for_replay_limiter_token_state();
     bool enterReplayTransactionLogState();
     bool enterRedoReprocessState();
     bool enter_doc_store_validation_state();
@@ -108,7 +111,7 @@ public:
 
     bool get_load_done() const noexcept {
         State state(getState());
-        return state >= State::REPLAY_TRANSACTION_LOG;
+        return state >= State::WAIT_FOR_REPLAY_LIMITER_TOKEN;
     }
 
     void clearDelayedConfig();
@@ -117,11 +120,15 @@ public:
     void setConfigState(ConfigState newConfigState);
     void waitForOnlineState();
 
-    time_point get_load_time() const { return _load_time; }
+    [[nodiscard]] time_point get_load_time() const noexcept { return _load_time; }
 
-    time_point get_replay_time() const { return _replay_time; }
+    [[nodiscard]] time_point get_wait_for_replay_limiter_token_time() const noexcept {
+        return _wait_for_replay_limiter_token_time;
+    }
 
-    time_point get_online_time() const { return _online_time; }
+    [[nodiscard]] time_point get_replay_time() const noexcept { return _replay_time; }
+
+    [[nodiscard]] time_point get_online_time() const noexcept { return _online_time; }
 
     const std::shared_ptr<opentelemetry::trace::Span>& state_span() const noexcept { return _state_span; }
 };

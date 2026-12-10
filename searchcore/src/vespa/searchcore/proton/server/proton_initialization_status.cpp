@@ -79,8 +79,12 @@ void ProtonInitializationStatus::report_initialization_status(const vespalib::sl
 
     // DB counts
     size_t load(0), replay(0), online(0);
+    size_t wait_for_replay_limiter_token = 0;
     for (const auto& status : _ddb_initialization_statuses) {
         switch (status->get_state().getState()) {
+        case DDBState::State::WAIT_FOR_REPLAY_LIMITER_TOKEN:
+            ++wait_for_replay_limiter_token;
+            break;
         case DDBState::State::REPLAY_TRANSACTION_LOG:
             ++replay;
             break;
@@ -92,6 +96,7 @@ void ProtonInitializationStatus::report_initialization_status(const vespalib::sl
         }
     }
     cursor.setLong("load", load);
+    cursor.setLong("wait_for_replay_limiter_token", wait_for_replay_limiter_token);
     cursor.setLong("replay_transaction_log", replay);
     cursor.setLong("online", online);
 

@@ -165,6 +165,7 @@ TEST_F(DocumentDBInitializationStatusTest, test_reporting_online_with_attributes
     _status.set_attribute_initialization_statuses(std::move(attributes));
 
     _state->enterLoadState();
+    _state->enter_wait_for_replay_limiter_token_state();
     _state->enterReplayTransactionLogState();
     _state->enterApplyLiveConfigState();
     _state->enterReprocessState();
@@ -174,13 +175,15 @@ TEST_F(DocumentDBInitializationStatusTest, test_reporting_online_with_attributes
     vespalib::slime::SlimeInserter inserter(slime);
     _status.report_initialization_status(inserter);
 
-    EXPECT_EQ(slime.get().children(), 7);
+    EXPECT_EQ(slime.get().children(), 8);
     EXPECT_EQ(slime.get()["name"].asString().make_string(), std::string("test_database"));
     EXPECT_EQ(slime.get()["state"].asString().make_string(), std::string("online"));
     EXPECT_EQ(slime.get()["start_time"].asString().make_string(),
               DocumentDBInitializationStatus::timepoint_to_string(_state->get_load_time()));
     EXPECT_EQ(slime.get()["end_time"].asString().make_string(),
               DocumentDBInitializationStatus::timepoint_to_string(_state->get_online_time()));
+    EXPECT_EQ(slime.get()["wait_for_replay_limiter_token_time"].asString().make_string(),
+              DocumentDBInitializationStatus::timepoint_to_string(_state->get_wait_for_replay_limiter_token_time()));
     EXPECT_EQ(slime.get()["replay_start_time"].asString().make_string(),
               DocumentDBInitializationStatus::timepoint_to_string(_state->get_replay_time()));
     EXPECT_EQ(slime.get()["replay_progress"].asString().make_string(), "0.230000");
@@ -210,13 +213,14 @@ TEST_F(DocumentDBInitializationStatusTest, test_reporting_without_progress_produ
     _status.set_attribute_initialization_statuses(std::move(attributes));
 
     _state->enterLoadState();
+    _state->enter_wait_for_replay_limiter_token_state();
     _state->enterReplayTransactionLogState();
 
     vespalib::Slime                slime;
     vespalib::slime::SlimeInserter inserter(slime);
     _status.report_initialization_status(inserter);
 
-    EXPECT_EQ(slime.get().children(), 6);
+    EXPECT_EQ(slime.get().children(), 7);
     EXPECT_EQ(slime.get()["state"].asString().make_string(), std::string("replay_transaction_log"));
     EXPECT_EQ(slime.get()["replay_progress"].asString().make_string(), "0.000000");
 }
@@ -226,15 +230,18 @@ TEST_F(DocumentDBInitializationStatusTest, test_reporting_states_before_online) 
     _state->enterLoadState();
     expect_children_and_state(4, "load");
 
+    _state->enter_wait_for_replay_limiter_token_state();
+    expect_children_and_state(5, "wait_for_replay_limiter_token");
+
     _state->enterReplayTransactionLogState();
-    expect_children_and_state(6, "replay_transaction_log");
+    expect_children_and_state(7, "replay_transaction_log");
 
     _state->enterApplyLiveConfigState();
-    expect_children_and_state(6, "apply_live_config");
+    expect_children_and_state(7, "apply_live_config");
 
     _state->enterReprocessState();
-    expect_children_and_state(6, "reprocess");
+    expect_children_and_state(7, "reprocess");
 
     _state->enterOnlineState();
-    expect_children_and_state(7, "online");
+    expect_children_and_state(8, "online");
 }
