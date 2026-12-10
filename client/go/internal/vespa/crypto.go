@@ -101,7 +101,7 @@ func (kp *PemKeyPair) WritePrivateKeyFile(privateKeyFile string, overwrite bool)
 
 // CreateKeyPair creates a key pair containing a private key and self-signed X509 certificate.
 func CreateKeyPair() (PemKeyPair, error) {
-	privateKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	privateKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return PemKeyPair{}, fmt.Errorf("failed to generate private key: %w", err)
 	}
