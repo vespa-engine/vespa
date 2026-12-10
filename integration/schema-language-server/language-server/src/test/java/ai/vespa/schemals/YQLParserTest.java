@@ -148,6 +148,9 @@ public class YQLParserTest {
         String[] queries = new String[] {
             "select * from music",
             "select * from sources * where range(title, 0.0, 500.0)", // /container-search/src/test/java/com/yahoo/select/SelectTestCase.java
+            "select * from * where range(title, 0.0, 500.0)",
+            "select foo from * where price <= 500",
+            "select * from *",
 
             // From docs /en/query-language.html
             "select * from doc where true",
