@@ -100,6 +100,21 @@ public class SameElementItem extends NonReducibleCompositeItem implements HasInd
         return getItemCount();
     }
 
+    /**
+     * Returns the unique id of this item. A sameElement item is not a {@link TaggableItem}, as the terms inside it
+     * are tagged too, and tagging stops at taggable items. It is given a unique id when it has a label, so the
+     * label reaches the backend ranking framework, which ranks the sameElement as a term of its own.
+     */
+    public int getUniqueID() {
+        return uniqueID;
+    }
+
+    /** Sets the unique id of this item. See {@link #getUniqueID}. */
+    public void setUniqueID(int id) {
+        setHasUniqueID(true);
+        uniqueID = id;
+    }
+
     @Override
     public boolean equals(Object other) {
         if ( ! super.equals(other)) return false;
@@ -115,9 +130,7 @@ public class SameElementItem extends NonReducibleCompositeItem implements HasInd
     @Override
     SearchProtocol.QueryTreeItem toProtobuf(SerializationContext context) {
         var builder = SearchProtocol.ItemSameElement.newBuilder();
-        var props = SearchProtocol.TermItemProperties.newBuilder();
-        props.setIndex(fieldName);
-        builder.setProperties(props.build());
+        builder.setProperties(ToProtobuf.buildTermProperties(this, fieldName));
         for (var filter : elementFilter) {
             builder.addElementFilter(filter);
         }

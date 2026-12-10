@@ -363,26 +363,53 @@ public class VespaSerializerTestCase {
         SameElementItem sameElement = new SameElementItem("bools");
         sameElement.setElementFilter(List.of(1, 2, 5));
         sameElement.addItem(new WordItem("true", ""));
-        assertEquals("bools contains ({elementFilter:[1, 2, 5]} sameElement(({implicitTransforms: false}\"true\")))",
+        assertEquals("bools contains ({elementFilter: [1, 2, 5]} sameElement(({implicitTransforms: false}\"true\")))",
                      VespaSerializer.serialize(sameElement));
 
         SameElementItem single = new SameElementItem("bools");
         single.setElementFilter(List.of(42));
         single.addItem(new WordItem("true", ""));
-        assertEquals("bools contains ({elementFilter:[42]} sameElement(({implicitTransforms: false}\"true\")))",
+        assertEquals("bools contains ({elementFilter: [42]} sameElement(({implicitTransforms: false}\"true\")))",
                      VespaSerializer.serialize(single));
+    }
+
+    @Test
+    void testSameElementWithLabel() {
+        SameElementItem sameElement = new SameElementItem("persons");
+        sameElement.setLabel("se");
+        sameElement.addItem(new WordItem("john", "name"));
+        assertEquals("persons contains ({label: \"se\"} sameElement(name contains ({implicitTransforms: false}\"john\")))",
+                     VespaSerializer.serialize(sameElement));
+
+        sameElement.setElementFilter(List.of(2, 1));
+        assertEquals("persons contains ({elementFilter: [1, 2], label: \"se\"} sameElement(name contains ({implicitTransforms: false}\"john\")))",
+                     VespaSerializer.serialize(sameElement));
+
+        parseAndConfirm("persons contains ({label: \"se\"} sameElement(name contains \"john\"))");
+        parseAndConfirm("persons contains ({elementFilter: [1, 2], label: \"se\"} sameElement(name contains \"john\"))");
+        parseAndConfirm("persons contains ({label: \"se\"} sameElement(name contains \"john\", year = 1990))");
+        // The labels of the sameElement and of its children are kept apart
+        parseAndConfirm("persons contains ({label: \"se\"} sameElement(name contains ({label: \"n\"}\"john\")))");
+        // Unlabeled, there are no annotations and no parentheses
+        parseAndConfirm("persons contains sameElement(name contains \"john\")");
+
+        SameElementItem escaped = new SameElementItem("persons");
+        escaped.setLabel("a\"b");
+        escaped.addItem(new WordItem("john", "name"));
+        assertEquals("persons contains ({label: \"a\\\"b\"} sameElement(name contains ({implicitTransforms: false}\"john\")))",
+                     VespaSerializer.serialize(escaped));
     }
 
     @Test
     void testSameElementWithNumericChild() {
         // The ints[1] = 2 sugar produces an IntItem child with empty index, which must serialize as a bare number
-        parseAndConfirm("ints contains ({elementFilter:[1]} sameElement(2))", "ints[1] = 2");
-        parseAndConfirm("doubles contains ({elementFilter:[0]} sameElement(1.5))", "doubles[0] = 1.5");
-        parseAndConfirm("bools contains ({elementFilter:[0]} sameElement(\"true\"))", "bools[0] = true");
+        parseAndConfirm("ints contains ({elementFilter: [1]} sameElement(2))", "ints[1] = 2");
+        parseAndConfirm("doubles contains ({elementFilter: [0]} sameElement(1.5))", "doubles[0] = 1.5");
+        parseAndConfirm("bools contains ({elementFilter: [0]} sameElement(\"true\"))", "bools[0] = true");
 
         // The serialized forms are stable: they parse back to themselves
-        parseAndConfirm("ints contains ({elementFilter:[1]} sameElement(2))");
-        parseAndConfirm("doubles contains ({elementFilter:[0]} sameElement(1.5))");
+        parseAndConfirm("ints contains ({elementFilter: [1]} sameElement(2))");
+        parseAndConfirm("doubles contains ({elementFilter: [0]} sameElement(1.5))");
 
         // Map sugar children keep their key/value indexes
         parseAndConfirm("my_map contains mapMatch(key contains \"foo\", value = 10)", "my_map{\"foo\"} = 10");
@@ -414,26 +441,26 @@ public class VespaSerializerTestCase {
         SameElementItem lowerBound = new SameElementItem("ints");
         lowerBound.setElementFilter(List.of(1));
         lowerBound.addItem(new IntItem(new com.yahoo.prelude.query.Limit(2, true), com.yahoo.prelude.query.Limit.POSITIVE_INFINITY, ""));
-        assertEquals("ints contains ({elementFilter:[1]} sameElement(_ >= 2))",
+        assertEquals("ints contains ({elementFilter: [1]} sameElement(_ >= 2))",
                      VespaSerializer.serialize(lowerBound));
 
         SameElementItem upperBound = new SameElementItem("ints");
         upperBound.setElementFilter(List.of(1));
         upperBound.addItem(new IntItem(com.yahoo.prelude.query.Limit.NEGATIVE_INFINITY, new com.yahoo.prelude.query.Limit(5, true), ""));
-        assertEquals("ints contains ({elementFilter:[1]} sameElement(_ <= 5))",
+        assertEquals("ints contains ({elementFilter: [1]} sameElement(_ <= 5))",
                      VespaSerializer.serialize(upperBound));
 
         SameElementItem range = new SameElementItem("ints");
         range.setElementFilter(List.of(1));
         range.addItem(new IntItem(new com.yahoo.prelude.query.Limit(2, true), new com.yahoo.prelude.query.Limit(5, true), ""));
-        assertEquals("ints contains ({elementFilter:[1]} sameElement(range(_, 2, 5)))",
+        assertEquals("ints contains ({elementFilter: [1]} sameElement(range(_, 2, 5)))",
                      VespaSerializer.serialize(range));
 
         // The serialized forms are stable: they parse back to themselves
-        parseAndConfirm("ints contains ({elementFilter:[1]} sameElement(_ >= 2))");
-        parseAndConfirm("ints contains ({elementFilter:[1]} sameElement(_ <= 5))");
-        parseAndConfirm("ints contains ({elementFilter:[1]} sameElement(range(_, 2, 5)))");
-        parseAndConfirm("ints contains ({elementFilter:[1]} sameElement(({bounds: \"leftOpen\"}range(_, 2, 5))))");
+        parseAndConfirm("ints contains ({elementFilter: [1]} sameElement(_ >= 2))");
+        parseAndConfirm("ints contains ({elementFilter: [1]} sameElement(_ <= 5))");
+        parseAndConfirm("ints contains ({elementFilter: [1]} sameElement(range(_, 2, 5)))");
+        parseAndConfirm("ints contains ({elementFilter: [1]} sameElement(({bounds: \"leftOpen\"}range(_, 2, 5))))");
     }
 
     @Test

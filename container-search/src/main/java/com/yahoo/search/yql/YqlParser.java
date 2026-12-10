@@ -1140,6 +1140,10 @@ public class YqlParser implements Parser {
             }
             sameElement.setElementFilter(filter);
         }
+        String label = getAnnotation(ast, LABEL, String.class, null, "item label", false);
+        if (label != null) {
+            sameElement.setLabel(label);
+        }
     }
 
     /** Element filter accepts Integer. Allows Long that is within Integer size. */

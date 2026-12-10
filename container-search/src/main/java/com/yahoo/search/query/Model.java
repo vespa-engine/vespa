@@ -8,6 +8,7 @@ import com.yahoo.prelude.query.CompositeItem;
 import com.yahoo.prelude.query.Item;
 import com.yahoo.prelude.query.LabelWrapperItem;
 import com.yahoo.prelude.query.NullItem;
+import com.yahoo.prelude.query.SameElementItem;
 import com.yahoo.prelude.query.TaggableItem;
 import com.yahoo.processing.IllegalInputException;
 import com.yahoo.processing.request.CompoundName;
@@ -542,23 +543,44 @@ public class Model implements Cloneable {
     private void prepareRankFeaturesFromModel(Ranking ranking) {
         Item root = getQueryTree().getRoot();
         if (root != null) {
-            List<Item> tagged = setUniqueIDs(root);
-            addLabels(tagged, ranking);
+            List<Item> identified = setUniqueIDs(root);
+            addLabels(identified, ranking);
+            List<Item> tagged = identified.stream().filter(item -> item instanceof TaggableItem).toList();
             addConnectivityRankProperties(tagged, ranking);
             addSignificances(tagged, ranking);
             addDocumentFrequencies(tagged, ranking);
         }
     }
 
+    /**
+     * Gives unique ids, in query tree order, to the taggable items and the labeled sameElement items.
+     *
+     * @return the items given a unique id, in the order of their ids
+     */
     private List<Item> setUniqueIDs(Item root) {
         List<Item> items = new ArrayList<>();
-        collectTaggableItems(root, items);
+        collectIdentifiedItems(root, items);
         int id = 1;
         for (Item i : items) {
-            TaggableItem t = (TaggableItem) i;
-            t.setUniqueID(id++);
+            if (i instanceof TaggableItem t)
+                t.setUniqueID(id++);
+            else if (i instanceof SameElementItem s)
+                s.setUniqueID(id++);
+            else
+                throw unexpectedIdentifiedItem(i);
         }
         return items;
+    }
+
+    private static int uniqueIdOf(Item item) {
+        if (item instanceof TaggableItem t) return t.getUniqueID();
+        if (item instanceof SameElementItem s) return s.getUniqueID();
+        throw unexpectedIdentifiedItem(item);
+    }
+
+    private static IllegalStateException unexpectedIdentifiedItem(Item item) {
+        return new IllegalStateException("Only taggable and sameElement items are given a unique id, got " +
+                                         item.getClass().getSimpleName());
     }
 
     private void addLabels(List<Item> candidates, Ranking ranking) {
@@ -566,8 +588,7 @@ public class Model implements Cloneable {
             String label = candidate.getLabel();
             if (label != null) {
                 String name = "vespa.label." + label + ".id";
-                TaggableItem t = (TaggableItem) candidate;
-                ranking.getProperties().put(name, String.valueOf(t.getUniqueID()));
+                ranking.getProperties().put(name, String.valueOf(uniqueIdOf(candidate)));
             }
         }
     }
@@ -605,7 +626,15 @@ public class Model implements Cloneable {
         }
     }
 
-    private void collectTaggableItems(Item root, List<Item> terms) {
+    /**
+     * Collects the items to give a unique id: the taggable items, and the labeled sameElement items, in query tree
+     * order. A sameElement is not taggable, but the backend ranks it as a term of its own, so it is given a unique id
+     * when it has a label, which the backend can then resolve. The terms inside it are collected too.
+     * <p>
+     * The items below a taggable item are not collected, except below a label wrapper, so a sameElement there would
+     * not be given an id. No query puts a sameElement there: phrases and the like only hold terms.
+     */
+    private void collectIdentifiedItems(Item root, List<Item> terms) {
         if (root == null) return;
 
         if (root instanceof TaggableItem) {
@@ -615,12 +644,14 @@ public class Model implements Cloneable {
             if (root instanceof LabelWrapperItem c) {
                 // ... but a label wrapper is not a leaf: its child subtree is ranked as usual
                 for (Iterator<Item> i = c.getItemIterator(); i.hasNext();) {
-                    collectTaggableItems(i.next(), terms);
+                    collectIdentifiedItems(i.next(), terms);
                 }
             }
         } else if (root instanceof CompositeItem c) {
+            if (root instanceof SameElementItem && root.getLabel() != null)
+                terms.add(root);
             for (Iterator<Item> i = c.getItemIterator(); i.hasNext();) {
-                collectTaggableItems(i.next(), terms);
+                collectIdentifiedItems(i.next(), terms);
             }
         } else {} // nop
     }

@@ -2,6 +2,7 @@
 package com.yahoo.prelude.query;
 
 import java.lang.reflect.Modifier;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -9,7 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import ai.vespa.searchlib.searchprotocol.protobuf.SearchProtocol;
 import com.yahoo.search.Query;
+import com.yahoo.search.query.parser.Parsable;
+import com.yahoo.search.query.parser.ParserEnvironment;
+import com.yahoo.search.yql.YqlParser;
 import com.yahoo.prelude.query.textualrepresentation.Discloser;
 
 public class ItemLabelTestCase {
@@ -110,6 +115,154 @@ public class ItemLabelTestCase {
         assertTrue(w2.getUniqueID() > 0);
         assertEquals(String.valueOf(w2.getUniqueID()),
                      query.getRanking().getProperties().get("vespa.label.below_wrapper.id").get(0));
+    }
+
+    @Test
+    final void testSameElementLabelReachesRankProperties() {
+        WordItem w1 = new WordItem("w1", "title");
+        WordItem name = new WordItem("john", "name");
+        name.setLabel("name_label");
+        IntItem year = new IntItem("1990", "year");
+        SameElementItem sameElement = new SameElementItem("persons");
+        sameElement.addItem(name);
+        sameElement.addItem(year);
+        sameElement.setLabel("se");
+        AndItem and = new AndItem();
+        and.addItem(w1);
+        and.addItem(sameElement);
+        Query query = new Query();
+        query.getModel().getQueryTree().setRoot(and);
+        query.prepare();
+
+        // The labeled sameElement gets a unique id in tree order ...
+        assertEquals(1, w1.getUniqueID());
+        assertEquals(2, sameElement.getUniqueID());
+        assertEquals("2", query.getRanking().getProperties().get("vespa.label.se.id").get(0));
+        // ... and its children are still tagged as separate terms
+        assertEquals(3, name.getUniqueID());
+        assertEquals(4, year.getUniqueID());
+        assertEquals("3", query.getRanking().getProperties().get("vespa.label.name_label.id").get(0));
+    }
+
+    @Test
+    final void testUnlabeledSameElementHasNoUniqueId() {
+        SameElementItem sameElement = new SameElementItem("persons");
+        sameElement.addItem(new WordItem("john", "name"));
+        Query query = new Query();
+        query.getModel().getQueryTree().setRoot(sameElement);
+        query.prepare();
+        assertFalse(sameElement.hasUniqueID());
+    }
+
+    @Test
+    final void testSameElementIdsFollowTreeOrder() {
+        // a AND sameElement(b, c) AND d: a gets 1, the sameElement 2, b and c 3 and 4, and d 5
+        WordItem a = new WordItem("a", "title");
+        WordItem b = new WordItem("b", "name");
+        WordItem c = new WordItem("c", "role");
+        WordItem d = new WordItem("d", "title");
+        SameElementItem sameElement = new SameElementItem("persons");
+        sameElement.addItem(b);
+        sameElement.addItem(c);
+        sameElement.setLabel("se");
+        AndItem and = new AndItem();
+        and.addItem(a);
+        and.addItem(sameElement);
+        and.addItem(d);
+        Query query = new Query();
+        query.getModel().getQueryTree().setRoot(and);
+        query.prepare();
+
+        assertEquals(1, a.getUniqueID());
+        assertEquals(2, sameElement.getUniqueID());
+        assertEquals(3, b.getUniqueID());
+        assertEquals(4, c.getUniqueID());
+        assertEquals(5, d.getUniqueID());
+        assertEquals(List.of("2"), query.getRanking().getProperties().get("vespa.label.se.id"));
+    }
+
+    @Test
+    final void testSeveralSameElementsGetIdsInTreeOrder() {
+        WordItem a = new WordItem("a", "name");
+        WordItem b = new WordItem("b", "name");
+        WordItem c = new WordItem("c", "name");
+        SameElementItem first = sameElement("persons", "first", a);
+        SameElementItem unlabeled = sameElement("persons", null, b);
+        SameElementItem second = sameElement("persons", "second", c);
+        OrItem or = new OrItem();
+        or.addItem(first);
+        or.addItem(unlabeled);
+        or.addItem(second);
+        Query query = new Query();
+        query.getModel().getQueryTree().setRoot(or);
+        query.prepare();
+
+        // Only the labeled sameElement items get ids, in tree order with the terms
+        assertEquals(1, first.getUniqueID());
+        assertEquals(2, a.getUniqueID());
+        assertFalse(unlabeled.hasUniqueID());
+        assertEquals(3, b.getUniqueID());
+        assertEquals(4, second.getUniqueID());
+        assertEquals(5, c.getUniqueID());
+        assertEquals(List.of("1"), query.getRanking().getProperties().get("vespa.label.first.id"));
+        assertEquals(List.of("4"), query.getRanking().getProperties().get("vespa.label.second.id"));
+    }
+
+    @Test
+    final void testSameElementSharingLabelWithItsChild() {
+        WordItem name = new WordItem("john", "name");
+        name.setLabel("shared");
+        SameElementItem sameElement = sameElement("persons", "shared", name);
+        Query query = new Query();
+        query.getModel().getQueryTree().setRoot(sameElement);
+        query.prepare();
+
+        assertEquals(1, sameElement.getUniqueID());
+        assertEquals(2, name.getUniqueID());
+        assertEquals(List.of("1", "2"), query.getRanking().getProperties().get("vespa.label.shared.id"));
+    }
+
+    @Test
+    final void testLabeledSameElementInsideLabelWrapper() {
+        WordItem name = new WordItem("john", "name");
+        SameElementItem sameElement = sameElement("persons", "se", name);
+        LabelWrapperItem wrapper = new LabelWrapperItem("wrapper", 1.5);
+        wrapper.addItem(sameElement);
+        Query query = new Query();
+        query.getModel().getQueryTree().setRoot(wrapper);
+        query.prepare();
+
+        assertEquals(1, wrapper.getUniqueID());
+        assertEquals(2, sameElement.getUniqueID());
+        assertEquals(3, name.getUniqueID());
+        assertEquals(List.of("1"), query.getRanking().getProperties().get("vespa.label.wrapper.id"));
+        assertEquals(List.of("2"), query.getRanking().getProperties().get("vespa.label.se.id"));
+    }
+
+    @Test
+    final void testSameElementLabelFromYqlReachesBackend() {
+        String yql = "select * from sources * where title contains \"a\" and " +
+                     "persons contains ({label: \"se\"} sameElement(name contains \"john\"))";
+        Query query = new Query();
+        query.getModel().getQueryTree().setRoot(
+                new YqlParser(new ParserEnvironment()).parse(new Parsable().setQuery(yql)).getRoot());
+        query.prepare();
+
+        AndItem and = (AndItem) query.getModel().getQueryTree().getRoot();
+        SameElementItem sameElement = (SameElementItem) and.getItem(1);
+        assertEquals(2, sameElement.getUniqueID());
+        assertEquals(List.of("2"), query.getRanking().getProperties().get("vespa.label.se.id"));
+
+        SearchProtocol.QueryTreeItem proto = ToProtobuf.convertFromQuery(sameElement, new SerializationContext(1.0));
+        assertEquals(2, proto.getItemSameElement().getProperties().getUniqueId());
+        assertEquals("persons", proto.getItemSameElement().getProperties().getIndex());
+    }
+
+    private static SameElementItem sameElement(String field, String label, Item child) {
+        SameElementItem sameElement = new SameElementItem(field);
+        sameElement.addItem(child);
+        if (label != null) sameElement.setLabel(label);
+        return sameElement;
     }
 
     @Test
