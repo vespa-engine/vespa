@@ -114,10 +114,10 @@ LoadedBuffer::UP FileUtil::loadFile(const std::string& fileName) {
 
 void FileReaderBase::handleError(ssize_t numRead, size_t wanted) {
     if (numRead == 0) {
-        throw std::runtime_error(vespalib::make_string("Trying to read past EOF of file %s", _file->GetFileName()));
+        throw std::runtime_error(std::format("Trying to read past EOF of file {}", _file->GetFileName()));
     } else {
         throw std::runtime_error(
-            vespalib::make_string("Partial read(%zd of %zu) of file %s", numRead, wanted, _file->GetFileName()));
+            std::format("Partial read({} of {}) of file {}", numRead, wanted, _file->GetFileName()));
     }
 }
 

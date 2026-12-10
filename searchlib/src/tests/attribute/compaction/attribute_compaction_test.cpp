@@ -6,7 +6,9 @@
 #include <vespa/searchlib/attribute/attributeguard.h>
 #include <vespa/searchlib/attribute/integerbase.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <cinttypes>
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP("attribute_compaction_test");
@@ -180,7 +182,7 @@ TEST(
         // calculating how large the resulting compacted buffer should be,
         // we don't accumulate allocated memory as part of that process.
         f.populate(range, values);
-        auto status = f.getStatus(vespalib::make_string("values=%u", values));
+        auto status = f.getStatus(std::format("values={}", values));
         EXPECT_LT(calc_alloc_waste(status), 0.68);
     }
 }

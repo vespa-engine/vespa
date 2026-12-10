@@ -10,9 +10,9 @@
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/util/issue.h>
 #include <vespa/vespalib/util/stash.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <cctype>
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".features.onnx_feature");
@@ -29,7 +29,6 @@ using vespalib::eval::FastValueBuilderFactory;
 using vespalib::eval::Onnx;
 using vespalib::eval::Value;
 using vespalib::eval::ValueType;
-using vespalib::make_string_short::fmt;
 
 namespace search::features {
 
@@ -126,7 +125,7 @@ bool OnnxBlueprint::setup(const IIndexEnvironment& env, const ParameterList& par
     for (const auto& model_input : _model->inputs()) {
         auto input_feature = model_cfg->input_feature(model_input.name);
         if (!input_feature.has_value()) {
-            input_feature = fmt("rankingExpression(\"%s\")", normalize_name(model_input.name, "input").c_str());
+            input_feature = std::format("rankingExpression(\"{}\")", normalize_name(model_input.name, "input"));
         }
         if (auto maybe_input = defineInput(input_feature.value(), AcceptInput::OBJECT)) {
             const FeatureType& feature_input = maybe_input.value();

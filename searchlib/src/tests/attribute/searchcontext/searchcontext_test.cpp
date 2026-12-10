@@ -23,9 +23,9 @@
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/util/compress.h>
 #include <vespa/vespalib/util/simple_thread_bundle.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <filesystem>
+#include <format>
 #include <initializer_list>
 #include <memory>
 #include <set>
@@ -1979,8 +1979,8 @@ TEST_F(SearchContextTest, require_that_flag_attribute_handles_the_byte_range) {
 
 void SearchContextTest::requireThatOutOfBoundsSearchTermGivesZeroHits(const std::string& name, const Config& cfg,
                                                                       int32_t maxValue) {
-    auto        a = AttributeBuilder(name, cfg).fill({maxValue}).get();
-    std::string term = vespalib::make_string("%" PRIu64 "", (int64_t)maxValue + 1);
+    auto a = AttributeBuilder(name, cfg).fill({maxValue}).get();
+    auto term = std::format("{}", static_cast<int64_t>(maxValue) + 1);
     LOG(info, "requireThatOutOfBoundsSearchTermGivesZeroHits: vector '%s', term '%s'", a->getName().c_str(),
         term.c_str());
     ResultSetPtr rs = performSearch(*a, term);

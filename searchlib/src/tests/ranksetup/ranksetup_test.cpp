@@ -32,8 +32,8 @@
 #include <vespa/searchlib/fef/utils.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/stash.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <iostream>
 #include <vector>
 
@@ -41,7 +41,6 @@ using namespace search::fef;
 using namespace search::features;
 using namespace search::fef::test;
 using search::feature_t;
-using vespalib::make_string_short::fmt;
 
 using FNB = FeatureNameBuilder;
 
@@ -478,12 +477,12 @@ TEST_F(RankSetupTest, compilation) {
     }
     { // cycle with max back-trace
         RankSetup rs(_factory, _indexEnv);
-        rs.setFirstPhaseRank(fmt("chain(cycle,%d,2)", BlueprintResolver::MAX_TRACE_SIZE));
+        rs.setFirstPhaseRank(std::format("chain(cycle,{},2)", BlueprintResolver::MAX_TRACE_SIZE));
         EXPECT_TRUE(!rs.compile());
     }
     { // cycle with max+1 back-trace (skip 2)
         RankSetup rs(_factory, _indexEnv);
-        rs.setFirstPhaseRank(fmt("chain(cycle,%d,2)", BlueprintResolver::MAX_TRACE_SIZE + 1));
+        rs.setFirstPhaseRank(std::format("chain(cycle,{},2)", BlueprintResolver::MAX_TRACE_SIZE + 1));
         EXPECT_TRUE(!rs.compile());
     }
 }

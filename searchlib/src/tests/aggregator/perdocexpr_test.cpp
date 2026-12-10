@@ -27,6 +27,7 @@
 
 #include <cctype>
 #include <cmath>
+#include <format>
 #include <iomanip>
 #include <iostream>
 #include <list>
@@ -152,7 +153,7 @@ void testExpressionCount(const ResultNode& a, uint32_t bucket, uint8_t val) {
     const auto& sketch = func.getSketch();
     auto        normal = dynamic_cast<const NormalSketch<>&>(sketch);
     for (uint32_t i = 0; i < sketch.BUCKET_COUNT; ++i) {
-        SCOPED_TRACE(make_string("Bucket %u. Expected bucket %u=%u", i, bucket, val).c_str());
+        SCOPED_TRACE(std::format("Bucket {}. Expected bucket {}={}", i, bucket, val));
         EXPECT_EQ(i == bucket ? val : 0, (int)normal.bucket[i]);
     }
 }
