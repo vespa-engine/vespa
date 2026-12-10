@@ -220,7 +220,7 @@ public class GroupingRewriteSearcher extends Searcher {
      * encoded entries instead.
      */
     private static class FastMapInPredicateEncoder implements UnaryOperator<FilterExpression> {
-        private static String encodeArg(String arg, String separator) {
+        private static String encodeArg(String arg, String separator, Field.Type.Kind kind) {
             if (arg.contains(FastMapSearch.keyValueSeparator())) {
                 // The special separator value was smuggled into the argument
                 return null;
@@ -232,7 +232,39 @@ public class GroupingRewriteSearcher extends Searcher {
             }
             String key = arg.substring(0, pos);
             String value = arg.substring(pos + separator.length());
-            return FastMapSearch.toKeyValueTerm(key, value);
+
+            if (kind == Field.Type.Kind.STRING) {
+                return FastMapSearch.toKeyValueTerm(key, value);
+            } else if (kind == Field.Type.Kind.INT) {
+                int parsedValue;
+                try {
+                    parsedValue = Integer.parseInt(value);
+                } catch (NumberFormatException exception) {
+                    return null;
+                }
+                // Check if the value was the canonical representation
+                if (Integer.toString(parsedValue).equals(value)) {
+                    return FastMapSearch.toKeyValue8Term(key, parsedValue);
+                } else {
+                    return null;
+                }
+            } else if (kind == Field.Type.Kind.LONG) {
+                long parsedValue;
+                try {
+                    parsedValue = Long.parseLong(value);
+                } catch (NumberFormatException exception) {
+                    return null;
+                }
+                // Check if the value was the canonical representation
+                if (Long.toString(parsedValue).equals(value)) {
+                    return FastMapSearch.toKeyValue16Term(key, parsedValue);
+                } else {
+                    return null;
+                }
+            } else {
+                // Unsupported type, return null and do not encode
+                return null;
+            }
         }
 
         private static InPredicate encodeInPredicate(InPredicate inPredicate) {
@@ -242,10 +274,11 @@ public class GroupingRewriteSearcher extends Searcher {
                 // The value type was filled in by the FastMapLookupResolver before
                 Optional<Field.Type> valueType = fastSearchMapDecodeFunction.getValueType();
                 // Only encode strings for now. We could do the same for numbers and the excess-hex encoding.
-                if (!separator.isEmpty() && valueType.isPresent() && valueType.get().kind() == Field.Type.Kind.STRING) {
+                if (!separator.isEmpty() && valueType.isPresent()) {
+                    Field.Type.Kind kind = valueType.get().kind();
                     List<String> encodedArgs = new ArrayList<>(inPredicate.getArgs().size());
                     for (String arg : inPredicate.getArgs()) {
-                        String encodedArg = encodeArg(arg, separator);
+                        String encodedArg = encodeArg(arg, separator, kind);
                         if (encodedArg == null) {
                             // Return unchanged InPredicate since we failed to encode it
                             return inPredicate;
