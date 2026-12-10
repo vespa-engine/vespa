@@ -236,29 +236,19 @@ public class GroupingRewriteSearcher extends Searcher {
             if (kind == Field.Type.Kind.STRING) {
                 return FastMapSearch.toKeyValueTerm(key, value);
             } else if (kind == Field.Type.Kind.INT) {
-                int parsedValue;
                 try {
-                    parsedValue = Integer.parseInt(value);
-                } catch (NumberFormatException exception) {
-                    return null;
-                }
-                // Check if the value was the canonical representation
-                if (Integer.toString(parsedValue).equals(value)) {
-                    return FastMapSearch.toKeyValue8Term(key, parsedValue);
-                } else {
+                    int parsed = Integer.parseInt(value);
+                    // Only encode the canonical representation, which is what the backend decodes to
+                    return Integer.toString(parsed).equals(value) ? FastMapSearch.toKeyValue8Term(key, parsed) : null;
+                } catch (NumberFormatException e) {
                     return null;
                 }
             } else if (kind == Field.Type.Kind.LONG) {
-                long parsedValue;
                 try {
-                    parsedValue = Long.parseLong(value);
-                } catch (NumberFormatException exception) {
-                    return null;
-                }
-                // Check if the value was the canonical representation
-                if (Long.toString(parsedValue).equals(value)) {
-                    return FastMapSearch.toKeyValue16Term(key, parsedValue);
-                } else {
+                    long parsed = Long.parseLong(value);
+                    // Only encode the canonical representation, which is what the backend decodes to
+                    return Long.toString(parsed).equals(value) ? FastMapSearch.toKeyValue16Term(key, parsed) : null;
+                } catch (NumberFormatException e) {
                     return null;
                 }
             } else {
