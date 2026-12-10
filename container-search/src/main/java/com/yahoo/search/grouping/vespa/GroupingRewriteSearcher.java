@@ -263,7 +263,8 @@ public class GroupingRewriteSearcher extends Searcher {
 
                 // The value type was filled in by the FastMapLookupResolver before
                 Optional<Field.Type> valueType = fastSearchMapDecodeFunction.getValueType();
-                // Only encode strings for now. We could do the same for numbers and the excess-hex encoding.
+                // Only string, int and long values are encoded. Float and double are not, since the backend
+                // may format decoded values differently than Java does.
                 if (!separator.isEmpty() && valueType.isPresent()) {
                     Field.Type.Kind kind = valueType.get().kind();
                     List<String> encodedArgs = new ArrayList<>(inPredicate.getArgs().size());
