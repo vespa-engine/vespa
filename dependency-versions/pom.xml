@@ -35,7 +35,7 @@
         <aopalliance.vespa.version>1.0</aopalliance.vespa.version>
         <dev-smart-ubjson.vespa.version>0.1.8</dev-smart-ubjson.vespa.version>
         <error-prone-annotations.vespa.version>2.53.0</error-prone-annotations.vespa.version>
-        <guava.vespa.version>33.7.2-jre</guava.vespa.version>
+        <guava.vespa.version>33.8.0-jre</guava.vespa.version>
         <guice.vespa.version>6.0.0</guice.vespa.version>
         <j2objc-annotations.vespa.version>3.1</j2objc-annotations.vespa.version>
         <jackson2.vespa.version>2.23.0</jackson2.vespa.version>
