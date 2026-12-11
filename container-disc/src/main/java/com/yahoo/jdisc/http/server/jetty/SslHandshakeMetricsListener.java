@@ -18,9 +18,9 @@ import java.util.logging.Logger;
  *
  * @author bjorncs
  */
-class SslHandshakeFailedListener implements SslHandshakeListener {
+class SslHandshakeMetricsListener implements SslHandshakeListener {
 
-    private final static Logger log = Logger.getLogger(SslHandshakeFailedListener.class.getName());
+    private final static Logger log = Logger.getLogger(SslHandshakeMetricsListener.class.getName());
 
     /** Dimension value used for anything outside the known set, to keep the number of time series bounded */
     static final String OTHER = "other";
@@ -29,7 +29,7 @@ class SslHandshakeFailedListener implements SslHandshakeListener {
     private final String connectorName;
     private final int listenPort;
 
-    SslHandshakeFailedListener(Metric metric, String connectorName, int listenPort) {
+    SslHandshakeMetricsListener(Metric metric, String connectorName, int listenPort) {
         this.metric = metric;
         this.connectorName = connectorName;
         this.listenPort = listenPort;

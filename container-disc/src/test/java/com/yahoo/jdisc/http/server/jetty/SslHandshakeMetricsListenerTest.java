@@ -19,10 +19,10 @@ import static org.mockito.Mockito.when;
 /**
  * @author mortent
  */
-public class SslHandshakeFailedListenerTest {
+public class SslHandshakeMetricsListenerTest {
 
     private Metric metrics = mock(Metric.class);
-    SslHandshakeFailedListener listener = new SslHandshakeFailedListener(metrics, "connector", 1234);
+    SslHandshakeMetricsListener listener = new SslHandshakeMetricsListener(metrics, "connector", 1234);
 
     @Test
     void includes_client_ip_dimension_present_when_peer_available() {
