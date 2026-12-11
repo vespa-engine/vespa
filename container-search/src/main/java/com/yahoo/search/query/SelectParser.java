@@ -1386,6 +1386,11 @@ public class SelectParser implements Parser {
         String grammar = getAnnotation(GRAMMAR, annotations, String.class, "linguistics");
 
         QueryType queryType = buildQueryType(grammar, annotations);
+        if (queryType.getProfile() == null && field != null && insideSameElement) {
+            // Inside sameElement the field name is relative to the enclosing field, so the sub-parser
+            // cannot resolve its linguistics profile: Resolve it here, where we know the full name.
+            queryType = queryType.setProfile(linguisticsProfileFor(field));
+        }
 
         // 6. Handle grammar:raw specially
         if (GRAMMAR_RAW.equals(grammar)) {
@@ -1423,6 +1428,14 @@ public class SelectParser implements Parser {
 
         // 9. Propagate item-level annotations
         propagateTextAnnotations(annotations, item);
+
+        // A phrase requested by the grammar is explicit, so language-based rewrites must not relax it
+        if (queryType.getComposite() == QueryType.Composite.phrase) {
+            if (item instanceof PhraseItem phrase)
+                phrase.setExplicit(true);
+            else if (item instanceof PhraseSegmentItem segment) // a single word which was segmented
+                segment.setExplicit(true);
+        }
 
         // 10. Set composite-specific annotations
         if (queryType.getComposite() == QueryType.Composite.weakAnd && item instanceof WeakAndItem weakAndItem) {
@@ -1471,11 +1484,11 @@ public class SelectParser implements Parser {
         return item;
     }
 
-    /** Returns the linguistics profile for the given field, checking query-assigned profile first. */
+    /** Returns the linguistics profile for the given field, relative to any enclosing sameElement, checking query-assigned profile first. */
     private String linguisticsProfileFor(String field) {
         String queryAssignedProfile = environment.getType().getProfile();
         if (queryAssignedProfile != null) return queryAssignedProfile;
-        Index index = indexFactsSession.getIndex(field);
+        Index index = indexOf(field);
         if (index == null) return null;
         return index.getLinguisticsProfile();
     }

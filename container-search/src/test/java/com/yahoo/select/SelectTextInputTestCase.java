@@ -2,6 +2,12 @@
 package com.yahoo.select;
 
 import com.yahoo.language.Language;
+import com.yahoo.language.Linguistics;
+import com.yahoo.language.process.LinguisticsParameters;
+import com.yahoo.prelude.Index;
+import com.yahoo.prelude.IndexFacts;
+import com.yahoo.prelude.IndexModel;
+import com.yahoo.prelude.SearchDefinition;
 import com.yahoo.prelude.query.AndItem;
 import com.yahoo.prelude.query.CompositeItem;
 import com.yahoo.prelude.query.ExactStringItem;
@@ -10,9 +16,11 @@ import com.yahoo.prelude.query.Item;
 import com.yahoo.prelude.query.NearItem;
 import com.yahoo.prelude.query.NullItem;
 import com.yahoo.prelude.query.OrItem;
+import com.yahoo.prelude.query.PhraseItem;
 import com.yahoo.prelude.query.PhraseSegmentItem;
 import com.yahoo.prelude.query.WeakAndItem;
 import com.yahoo.prelude.query.WordItem;
+import com.yahoo.prelude.query.parser.TestLinguistics;
 import com.yahoo.processing.IllegalInputException;
 import com.yahoo.search.Query;
 import com.yahoo.search.query.QueryTree;
@@ -20,9 +28,11 @@ import com.yahoo.search.query.Select;
 import com.yahoo.search.query.SelectParser;
 import com.yahoo.search.query.parser.Parsable;
 import com.yahoo.search.query.parser.ParserEnvironment;
+import com.yahoo.search.yql.LinguisticsParserTester;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -327,4 +337,92 @@ public class SelectTextInputTestCase {
         assertParseFail("{ \"text\": \"hello\" }",
                 new IllegalArgumentException("Expected and, and_not, call, contains, equals, in, matches, not, or or range, got text."));
     }
+
+    @Test
+    void textInSameElementUsesStructFieldProfile() {
+        var tokenizer = new LinguisticsParserTester.MockTokenizer();
+        tokenizer.putTokens("noStem", "registered nurse", "registered", "nurse");
+        var parser = parserWith(peopleWithProfile(), new LinguisticsParserTester.MockLinguistics(tokenizer));
+
+        assertEquals("people:{(WEAKAND name:registered name:nurse)}",
+                     parse(parser, "{ \"contains\": [ \"people\", { \"sameElement\": [ " +
+                                   "{ \"contains\": [ \"name\", { \"text\": \"registered nurse\" } ] } ] } ] }").toString());
+        assertEquals(List.of("noStem"), profilesUsed(tokenizer));
+    }
+
+    @Test
+    void segmentInSameElementUsesStructFieldProfile() {
+        var tokenizer = new LinguisticsParserTester.MockTokenizer();
+        tokenizer.putTokens("noStem", "registered nurse", "registered", "nurse");
+        var parser = parserWith(peopleWithProfile(), new LinguisticsParserTester.MockLinguistics(tokenizer));
+
+        parse(parser, "{ \"contains\": [ \"people\", { \"sameElement\": [ " +
+                      "{ \"contains\": [ \"name\", { \"text\": { \"query\": \"registered nurse\", " +
+                      "\"attributes\": { \"grammar\": \"segment\" } } } ] } ] } ] }");
+        assertEquals(List.of("noStem"), profilesUsed(tokenizer));
+    }
+
+    @Test
+    void textProfileAnnotationDoesNotLeakToLaterTerms() {
+        var sd = new SearchDefinition("test");
+        var body = new Index("body");
+        body.setLinguisticsProfile("bodyProfile");
+        sd.addIndex(body);
+        var title = new Index("title");
+        title.setLinguisticsProfile("titleProfile");
+        sd.addIndex(title);
+        var tokenizer = new LinguisticsParserTester.MockTokenizer();
+        var parser = parserWith(new IndexFacts(new IndexModel(sd)), new LinguisticsParserTester.MockLinguistics(tokenizer));
+
+        parse(parser, "{ \"and\": [ " +
+                      "{ \"contains\": [ \"body\", { \"text\": { \"query\": \"registered\", " +
+                      "\"attributes\": { \"grammar.profile\": \"bodyProfile\" } } } ] }, " +
+                      "{ \"contains\": [ \"title\", { \"text\": { \"query\": \"r and d\", " +
+                      "\"attributes\": { \"grammar\": \"segment\" } } } ] } ] }");
+        assertEquals(List.of("bodyProfile", "titleProfile"), profilesUsed(tokenizer));
+    }
+
+    @Test
+    void phraseRequestedByGrammarIsExplicit() {
+        Item phrase = getRootItem("{ \"contains\": [ \"f\", { \"text\": { \"query\": \"a b\", " +
+                                  "\"attributes\": { \"grammar.composite\": \"phrase\" } } } ] }");
+        assertTrue(((PhraseItem) phrase).isExplicit());
+
+        phrase = getRootItem("{ \"contains\": [ \"f\", { \"text\": { \"query\": \"a b\", " +
+                             "\"attributes\": { \"grammar\": \"phrase\" } } } ] }");
+        assertTrue(((PhraseItem) phrase).isExplicit());
+    }
+
+    /** A phrase requested for a single word is explicit also when the word is segmented. */
+    @Test
+    void segmentedSingleWordPhraseRequestedByGrammarIsExplicit() {
+        var parser = parserWith(new IndexFacts(), TestLinguistics.INSTANCE);
+        Item phrase = parse(parser, "{ \"contains\": [ \"f\", { \"text\": { \"query\": \"efg\", " +
+                                    "\"attributes\": { \"grammar.syntax\": \"simple\", \"grammar.tokenization\": \"internal\", " +
+                                    "\"grammar.composite\": \"phrase\", \"language\": \"zh-hans\" } } } ] }").getRoot();
+        assertEquals("f:'e fg'", phrase.toString());
+        assertTrue(((PhraseSegmentItem) phrase).isExplicit());
+    }
+
+    private static IndexFacts peopleWithProfile() {
+        var sd = new SearchDefinition("test");
+        sd.addIndex(new Index("people"));
+        var name = new Index("people.name");
+        name.setLinguisticsProfile("noStem");
+        sd.addIndex(name);
+        return new IndexFacts(new IndexModel(sd));
+    }
+
+    private static SelectParser parserWith(IndexFacts indexFacts, Linguistics linguistics) {
+        return new SelectParser(new ParserEnvironment().setIndexFacts(indexFacts).setLinguistics(linguistics));
+    }
+
+    private static QueryTree parse(SelectParser parser, String where) {
+        return parser.parse(new Parsable().setSelect(new Select(where, "", new Query())));
+    }
+
+    private static List<String> profilesUsed(LinguisticsParserTester.MockTokenizer tokenizer) {
+        return tokenizer.invocations().stream().map(LinguisticsParameters::profile).toList();
+    }
+
 }
