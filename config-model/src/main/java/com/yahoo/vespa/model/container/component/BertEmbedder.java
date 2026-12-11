@@ -5,6 +5,7 @@ import com.yahoo.config.ModelReference;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.embedding.BertBaseEmbedderConfig;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
+import com.yahoo.vespa.model.container.ml.OnnxModelSpec;
 import org.w3c.dom.Element;
 
 import java.util.Set;
@@ -45,7 +46,7 @@ public class BertEmbedder extends OnnxEmbedder implements BertBaseEmbedderConfig
         transformerStartSequenceToken = getChildValue(xml, "transformer-start-sequence-token").map(Integer::parseInt).orElse(null);
         transformerEndSequenceToken = getChildValue(xml, "transformer-end-sequence-token").map(Integer::parseInt).orElse(null);
         poolingStrategy = parsePoolingStrategy(xml, PoolingStrategy.Enum.class).orElse(null);
-        model.registerOnnxModelCost(cluster, onnxModelOptions);
+        cluster.registerMlModel(new OnnxModelSpec(model.mlModelFile(), onnxModelOptions));
     }
 
     @Override

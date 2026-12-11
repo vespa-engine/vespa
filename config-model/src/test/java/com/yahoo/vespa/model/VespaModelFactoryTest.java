@@ -13,6 +13,7 @@ import com.yahoo.config.model.api.ApplicationClusterEndpoint;
 import com.yahoo.config.model.api.ContainerEndpoint;
 import com.yahoo.config.model.api.HostInfo;
 import com.yahoo.config.model.api.HostProvisioner;
+import com.yahoo.config.model.api.MlModelSizeProvider;
 import com.yahoo.config.model.api.Model;
 import com.yahoo.config.model.api.ModelContext;
 import com.yahoo.config.model.api.ModelCreateResult;
@@ -29,6 +30,7 @@ import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.config.provision.HostSpec;
 import com.yahoo.config.provision.NodeResources;
 import com.yahoo.config.provision.ProvisionContext;
+import com.yahoo.vespa.model.container.ml.MockMlModelSizeProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -41,6 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -53,6 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Ulf Lilleengen
+ * @author glebashnik
  */
 public class VespaModelFactoryTest {
 
@@ -196,7 +200,7 @@ public class VespaModelFactoryTest {
         var providers = new ComponentRegistry<ProductDiscoveryProvider>();
         providers.register(ComponentId.fromString("test-provider"), provider);
         var factory = new VespaModelFactory(new ComponentRegistry<>(), new ComponentRegistry<>(),
-                                            new ComponentRegistry<>(), providers, Zone.defaultZone());
+                                            new ComponentRegistry<>(), providers, new ComponentRegistry<>(), Zone.defaultZone());
         factory.createModel(new MockModelContext() {
             @Override
             public Properties properties() {
@@ -204,6 +208,44 @@ public class VespaModelFactoryTest {
             }
         });
         return consulted.get();
+    }
+
+    @Test
+    void registeredMlModelSizeProviderGivesTheSizesOfModelUrls() {
+        var sizeProviders = new ComponentRegistry<MlModelSizeProvider>();
+        sizeProviders.register(ComponentId.fromString("size-provider"), new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
+        var factory = new VespaModelFactory(new ComponentRegistry<>(), new ComponentRegistry<>(), new ComponentRegistry<>(),
+                                            new ComponentRegistry<>(), sizeProviders, Zone.defaultZone());
+        var services = """
+                <services version="1.0">
+                  <container id="container" version="1.0">
+                    <component id="embedder" type="gguf-embedder">
+                      <transformer-model url="https://example.invalid/model.gguf"/>
+                    </component>
+                  </container>
+                </services>
+                """;
+
+        var context = new MockModelContext(new MockApplicationPackage.Builder().withServices(services).build()) {
+            @Override
+            public Properties properties() { return new TestProperties().setUseMlModelRegistry(true); }
+        };
+
+        var model = (VespaModel) factory.createModel(context);
+
+        assertEquals(2000, model.getContainerClusters().get("container").estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void atMostOneMlModelSizeProviderMayBeRegistered() {
+        var sizeProviders = new ComponentRegistry<MlModelSizeProvider>();
+        sizeProviders.register(ComponentId.fromString("first"), MlModelSizeProvider.none());
+        sizeProviders.register(ComponentId.fromString("second"), MlModelSizeProvider.none());
+
+        assertThrows(IllegalStateException.class,
+                     () -> new VespaModelFactory(new ComponentRegistry<>(), new ComponentRegistry<>(),
+                                                 new ComponentRegistry<>(), new ComponentRegistry<>(), sizeProviders,
+                                                 Zone.defaultZone()));
     }
 
     @Test
@@ -216,7 +258,8 @@ public class VespaModelFactoryTest {
         File appDir = new File("src/test/cfg/application/ml_models");
         try {
             var factory = new VespaModelFactory(new ComponentRegistry<>(), new ComponentRegistry<>(),
-                                                new ComponentRegistry<>(), new ComponentRegistry<>(), Zone.defaultZone());
+                                                new ComponentRegistry<>(), new ComponentRegistry<>(), new ComponentRegistry<>(),
+                                                Zone.defaultZone());
             factory.createModel(new MockModelContext(FilesApplicationPackage.fromDir(appDir, Map.of())) {
                 @Override
                 public Properties properties() { return new TestProperties().useMlModelImportCache(flagEnabled); }

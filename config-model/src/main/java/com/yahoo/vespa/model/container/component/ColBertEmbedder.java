@@ -5,6 +5,7 @@ import com.yahoo.config.ModelReference;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.embedding.ColBertEmbedderConfig;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
+import com.yahoo.vespa.model.container.ml.OnnxModelSpec;
 import org.w3c.dom.Element;
 
 import java.util.Set;
@@ -63,7 +64,7 @@ public class ColBertEmbedder extends OnnxEmbedder implements ColBertEmbedderConf
         transformerAttentionMask = getChildValue(xml, "transformer-attention-mask").orElse(null);
         transformerOutput = getChildValue(xml, "transformer-output").orElse(null);
         attendToExpansionTokens = getChildValue(xml, "attend-to-expansion-tokens").map(Boolean::parseBoolean).orElse(null);
-        model.registerOnnxModelCost(cluster, onnxModelOptions);
+        cluster.registerMlModel(new OnnxModelSpec(model.mlModelFile(), onnxModelOptions));
     }
 
     @Override

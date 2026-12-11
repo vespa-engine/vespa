@@ -3,13 +3,17 @@ package com.yahoo.vespa.model.application.validation;
 
 import com.yahoo.text.Text;
 import com.yahoo.vespa.model.application.validation.Validation.Context;
+import com.yahoo.vespa.model.container.ApplicationContainerCluster;
 
 import java.util.logging.Level;
+import java.util.stream.Collectors;
 
 /**
- * Validates that the container node flavour has enough resources to run configured ONNX models.
+ * Validates that the container node flavour has enough resources to run the configured machine learning models.
+ * Warns when the estimated inference memory, which reduces the heap size, uses a default size for model files of unknown size.
  *
  * @author bjorncs
+ * @author glebashnik
  */
 public class JvmHeapSizeValidator implements Validator {
 
@@ -27,27 +31,47 @@ public class JvmHeapSizeValidator implements Validator {
                 context.deployState().getDeployLogger().log(Level.FINE, "Host resources unknown or percentage overridden with 'allocated-memory'");
                 return;
             }
-            long onnxModelCost = appCluster.estimatedOnnxModelCostInBytes();
-            if (onnxModelCost > 0) {
+            warnOfModelFilesOfUnknownSize(context, clusterId, appCluster);
+            long inferenceMemory = appCluster.estimatedInferenceMemoryInBytes();
+            if (inferenceMemory > 0) {
                 double availableMemoryGb = mp.asAbsoluteGb().getAsDouble();
                 int percentageOfTotal = mp.ofContainerTotal().getAsInt();
-                double modelCostGb = onnxModelCost / (1024D * 1024 * 1024);
-                context.deployState().getDeployLogger().log(Level.FINE, () -> Text.format("JVM: %d%% (limit: %d%%), %.2fGB (limit: %.2fGB), ONNX: %.2fGB",
-                        percentageOfTotal, percentLimit, availableMemoryGb, gbLimit, modelCostGb));
+                double inferenceMemoryGb = inferenceMemory / (1024D * 1024 * 1024);
+                context.deployState().getDeployLogger().log(Level.FINE, () -> Text.format("JVM: %d%% (limit: %d%%), %.2fGB (limit: %.2fGB), inference memory: %.2fGB",
+                        percentageOfTotal, percentLimit, availableMemoryGb, gbLimit, inferenceMemoryGb));
                 if (percentageOfTotal < percentLimit) {
                     context.illegal(Text.format("Allocated percentage of memory of JVM in cluster '%s' is too low (%d%% < %d%%). " +
-                                    "Estimated cost of ONNX models is %.2fGB. Either use a node flavor with more memory or use less expensive models. " +
+                                    "Estimated inference memory is %.2fGB. Either use a node flavor with more memory or use less expensive models. " +
                                     "You may override this validation by specifying 'allocated-memory' (https://docs.vespa.ai/en/performance/container-tuning.html#jvm-heap-size).",
-                            clusterId, percentageOfTotal, percentLimit, modelCostGb));
+                            clusterId, percentageOfTotal, percentLimit, inferenceMemoryGb));
                 }
                 if (availableMemoryGb < gbLimit) {
                     context.illegal(
                             Text.format("Allocated memory to JVM in cluster '%s' is too low (%.2fGB < %.2fGB). " +
-                                    "Estimated cost of ONNX models is %.2fGB. Either use a node flavor with more memory or use less expensive models. " +
+                                    "Estimated inference memory is %.2fGB. Either use a node flavor with more memory or use less expensive models. " +
                                     "You may override this validation by specifying 'allocated-memory' (https://docs.vespa.ai/en/performance/container-tuning.html#jvm-heap-size).",
-                                            clusterId, availableMemoryGb, gbLimit, modelCostGb));
+                                            clusterId, availableMemoryGb, gbLimit, inferenceMemoryGb));
                 }
             }
         });
+    }
+
+    private static void warnOfModelFilesOfUnknownSize(Context context, String clusterId, ApplicationContainerCluster cluster) {
+        if (cluster.getInferenceMemory().isPresent()) return;
+
+        var registry = cluster.mlModelRegistry();
+        var fileIds = registry.specsOfLoadedCopies().stream()
+                .flatMap(spec -> registry.filesOfUnknownSize(spec).stream())
+                .map(file -> "'" + file.redactedId() + "'")
+                .distinct()
+                .sorted()
+                .collect(Collectors.joining(", "));
+        if (fileIds.isEmpty()) return;
+
+        context.deployState().getDeployLogger().log(Level.WARNING, Text.format(
+                "Vespa could not get the size of the model files %s in cluster '%s'. " +
+                "The estimated inference memory uses a default size for each of them, which may be too small. " +
+                "If the models need more memory, set <inference><memory> in the container cluster.",
+                fileIds, clusterId));
     }
 }

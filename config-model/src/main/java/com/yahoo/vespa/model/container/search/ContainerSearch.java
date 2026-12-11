@@ -18,6 +18,7 @@ import com.yahoo.vespa.configdefinition.IlscriptsConfig;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
 import com.yahoo.vespa.model.container.component.Component;
 import com.yahoo.vespa.model.container.component.ContainerSubsystem;
+import com.yahoo.vespa.model.container.ml.OnnxModelSpec;
 import com.yahoo.vespa.model.container.search.searchchain.SearchChains;
 import com.yahoo.vespa.model.search.IndexedSearchCluster;
 import com.yahoo.vespa.model.search.SearchCluster;
@@ -106,7 +107,7 @@ public class ContainerSearch extends ContainerSubsystem<SearchChains> implements
                 if ( ! owningCluster.getComponentsMap().containsKey(factory.getComponentId())) {
                     var onnxModels = documentDb.getDerivedConfiguration().getRankProfileList().getOnnxModels();
                     onnxModels.asMap().forEach(
-                            (__, model) -> owningCluster.onnxModelCostCalculator().registerModel(app.getFile(model.getFilePath()), model.onnxModelOptions()));
+                            (__, model) -> owningCluster.registerMlModel(OnnxModelSpec.of(app.getFile(model.getFilePath()), model.onnxModelOptions())));
                     owningCluster.addComponent(factory);
                 }
             }

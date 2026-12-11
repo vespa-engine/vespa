@@ -1426,6 +1426,21 @@
     ],
     "fields" : [ ]
   },
+  "com.yahoo.config.model.api.MlModelSizeProvider" : {
+    "superClass" : "java.lang.Object",
+    "interfaces" : [ ],
+    "attributes" : [
+      "public",
+      "interface",
+      "abstract"
+    ],
+    "methods" : [
+      "public abstract java.util.OptionalLong sizeInBytes(com.yahoo.config.application.api.ApplicationPackage, com.yahoo.config.application.api.ApplicationFile)",
+      "public abstract java.util.OptionalLong sizeInBytes(com.yahoo.config.application.api.ApplicationPackage, java.net.URI)",
+      "public static com.yahoo.config.model.api.MlModelSizeProvider none()"
+    ],
+    "fields" : [ ]
+  },
   "com.yahoo.config.model.api.Model" : {
     "superClass" : "java.lang.Object",
     "interfaces" : [ ],
@@ -1540,6 +1555,7 @@
       "public com.yahoo.config.model.api.ModelContext$FeatureFlag tritonShareOnnxSessionFlag()",
       "public com.yahoo.config.model.api.ModelContext$FeatureFlag tritonOnnxPoolingFlag()",
       "public com.yahoo.config.model.api.ModelContext$FeatureFlag tritonOnnxModelCostFactorFlag()",
+      "public com.yahoo.config.model.api.ModelContext$FeatureFlag useMlModelRegistryFlag()",
       "public boolean ignoreConnectivityChecksAtStartup()",
       "public boolean skipConnectivityChecksAtStartup()",
       "public boolean requireExplicitDocprocCluster()",
