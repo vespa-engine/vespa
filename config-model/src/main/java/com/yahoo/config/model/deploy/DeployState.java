@@ -344,7 +344,7 @@ public class DeployState implements ConfigDefinitionStore {
 
     public OnnxModelCost onnxModelCost() { return onnxModelCost; }
 
-    /** Returns the provider of the sizes of the machine learning model files of the application, if the config server has one. */
+    /** Returns the provider of the sizes of the machine learning model files of the application, if one is set. */
     public Optional<MlModelSizeProvider> mlModelSizeProvider() { return mlModelSizeProvider; }
 
     /** Returns the sidecar provider to consult when building container clusters, if any. */

@@ -11,6 +11,7 @@ import java.util.OptionalLong;
  * Provides the sizes of the machine learning model files of an application: files in the application package and files at URLs.
  *
  * A config server builds the config model again from ZooKeeper when it activates the application.
+ * File distribution holds the model files of the application package.
  * ZooKeeper holds {@link ApplicationPackage#MODELS_GENERATED_REPLICATED_DIR}, which the config server writes after it builds the model.
  * So an implementation which needs the same sizes in every build may store them there.
  *
@@ -26,6 +27,5 @@ public interface MlModelSizeProvider {
 
     /** Returns the size in bytes of the model file at the given URL, or empty if the size is unknown. */
     OptionalLong sizeInBytes(ApplicationPackage applicationPackage, URI uri);
-
 
 }

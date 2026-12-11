@@ -42,9 +42,12 @@ public class MlModelRegistry {
         this.cluster = cluster;
     }
 
-    /** Registers the model of the given spec, which a component of the cluster uses. */
+    /**
+     * Registers the model of the given spec, which a component of the cluster uses.
+     * Registers nothing when the registry has no {@link MlModelSizeProvider}.
+     */
     public void register(MlModelSpec spec) {
-        // A config server without an {@code MlModelSizeProvider}, such as in self-hosted Vespa, does not know the size of model files.
+        // Without an {@code MlModelSizeProvider}, the sizes of all model files are unknown.
         // The registry then counts no models, rather than a default size for every file.
         if (sizeProvider.isEmpty()) return;
 

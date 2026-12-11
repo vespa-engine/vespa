@@ -111,7 +111,10 @@ class JvmHeapSizeValidatorTest {
     void does_not_warn_of_gguf_model_of_unknown_size_with_configured_inference_memory() throws IOException, SAXException {
         var logger = new TestableDeployLogger();
         var inference = "<inference><memory>2Gb</memory></inference>";
-        var deployState = ggufDeployStateBuilder(16, inference).deployLogger(logger).build();
+        var deployState = ggufDeployStateBuilder(16, inference)
+                .mlModelSizeProvider(new MockMlModelSizeProvider(uri -> OptionalLong.empty()))
+                .deployLogger(logger)
+                .build();
         var model = new VespaModel(new NullConfigModelRegistry(), deployState);
 
         ValidationTester.validate(new JvmHeapSizeValidator(), model, deployState);
