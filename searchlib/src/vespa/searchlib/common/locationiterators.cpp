@@ -12,9 +12,6 @@ namespace search::common {
 
 class LocationIterator : public search::queryeval::SearchIterator {
 private:
-    static constexpr double pi = 3.14159265358979323846;
-    // microdegrees -> degrees -> radians -> km (using Earth mean radius)
-    static constexpr double                          udeg_to_km = 1.0e-6 * (pi / 180.0) * 6371.0088;
     search::fef::TermFieldMatchData&                 _tfmd;
     const unsigned int                               _numDocs;
     const bool                                       _strict;
@@ -79,9 +76,9 @@ void LocationIterator::doUnpack(uint32_t docId) {
         }
     }
     double dist = std::sqrt(double(sqabsdist));
-    double score = 1.0 / (1.0 + (udeg_to_km * dist));
+    double score = GeoLocation::raw_score(sqabsdist);
     LOG(debug, "unpack LI(%u) score %f\n", docId, score);
-    LOG(debug, "distance: %f micro-degrees ~= %f km", dist, udeg_to_km * dist);
+    LOG(debug, "distance: %f micro-degrees ~= %f km", dist, GeoLocation::microdegrees_to_km * dist);
     _tfmd.setRawScore(docId, score);
 }
 

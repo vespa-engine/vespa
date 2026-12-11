@@ -4,8 +4,10 @@
 
 #include <vespa/vespalib/geo/zcurve.h>
 
+#include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numbers>
 #include <string>
 
 namespace search::common {
@@ -72,6 +74,14 @@ struct GeoLocation {
 
     uint64_t sq_distance_to(Point p) const;
     bool inside_limit(Point p) const;
+
+    // microdegrees -> degrees -> radians -> km (using Earth mean radius)
+    static constexpr double microdegrees_to_km = 1.0e-6 * (std::numbers::pi / 180.0) * 6371.0088;
+    // The raw score of a geo location term for a document position at the given squared distance
+    // (as given by sq_distance_to): 1 / (1 + distance in km)
+    static double raw_score(uint64_t sq_distance) noexcept {
+        return 1.0 / (1.0 + microdegrees_to_km * std::sqrt(double(sq_distance)));
+    }
 
     bool inside_limit(int64_t zcurve_encoded_xy) const {
         if (_z_bounding_box.getzFailBoundingBoxTest(zcurve_encoded_xy)) {

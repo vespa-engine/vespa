@@ -4,6 +4,7 @@ vespa_add_library(searchlib_query_streaming OBJECT
     dot_product_term.cpp
     equiv_query_node.cpp
     fuzzy_term.cpp
+    geo_location_term.cpp
     hit.cpp
     hit_iterator_pack.cpp
     label_wrapper_query_node.cpp

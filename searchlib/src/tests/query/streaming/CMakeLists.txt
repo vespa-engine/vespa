@@ -3,6 +3,7 @@
 vespa_add_executable(searchlib_query_streaming_gtest_runner_app TEST
     SOURCES
     equiv_query_node_test.cpp
+    geo_location_term_test.cpp
     gtest_runner.cpp
     hit_iterator_test.cpp
     hit_iterator_pack_test.cpp
