@@ -4,8 +4,11 @@ package com.yahoo.prelude.querytransform.test;
 import com.yahoo.component.chain.Chain;
 import com.yahoo.language.Language;
 import com.yahoo.language.Linguistics;
+import com.yahoo.prelude.Index;
 import com.yahoo.prelude.IndexFacts;
 import com.yahoo.prelude.IndexFactsFactory;
+import com.yahoo.prelude.IndexModel;
+import com.yahoo.prelude.SearchDefinition;
 import com.yahoo.prelude.query.AndItem;
 import com.yahoo.prelude.query.AndSegmentItem;
 import com.yahoo.prelude.query.Item;
@@ -26,10 +29,12 @@ import com.yahoo.search.querytransform.NGramSearcher;
 import com.yahoo.search.searchchain.Execution;
 
 import com.yahoo.search.test.QueryTestCase;
+import com.yahoo.search.yql.LinguisticsParserTester;
 import com.yahoo.search.yql.MinimalQueryInserter;
 import org.junit.jupiter.api.Test;
 
 import java.util.Iterator;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -80,6 +85,60 @@ public class CJKSearcherTestCase {
         Query query = new Query(QueryTestCase.httpEncode("search?yql=select * from music-only where default contains equiv('a', 'b c') or default contains '东'"));
         new Execution(new Chain<>(new MinimalQueryInserter(), new CJKSearcher()), Execution.Context.createContextStub()).search(query);
         assertEquals("OR (EQUIV default:a default:'b c') default:东", query.getModel().getQueryTree().toString());
+    }
+
+    /**
+     * A phrase after a CJK text() and a text() with a profile annotation must stay a phrase,
+     * analyzed with the profile of its own field.
+     */
+    @Test
+    void testPhrasesAreKeptInQueryDetectedAsCjk() {
+        var sd = new SearchDefinition("doc");
+        sd.addIndex(new Index("body"));
+        sd.addIndex(new Index("people"));
+        var name = new Index("people.name");
+        name.setLinguisticsProfile("noStem");
+        sd.addIndex(name);
+        var title = new Index("title");
+        title.setLinguisticsProfile("titleProfile");
+        sd.addIndex(title);
+        var indexFacts = new IndexFacts(new IndexModel(sd));
+
+        var tokenizer = new LinguisticsParserTester.MockTokenizer();
+        for (String input : List.of("charge", "nurse", "charge nurse")) {
+            tokenizer.putTokens("titleProfile", input, input.split(" "));
+            tokenizer.putTokens("noStem", input, "leaked");
+        }
+        tokenizer.putTokens("noStem", "registered nurse", "registered", "nurse");
+        var linguistics = new LinguisticsParserTester.MockLinguistics(tokenizer);
+
+        String prefix = "select * from doc where body contains text('看護師') " +
+                        "and people contains sameElement(name contains ({grammar.profile:'noStem'}text('registered nurse'))) ";
+        String expected = "AND (WEAKAND body:看護師) (people:{(WEAKAND name:registered name:nurse)}) title:\"charge nurse\"";
+        assertEquals(expected,
+                     cjkTransformed(prefix + "and title contains phrase('charge', 'nurse')", indexFacts, linguistics));
+        assertEquals(expected,
+                     cjkTransformed(prefix + "and title contains ({grammar.composite:'phrase'}text('charge nurse'))", indexFacts, linguistics));
+    }
+
+    /** A phrase requested for a single word stays a phrase also when the word is segmented. */
+    @Test
+    void testSegmentedSingleWordPhraseIsKept() {
+        var sd = new SearchDefinition("doc");
+        sd.addIndex(new Index("title"));
+        var indexFacts = new IndexFacts(new IndexModel(sd));
+        assertEquals("title:'e fg'",
+                     cjkTransformed("select * from doc where title contains " +
+                                    "({grammar.syntax:'simple', grammar.tokenization:'internal', grammar.composite:'phrase', language:'zh-hans'}text('efg'))",
+                                    indexFacts, TestLinguistics.INSTANCE));
+    }
+
+    private String cjkTransformed(String yql, IndexFacts indexFacts, Linguistics linguistics) {
+        Query query = new Query(QueryTestCase.httpEncode("search?yql=" + yql));
+        new Execution(new Chain<>(new MinimalQueryInserter(), new CJKSearcher()),
+                      Execution.Context.createContextStub(indexFacts, linguistics)).search(query);
+        assertTrue(query.getModel().getParsingLanguage().isCjk());
+        return query.getModel().getQueryTree().toString();
     }
 
     /** Constructs a PhraseSegmentItem simulating CJK segmentation of "efg" into "e" + "fg" */
