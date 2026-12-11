@@ -192,14 +192,14 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void gguf_embedder_with_a_model_of_unknown_size_is_estimated_as_a_model_of_300_mib(@TempDir Path appDir) {
+    void gguf_embedder_with_a_model_of_unknown_size_is_estimated_as_a_model_of_500_mib(@TempDir Path appDir) {
         writeServices(appDir, """
                 <transformer-model url="https://example.invalid/model.gguf"/>
                 """);
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.empty()));
 
-        assertEquals(300 * MIB, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(500 * MIB, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
@@ -215,14 +215,14 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void gguf_embedder_with_a_model_of_size_0_is_estimated_as_a_model_of_300_mib(@TempDir Path appDir) {
+    void gguf_embedder_with_a_model_of_size_0_is_estimated_as_a_model_of_500_mib(@TempDir Path appDir) {
         writeServices(appDir, """
                 <transformer-model url="https://example.invalid/model.gguf"/>
                 """);
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(0)));
 
-        assertEquals(300 * MIB, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(500 * MIB, cluster.estimatedInferenceMemoryInBytes());
         assertTrue(usesDefaultFileSize(cluster));
     }
 

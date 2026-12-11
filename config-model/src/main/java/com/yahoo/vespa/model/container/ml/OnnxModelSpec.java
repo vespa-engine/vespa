@@ -21,6 +21,7 @@ public record OnnxModelSpec(MlModelFile file, OnnxModelOptions options) implemen
 
     private static final long MIN_MEMORY = 300L * 1024 * 1024;
     private static final long BASE_MEMORY = 100L * 1024 * 1024;
+    private static final long DEFAULT_MEMORY = 500L * 1024 * 1024;
 
     public OnnxModelSpec {
         Objects.requireNonNull(file);
@@ -69,11 +70,11 @@ public record OnnxModelSpec(MlModelFile file, OnnxModelOptions options) implemen
      * Returns the estimated inference memory of an ONNX model in ONNX Runtime, in bytes.
      * The estimate is 1.1 times the peak memory that {@code OnnxModelProbe} measured for the model, when it has measured it.
      * Otherwise, the estimate is 1.8 times the file size plus 100 MiB, and at least 300 MiB.
-     * A file of unknown size gets the minimum estimate of 300 MiB.
+     * A file of unknown size is estimated at 500 MiB.
      */
     static long estimatedInferenceMemoryInBytes(OptionalLong fileSize, Optional<OnnxMemoryStats> memoryStats) {
         if (memoryStats.isPresent()) return (long) (1.1 * memoryStats.get().peakMemoryUsage());
-        if (fileSize.isEmpty()) return MIN_MEMORY;
+        if (fileSize.isEmpty()) return DEFAULT_MEMORY;
 
         return Math.max(MIN_MEMORY, (long) (1.8 * fileSize.getAsLong() + BASE_MEMORY));
     }
