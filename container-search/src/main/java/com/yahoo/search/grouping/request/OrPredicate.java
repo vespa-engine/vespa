@@ -4,7 +4,6 @@ package com.yahoo.search.grouping.request;
 import com.yahoo.api.annotations.Beta;
 
 import java.util.List;
-import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -37,17 +36,6 @@ public class OrPredicate extends FilterExpression {
     @Override
     public FilterExpression copy() {
         return new OrPredicate(args.stream().map(FilterExpression::copy).toList());
-    }
-
-    @Override
-    public FilterExpression transform(UnaryOperator<FilterExpression> op) {
-        FilterExpression result = op.apply(this);
-        if (result != this) {
-            return result;
-        }
-        List<FilterExpression> transformedArgs = transformChildren(args, op);
-        // If the list is unchanged, we can just return this object.
-        return transformedArgs == args ? this : new OrPredicate(transformedArgs);
     }
 
     @Override
