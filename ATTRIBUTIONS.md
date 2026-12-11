@@ -6,7 +6,7 @@ dependencies of Vespa detected by scanning package manifests.
 For the hand-maintained list of vendored C/C++ libraries (Boost, OpenSSL,
 ICU, etc.), see [`NOTICES`](NOTICES).
 
-Last updated: 2026-12-09
+Last updated: 2026-12-11
 
 ---
 
@@ -1121,14 +1121,14 @@ Last updated: 2026-12-09
 
 ---
 
-## react 19.3.0 — MIT
+## react 19.3.1 — MIT
 
 - Homepage: <https://react.dev/>
 - Copyright Meta Platforms, Inc. and affiliates
 
 ---
 
-## react-dom 19.3.0 — MIT
+## react-dom 19.3.1 — MIT
 
 - Homepage: <https://react.dev/>
 - Copyright Meta Platforms, Inc. and affiliates
