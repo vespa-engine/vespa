@@ -998,6 +998,37 @@ public class RankingExpressionTypeResolverTestCase {
                      summaryFeatures(profile).get("labeled").type(profile.typeContext(builder.getQueryProfileRegistry())));
     }
 
+    @Test
+    void labelFeaturesOnlyHaveTheirOwnOutput() throws Exception {
+        // the only output of bm25_for_labels is 'score', and of matches_for_labels 'out'
+        ApplicationBuilder builder = buildWithFirstPhase("1",
+                                                         "summary-features {",
+                                                         "  bm25_for_labels(title).score",
+                                                         "  matches_for_labels(title).out",
+                                                         "}");
+        RankProfile profile = builder.getRankProfileRegistry().get(builder.getSchema(), "my_rank_profile");
+        var context = profile.typeContext(builder.getQueryProfileRegistry());
+        var features = summaryFeatures(profile);
+        assertEquals(TensorType.fromSpec("tensor<float>(label{})"), features.get("bm25_for_labels(title).score").type(context));
+        assertEquals(TensorType.fromSpec("tensor<float>(label{})"), features.get("matches_for_labels(title).out").type(context));
+
+        assertWrongOutputFails("bm25_for_labels(title).out",
+                               "bm25_for_labels(title).out has no output 'out': the only output of bm25_for_labels is 'score'");
+        assertWrongOutputFails("matches_for_labels(title).score",
+                               "matches_for_labels(title).score has no output 'score': the only output of matches_for_labels is 'out'");
+    }
+
+    private static void assertWrongOutputFails(String feature, String expectedMessageEnd) throws Exception {
+        try {
+            buildWithFirstPhase("1", "summary-features {", "  " + feature, "}");
+            fail("Expected exception for " + feature);
+        }
+        catch (IllegalArgumentException expected) {
+            String message = Exceptions.toMessageString(expected);
+            assertTrue(message.endsWith(expectedMessageEnd), "'" + message + "' should end with '" + expectedMessageEnd + "'");
+        }
+    }
+
     private Map<String, ReferenceNode> summaryFeatures(RankProfile profile) {
         return profile.getSummaryFeatures().stream().collect(Collectors.toMap(f -> f.toString(), f -> f));
     }
