@@ -54,9 +54,11 @@ public class LinguisticsParserTester {
         return parser.parse(new Parsable().setQuery(yqlQuery));
     }
 
-    public QueryTree parse(String yqlQuery, String key, String value) {
+    /** Parses the given YQL with a user query having the given properties, given as alternating keys and values. */
+    public QueryTree parse(String yqlQuery, String ... keysAndValues) {
         Query userQuery = new Query();
-        userQuery.properties().set(key, value);
+        for (int i = 0; i < keysAndValues.length; i += 2)
+            userQuery.properties().set(keysAndValues[i], keysAndValues[i + 1]);
         parser.setUserQuery(userQuery);
         return parse(yqlQuery);
     }

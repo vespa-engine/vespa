@@ -133,8 +133,40 @@ public class CJKSearcherTestCase {
                                     indexFacts, TestLinguistics.INSTANCE));
     }
 
+    /** A phrase requested for userInput() stays a phrase in a query detected as CJK, analyzed with its field's profile. */
+    @Test
+    void testUserInputPhrasesAreKeptInQueryDetectedAsCjk() {
+        var sd = new SearchDefinition("doc");
+        sd.addIndex(new Index("body"));
+        var title = new Index("title");
+        title.setLinguisticsProfile("titleProfile");
+        sd.addIndex(title);
+        var indexFacts = new IndexFacts(new IndexModel(sd));
+
+        var tokenizer = new LinguisticsParserTester.MockTokenizer();
+        for (String input : List.of("charge", "nurse", "charge nurse"))
+            tokenizer.putTokens("titleProfile", input, input.split(" "));
+        var linguistics = new LinguisticsParserTester.MockLinguistics(tokenizer);
+
+        String prefix = "select * from doc where body contains text('看護師') and ";
+        String expected = "AND (WEAKAND body:看護師) title:\"charge nurse\"";
+        assertEquals(expected,
+                     cjkTransformed(prefix + "({defaultIndex:'title', grammar:'phrase'}userInput('charge nurse'))",
+                                    indexFacts, linguistics));
+        assertEquals(expected,
+                     cjkTransformed(prefix + "({defaultIndex:'title', grammar.composite:'phrase'}userInput('charge nurse'))",
+                                    indexFacts, linguistics));
+        assertEquals(expected,
+                     cjkTransformed(prefix + "({defaultIndex:'title'}userInput('charge nurse'))",
+                                    "&model.type=phrase&model.type.isYqlDefault=true", indexFacts, linguistics));
+    }
+
     private String cjkTransformed(String yql, IndexFacts indexFacts, Linguistics linguistics) {
-        Query query = new Query(QueryTestCase.httpEncode("search?yql=" + yql));
+        return cjkTransformed(yql, "", indexFacts, linguistics);
+    }
+
+    private String cjkTransformed(String yql, String otherParameters, IndexFacts indexFacts, Linguistics linguistics) {
+        Query query = new Query(QueryTestCase.httpEncode("search?yql=" + yql) + otherParameters);
         new Execution(new Chain<>(new MinimalQueryInserter(), new CJKSearcher()),
                       Execution.Context.createContextStub(indexFacts, linguistics)).search(query);
         assertTrue(query.getModel().getParsingLanguage().isCjk());
