@@ -9,7 +9,8 @@
 
 #include <vespa/vespalib/objects/objectvisitor.h>
 #include <vespa/vespalib/util/classname.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 namespace vespalib::eval::visit {
 namespace {
@@ -190,5 +191,5 @@ void visit(vespalib::ObjectVisitor& visitor, const std::string& name, const vesp
 void visit(vespalib::ObjectVisitor& visitor, const std::string& name, const vespalib::eval::visit::FromTo& value) {
     std::string from = vespalib::eval::nodes::TensorRename::flatten(value.from);
     std::string to = vespalib::eval::nodes::TensorRename::flatten(value.to);
-    visitor.visitString(name, vespalib::make_string("%s -> %s", from.c_str(), to.c_str()));
+    visitor.visitString(name, std::format("{} -> {}", from, to));
 }

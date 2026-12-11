@@ -5,8 +5,9 @@
 #include <vespa/check_require.h>
 #include <vespa/vespalib/util/overload.h>
 #include <vespa/vespalib/util/stash.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/visit_ranges.h>
+
+#include <format>
 
 namespace vespalib::eval {
 
@@ -330,8 +331,7 @@ TensorSpec ReferenceOperations::peek(const PeekSpec& peek_spec, const std::vecto
                                           const auto& child = children[child_idx];
                                           double      child_value = value_from_child(child);
                                           if (is_mapped_dim(dim)) {
-                                              addr.emplace(dim,
-                                                           vespalib::make_string("%" PRId64, int64_t(child_value)));
+                                              addr.emplace(dim, std::format("{}", static_cast<int64_t>(child_value)));
                                           } else {
                                               addr.emplace(dim, (int64_t)child_value);
                                           }

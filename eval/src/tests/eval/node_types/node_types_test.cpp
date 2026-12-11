@@ -7,7 +7,8 @@
 #include <vespa/eval/eval/value_type.h>
 #include <vespa/eval/eval/value_type_spec.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using namespace vespalib::eval;
 
@@ -136,16 +137,23 @@ TEST(NodeTypesTest, require_that_rename_resolves_correct_type) {
     verify("rename(tensor<int8>(x{},y[1],z[5]),(x,y,z),(a,b,c))", "tensor<int8>(a{},b[1],c[5])");
 }
 
-std::string strfmt(const char* pattern, const char* a) {
-    return vespalib::make_string(pattern, a);
+namespace {
+
+using UnaryPattern = std::format_string<const char*>;
+using BinaryPattern = std::format_string<const char*, const char*>;
+
+std::string strfmt(UnaryPattern pattern, const char* a) {
+    return std::format(pattern, std::move(a));
 }
 
-std::string strfmt(const char* pattern, const char* a, const char* b) {
-    return vespalib::make_string(pattern, a, b);
+std::string strfmt(BinaryPattern pattern, const char* a, const char* b) {
+    return std::format(pattern, std::move(a), std::move(b));
 }
 
-void verify_op1(const char* pattern) {
-    SCOPED_TRACE(strfmt("verify_op1(\"%s\")", pattern));
+} // namespace
+
+void verify_op1(UnaryPattern pattern) {
+    SCOPED_TRACE(std::format("verify_op1(\"{}\")", pattern.get()));
     verify(strfmt(pattern, "error"), "error");
     verify(strfmt(pattern, "double"), "double");
     verify(strfmt(pattern, "tensor(x{},y[10],z[1])"), "tensor(x{},y[10],z[1])");
@@ -154,8 +162,8 @@ void verify_op1(const char* pattern) {
     verify(strfmt(pattern, "tensor<int8>(x{},y[10],z[1])"), "tensor<float>(x{},y[10],z[1])");
 }
 
-void verify_op2(const char* pattern) {
-    SCOPED_TRACE(strfmt("verify_op2(\"%s\")", pattern));
+void verify_op2(BinaryPattern pattern) {
+    SCOPED_TRACE(std::format("verify_op2(\"{}\")", pattern.get()));
     verify(strfmt(pattern, "error", "error"), "error");
     verify(strfmt(pattern, "double", "error"), "error");
     verify(strfmt(pattern, "error", "double"), "error");
@@ -185,67 +193,67 @@ void verify_op2(const char* pattern) {
 }
 
 TEST(NodeTypesTest, require_that_various_operations_resolve_appropriate_type) {
-    verify_op1("-%s");            // Neg
-    verify_op1("!%s");            // Not
-    verify_op2("%s+%s");          // Add
-    verify_op2("%s-%s");          // Sub
-    verify_op2("%s*%s");          // Mul
-    verify_op2("%s/%s");          // Div
-    verify_op2("%s^%s");          // Pow
-    verify_op2("%s==%s");         // Equal
-    verify_op2("%s!=%s");         // NotEqual
-    verify_op2("%s~=%s");         // Approx
-    verify_op2("%s<%s");          // Less
-    verify_op2("%s<=%s");         // LessEqual
-    verify_op2("%s>%s");          // Greater
-    verify_op2("%s>=%s");         // GreaterEqual
-    verify_op2("%s&&%s");         // And
-    verify_op2("%s||%s");         // Or
-    verify_op1("cos(%s)");        // Cos
-    verify_op1("sin(%s)");        // Sin
-    verify_op1("tan(%s)");        // Tan
-    verify_op1("cosh(%s)");       // Cosh
-    verify_op1("sinh(%s)");       // Sinh
-    verify_op1("tanh(%s)");       // Tanh
-    verify_op1("acos(%s)");       // Acos
-    verify_op1("asin(%s)");       // Asin
-    verify_op1("atan(%s)");       // Atan
-    verify_op1("exp(%s)");        // Exp
-    verify_op1("log10(%s)");      // Log10
-    verify_op1("log(%s)");        // Log
-    verify_op1("sqrt(%s)");       // Sqrt
-    verify_op1("ceil(%s)");       // Ceil
-    verify_op1("fabs(%s)");       // Fabs
-    verify_op1("floor(%s)");      // Floor
-    verify_op2("atan2(%s,%s)");   // Atan2
-    verify_op2("ldexp(%s,%s)");   // Ldexp
-    verify_op2("pow(%s,%s)");     // Pow2
-    verify_op2("fmod(%s,%s)");    // Fmod
-    verify_op2("min(%s,%s)");     // min
-    verify_op2("max(%s,%s)");     // max
-    verify_op1("isNan(%s)");      // IsNan
-    verify_op1("relu(%s)");       // Relu
-    verify_op1("sigmoid(%s)");    // Sigmoid
-    verify_op1("elu(%s)");        // Elu
-    verify_op1("erf(%s)");        // Erf
-    verify_op2("bit(%s,%s)");     // Bit
-    verify_op2("hamming(%s,%s)"); // Hamming
+    verify_op1("-{}");            // Neg
+    verify_op1("!{}");            // Not
+    verify_op2("{}+{}");          // Add
+    verify_op2("{}-{}");          // Sub
+    verify_op2("{}*{}");          // Mul
+    verify_op2("{}/{}");          // Div
+    verify_op2("{}^{}");          // Pow
+    verify_op2("{}=={}");         // Equal
+    verify_op2("{}!={}");         // NotEqual
+    verify_op2("{}~={}");         // Approx
+    verify_op2("{}<{}");          // Less
+    verify_op2("{}<={}");         // LessEqual
+    verify_op2("{}>{}");          // Greater
+    verify_op2("{}>={}");         // GreaterEqual
+    verify_op2("{}&&{}");         // And
+    verify_op2("{}||{}");         // Or
+    verify_op1("cos({})");        // Cos
+    verify_op1("sin({})");        // Sin
+    verify_op1("tan({})");        // Tan
+    verify_op1("cosh({})");       // Cosh
+    verify_op1("sinh({})");       // Sinh
+    verify_op1("tanh({})");       // Tanh
+    verify_op1("acos({})");       // Acos
+    verify_op1("asin({})");       // Asin
+    verify_op1("atan({})");       // Atan
+    verify_op1("exp({})");        // Exp
+    verify_op1("log10({})");      // Log10
+    verify_op1("log({})");        // Log
+    verify_op1("sqrt({})");       // Sqrt
+    verify_op1("ceil({})");       // Ceil
+    verify_op1("fabs({})");       // Fabs
+    verify_op1("floor({})");      // Floor
+    verify_op2("atan2({},{})");   // Atan2
+    verify_op2("ldexp({},{})");   // Ldexp
+    verify_op2("pow({},{})");     // Pow2
+    verify_op2("fmod({},{})");    // Fmod
+    verify_op2("min({},{})");     // min
+    verify_op2("max({},{})");     // max
+    verify_op1("isNan({})");      // IsNan
+    verify_op1("relu({})");       // Relu
+    verify_op1("sigmoid({})");    // Sigmoid
+    verify_op1("elu({})");        // Elu
+    verify_op1("erf({})");        // Erf
+    verify_op2("bit({},{})");     // Bit
+    verify_op2("hamming({},{})"); // Hamming
 }
 
 TEST(NodeTypesTest, require_that_map_resolves_correct_type) {
-    verify_op1("map(%s,f(x)(sin(x)))");
+    verify_op1("map({},f(x)(sin(x)))");
 }
 
 TEST(NodeTypesTest, require_that_set_membership_resolves_correct_type) {
-    verify_op1("%s in [1,2,3]");
+    verify_op1("{} in [1,2,3]");
 }
 
 TEST(NodeTypesTest, require_that_join_resolves_correct_type) {
-    verify_op2("join(%s,%s,f(x,y)(x+y))");
+    verify_op2("join({},{},f(x,y)(x+y))");
 }
 
 TEST(NodeTypesTest, require_that_merge_resolves_to_the_appropriate_type) {
-    const char* pattern = "merge(%s,%s,f(x,y)(x+y))";
+    constexpr auto pattern = "merge({},{},f(x,y)(x+y))";
     verify(strfmt(pattern, "error", "error"), "error");
     verify(strfmt(pattern, "double", "error"), "error");
     verify(strfmt(pattern, "error", "double"), "error");
