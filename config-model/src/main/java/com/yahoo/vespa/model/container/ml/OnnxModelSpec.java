@@ -19,7 +19,6 @@ import java.util.function.Function;
  */
 public record OnnxModelSpec(MlModelFile file, OnnxModelOptions options) implements MlModelSpec {
 
-    private static final long DEFAULT_FILE_SIZE = 1024L * 1024 * 1024;
     private static final long MIN_MEMORY = 300L * 1024 * 1024;
     private static final long BASE_MEMORY = 100L * 1024 * 1024;
 
@@ -63,24 +62,24 @@ public record OnnxModelSpec(MlModelFile file, OnnxModelOptions options) implemen
     @Override
     public List<MlModelFile> filesOfUnknownSize(ApplicationContainerCluster cluster, Function<MlModelFile, MlModelFileProperties> properties) {
         var fileProperties = properties.apply(file);
-        return usesDefaultFileSize(fileProperties.sizeInBytes(), fileProperties.memoryStats()) ? List.of(file) : List.of();
+        return usesDefaultEstimate(fileProperties.sizeInBytes(), fileProperties.memoryStats()) ? List.of(file) : List.of();
     }
 
     /**
      * Returns the estimated inference memory of an ONNX model in ONNX Runtime, in bytes.
      * The estimate is 1.1 times the peak memory that {@code OnnxModelProbe} measured for the model, when it has measured it.
      * Otherwise, the estimate is 1.8 times the file size plus 100 MiB, and at least 300 MiB.
-     * A file of unknown size is estimated as a file of 1 GiB.
+     * A file of unknown size gets the minimum estimate of 300 MiB.
      */
     static long estimatedInferenceMemoryInBytes(OptionalLong fileSize, Optional<OnnxMemoryStats> memoryStats) {
         if (memoryStats.isPresent()) return (long) (1.1 * memoryStats.get().peakMemoryUsage());
+        if (fileSize.isEmpty()) return MIN_MEMORY;
 
-        long size = fileSize.orElse(DEFAULT_FILE_SIZE);
-        return Math.max(MIN_MEMORY, (long) (1.8 * size + BASE_MEMORY));
+        return Math.max(MIN_MEMORY, (long) (1.8 * fileSize.getAsLong() + BASE_MEMORY));
     }
 
-    /** Returns whether the estimate uses the default file size, since the size of the file is unknown and there are no memory statistics. */
-    static boolean usesDefaultFileSize(OptionalLong fileSize, Optional<OnnxMemoryStats> memoryStats) {
+    /** Returns whether the estimate is the default for a file of unknown size, since the size of the file is unknown and there are no memory statistics. */
+    static boolean usesDefaultEstimate(OptionalLong fileSize, Optional<OnnxMemoryStats> memoryStats) {
         return memoryStats.isEmpty() && fileSize.isEmpty();
     }
 

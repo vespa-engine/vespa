@@ -29,11 +29,9 @@ class OnnxModelSpecTest {
     }
 
     @Test
-    void file_of_unknown_size_is_estimated_as_a_file_of_1_gib() {
-        long estimateOf1Gib = OnnxModelSpec.estimatedInferenceMemoryInBytes(OptionalLong.of(1024 * MIB), Optional.empty());
-
-        assertEquals(estimateOf1Gib, OnnxModelSpec.estimatedInferenceMemoryInBytes(OptionalLong.empty(), Optional.empty()));
-        assertTrue(OnnxModelSpec.usesDefaultFileSize(OptionalLong.empty(), Optional.empty()));
+    void file_of_unknown_size_gets_the_minimum_estimate_of_300_mib() {
+        assertEquals(300 * MIB, OnnxModelSpec.estimatedInferenceMemoryInBytes(OptionalLong.empty(), Optional.empty()));
+        assertTrue(OnnxModelSpec.usesDefaultEstimate(OptionalLong.empty(), Optional.empty()));
     }
 
     @Test
@@ -41,7 +39,7 @@ class OnnxModelSpecTest {
         var stats = Optional.of(new OnnxMemoryStats(1000, 2000, 500, 100));
 
         assertEquals(2200, OnnxModelSpec.estimatedInferenceMemoryInBytes(OptionalLong.empty(), stats));
-        assertFalse(OnnxModelSpec.usesDefaultFileSize(OptionalLong.empty(), stats));
+        assertFalse(OnnxModelSpec.usesDefaultEstimate(OptionalLong.empty(), stats));
     }
 
 }
