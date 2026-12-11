@@ -407,14 +407,34 @@ private String tagValue() :
     { return value; }
 }
 
+// The name of a named argument: an identifier, optionally followed by a dot and a sequence of digits,
+// e.g. "label.1"
+private String argName() :
+{
+    String name;
+}
+{
+    name = identifier()
+    ( <DOT> <INTEGER>
+      {
+          // the INTEGER token also covers hex numbers and numbers with an 'L' suffix
+          if ( ! token.image.matches("[0-9]+"))
+              throw new ParseException("Expected only digits after '" + name + ".' in an argument name, got '" +
+                                       token.image + "'");
+          name = name + "." + token.image;
+      }
+    )?
+    { return name; }
+}
+
 private ExpressionNode argExpression() :
 {
     String argName, argValue;
     ExpressionNode node;
 }
 {
-    LOOKAHEAD(2) (
-        argName = identifier() <COLON> (
+    LOOKAHEAD(argName() <COLON>) (
+        argName = argName() <COLON> (
             argValue = tagValue() {
                 node = new ConstantNode(new NamedStringValue(argName, argValue));
                 return node;

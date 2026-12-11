@@ -8,8 +8,11 @@ import com.yahoo.schema.expressiontransforms.TokenTransformer;
 import com.yahoo.searchlib.rankingexpression.ExpressionFunction;
 import com.yahoo.searchlib.rankingexpression.RankingExpression;
 import com.yahoo.searchlib.rankingexpression.Reference;
+import com.yahoo.searchlib.rankingexpression.evaluation.NamedStringValue;
+import com.yahoo.searchlib.rankingexpression.evaluation.StringValue;
 import com.yahoo.searchlib.rankingexpression.parser.ParseException;
 import com.yahoo.searchlib.rankingexpression.rule.Arguments;
+import com.yahoo.searchlib.rankingexpression.rule.ConstantNode;
 import com.yahoo.searchlib.rankingexpression.rule.ExpressionNode;
 import com.yahoo.searchlib.rankingexpression.rule.FunctionReferenceContext;
 import com.yahoo.searchlib.rankingexpression.rule.NameNode;
@@ -21,6 +24,7 @@ import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -298,6 +302,142 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
         return Optional.of(TokenTransformer.createTensorType(reference.name(), size));
     }
 
+    /** The highest N of the label.N arguments of labeled: the same as LabeledBlueprint::max_label_parts in searchlib */
+    private static final int maxLabelParts = 4;
+
+    /** The named arguments of labeled which give the name of a dimension, other than label.N */
+    private static final Set<String> labeledDimensionArguments = Set.of("fields", "elements", "label");
+
+    /** Removes the same whitespace around a labeled argument as the backend: space, tab, CR and LF. */
+    private static String trimLabeledArgument(String s) {
+        int start = 0;
+        int end = s.length();
+        while (start < end && isLabeledArgumentSpace(s.charAt(start))) start++;
+        while (end > start && isLabeledArgumentSpace(s.charAt(end - 1))) end--;
+        return s.substring(start, end);
+    }
+
+    private static boolean isLabeledArgumentSpace(char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+    }
+
+    /** Returns whether the given argument name is label.N, where N is 1 to maxLabelParts */
+    private static boolean isLabelPartName(String name) {
+        return name.length() == 7 && name.startsWith("label.") &&
+               name.charAt(6) >= '1' && name.charAt(6) < (char)('1' + maxLabelParts);
+    }
+
+    /**
+     * The type of labeled(variant, name: value, ...): a mapped dimension for each of the named arguments
+     * fields, elements, label and label.N, with the cell type given by the celltype argument (default float).
+     */
+    private static TensorType labeledFeatureType(Reference reference) {
+        LabeledArguments arguments = labeledArguments(reference);
+        validateLabeledArguments(reference, arguments);
+        var builder = new TensorType.Builder(TensorType.Value.fromId(arguments.named().getOrDefault("celltype", "float")));
+        for (var argument : arguments.named().entrySet()) {
+            if ( ! isLabeledDimensionArgument(argument.getKey())) continue;
+            String dimension = argument.getValue();
+            if (builder.getDimension(dimension).isPresent())
+                throw new IllegalArgumentException("Dimension name '" + dimension + "' is used more than once in " + reference);
+            try {
+                builder.mapped(dimension);
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Invalid dimension name '" + dimension + "' in " + reference + ": " + e.getMessage());
+            }
+        }
+        return builder.build();
+    }
+
+    /** The arguments of labeled: the variant, and the named arguments by name, in the order given */
+    private record LabeledArguments(String variant, Map<String, String> named) {}
+
+    /**
+     * Returns the arguments of labeled(variant, name: value, ...), after checking their form: the output, the
+     * variant (which must be given without quotes, although the backend would also accept it as a string), and
+     * that the other arguments are distinct name: value pairs.
+     */
+    private static LabeledArguments labeledArguments(Reference reference) {
+        // the only output is the default one, 'out'
+        if (reference.output() != null && ! reference.output().equals("out"))
+            throw new IllegalArgumentException(reference + " has no output '" + reference.output() +
+                                               "': the only output of " + reference.name() + " is 'out'");
+        var args = reference.arguments().expressions();
+        if (args.isEmpty())
+            throw new IllegalArgumentException(reference.name() + " must have the variant ('bm25' or 'item') as its first argument");
+        if (args.get(0) instanceof ConstantNode constant && constant.getValue() instanceof StringValue
+            && ! (constant.getValue() instanceof NamedStringValue))
+            throw new IllegalArgumentException("The first argument of " + reference + " must be 'bm25' or 'item' without quotes, " +
+                                               "not " + args.get(0));
+        String variant = args.get(0).toString();
+        if ( ! variant.equals("bm25") && ! variant.equals("item"))
+            throw new IllegalArgumentException("The first argument of " + reference + " must be 'bm25' or 'item', not '" + variant + "'");
+        Map<String, String> named = new LinkedHashMap<>();
+        for (int i = 1; i < args.size(); i++) {
+            ExpressionNode arg = args.get(i);
+            String formError = "Argument " + (i + 1) + " of " + reference + " must be of the form name: value, not " + arg;
+            if ( ! (arg instanceof ConstantNode constant && constant.getValue() instanceof StringValue stringValue))
+                throw new IllegalArgumentException(formError);
+            String nameAndValue = stringValue.asString();
+            int colon = nameAndValue.indexOf(':');
+            if (colon < 0)
+                throw new IllegalArgumentException(formError);
+            String name = trimLabeledArgument(nameAndValue.substring(0, colon));
+            String value = trimLabeledArgument(nameAndValue.substring(colon + 1));
+            if (name.isEmpty() || value.isEmpty())
+                throw new IllegalArgumentException(formError);
+            if (named.put(name, value) != null)
+                throw new IllegalArgumentException("Argument '" + name + "' of " + reference + " is given more than once");
+        }
+        return new LabeledArguments(variant, named);
+    }
+
+    /**
+     * Validates the named arguments of labeled in the same way as the backend, except that the field is not
+     * checked (other than that field '-', the labeled() query item wrappers, is only for the 'item' variant).
+     * The dimension names are checked when building the type.
+     */
+    private static void validateLabeledArguments(Reference reference, LabeledArguments arguments) {
+        Map<String, String> named = arguments.named();
+        for (var argument : named.entrySet()) {
+            String name = argument.getKey();
+            String value = argument.getValue();
+            switch (name) {
+                case "field" -> {
+                    if (arguments.variant().equals("bm25") && value.equals("-"))
+                        throw new IllegalArgumentException("The 'bm25' variant of " + reference +
+                                                           " has no scores for field '-' (the labeled() query item wrappers)");
+                }
+                case "celltype" -> {
+                    try {
+                        TensorType.Value.fromId(value);
+                    } catch (IllegalArgumentException e) {
+                        throw new IllegalArgumentException("Argument 'celltype' of " + reference + " is invalid: " + e.getMessage());
+                    }
+                }
+                default -> {
+                    if ( ! isLabeledDimensionArgument(name))
+                        throw new IllegalArgumentException("Unknown argument '" + name + "' of " + reference);
+                }
+            }
+        }
+        // 'label' gives the whole label; label.1, label.2, ... give its parts, in sequence
+        boolean hasLabelParts = named.keySet().stream().anyMatch(name -> isLabelPartName(name));
+        if (named.containsKey("label") && hasLabelParts)
+            throw new IllegalArgumentException("Arguments 'label' and 'label.N' of " + reference + " cannot be combined");
+        for (int n = 2; n <= maxLabelParts; n++) {
+            if (named.containsKey("label." + n) && ! named.containsKey("label." + (n - 1)))
+                throw new IllegalArgumentException("Argument 'label." + n + "' of " + reference + " requires 'label." + (n - 1) + "'");
+        }
+        if ( ! named.containsKey("label") && ! hasLabelParts)
+            throw new IllegalArgumentException(reference + " must have one of the arguments 'label' or 'label.1'");
+    }
+
+    /** Returns whether the given named argument of labeled gives the name of a dimension */
+    private static boolean isLabeledDimensionArgument(String name) {
+        return labeledDimensionArguments.contains(name) || isLabelPartName(name);
+    }
+
     private static ExpressionNode getArgExp(Reference reference, int idx) {
         if (reference.arguments().size() > idx) {
             return reference.arguments().expressions().get(idx);
@@ -306,7 +446,7 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
     }
 
     /**
-     * There are 9 features which may return (non-empty) tensor type:
+     * The features which may return (non-empty) tensor type are:
      * - tensorFromLabels
      * - tensorFromLabelsWithOffset
      * - tensorFromWeightedSet
@@ -316,6 +456,7 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
      * - queryTermDocumentFrequency
      * - bm25_for_labels
      * - matches_for_labels
+     * - labeled
      * This returns the type of those features if this is a reference to either of them, or empty otherwise.
      */
     private Optional<TensorType> tensorFeatureType(Reference reference) {
@@ -333,6 +474,11 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
             if (reference.arguments().size() > 1)
                 throw new IllegalArgumentException(reference.name() + " must have zero or one argument");
             return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("label").build());
+        }
+        // A bare identifier (no parentheses) named labeled may be a constant or an injected input:
+        // it is resolved by the lookups after this
+        if (reference.name().equals("labeled") && ! reference.isIdentifier()) {
+            return Optional.of(labeledFeatureType(reference));
         }
         if ( ! reference.name().equals("tensorFromLabels") &&
              ! reference.name().equals("tensorFromLabelsWithOffset") &&
