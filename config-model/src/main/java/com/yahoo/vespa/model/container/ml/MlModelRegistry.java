@@ -72,7 +72,7 @@ public class MlModelRegistry {
         return spec.estimatedInferenceMemoryInBytes(cluster, this::properties);
     }
 
-    /** Returns the files of the given registered spec which the cluster loads, and whose size is unknown. */
+    /** Returns the loaded files of the given registered spec whose size the estimate needs but does not know, so that it uses a default size for them. */
     public List<MlModelFile> filesOfUnknownSize(MlModelSpec spec) {
         return spec.filesOfUnknownSize(cluster, this::properties);
     }
