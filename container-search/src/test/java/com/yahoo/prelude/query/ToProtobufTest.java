@@ -408,6 +408,45 @@ public class ToProtobufTest {
     }
 
     @Test
+    void testConvertFromQueryWithSameElementItemWithTermProperties() {
+        // Weight and flags are sent also when there is no label, as in the binary stack dump
+        SameElementItem sameElement = new SameElementItem("myfield");
+        sameElement.addItem(new WordItem("foo"));
+        sameElement.setWeight(150);
+        sameElement.setRanked(false);
+
+        assertConvertsToJson(sameElement, """
+            {
+              "itemSameElement": {
+                "properties": {"index": "myfield", "itemWeight": 150, "doNotRank": true},
+                "children": [
+                  {"itemWordTerm": {"properties": {}, "word": "foo"}}
+                ]
+              }
+            }
+            """);
+    }
+
+    @Test
+    void testConvertFromQueryWithLabeledSameElementItem() {
+        SameElementItem sameElement = new SameElementItem("myfield");
+        sameElement.addItem(new WordItem("foo"));
+        sameElement.setLabel("my_label");
+        sameElement.setUniqueID(7);
+
+        assertConvertsToJson(sameElement, """
+            {
+              "itemSameElement": {
+                "properties": {"index": "myfield", "uniqueId": 7},
+                "children": [
+                  {"itemWordTerm": {"properties": {}, "word": "foo"}}
+                ]
+              }
+            }
+            """);
+    }
+
+    @Test
     void testConvertFromQueryWithNearItem() {
         NearItem near = new NearItem();
         near.addItem(new WordItem("foo", "myindex"));

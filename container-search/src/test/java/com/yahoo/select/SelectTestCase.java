@@ -497,6 +497,15 @@ public class SelectTestCase {
     }
 
     @Test
+    void testSameElementWithLabel() {
+        QueryTree tree = parseWhere("{ \"contains\": [ \"baz\", {\"sameElement\" : { \"children\" : [ { \"contains\" : [\"f1\", \"a\"] } ], \"attributes\" : {\"label\" : \"se\"} } } ] }");
+        SameElementItem sameElement = (SameElementItem) tree.getRoot();
+        assertEquals("se", sameElement.getLabel());
+        // The label is not propagated to the children
+        assertNull(sameElement.getItem(0).getLabel());
+    }
+
+    @Test
     void testPhrase() {
         assertParse("{ \"contains\": [ \"baz\", {\"phrase\" : [ \"a\", \"b\"] } ] }",
                 "baz:\"a b\"");

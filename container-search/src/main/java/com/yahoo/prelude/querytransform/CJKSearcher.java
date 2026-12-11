@@ -112,7 +112,7 @@ public class CJKSearcher extends Searcher {
     }
 
     private void setLabelIfUnset(Item item, String label) {
-        if (item instanceof TaggableItem) { // tested before descending, as in Model.collectTaggableItems
+        if (item instanceof TaggableItem) { // tested before descending, as in Model.collectIdentifiedItems
             if (item.getLabel() == null)
                 item.setLabel(label);
         }

@@ -249,6 +249,12 @@ public class YqlJsonQueryFeatureParityTest {
     }
 
     @Test
+    void testSameElementWithLabel() {
+        assertWhereParity("baz contains ({label: 'se'}sameElement(f1 contains 'a', f2 contains 'b'))",
+                "{ 'contains' : ['baz', { 'sameElement' : { 'children' : [ { 'contains' : ['f1', 'a'] }, { 'contains' : ['f2', 'b'] } ], 'attributes' : { 'label' : 'se' } } }] }");
+    }
+
+    @Test
     void testSameElementShorthand() {
         // Shorthand: {"f1": "a"} is equivalent to {"contains": ["f1", "a"]}
         assertWhereParity("baz contains sameElement(f1 contains 'a', f2 contains 'b')",

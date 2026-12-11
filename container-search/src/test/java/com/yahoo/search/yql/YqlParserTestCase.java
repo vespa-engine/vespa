@@ -640,6 +640,32 @@ public class YqlParserTestCase {
     }
 
     @Test
+    void testSameElementWithLabel() {
+        QueryTree queryTree = parse("select * from sources * where persons contains ({label:\"se\"} sameElement(name contains 'John', year = 1990))");
+        SameElementItem sameElem = (SameElementItem) queryTree.getRoot();
+        assertEquals("se", sameElem.getLabel());
+        assertTrue(sameElem.getElementFilter().isEmpty());
+
+        queryTree = parse("select * from sources * where persons contains ({elementFilter:[1,3], label:\"se\"} sameElement(name contains 'John'))");
+        sameElem = (SameElementItem) queryTree.getRoot();
+        assertEquals("se", sameElem.getLabel());
+        assertEquals(List.of(1, 3), sameElem.getElementFilter());
+        // The label is not propagated to the children
+        assertNull(sameElem.getItem(0).getLabel());
+    }
+
+    @Test
+    void testSameElementDoesNotInheritLabel() {
+        // A label on an enclosing expression goes to the leaf terms below it, but not to the sameElement
+        QueryTree queryTree = parse("select * from sources * where {label:\"x\"}(title contains 'a' and persons contains sameElement(name contains 'John'))");
+        AndItem and = (AndItem) queryTree.getRoot();
+        assertEquals("x", and.getItem(0).getLabel());
+        SameElementItem sameElem = (SameElementItem) and.getItem(1);
+        assertNull(sameElem.getLabel());
+        assertEquals("x", sameElem.getItem(0).getLabel());
+    }
+
+    @Test
     void testSameElementWithInvalidElementFilter() {
         // Test negative number
         assertParseFail("select * from sources * where myfield contains ({elementFilter:-1} sameElement(name contains 'John'))",

@@ -1610,6 +1610,8 @@
       "public java.util.List getElementFilter()",
       "public void setElementFilter(java.util.List)",
       "public int getNumWords()",
+      "public int getUniqueID()",
+      "public void setUniqueID(int)",
       "public boolean equals(java.lang.Object)",
       "public int hashCode()"
     ],

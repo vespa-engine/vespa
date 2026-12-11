@@ -721,17 +721,27 @@ public class VespaSerializer {
             serializeField(item, scope, destination);
 
             boolean hasFilter = !item.getElementFilter().isEmpty();
-            if (hasFilter) {
+            boolean hasLabel = item.getLabel() != null;
+            boolean hasAnnotations = hasFilter || hasLabel;
+            if (hasAnnotations) {
                 // NOTE(johsol): sameElement with annotation must be wrapped in parens
                 destination.append("({");
-                destination.append(ELEMENT_FILTER);
-                destination.append(":[");
-                List<Integer> filter = item.getElementFilter();
-                for (int i = 0; i < filter.size(); i++) {
-                    if (i > 0) destination.append(", ");
-                    destination.append(filter.get(i));
+                if (hasFilter) {
+                    destination.append(ELEMENT_FILTER);
+                    destination.append(": [");
+                    List<Integer> filter = item.getElementFilter();
+                    for (int i = 0; i < filter.size(); i++) {
+                        if (i > 0) destination.append(", ");
+                        destination.append(filter.get(i));
+                    }
+                    destination.append("]");
                 }
-                destination.append("]} ");
+                if (hasLabel) {
+                    if (hasFilter) destination.append(", ");
+                    destination.append(LABEL).append(": \"");
+                    escape(item.getLabel(), destination).append('"');
+                }
+                destination.append("} ");
             }
             destination.append(SAME_ELEMENT);
             if (item.getItemCount() == 1 && (item.getItem(0) instanceof AndItem || item.getItem(0) instanceof OrItem)) {
@@ -747,7 +757,7 @@ public class VespaSerializer {
                 }
                 destination.append(')');
             }
-            if (hasFilter) {
+            if (hasAnnotations) {
                 // NOTE(johsol): sameElement with annotation must be wrapped in parens
                 destination.append(')');
             }

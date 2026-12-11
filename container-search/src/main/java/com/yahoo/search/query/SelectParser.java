@@ -1753,6 +1753,10 @@ public class SelectParser implements Parser {
         insideSameElement = prevInsideSameElement;
         swapIndexCreator(prev);
 
+        Inspector label = getAnnotationMap(value).get(LABEL);
+        if (label != null) {
+            sameElement.setLabel(label.asString());
+        }
         return sameElement;
     }
 
