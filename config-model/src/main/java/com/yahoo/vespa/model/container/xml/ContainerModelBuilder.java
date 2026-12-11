@@ -142,7 +142,6 @@ import static java.util.logging.Level.WARNING;
 /**
  * @author Tony Vaagenes
  * @author gjoranv
- * @author glebashnik
  */
 public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
 

@@ -102,7 +102,7 @@ public class DeployState implements ConfigDefinitionStore {
     private final Reindexing reindexing;
     private final ExecutorService executor;
     private final OnnxModelCost onnxModelCost;
-    private final MlModelSizeProvider mlModelSizeProvider;
+    private final Optional<MlModelSizeProvider> mlModelSizeProvider;
     private final Optional<SidecarProvider> sidecarProvider;
     private final AdditionalContent additionalContent;
     private final ProvisionContext provisionContext;
@@ -131,7 +131,7 @@ public class DeployState implements ConfigDefinitionStore {
                         Reindexing reindexing,
                         Optional<ValidationOverrides> validationOverrides,
                         OnnxModelCost onnxModelCost,
-                        MlModelSizeProvider mlModelSizeProvider,
+                        Optional<MlModelSizeProvider> mlModelSizeProvider,
                         Optional<SidecarProvider> sidecarProvider,
                         AdditionalContent additionalContent) {
         this.logger = deployLogger;
@@ -344,8 +344,8 @@ public class DeployState implements ConfigDefinitionStore {
 
     public OnnxModelCost onnxModelCost() { return onnxModelCost; }
 
-    /** Returns the provider of the sizes of the machine learning model files of the application. */
-    public MlModelSizeProvider mlModelSizeProvider() { return mlModelSizeProvider; }
+    /** Returns the provider of the sizes of the machine learning model files of the application, if the config server has one. */
+    public Optional<MlModelSizeProvider> mlModelSizeProvider() { return mlModelSizeProvider; }
 
     /** Returns the sidecar provider to consult when building container clusters, if any. */
     public Optional<SidecarProvider> getSidecarProvider() { return sidecarProvider; }
@@ -391,7 +391,7 @@ public class DeployState implements ConfigDefinitionStore {
         private Reindexing reindexing = null;
         private Optional<ValidationOverrides> validationOverrides = Optional.empty();
         private OnnxModelCost onnxModelCost = OnnxModelCost.disabled();
-        private MlModelSizeProvider mlModelSizeProvider = MlModelSizeProvider.none();
+        private Optional<MlModelSizeProvider> mlModelSizeProvider = Optional.empty();
         private Optional<SidecarProvider> sidecarProvider = Optional.empty();
         private AdditionalContent additionalContent = AdditionalContent.none();
 
@@ -513,7 +513,7 @@ public class DeployState implements ConfigDefinitionStore {
 
         public Builder onnxModelCost(OnnxModelCost instance) { this.onnxModelCost = instance; return this; }
 
-        public Builder mlModelSizeProvider(MlModelSizeProvider instance) { this.mlModelSizeProvider = instance; return this; }
+        public Builder mlModelSizeProvider(MlModelSizeProvider instance) { this.mlModelSizeProvider = Optional.of(instance); return this; }
 
         public Builder modelImportCache(MlModelImportCache mlModelImportCache) {
             this.mlModelImportCache = mlModelImportCache;

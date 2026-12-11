@@ -211,7 +211,7 @@ public class Flags {
             List.of("glebashnik"), "2026-12-10", "2027-06-01",
             "Whether the config model estimates the inference memory of ONNX, GGUF and LocalLLM models with MlModelRegistry, " +
             "instead of only the ONNX models with OnnxModelCost. " +
-            "Needs a registered MlModelSizeProvider, since without one the sizes of all model files are unknown",
+            "Without a registered MlModelSizeProvider, MlModelRegistry counts no models",
             "Takes effect at redeployment (requires restart)",
             TENANT_ID, APPLICATION, INSTANCE_ID, CLUSTER_TYPE, CLUSTER_ID, VESPA_VERSION
     );

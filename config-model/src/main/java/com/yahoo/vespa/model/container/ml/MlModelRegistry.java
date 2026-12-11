@@ -26,7 +26,7 @@ import static com.yahoo.yolean.Exceptions.uncheck;
  */
 public class MlModelRegistry {
 
-    private final MlModelSizeProvider sizeProvider;
+    private final Optional<MlModelSizeProvider> sizeProvider;
     private final ApplicationPackage applicationPackage;
     private final FileRegistry fileRegistry;
     private final ApplicationContainerCluster cluster;
@@ -44,6 +44,10 @@ public class MlModelRegistry {
 
     /** Registers the model of the given spec, which a component of the cluster uses. */
     public void register(MlModelSpec spec) {
+        // A config server without an {@code MlModelSizeProvider}, such as in self-hosted Vespa, does not know the size of model files.
+        // The registry then counts no models, rather than a default size for every file.
+        if (sizeProvider.isEmpty()) return;
+
         // An {@code MlModelSizeProvider} may store sizes in the application package, which the config server writes to ZooKeeper after it builds the model.
         // The registry gets the properties of the files here, so that every size lookup happens while the config server builds the model.
         for (var file : spec.files())
@@ -98,8 +102,8 @@ public class MlModelRegistry {
     }
 
     private OptionalLong providedSizeInBytes(MlModelFile file) {
-        if (file.url().isPresent()) return sizeProvider.sizeInBytes(applicationPackage, file.url().get());
-        return sizeProvider.sizeInBytes(applicationPackage, file.file().get());
+        if (file.url().isPresent()) return sizeProvider.get().sizeInBytes(applicationPackage, file.url().get());
+        return sizeProvider.get().sizeInBytes(applicationPackage, file.file().get());
     }
 
     // The file registry has the file references also in the build from ZooKeeper.

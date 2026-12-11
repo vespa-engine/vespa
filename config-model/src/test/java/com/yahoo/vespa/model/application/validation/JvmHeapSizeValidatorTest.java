@@ -79,7 +79,10 @@ class JvmHeapSizeValidatorTest {
     @Test
     void warns_of_gguf_model_of_unknown_size() throws IOException, SAXException {
         var logger = new TestableDeployLogger();
-        var deployState = ggufDeployStateBuilder(16, "").deployLogger(logger).build();
+        var deployState = ggufDeployStateBuilder(16, "")
+                .mlModelSizeProvider(new MockMlModelSizeProvider(uri -> OptionalLong.empty()))
+                .deployLogger(logger)
+                .build();
         var model = new VespaModel(new NullConfigModelRegistry(), deployState);
 
         ValidationTester.validate(new JvmHeapSizeValidator(), model, deployState);

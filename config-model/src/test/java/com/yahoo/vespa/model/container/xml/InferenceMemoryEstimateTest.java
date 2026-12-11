@@ -31,6 +31,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 
@@ -196,9 +197,21 @@ public class InferenceMemoryEstimateTest {
                 <transformer-model url="https://example.invalid/model.gguf"/>
                 """);
 
-        var cluster = build(appDir, true, MlModelSizeProvider.none());
+        var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.empty()));
 
         assertEquals(GIB, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void models_are_not_counted_without_a_size_provider(@TempDir Path appDir) {
+        writeServices(appDir, """
+                <transformer-model url="https://example.invalid/model.gguf"/>
+                """);
+
+        var cluster = build(appDir, properties(false), Optional.empty(), OnnxModelCost.disabled());
+
+        assertEquals(0, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(List.of(), registeredModelIds(cluster));
     }
 
     @Test
@@ -495,19 +508,24 @@ public class InferenceMemoryEstimateTest {
 
     private static ApplicationContainerCluster build(Path appDir, TestProperties properties, MlModelSizeProvider sizeProvider,
                                                      OnnxModelCost onnxModelCost) {
-        var deployState = new DeployState.Builder()
+        return build(appDir, properties, Optional.of(sizeProvider), onnxModelCost);
+    }
+
+    private static ApplicationContainerCluster build(Path appDir, TestProperties properties, Optional<MlModelSizeProvider> sizeProvider,
+                                                     OnnxModelCost onnxModelCost) {
+        var builder = new DeployState.Builder()
                 .applicationPackage(ApplicationPackageTester.create(appDir.toString()).app())
                 .zone(new Zone(SystemName.PublicCd, Environment.prod, RegionName.from("us-east-1")))
                 .properties(properties)
                 .modelHostProvisioner(new InMemoryProvisioner(8, RESOURCES, false))
                 .endpoints(Set.of(new ContainerEndpoint("container", ApplicationClusterEndpoint.Scope.zone, List.of("container.example.invalid"))))
                 .sidecarProvider((clusterId, minNodeResources, needTriton) -> List.of())
-                .mlModelSizeProvider(sizeProvider)
                 .onnxModelCost(onnxModelCost)
-                .modelImporters(List.of(new OnnxImporter()))
-                .build();
+                .modelImporters(List.of(new OnnxImporter()));
+        sizeProvider.ifPresent(builder::mlModelSizeProvider);
+
         try {
-            return new VespaModel(deployState).getContainerClusters().get("container");
+            return new VespaModel(builder.build()).getContainerClusters().get("container");
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

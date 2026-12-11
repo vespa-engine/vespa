@@ -239,8 +239,8 @@ public class VespaModelFactoryTest {
     @Test
     void atMostOneMlModelSizeProviderMayBeRegistered() {
         var sizeProviders = new ComponentRegistry<MlModelSizeProvider>();
-        sizeProviders.register(ComponentId.fromString("first"), MlModelSizeProvider.none());
-        sizeProviders.register(ComponentId.fromString("second"), MlModelSizeProvider.none());
+        sizeProviders.register(ComponentId.fromString("first"), new MockMlModelSizeProvider(uri -> OptionalLong.empty()));
+        sizeProviders.register(ComponentId.fromString("second"), new MockMlModelSizeProvider(uri -> OptionalLong.empty()));
 
         assertThrows(IllegalStateException.class,
                      () -> new VespaModelFactory(new ComponentRegistry<>(), new ComponentRegistry<>(),
