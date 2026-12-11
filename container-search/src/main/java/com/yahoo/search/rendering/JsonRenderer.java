@@ -17,6 +17,7 @@ import com.yahoo.container.logging.TraceRenderer;
 import com.yahoo.data.JsonProducer;
 import com.yahoo.data.access.Inspectable;
 import com.yahoo.data.access.Inspector;
+import com.yahoo.data.access.ObjectTraverser;
 import com.yahoo.data.access.Type;
 import com.yahoo.document.datatypes.FieldValue;
 import com.yahoo.document.datatypes.StringFieldValue;
@@ -722,6 +723,7 @@ public class JsonRenderer extends AsynchronousSectionedRenderer<Result> {
          */
         private boolean tryEmitAsMap(Inspector data) {
             int entries = data.entryCount();
+            if (firstEntryIsNotObject(data)) return false; // e.g. an array of strings: reject before allocating
             Inspector[] keys = new Inspector[entries];
             Inspector[] values = new Inspector[entries];
             // Extract and validate
@@ -756,6 +758,7 @@ public class JsonRenderer extends AsynchronousSectionedRenderer<Result> {
          */
         private boolean tryEmitAsWset(Inspector data) {
             int entries = data.entryCount();
+            if (firstEntryIsNotObject(data)) return false; // e.g. an array of strings: reject before allocating
             Inspector[] items = new Inspector[entries];
             long[] weights = new long[entries];
             // Extract and validate
@@ -780,13 +783,22 @@ public class JsonRenderer extends AsynchronousSectionedRenderer<Result> {
             return true;
         }
 
+        /**
+         * Returns true if the array has entries and the first is not an object.
+         * Maps and weighted sets are arrays of objects, so such an array is neither.
+         * Returns false for an empty array: the caller decides whether to convert it.
+         */
+        private static boolean firstEntryIsNotObject(Inspector array) {
+            return array.entryCount() > 0 && array.entry(0).type() != Type.OBJECT;
+        }
+
         /** Emit an object with potential deep conversion of nested values */
         private void emitObjectWithConversion(Inspector data) {
             dataSink().startObject();
-            for (var entry : data.fields()) {
-                dataSink().fieldName(entry.getKey());
-                emitWithConversion(entry.getValue());
-            }
+            data.traverse((ObjectTraverser) (name, value) -> {
+                dataSink().fieldName(name);
+                emitWithConversion(value);
+            });
             dataSink().endObject();
         }
 
@@ -802,7 +814,8 @@ public class JsonRenderer extends AsynchronousSectionedRenderer<Result> {
 
         /** Emit a value, applying map/wset conversion if applicable */
         private void emitWithConversion(Inspector data) {
-            if (data.type() == Type.ARRAY) {
+            Type type = data.type();
+            if (type == Type.ARRAY) {
                 if (settings.jsonDeepMaps && tryEmitAsMap(data)) {
                     return;
                 }
@@ -814,7 +827,7 @@ public class JsonRenderer extends AsynchronousSectionedRenderer<Result> {
                     return;
                 }
             }
-            if (data.type() == Type.OBJECT && settings.convertDeep()) {
+            if (type == Type.OBJECT && settings.convertDeep()) {
                 emitObjectWithConversion(data);
                 return;
             }
@@ -823,7 +836,8 @@ public class JsonRenderer extends AsynchronousSectionedRenderer<Result> {
 
         /** Emit top-level data, applying conversions as configured */
         private void emitTopLevel(Inspector data) {
-            if (data.type() == Type.ARRAY && data.entryCount() > 0) {
+            Type type = data.type();
+            if (type == Type.ARRAY && data.entryCount() > 0) {
                 if (tryEmitAsMap(data)) {
                     return;
                 }
@@ -835,7 +849,7 @@ public class JsonRenderer extends AsynchronousSectionedRenderer<Result> {
                     return;
                 }
             }
-            if (settings.convertDeep() && data.type() == Type.OBJECT) {
+            if (settings.convertDeep() && type == Type.OBJECT) {
                 emitObjectWithConversion(data);
                 return;
             }

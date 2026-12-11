@@ -1680,6 +1680,33 @@ public class JsonRendererTestCase {
 
     @Test
     @Timeout(300)
+    void stringArraysStayArraysAndNestedEmptyArraysBecomeMaps() throws IOException, InterruptedException, ExecutionException {
+        Result r = new Result(new Query("/?"));
+        // Compared as exact text, so a change in field order or formatting is caught too
+        String expected =
+                "{\"root\":{\"id\":\"toplevel\",\"relevance\":1.0,\"fields\":{\"totalCount\":1}," +
+                "\"children\":[{\"id\":\"myHitName\",\"relevance\":1.0,\"fields\":{" +
+                "\"s1\":[\"a\",\"b\"]," +
+                "\"s2\":{\"list\":[\"c\",\"d\"],\"empty\":{}}," +
+                "\"s3\":[[\"e\"],{}]," +
+                "\"s4\":[]," +
+                "\"s5\":{\"k\":[\"x\",\"y\"]}," +
+                "\"s6\":[\"x\",{\"key\":\"k\",\"value\":\"v\"}]" +
+                "}}]}}";
+        Hit h = new Hit("myHitName");
+        h.setField("s1", dataFromSimplified("[ 'a', 'b' ]"));
+        h.setField("s2", dataFromSimplified("{ list: [ 'c', 'd' ], empty: [] }"));
+        h.setField("s3", dataFromSimplified("[ [ 'e' ], [] ]"));
+        h.setField("s4", dataFromSimplified("[]"));
+        h.setField("s5", dataFromSimplified("[ { key: 'k', value: [ 'x', 'y' ] } ]"));
+        h.setField("s6", dataFromSimplified("[ 'x', { key: 'k', value: 'v' } ]"));
+        r.hits().add(h);
+        r.setTotalHitCount(1L);
+        assertEquals(expected, render(r));
+    }
+
+    @Test
+    @Timeout(300)
     void testWsetInFields() throws IOException, InterruptedException, ExecutionException {
         Result r = new Result(new Query("/?renderer.json.jsonWsets=true"));
         var expected = dataFromSimplified(
