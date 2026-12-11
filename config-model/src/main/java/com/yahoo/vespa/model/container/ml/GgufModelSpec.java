@@ -18,7 +18,7 @@ import java.util.stream.Stream;
  */
 public record GgufModelSpec(MlModelFile file, Optional<MlModelFile> projectorFile, LlamacppModelOptions options) implements MlModelSpec {
 
-    private static final long DEFAULT_FILE_SIZE = 500L * 1024 * 1024;
+    private static final long DEFAULT_FILE_SIZE = 300L * 1024 * 1024;
 
     public GgufModelSpec {
         Objects.requireNonNull(file);
@@ -71,7 +71,7 @@ public record GgufModelSpec(MlModelFile file, Optional<MlModelFile> projectorFil
      * The estimate leaves out the KV cache.
      * The size of the KV cache depends on the context size and the number of parallel sequences,
      * and on the numbers of layers and heads in the GGUF header, which the config model does not read.
-     * A file of unknown size is estimated as a file of 500 MiB.
+     * A file of unknown size is estimated as a file of 300 MiB.
      */
     static long estimatedInferenceMemoryInBytes(OptionalLong fileSize) {
         return fileSize.orElse(DEFAULT_FILE_SIZE);

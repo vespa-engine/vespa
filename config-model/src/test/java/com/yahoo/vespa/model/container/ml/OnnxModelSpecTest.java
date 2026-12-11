@@ -29,8 +29,8 @@ class OnnxModelSpecTest {
     }
 
     @Test
-    void file_of_unknown_size_is_estimated_at_500_mib() {
-        assertEquals(500 * MIB, OnnxModelSpec.estimatedInferenceMemoryInBytes(OptionalLong.empty(), Optional.empty()));
+    void file_of_unknown_size_gets_the_minimum_estimate_of_300_mib() {
+        assertEquals(300 * MIB, OnnxModelSpec.estimatedInferenceMemoryInBytes(OptionalLong.empty(), Optional.empty()));
         assertTrue(OnnxModelSpec.usesDefaultEstimate(OptionalLong.empty(), Optional.empty()));
     }
 
