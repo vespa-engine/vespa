@@ -10,6 +10,11 @@
 #include <vespa/searchcommon/attribute/iattributevector.h>
 #include <vespa/searchlib/fef/feature_type.h>
 #include <vespa/vespalib/util/issue.h>
+#include <vespa/vespalib/util/shared_string_repo.h>
+
+#include <array>
+#include <unordered_map>
+#include <vector>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".features.tensor_from_labels_with_offset_feature");
@@ -17,11 +22,14 @@ LOG_SETUP(".features.tensor_from_labels_with_offset_feature");
 using namespace search::fef;
 using search::attribute::IAttributeVector;
 using search::attribute::WeightedConstCharContent;
+using search::attribute::WeightedEnumContent;
 using search::attribute::WeightedStringContent;
 using search::fef::FeatureType;
 using vespalib::Issue;
 using vespalib::eval::CellType;
+using vespalib::string_id;
 using vespalib::eval::FastValueBuilderFactory;
+using vespalib::eval::Value;
 using vespalib::eval::ValueType;
 
 namespace search {
@@ -117,6 +125,122 @@ void TensorFromLabelsWithOffsetAttributeExecutor<WeightedBufferType>::execute(ui
     outputs().set_object(0, *_tensor);
 }
 
+/**
+ * Faster executor for string array attributes. A string attribute stores each
+ * distinct string once and gives every array element an enum handle that
+ * points to it. Two caches use this, both kept for one query on one thread:
+ *
+ * - the shared string id of each label. The label text is looked up in the
+ *   shared string repo once, not once per element of every document.
+ * - the finished tensor for each distinct array. Many documents have exactly
+ *   the same array, so the tensor is built once and returned again.
+ *
+ * Within a query the attribute read guard keeps every enum handle pointing to
+ * the same string, so two arrays with the same enum handles in the same order
+ * give the same tensor.
+ */
+class TensorFromStringLabelsWithOffsetExecutor : public fef::FeatureExecutor {
+private:
+    using StringHandle = vespalib::SharedStringRepo::Handle;
+    using EnumHandle = IAttributeVector::EnumHandle;
+    using Labels = std::vector<EnumHandle>;
+    struct LabelsHash {
+        size_t operator()(const Labels& labels) const noexcept {
+            size_t hash = labels.size();
+            for (EnumHandle label : labels) {
+                hash = (hash * 31) + label;
+            }
+            return hash;
+        }
+    };
+    // Bounds the memory used by cached tensors. Arrays seen after this many
+    // distinct ones are built for each document, as without the cache.
+    static constexpr size_t MAX_CACHED_TENSORS = 64;
+
+    const IAttributeVector*                                        _attribute;
+    vespalib::eval::ValueType                                      _type;
+    WeightedEnumContent                                            _enums;
+    size_t                                                         _label_idx;
+    size_t                                                         _offset_idx;
+    std::vector<StringHandle>                                      _offset_labels;
+    std::unordered_map<EnumHandle, StringHandle>                   _label_ids;
+    Labels                                                         _labels;
+    std::unordered_map<Labels, std::unique_ptr<Value>, LabelsHash> _cached_tensors;
+    std::unique_ptr<Value>                                         _uncached_tensor;
+
+    string_id offset_label(size_t offset) {
+        while (_offset_labels.size() <= offset) {
+            _offset_labels.push_back(StringHandle::handle_from_number(_offset_labels.size()));
+        }
+        return _offset_labels[offset].id();
+    }
+    string_id label(EnumHandle e) {
+        auto pos = _label_ids.find(e);
+        if (pos == _label_ids.end()) {
+            pos = _label_ids.emplace(e, StringHandle(std::string_view(_attribute->getStringFromEnum(e)))).first;
+        }
+        return pos->second.id();
+    }
+    std::unique_ptr<Value> build_tensor() {
+        auto builder = FastValueBuilderFactory::get().create_value_builder<float>(_type, 2, 1, _labels.size());
+        std::array<string_id, 2> addr;
+        for (size_t i = 0; i < _labels.size(); ++i) {
+            addr[_label_idx] = label(_labels[i]);
+            addr[_offset_idx] = offset_label(i);
+            builder->add_subspace(addr)[0] = 1.0;
+        }
+        return builder->build(std::move(builder));
+    }
+
+public:
+    TensorFromStringLabelsWithOffsetExecutor(const IAttributeVector* attribute, const vespalib::eval::ValueType& valueType,
+                                             const std::string& label_dim, const std::string& offset_dim)
+        : _attribute(attribute),
+          _type(valueType),
+          _enums(),
+          _label_idx(0),
+          _offset_idx(1),
+          _offset_labels(),
+          _label_ids(),
+          _labels(),
+          _cached_tensors(),
+          _uncached_tensor() {
+        _enums.allocate(_attribute->getMaxValueCount());
+        const auto& dims = _type.dimensions();
+        for (size_t d = 0; d < dims.size(); ++d) {
+            if (dims[d].name == label_dim) {
+                _label_idx = d;
+            }
+            if (dims[d].name == offset_dim) {
+                _offset_idx = d;
+            }
+        }
+    }
+    ~TensorFromStringLabelsWithOffsetExecutor() override;
+
+    void execute(uint32_t docId) override {
+        _enums.fill(*_attribute, docId);
+        _labels.clear();
+        for (size_t i = 0; i < _enums.size(); ++i) {
+            _labels.push_back(_enums[i].value());
+        }
+        if (auto pos = _cached_tensors.find(_labels); pos != _cached_tensors.end()) {
+            outputs().set_object(0, *pos->second);
+            return;
+        }
+        auto tensor = build_tensor();
+        const Value& result = *tensor;
+        if (_cached_tensors.size() < MAX_CACHED_TENSORS) {
+            _cached_tensors.emplace(_labels, std::move(tensor));
+        } else {
+            _uncached_tensor = std::move(tensor);
+        }
+        outputs().set_object(0, result);
+    }
+};
+
+TensorFromStringLabelsWithOffsetExecutor::~TensorFromStringLabelsWithOffsetExecutor() = default;
+
 FeatureExecutor& createAttributeExecutor(const search::fef::IQueryEnvironment& env, const std::string& attrName,
                                          const ValueType& valueType, const std::string& label_dim,
                                          const std::string& offset_dim, vespalib::Stash& stash) {
@@ -148,6 +272,9 @@ FeatureExecutor& createAttributeExecutor(const search::fef::IQueryEnvironment& e
     if (attribute->isIntegerType()) {
         return stash.create<TensorFromLabelsWithOffsetAttributeExecutor<WeightedStringContent>>(
             attribute, valueType, label_dim, offset_dim);
+    }
+    if (attribute->hasEnum()) {
+        return stash.create<TensorFromStringLabelsWithOffsetExecutor>(attribute, valueType, label_dim, offset_dim);
     }
     return stash.create<TensorFromLabelsWithOffsetAttributeExecutor<WeightedConstCharContent>>(attribute, valueType,
                                                                                                label_dim, offset_dim);

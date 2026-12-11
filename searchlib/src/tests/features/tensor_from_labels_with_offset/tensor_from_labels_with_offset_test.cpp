@@ -68,6 +68,9 @@ TEST(TensorFromLabelsWithOffsetTest, require_that_setup_fails_with_query_source)
     FTA::FT_SETUP_FAIL(f.blueprint, f.indexEnv, StringList().add("query(foo)").add("dim").add("offset"));
 }
 
+// More documents than the executor keeps cached tensors for (64).
+constexpr uint32_t NUM_DOCS = 70;
+
 struct ExecFixture {
     BlueprintFactory factory;
     FtFeatureTest    test;
@@ -84,10 +87,12 @@ struct ExecFixture {
         attrs.push_back(AttributeFactory::createAttribute("sint", AVC(AVBT::INT32, AVCT::SINGLE)));
         attrs.push_back(AttributeFactory::createAttribute("sstr", AVC(AVBT::STRING, AVCT::SINGLE)));
         attrs.push_back(AttributeFactory::createAttribute("adup", AVC(AVBT::STRING, AVCT::ARRAY)));
+        attrs.push_back(AttributeFactory::createAttribute("amany", AVC(AVBT::STRING, AVCT::ARRAY)));
+        attrs.push_back(AttributeFactory::createAttribute("adistinct", AVC(AVBT::STRING, AVCT::ARRAY)));
 
         for (const auto& attr : attrs) {
             attr->addReservedDoc();
-            attr->addDocs(2);
+            attr->addDocs(NUM_DOCS);
             test.getIndexEnv().getAttributeMap().add(attr);
         }
 
@@ -111,6 +116,24 @@ struct ExecFixture {
         adup.append(1, "a", 0);
         adup.append(1, "a", 0);
         adup.append(1, "b", 0);
+
+        // Documents 1 and 3 have the same array; document 2 has another
+        // array that shares a label; document 4 has an empty array.
+        StringAttribute& amany = dynamic_cast<StringAttribute&>(*attrs[6]);
+        amany.append(1, "a", 0);
+        amany.append(1, "b", 0);
+        amany.append(2, "b", 0);
+        amany.append(2, "d", 0);
+        amany.append(2, "b", 0);
+        amany.append(3, "a", 0);
+        amany.append(3, "b", 0);
+
+        // Every document has its own array: ["x", "<docid>"].
+        StringAttribute& adistinct = dynamic_cast<StringAttribute&>(*attrs[7]);
+        for (uint32_t docid = 1; docid <= NUM_DOCS; ++docid) {
+            adistinct.append(docid, "x", 0);
+            adistinct.append(docid, std::to_string(docid), 0);
+        }
 
         for (const auto& attr : attrs) {
             attr->commit();
@@ -161,6 +184,51 @@ TEST(TensorFromLabelsWithOffsetTest, dimension_order_reversed_when_offset_dim_so
                                .add({{"zlabel", "b"}, {"aoffset", "1"}}, 1)
                                .add({{"zlabel", "c"}, {"aoffset", "2"}}, 1)),
               f.execute());
+}
+
+TEST(TensorFromLabelsWithOffsetTest, each_document_gets_its_own_tensor_when_one_executor_runs_on_many_documents) {
+    // One executor computes the feature for every document in a query, and
+    // documents often have the same array. Run documents in an order where an
+    // array comes back after another one, and check each result.
+    ExecFixture f("tensorFromLabelsWithOffset(attribute(amany),dim,offset)");
+    auto doc1_and_doc3 = make_tensor(TensorSpec("tensor<float>(dim{},offset{})")
+                                         .add({{"dim", "a"}, {"offset", "0"}}, 1)
+                                         .add({{"dim", "b"}, {"offset", "1"}}, 1));
+    auto doc2 = make_tensor(TensorSpec("tensor<float>(dim{},offset{})")
+                                .add({{"dim", "b"}, {"offset", "0"}}, 1)
+                                .add({{"dim", "d"}, {"offset", "1"}}, 1)
+                                .add({{"dim", "b"}, {"offset", "2"}}, 1));
+    auto empty = make_empty("tensor<float>(dim{},offset{})");
+    EXPECT_EQ(*doc1_and_doc3, f.execute(1));
+    EXPECT_EQ(*doc2, f.execute(2));
+    EXPECT_EQ(*doc1_and_doc3, f.execute(3));
+    EXPECT_EQ(*empty, f.execute(4));
+    EXPECT_EQ(*doc2, f.execute(2));
+    EXPECT_EQ(*doc1_and_doc3, f.execute(1));
+}
+
+TEST(TensorFromLabelsWithOffsetTest, documents_are_right_after_the_tensor_cache_is_full) {
+    // The executor keeps the tensors for the first 64 distinct arrays only.
+    // Later arrays are built for each document. Check both kinds after the
+    // cache has filled up.
+    ExecFixture f("tensorFromLabelsWithOffset(attribute(adistinct),dim,offset)");
+    auto expected = [](uint32_t docid) {
+        return make_tensor(TensorSpec("tensor<float>(dim{},offset{})")
+                               .add({{"dim", "x"}, {"offset", "0"}}, 1)
+                               .add({{"dim", std::to_string(docid)}, {"offset", "1"}}, 1));
+    };
+    for (uint32_t docid = 1; docid <= NUM_DOCS; ++docid) {
+        EXPECT_EQ(*expected(docid), f.execute(docid));
+    }
+    EXPECT_EQ(*expected(1), f.execute(1));
+    EXPECT_EQ(*expected(NUM_DOCS), f.execute(NUM_DOCS));
+    EXPECT_EQ(*expected(NUM_DOCS - 1), f.execute(NUM_DOCS - 1));
+    EXPECT_EQ(*expected(2), f.execute(2));
+}
+
+TEST(TensorFromLabelsWithOffsetTest, empty_array_gives_empty_tensor) {
+    ExecFixture f("tensorFromLabelsWithOffset(attribute(astr),dim,offset)");
+    EXPECT_EQ(*make_empty("tensor<float>(dim{},offset{})"), f.execute(2));
 }
 
 // Tests for attribute source — integer array:
