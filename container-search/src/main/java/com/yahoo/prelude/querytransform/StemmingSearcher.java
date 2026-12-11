@@ -41,6 +41,7 @@ import com.yahoo.prelude.query.WeakAndItem;
 import com.yahoo.prelude.query.WordAlternativesItem;
 import com.yahoo.prelude.query.WordAlternativesItem.Alternative;
 import com.yahoo.prelude.query.WordItem;
+import com.yahoo.prelude.query.parser.TermProcessing;
 import com.yahoo.processing.request.CompoundName;
 import com.yahoo.search.Query;
 import com.yahoo.search.Result;
@@ -114,12 +115,10 @@ public class StemmingSearcher extends Searcher {
     public String getFunctionName() { return "Stemming"; }
 
     private Item replaceTerms(Query q, IndexFacts.Session indexFacts) {
+        // If the language is unknown, only terms with a language or linguistics profile of their own are stemmed
         Language language = q.getModel().getParsingLanguage();
-        if (language == Language.UNKNOWN) {
-            q.trace("Language is unknown, not stemming", 3);
-            return q.getModel().getQueryTree().getRoot();
-        }
-
+        if (language == Language.UNKNOWN)
+            q.trace("Language is unknown, only stemming terms with an explicit language or a linguistics profile", 3);
         StemContext context = new StemContext();
         context.isCJK = language.isCjk();
         context.language = language;
@@ -197,7 +196,9 @@ public class StemmingSearcher extends Searcher {
         if (item.isFromQuery() && !item.isStemmed()) {
             Index index = context.indexFacts.getIndex(item.getFieldName());
             StemMode stemMode = index.getStemMode();
-            if (stemMode != StemMode.NONE) return stem(item, context, index);
+            if (stemMode == StemMode.NONE) return (Item) item;
+            if ( ! TermProcessing.canSegmentAndStem(context.language, linguisticsProfile(index, item))) return (Item) item;
+            return stem(item, context, index);
         }
         return (Item) item;
     }
