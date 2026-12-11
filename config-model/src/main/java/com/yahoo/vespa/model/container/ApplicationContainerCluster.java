@@ -88,7 +88,9 @@ public final class ApplicationContainerCluster extends ContainerCluster<Applicat
 
     private static final TenantName HOSTED_VESPA = TenantName.from("hosted-vespa");
 
-    public static final int defaultHeapSizePercentageOfAvailableMemory = 85;
+    public static final int defaultHeapSizePercentage = 85;
+    /** Default heap size percentage for self-hosted containers sharing a host with a search node */
+    public static final int defaultHeapSizePercentageWhenSharedWithSearchNode = 30;
 
     private ClusterSpec spec;
 
@@ -171,7 +173,7 @@ public final class ApplicationContainerCluster extends ContainerCluster<Applicat
         var heapSizeFromFlag = deployState.featureFlags().heapSizePercentage(Optional.of(getName()));
         heapSizePercentageOfAvailableMemory = heapSizeFromFlag > 0
                 ? Math.min(99, heapSizeFromFlag)
-                : defaultHeapSizePercentageOfAvailableMemory;
+                : defaultHeapSizePercentage;
         onnxModelCost = deployState.onnxModelCost();
         onnxModelCostCalculator = deployState.onnxModelCost().newCalculator(
                 deployState.getApplicationPackage(), deployState.getProperties().applicationId(), ClusterSpec.Id.from(clusterId));
@@ -285,7 +287,21 @@ public final class ApplicationContainerCluster extends ContainerCluster<Applicat
             return Optional.of(JvmMemoryPercentage.of(memoryPercentageOfAvailable, memoryPercentageOfTotal,
                                                       availableMemoryGb * heapSizePercentageOfAvailable * 1e-2));
         }
-        return Optional.empty();
+        if (isImplicitIndexingCluster()) return Optional.empty(); // Always shares host with content node, use default heap size
+        return Optional.of(JvmMemoryPercentage.of(isSharingHostWithSearchNode()
+                                                  ? defaultHeapSizePercentageWhenSharedWithSearchNode
+                                                  : defaultHeapSizePercentage));
+    }
+
+    /** Returns whether this is an indexing cluster created implicitly on search nodes (see Content) */
+    private boolean isImplicitIndexingCluster() {
+        return getParent() != null && "docproc".equals(getParent().getSubId());
+    }
+
+    private boolean isSharingHostWithSearchNode() {
+        return getContainers().stream()
+                              .flatMap(container -> container.getHostResource().getServices().stream())
+                              .anyMatch(service -> "searchnode".equals(service.getServiceType()));
     }
 
     public int heapSizePercentageOfAvailable() { return heapSizePercentageOfAvailableMemory; }
