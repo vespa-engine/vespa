@@ -650,7 +650,7 @@ void DocumentDB::wait_for_replay_limiter_token() {
     // Called by document db main executor thread
     CHECK(_writeService.main().isCurrentThread());
     (void)_state->enter_wait_for_replay_limiter_token_state();
-    _owner.replay_limiter()->get_token(shared_from_this());
+    _owner.replay_limiter()->async_acquire_token(shared_from_this());
     _initGate.countDown();
 }
 

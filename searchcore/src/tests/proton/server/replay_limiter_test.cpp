@@ -26,7 +26,7 @@ public:
     void receive_replay_limiter_token(std::shared_ptr<proton::ReplayLimiterToken> token) noexcept override;
     void drop_token() noexcept { _token.reset(); }
     bool has_token() const noexcept { return static_cast<bool>(_token); }
-    void get_token() noexcept { _replay_limiter->get_token(shared_from_this()); }
+    void async_acquire_token() noexcept { _replay_limiter->async_acquire_token(shared_from_this()); }
 };
 
 MockReplayLimiterTokenReceiver::MockReplayLimiterTokenReceiver(std::shared_ptr<ReplayLimiter> replay_limiter)
@@ -70,11 +70,11 @@ TEST_F(ReplayLimiterTest, replay_limit_tokens_created_within_limits) {
     auto receiver4 = make_receiver();
     auto receiver5 = make_receiver();
     drop_limiter();
-    receiver1->get_token();
-    receiver2->get_token();
-    receiver3->get_token();
-    receiver4->get_token();
-    receiver5->get_token();
+    receiver1->async_acquire_token();
+    receiver2->async_acquire_token();
+    receiver3->async_acquire_token();
+    receiver4->async_acquire_token();
+    receiver5->async_acquire_token();
     EXPECT_TRUE(receiver1->has_token());
     EXPECT_TRUE(receiver2->has_token());
     EXPECT_FALSE(receiver3->has_token());

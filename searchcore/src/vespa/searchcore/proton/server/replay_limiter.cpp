@@ -10,6 +10,7 @@
 namespace proton {
 
 ReplayLimiter::ReplayLimiter(uint32_t limit) : _mutex(), _active(0), _limit(limit), _waiting() {
+    CHECK(_limit > 0u);
 }
 
 ReplayLimiter::~ReplayLimiter() {
@@ -36,7 +37,7 @@ void ReplayLimiter::token_destroyed() {
     check_queue(std::move(guard));
 }
 
-void ReplayLimiter::get_token(std::weak_ptr<IReplayLimiterTokenReceiver> token_receiver) {
+void ReplayLimiter::async_acquire_token(std::weak_ptr<IReplayLimiterTokenReceiver> token_receiver) {
     std::unique_lock guard(_mutex);
     _waiting.push_back(std::move(token_receiver));
     check_queue(std::move(guard));
