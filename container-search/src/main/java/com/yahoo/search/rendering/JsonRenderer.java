@@ -637,7 +637,7 @@ public class JsonRenderer extends AsynchronousSectionedRenderer<Result> {
             this.settings.tensorOptions = tensorOptions;
             this.settings.jsonDeepMaps = jsonMaps;
             // if this is subclass, generator will be null, must mirror that behavior
-            this.dataSink = (generator == null) ? null : new JsonGeneratorDataSink(generator, settings.enableRawAsBase64);
+            this.dataSink = (generator == null) ? null : JsonGeneratorDataSink.withFieldNameCache(generator, settings.enableRawAsBase64);
             this.tensorDataSink = (dataSink == null) ? null : new NonFiniteToNullDataSink(dataSink);
         }
 
@@ -645,7 +645,7 @@ public class JsonRenderer extends AsynchronousSectionedRenderer<Result> {
             this.generator = generator;
             this.settings = settings;
             // if this is subclass, generator will be null, must mirror that behavior
-            this.dataSink = (generator == null) ? null : new JsonGeneratorDataSink(generator, settings.enableRawAsBase64);
+            this.dataSink = (generator == null) ? null : JsonGeneratorDataSink.withFieldNameCache(generator, settings.enableRawAsBase64);
             this.tensorDataSink = (dataSink == null) ? null : new NonFiniteToNullDataSink(dataSink);
         }
 
@@ -676,7 +676,7 @@ public class JsonRenderer extends AsynchronousSectionedRenderer<Result> {
             try {
                 if (shouldRender(name, value)) {
                     ensureFieldsField();
-                    generator().writeFieldName(name);
+                    dataSink().writeFieldName(name);
                     renderFieldContents(value);
                 }
             }
@@ -690,7 +690,7 @@ public class JsonRenderer extends AsynchronousSectionedRenderer<Result> {
             try {
                 if (shouldRenderUtf8Value(name, length)) {
                     ensureFieldsField();
-                    generator().writeFieldName(name);
+                    dataSink().writeFieldName(name);
                     generator().writeUTF8String(utf8Data, offset, length);
                 }
             }

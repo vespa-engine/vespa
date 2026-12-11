@@ -4,6 +4,8 @@ package com.yahoo.search.rendering;
 import com.fasterxml.jackson.core.JsonEncoding;
 import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonFactoryBuilder;
+import com.fasterxml.jackson.core.SerializableString;
+import com.fasterxml.jackson.core.io.CharacterEscapes;
 import com.fasterxml.jackson.core.StreamReadConstraints;
 import com.yahoo.data.access.Inspector;
 import com.yahoo.data.access.simple.JsonRender;
@@ -17,8 +19,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
+import java.util.stream.IntStream;
 
 import static com.fasterxml.jackson.databind.SerializationFeature.FLUSH_AFTER_WRITE_VALUE;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,6 +54,101 @@ public class JsonGeneratorDataSinkTest {
         assertTrue(expected.get().equalTo(actual.get()),
                 () -> "Expected " + SlimeUtils.toJson(expected) +
                         " but got " + SlimeUtils.toJson(actual));
+    }
+
+    /** Names that are cached and names that must be escaped or are too long to cache. */
+    private static final List<String> FIELD_NAMES = List.of(
+            "plain", "with space", "", "quote\"name", "back\\slash", "a/b", "tab\tname", "\u0001",
+            "æøå", "emoji\uD83D\uDE00", "x".repeat(64), "x".repeat(65));
+
+    @Test
+    public void cachedFieldNamesAreWrittenLikePlainFieldNames() throws IOException {
+        var factory = createGeneratorFactory();
+        assertEquals(writeNamesWithGenerator(factory, FIELD_NAMES), writeNamesWithSink(factory, FIELD_NAMES));
+    }
+
+    @Test
+    public void fieldNamesBeyondTheCacheLimitAreWrittenLikePlainFieldNames() throws IOException {
+        var factory = createGeneratorFactory();
+        List<String> names = IntStream.range(0, 300).mapToObj(i -> "name" + i).toList();
+        assertEquals(writeNamesWithGenerator(factory, names), writeNamesWithSink(factory, names));
+    }
+
+    @Test
+    public void customCharacterEscapesAreUsedForFieldNames() throws IOException {
+        var factory = createGeneratorFactory();
+        factory.setCharacterEscapes(new EscapeLetterA());
+        String written = writeNamesWithSink(factory, List.of("abc"));
+        assertTrue(written.contains("\\u0061bc"), written);
+        assertEquals(writeNamesWithGenerator(factory, List.of("abc")), written);
+    }
+
+    @Test
+    public void onlyShortPrintableAsciiNamesNeedNoEscaping() {
+        assertTrue(JsonGeneratorDataSink.needsNoEscaping(""));
+        assertTrue(JsonGeneratorDataSink.needsNoEscaping("with space and tilde ~"));
+        assertTrue(JsonGeneratorDataSink.needsNoEscaping("x".repeat(64)));
+        assertFalse(JsonGeneratorDataSink.needsNoEscaping("x".repeat(65)));
+        assertFalse(JsonGeneratorDataSink.needsNoEscaping("quote\""));
+        assertFalse(JsonGeneratorDataSink.needsNoEscaping("back\\slash"));
+        assertFalse(JsonGeneratorDataSink.needsNoEscaping("a/b"));
+        assertFalse(JsonGeneratorDataSink.needsNoEscaping("\u001f"));
+        assertFalse(JsonGeneratorDataSink.needsNoEscaping("\u007f"));
+        assertFalse(JsonGeneratorDataSink.needsNoEscaping("æ"));
+    }
+
+    @Test
+    public void sinkWithoutCacheUsesTheGeneratorsQuoteCharacter() throws IOException {
+        var factory = new JsonFactoryBuilder().quoteChar('\'').build();
+        var out = new ByteArrayOutputStream();
+        var gen = factory.createGenerator(out, JsonEncoding.UTF8);
+        var sink = new JsonGeneratorDataSink(gen);
+        sink.startObject();
+        sink.fieldName("O'Reilly");
+        sink.longValue(1);
+        sink.endObject();
+        gen.flush();
+        assertEquals("{'O\\u0027Reilly':1}", out.toString(StandardCharsets.UTF_8));
+    }
+
+    /** Writes each name twice, so the second write of a cached name uses the cache. */
+    private static String writeNamesWithSink(JsonFactory factory, List<String> names) throws IOException {
+        var out = new ByteArrayOutputStream();
+        var gen = factory.createGenerator(out, JsonEncoding.UTF8);
+        var sink = JsonGeneratorDataSink.withFieldNameCache(gen, false);
+        sink.startObject();
+        for (int round = 0; round < 2; round++) {
+            for (String name : names) {
+                sink.fieldName(name);
+                sink.longValue(round);
+            }
+        }
+        sink.endObject();
+        gen.flush();
+        return out.toString(StandardCharsets.UTF_8);
+    }
+
+    private static String writeNamesWithGenerator(JsonFactory factory, List<String> names) throws IOException {
+        var out = new ByteArrayOutputStream();
+        var gen = factory.createGenerator(out, JsonEncoding.UTF8);
+        gen.writeStartObject();
+        for (int round = 0; round < 2; round++) {
+            for (String name : names) {
+                gen.writeFieldName(name);
+                gen.writeNumber(round);
+            }
+        }
+        gen.writeEndObject();
+        gen.flush();
+        return out.toString(StandardCharsets.UTF_8);
+    }
+
+    /** Escapes the letter 'a' as a unicode escape, on top of the standard JSON escapes. */
+    private static class EscapeLetterA extends CharacterEscapes {
+        private final int[] escapes = standardAsciiEscapesForJSON();
+        EscapeLetterA() { escapes['a'] = ESCAPE_STANDARD; }
+        @Override public int[] getEscapeCodesForAscii() { return escapes; }
+        @Override public SerializableString getEscapeSequence(int ch) { return null; }
     }
 
     @Test

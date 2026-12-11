@@ -4,6 +4,7 @@ package com.yahoo.search.rendering;
 import com.fasterxml.jackson.core.Base64Variant;
 import com.fasterxml.jackson.core.Base64Variants;
 import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.core.io.SerializedString;
 import com.fasterxml.jackson.core.json.UTF8JsonGenerator;
 import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
 import com.yahoo.data.access.Inspector;
@@ -12,6 +13,8 @@ import com.yahoo.data.disclosure.DataSink;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * A sink that generates JSON from objects that implement {@link com.yahoo.data.disclosure.DataSource}.
@@ -23,26 +26,100 @@ public class JsonGeneratorDataSink implements DataSink {
     private static final byte[] HEX_DIGITS_ASCII = "0123456789ABCDEF".getBytes(StandardCharsets.US_ASCII);
     private static final boolean RAW_AS_BASE64_DISABLED = false;
 
+    /** Field names longer than this are not cached. */
+    private static final int MAX_CACHED_NAME_LENGTH = 64;
+
+    /** At most this many field names are cached for one sink, so one response cannot grow the cache without limit. */
+    private static final int MAX_CACHED_NAMES = 256;
+
     private JsonGenerator gen;
     private boolean wantUtf8;
     boolean enableRawAsBase64;
     private final Base64Variant base64Variant = Base64Variants.getDefaultVariant();
+
+    /**
+     * Field names already encoded as JSON bytes, so names repeated in a response (the same summary fields
+     * in every hit, "address" and "value" in every tensor cell) are encoded once.
+     * Null when the generator is not the standard JSON generator: other generators always encode the name.
+     */
+    private final Map<String, SerializedString> encodedFieldNames;
 
     public JsonGeneratorDataSink(JsonGenerator gen) {
         this(gen, RAW_AS_BASE64_DISABLED);
     }
 
     public JsonGeneratorDataSink(JsonGenerator gen, boolean enableRawAsBase64) {
+        this(gen, enableRawAsBase64, false);
+    }
+
+    private JsonGeneratorDataSink(JsonGenerator gen, boolean enableRawAsBase64, boolean cacheFieldNames) {
         this.gen = gen;
         this.wantUtf8 = gen instanceof UTF8JsonGenerator || gen instanceof CBORGenerator;
         this.enableRawAsBase64 = enableRawAsBase64;
+        this.encodedFieldNames = cacheFieldNames && isStandardJsonGenerator(gen) ? new HashMap<>() : null;
+    }
+
+    /**
+     * Creates a sink that caches encoded field names, for one response from the JSON renderer.
+     * Only use this with a generator from a default JSON factory whose settings are not changed while
+     * writing: the cache cannot see settings such as a custom quote character.
+     */
+    static JsonGeneratorDataSink withFieldNameCache(JsonGenerator gen, boolean enableRawAsBase64) {
+        return new JsonGeneratorDataSink(gen, enableRawAsBase64, true);
+    }
+
+    /**
+     * Returns whether the generator is the standard UTF-8 JSON generator with no custom escaping.
+     * Only then is a pre-encoded name guaranteed to give the same bytes as writing the name as a string.
+     */
+    private static boolean isStandardJsonGenerator(JsonGenerator gen) {
+        return gen.getClass() == UTF8JsonGenerator.class
+               && gen.getCharacterEscapes() == null
+               && gen.getHighestEscapedChar() == 0;
+    }
+
+    /** Writes a field name, using the cached encoded name when there is one. */
+    void writeFieldName(String name) throws IOException {
+        SerializedString encoded = encodedFieldName(name);
+        if (encoded != null) {
+            gen.writeFieldName(encoded);
+        } else {
+            gen.writeFieldName(name);
+        }
+    }
+
+    /**
+     * Returns the cached encoded form of this name, adding it to the cache if there is room.
+     * Returns null when the name must be written the normal way.
+     */
+    private SerializedString encodedFieldName(String name) {
+        if (encodedFieldNames == null) return null;
+        SerializedString encoded = encodedFieldNames.get(name);
+        if (encoded == null && encodedFieldNames.size() < MAX_CACHED_NAMES && needsNoEscaping(name)) {
+            encoded = new SerializedString(name);
+            encodedFieldNames.put(name, encoded);
+        }
+        return encoded;
+    }
+
+    /**
+     * Returns whether this is a short name of printable ASCII characters that JSON writes as they are.
+     * Names with quotes, backslashes, slashes, control characters or non-ASCII characters are not cached.
+     */
+    static boolean needsNoEscaping(String name) {
+        if (name.length() > MAX_CACHED_NAME_LENGTH) return false;
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c < 0x20 || c > 0x7E || c == '"' || c == '\\' || c == '/') return false;
+        }
+        return true;
     }
 
     @Override
     public void fieldName(String utf16, byte[] utf8) {
         try {
             if (utf16 != null) {
-                gen.writeFieldName(utf16);
+                writeFieldName(utf16);
             } else {
                 gen.writeFieldName(new String(utf8, StandardCharsets.UTF_8));
             }
