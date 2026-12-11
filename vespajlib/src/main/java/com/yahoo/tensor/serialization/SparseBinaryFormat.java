@@ -34,6 +34,8 @@ class SparseBinaryFormat implements BinaryFormat {
         this.serializationValueType = serializationValueType;
     }
 
+    TensorType.Value valueType() { return serializationValueType; }
+
     @Override
     public void encode(GrowableByteBuffer buffer, Tensor tensor) {
         encodeDimensions(buffer, tensor.type().dimensions());
@@ -118,6 +120,16 @@ class SparseBinaryFormat implements BinaryFormat {
             double value = supplier.get();
             builder.cell(toAddress(labels, type), value);
         }
+    }
+
+    /** Reads one cell value, giving the same double as decode does. */
+    double decodeValue(GrowableByteBuffer buffer) {
+        return switch (serializationValueType) {
+            case DOUBLE -> buffer.getDouble();
+            case FLOAT -> (double)buffer.getFloat();
+            case BFLOAT16 -> (double)TypedBinaryFormat.floatFromBFloat16Bits(buffer.getShort());
+            case INT8 -> (double)buffer.get();
+        };
     }
 
     /** Reads one label for each dimension, in the order of the dimensions in the type. */

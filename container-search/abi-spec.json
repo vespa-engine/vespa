@@ -8424,6 +8424,7 @@
       "protected void <init>(boolean, boolean, boolean)",
       "public void accept(java.lang.String, java.lang.Object)",
       "public void accept(java.lang.String, byte[], int, int)",
+      "public boolean acceptTensorBinary(java.lang.String, byte[])",
       "protected boolean shouldRender(java.lang.String, java.lang.Object)",
       "protected boolean shouldRenderUtf8Value(java.lang.String, int)",
       "protected void renderFieldContents(java.lang.Object)",
@@ -8931,7 +8932,8 @@
       "abstract"
     ],
     "methods" : [
-      "public abstract void accept(java.lang.String, byte[], int, int)"
+      "public abstract void accept(java.lang.String, byte[], int, int)",
+      "public boolean acceptTensorBinary(java.lang.String, byte[])"
     ],
     "fields" : [ ]
   },

@@ -9,6 +9,7 @@ import com.yahoo.search.query.Sorting;
 import com.yahoo.search.result.FeatureData;
 import com.yahoo.search.result.Hit;
 import com.yahoo.search.result.Relevance;
+import com.yahoo.tensor.Tensor;
 import com.yahoo.data.access.Inspector;
 
 import java.util.ArrayList;
@@ -543,6 +544,8 @@ public class FastHit extends Hit {
                         if (fieldType.isString()) {
                             byte[] utf8Value = value.asUtf8();
                             consumer.accept(name, utf8Value, 0, utf8Value.length);
+                        } else if (fieldType.getClass() == TensorField.class) {
+                            acceptTensor(name, value, consumer);
                         } else {
                             Object convertedValue = fieldType.convert(value);
                             if (convertedValue != null)
@@ -551,6 +554,18 @@ public class FastHit extends Hit {
                     }
                 }
             });
+        }
+
+        /**
+         * Offers a tensor field to the consumer in binary form first, so the consumer can skip decoding it.
+         * Only for TensorField itself, as a subclass may convert the value differently.
+         */
+        private static void acceptTensor(String name, Inspector value, RawUtf8Consumer consumer) {
+            byte[] data = TensorField.binaryData(value);
+            if (consumer.acceptTensorBinary(name, data)) return; // handled, which may be leaving it out
+            Tensor tensor = TensorField.decode(data);
+            if (tensor != null)
+                consumer.accept(name, tensor);
         }
 
         Iterator<Map.Entry<String, Object>> fieldIterator() {

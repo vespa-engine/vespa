@@ -699,6 +699,29 @@ public class JsonRenderer extends AsynchronousSectionedRenderer<Result> {
             }
         }
 
+        /**
+         * Writes a tensor straight from its binary form when TensorDataSource.fromSparseBinary gives the same
+         * output as the decoded tensor would, which saves decoding it. Only for JSON output from this class:
+         * CBOR output and subclasses, which may override how fields are written, get the decoded tensor.
+         */
+        @Override
+        public boolean acceptTensorBinary(String name, byte[] data) {
+            if (getClass() != FieldConsumer.class || settings.renderTarget != RenderTarget.Json) return false;
+            Optional<DataSource> tensor = TensorDataSource.fromSparseBinary(data, settings.tensorOptions);
+            if (tensor.isEmpty()) return false;
+            try {
+                if (shouldRender(name, tensor.get())) {
+                    ensureFieldsField();
+                    dataSink().writeFieldName(name);
+                    tensor.get().emit(tensorDataSink());
+                }
+            }
+            catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            return true;
+        }
+
         protected boolean shouldRender(String name, Object value) {
             if (settings.debugRendering) return true;
             if (name.startsWith(VESPA_HIDDEN_FIELD_PREFIX)) return false;

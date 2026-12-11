@@ -4,10 +4,12 @@ package com.yahoo.tensor;
 import com.yahoo.data.disclosure.DataSink;
 import com.yahoo.data.disclosure.DataSource;
 import com.yahoo.tensor.serialization.JsonFormat;
+import com.yahoo.tensor.serialization.SparseBinaryCells;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Emits tensor data to a DataSink, allowing format-agnostic tensor rendering.
@@ -26,6 +28,63 @@ public class TensorDataSource implements DataSource {
         this.tensor = tensor;
         this.options = options;
         this.wrapAndType = !options.directValues();
+    }
+
+    /** The default JSON options: an object with "type" and the tensor in short form. */
+    private static final JsonFormat.EncodeOptions defaultOptions = new JsonFormat.EncodeOptions(true, false, false);
+
+    /**
+     * Returns a data source that writes a mapped tensor straight from its sparse binary form, without creating a Tensor. It makes the same sink calls as a TensorDataSource
+     * for the decoded tensor, so the output is the same.
+     * Returns empty when the tensor must be decoded and written by a TensorDataSource instead:
+     * for other options than the defaults, and for data SparseBinaryCells.read does not accept.
+     */
+    public static Optional<DataSource> fromSparseBinary(byte[] data, JsonFormat.EncodeOptions options) {
+        if ( ! options.equals(defaultOptions)) return Optional.empty();
+        return SparseBinaryCells.read(data).map(cells -> sink -> emitSparseCells(cells, sink));
+    }
+
+    /** Writes the same as emit, with the default options, writes for the decoded tensor. */
+    private static void emitSparseCells(SparseBinaryCells cells, DataSink sink) {
+        sink.startObject();
+        sink.fieldName("type");
+        sink.stringValue(cells.type().toString());
+        sink.fieldName("cells");
+        if (cells.type().rank() == 1)
+            emitSparseCellsByLabel(cells, sink);
+        else
+            emitSparseCellList(cells, sink);
+        sink.endObject();
+    }
+
+    /** As emitSingleDimensionCells: an object from label to value. */
+    private static void emitSparseCellsByLabel(SparseBinaryCells cells, DataSink sink) {
+        sink.startObject();
+        for (int cell = 0; cell < cells.size(); cell++) {
+            sink.fieldName(cells.label(cell, 0));
+            emitValue(cells.value(cell), cells.type().valueType(), sink);
+        }
+        sink.endObject();
+    }
+
+    /** As emitCells: a list of objects with an address and a value. */
+    private static void emitSparseCellList(SparseBinaryCells cells, DataSink sink) {
+        List<TensorType.Dimension> dimensions = cells.type().dimensions();
+        sink.startArray();
+        for (int cell = 0; cell < cells.size(); cell++) {
+            sink.startObject();
+            sink.fieldName("address");
+            sink.startObject();
+            for (int dimension = 0; dimension < dimensions.size(); dimension++) {
+                sink.fieldName(dimensions.get(dimension).name());
+                sink.stringValue(cells.label(cell, dimension));
+            }
+            sink.endObject();
+            sink.fieldName("value");
+            emitValue(cells.value(cell), cells.type().valueType(), sink);
+            sink.endObject();
+        }
+        sink.endArray();
     }
 
     @Override
@@ -191,7 +250,7 @@ public class TensorDataSource implements DataSource {
         sink.endArray();
     }
 
-    private void emitValue(double value, TensorType.Value valueType, DataSink sink)  {
+    private static void emitValue(double value, TensorType.Value valueType, DataSink sink)  {
         switch (valueType) {
             case DOUBLE:
                 sink.doubleValue(value);

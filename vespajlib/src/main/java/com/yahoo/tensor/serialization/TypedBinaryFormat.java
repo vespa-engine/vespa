@@ -105,6 +105,16 @@ public class TypedBinaryFormat {
         throw new IllegalArgumentException("Binary format type " + formatType + " is unknown");
     }
 
+    /** Reads the format type, and returns its decoder if the data is in the sparse format, or null if not. */
+    static SparseBinaryFormat sparseFormatOrNull(GrowableByteBuffer buffer) {
+        int formatType = decodeFormatType(buffer);
+        return switch (formatType) {
+            case SPARSE_BINARY_FORMAT_TYPE -> new SparseBinaryFormat();
+            case SPARSE_BINARY_FORMAT_WITH_CELLTYPE -> new SparseBinaryFormat(decodeValueType(buffer));
+            default -> null;
+        };
+    }
+
     private static void encodeFormatType(GrowableByteBuffer buffer, int formatType) {
         buffer.putInt1_4Bytes(formatType);
     }

@@ -56,7 +56,9 @@ import com.yahoo.slime.Cursor;
 import com.yahoo.slime.Slime;
 import com.yahoo.slime.SlimeUtils;
 import com.yahoo.tensor.Tensor;
+import com.yahoo.tensor.TensorDataSource;
 import com.yahoo.tensor.TensorType;
+import com.yahoo.tensor.serialization.JsonFormat;
 import com.yahoo.tensor.serialization.TypedBinaryFormat;
 import com.yahoo.text.JSON;
 import com.yahoo.text.Utf8;
@@ -983,6 +985,55 @@ public class JsonRendererTestCase {
                                                    "summaryfeatures": {"f": 0.5}}}]}}
                 """;
         assertEqualJson(expected, render(r));
+    }
+
+    @Test
+    void testRenderingOfTensorSummaryFieldsFromBinaryForm() throws Exception {
+        // The mapped tensor is written straight from its binary form, the dense one is decoded first,
+        // and the hidden one is left out
+        String expected = """
+                {"root": {"id": "toplevel", "relevance": 1.0, "fields": {"totalCount": 0},
+                          "children": [{"id": "id:test:test::1", "relevance": 1.0, "types": ["summary"],
+                                        "fields": {"mapped": {"type": "tensor<float>(unit{},zone{})",
+                                                              "cells": [{"address": {"unit": "u1", "zone": "z1"}, "value": 0.5},
+                                                                        {"address": {"unit": "u2", "zone": "z1"}, "value": -0.0}]},
+                                                   "dense": {"type": "tensor<float>(x[2])", "values": [1.0, 2.0]}}}]}}
+                """;
+        // Check that this tensor takes the direct path, so the comparisons below test it
+        assertTrue(TensorDataSource.fromSparseBinary(TypedBinaryFormat.encode(Tensor.from(MAPPED_SUMMARY_TENSOR)),
+                                                     new JsonFormat.EncodeOptions(true, false, false)).isPresent());
+        String fromBinary = render(tensorSummaryResult(true));
+        assertEqualJson(expected, fromBinary);
+        assertEquals(render(tensorSummaryResult(false)), fromBinary);
+        assertEquals(renderWithCbor(tensorSummaryResult(false)), renderWithCbor(tensorSummaryResult(true)));
+    }
+
+    private static final String MAPPED_SUMMARY_TENSOR =
+            "tensor<float>(unit{},zone{}):{{unit:u1,zone:z1}:0.5,{unit:u2,zone:z1}:-0.0}";
+
+    /** Returns a result with a hit holding two tensors, as binary summary data or as decoded tensors. */
+    private static Result tensorSummaryResult(boolean asBinary) {
+        Tensor mapped = Tensor.from(MAPPED_SUMMARY_TENSOR);
+        Tensor dense = Tensor.from("tensor<float>(x[2]):[1, 2]");
+        FastHit hit = new FastHit("id:test:test::1", 1.0);
+        if (asBinary) {
+            var summary = new DocumentSummary.Builder("default");
+            summary.add(new DocumentSummary.Field("mapped", "tensor"));
+            summary.add(new DocumentSummary.Field("dense", "tensor"));
+            summary.add(new DocumentSummary.Field("$hidden", "tensor"));
+            Slime slime = new Slime();
+            Cursor fields = slime.setObject();
+            fields.setData("mapped", TypedBinaryFormat.encode(mapped));
+            fields.setData("dense", TypedBinaryFormat.encode(dense));
+            fields.setData("$hidden", TypedBinaryFormat.encode(mapped));
+            hit.addSummary(new DocsumDefinition(summary.build()), new SlimeAdapter(slime.get()));
+        } else {
+            hit.setField("mapped", mapped);
+            hit.setField("dense", dense);
+        }
+        Result result = new Result(new Query("/?query=a"));
+        result.hits().add(hit);
+        return result;
     }
 
     void verifyCoverage(Coverage coverage) throws InterruptedException, ExecutionException, IOException {

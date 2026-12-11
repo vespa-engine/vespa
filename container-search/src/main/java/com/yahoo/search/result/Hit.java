@@ -703,6 +703,16 @@ public class Hit extends ListenableFreezableClass implements Data, Comparable<Hi
          */
         void accept(String fieldName, byte[] utf8Data, int offset, int length);
 
+        /**
+         * Called for a tensor field with the tensor still in its binary form (see TypedBinaryFormat),
+         * before it is decoded. Returns true if this consumed the field. Returns false, without writing
+         * anything, to receive the decoded tensor through accept(String, Object) instead.
+         *
+         * @param fieldName the name of the field
+         * @param data the tensor in binary form. The receiver <b>must not</b> modify this data
+         */
+        default boolean acceptTensorBinary(String fieldName, byte[] data) { return false; }
+
     }
 
 }

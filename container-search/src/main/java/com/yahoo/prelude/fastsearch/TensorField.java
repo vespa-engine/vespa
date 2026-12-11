@@ -29,9 +29,18 @@ public class TensorField extends DocsumField {
 
     @Override
     public Object convert(Inspector value) {
-        byte[] content = value.asData(Value.empty().asData());
-        if (content.length == 0) return null;
-        return TypedBinaryFormat.decode(Optional.empty(), GrowableByteBuffer.wrap(content));
+        return decode(binaryData(value));
+    }
+
+    /** Returns the tensor in binary form, or an empty array if the field has no data. */
+    static byte[] binaryData(Inspector value) {
+        return value.asData(Value.empty().asData());
+    }
+
+    /** Decodes a tensor from binary form, or returns null for an empty array. */
+    static Tensor decode(byte[] data) {
+        if (data.length == 0) return null;
+        return TypedBinaryFormat.decode(Optional.empty(), GrowableByteBuffer.wrap(data));
     }
 
 }
