@@ -22,6 +22,7 @@ import com.yahoo.vespa.config.ConfigKey;
 import com.yahoo.yolean.UncheckedInterruptedException;
 import org.osgi.framework.Bundle;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -68,6 +69,12 @@ public class Container {
     // generation regardless, so that transient failures are recovered from without a restart.
     private boolean retryBootstrapConfigs = false;
 
+    // Set when a failed generation installed new bundles, which are uninstalled asynchronously by the deconstructor.
+    // Installing a bundle from the same location before that uninstall has run returns the same bundle instance,
+    // which would then be uninstalled while in use, so pending deconstructions are awaited before installing bundles.
+    private boolean awaitFailedGenerationCleanup = false;
+    private static final Duration failedGenerationCleanupTimeout = Duration.ofMinutes(1);
+
     public Container(SubscriberFactory subscriberFactory,
                      com.yahoo.container.Container vespaContainer,
                      String configId,
@@ -93,6 +100,7 @@ public class Container {
             Collection<Bundle> newBundlesFromFailedGen = osgi.completeBundleGeneration(Osgi.GenerationStatus.FAILURE);
             long bootstrapGeneration = getBootstrapGeneration();
             deconstructComponentsAndBundles(bootstrapGeneration, newBundlesFromFailedGen, List.of());
+            if ( ! newBundlesFromFailedGen.isEmpty()) awaitFailedGenerationCleanup = true;
             // Graph creation failed: config keys may be stale (bootstrap changed, component class missing).
             // Use empty keys to force bootstrap-first retrieval on next attempt.
             failedGraphConfigKeys = Set.of();
@@ -113,6 +121,7 @@ public class Container {
         } catch (Throwable e) {
             Collection<Bundle> newBundlesFromFailedGen = osgi.completeBundleGeneration(Osgi.GenerationStatus.FAILURE);
             deconstructFailedGraph(oldGraph, newGraph, newBundlesFromFailedGen);
+            if ( ! newBundlesFromFailedGen.isEmpty()) awaitFailedGenerationCleanup = true;
             // Construction failed: the component class exists, so its config keys are valid and can be
             // reused in recovery mode to detect config-only changes without needing a bootstrap reload.
             failedGraphConfigKeys = newGraph.configKeys();
@@ -258,6 +267,13 @@ public class Container {
     }
 
     private void installApplicationBundles(Map<ConfigKey<? extends ConfigInstance>, ConfigInstance> configsIncludingBootstrapConfigs) {
+        if (awaitFailedGenerationCleanup) {
+            log.info("Waiting for bundles from failed generation to be uninstalled before installing bundles");
+            if ( ! destructor.awaitPendingDeconstructions(failedGenerationCleanupTimeout))
+                throw new IllegalStateException("Timed out after " + failedGenerationCleanupTimeout +
+                                                " waiting for bundles from failed generation to be uninstalled");
+            awaitFailedGenerationCleanup = false;
+        }
         ApplicationBundlesConfig applicationBundlesConfig = getConfig(applicationBundlesConfigKey, configsIncludingBootstrapConfigs);
         osgi.useApplicationBundles(applicationBundlesConfig.bundles(), getBootstrapGeneration());
     }
