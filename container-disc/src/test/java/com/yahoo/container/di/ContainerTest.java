@@ -7,6 +7,8 @@ import com.yahoo.config.ConfigInstance;
 import com.yahoo.config.di.IntConfig;
 import com.yahoo.config.subscription.ConfigSource;
 import com.yahoo.config.test.TestConfig;
+import com.yahoo.container.core.config.BundleTestUtil;
+import com.yahoo.container.core.config.TestOsgi;
 import com.yahoo.container.di.componentgraph.Provider;
 import com.yahoo.container.di.componentgraph.core.ComponentGraph;
 import com.yahoo.container.di.componentgraph.core.ComponentGraphTest.SimpleComponent;
@@ -16,6 +18,7 @@ import com.yahoo.container.di.config.SubscriberFactory;
 import com.yahoo.vespa.config.ConfigKey;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.osgi.framework.Bundle;
 
 import java.util.Collections;
 import java.util.HashSet;
@@ -269,6 +272,75 @@ public class ContainerTest extends ContainerTestBase {
 
         container.shutdownConfigRetriever();
         container.shutdown(currentGraph);
+    }
+
+    /**
+     * A transient failure to install a new application bundle (e.g. file distribution denying the download
+     * because the config server has not yet registered file reference ownership) must not leave the container
+     * stuck on the previous generation when a later generation delivers the same, unchanged bootstrap config.
+     */
+    @Test
+    void bundle_install_is_retried_on_next_generation_after_transient_install_failure() throws Exception {
+        osgi = new TransientlyFailingOsgi(BundleTestUtil.testBundles(), BundleTestUtil.BUNDLE_2_REF.value(), 1);
+        ComponentEntry simpleComponent = new ComponentEntry("simpleComponent", SimpleComponent.class);
+
+        // Gen 1: bundle-1 — success
+        writeBootstrapConfigsWithBundles(List.of("bundle-1"), List.of(simpleComponent));
+        Container container = newContainer(dirConfigSource);
+        ComponentGraph gen1Graph = getNewComponentGraph(container);
+        assertEquals(1, gen1Graph.generation());
+
+        // Gen 2: bundle-2 — install fails once, previous generation is retained
+        writeBootstrapConfigsWithBundles(List.of("bundle-2"), List.of(simpleComponent));
+        container.reloadConfig(2);
+        assertNewComponentGraphFails(container, gen1Graph, RuntimeException.class);
+        assertEquals(1, gen1Graph.generation());
+        assertEquals(List.of("bundle-1"), currentBundleNames());
+
+        // Gen 3: same config as gen 2 (e.g. a system redeploy) — bundle-2 is now available and should be installed
+        container.reloadConfig(3);
+
+        ExecutorService exec = Executors.newFixedThreadPool(1);
+        Future<ComponentGraph> future = exec.submit(() -> getNewComponentGraph(container, gen1Graph));
+        try {
+            ComponentGraph gen3Graph = future.get(3, TimeUnit.SECONDS);
+            assertEquals(3, gen3Graph.generation());
+            assertEquals(List.of("bundle-2"), currentBundleNames());
+            container.shutdownConfigRetriever();
+            container.shutdown(gen3Graph);
+        } catch (TimeoutException e) {
+            container.shutdownConfigRetriever();
+            fail("Container got stuck after a transient bundle install failure: generation 3 has unchanged " +
+                 "bootstrap config, so the failed bundle install is never retried");
+        } finally {
+            exec.shutdownNow();
+        }
+    }
+
+    private List<String> currentBundleNames() {
+        return osgi.getCurrentBundles().stream().map(Bundle::getSymbolicName).toList();
+    }
+
+    /** Fails installing the given bundle the given number of times, then succeeds. */
+    private static class TransientlyFailingOsgi extends TestOsgi {
+
+        private final String failingBundle;
+        private int failuresLeft;
+
+        TransientlyFailingOsgi(Map<String, Bundle> availableBundles, String failingBundle, int failures) {
+            super(availableBundles);
+            this.failingBundle = failingBundle;
+            this.failuresLeft = failures;
+        }
+
+        @Override
+        public List<Bundle> install(String fileReferenceValue) {
+            if (fileReferenceValue.equals(failingBundle) && failuresLeft > 0) {
+                failuresLeft--;
+                throw new RuntimeException("File reference '" + fileReferenceValue + "' access denied");
+            }
+            return super.install(fileReferenceValue);
+        }
     }
 
     private void assertNewComponentGraphFails(Container container, ComponentGraph currentGraph, Class<? extends RuntimeException> exception) {

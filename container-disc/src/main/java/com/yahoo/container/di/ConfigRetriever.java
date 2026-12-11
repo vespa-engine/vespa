@@ -52,9 +52,18 @@ public final class ConfigRetriever {
 
     public ConfigSnapshot getConfigs(Set<ConfigKey<? extends ConfigInstance>> componentConfigKeys,
                                      long leastGeneration, boolean isInitializing) {
+        return getConfigs(componentConfigKeys, leastGeneration, isInitializing, false);
+    }
+
+    /**
+     * @param retryBootstrap if true, bootstrap configs for the next bootstrap generation (at least leastGeneration)
+     *                       are returned even if they are unchanged, e.g. to retry after a failed generation
+     */
+    public ConfigSnapshot getConfigs(Set<ConfigKey<? extends ConfigInstance>> componentConfigKeys,
+                                     long leastGeneration, boolean isInitializing, boolean retryBootstrap) {
         // Loop until we get config.
         while (true) {
-            Optional<ConfigSnapshot> maybeSnapshot = getConfigsOnce(componentConfigKeys, leastGeneration, isInitializing);
+            Optional<ConfigSnapshot> maybeSnapshot = getConfigsOnce(componentConfigKeys, leastGeneration, isInitializing, retryBootstrap);
             updateApplyOnRestart();
 
             if (maybeSnapshot.isPresent()) {
@@ -71,7 +80,8 @@ public final class ConfigRetriever {
     }
 
     private Optional<ConfigSnapshot> getConfigsOnce(Set<ConfigKey<? extends ConfigInstance>> componentConfigKeys,
-                                                    long leastGeneration, boolean isInitializing) {
+                                                    long leastGeneration, boolean isInitializing,
+                                                    boolean retryBootstrap) {
         if (!Sets.intersection(componentConfigKeys, bootstrapKeys).isEmpty()) {
             throw new IllegalArgumentException(
                     "Component config keys [" + componentConfigKeys + "] overlaps with bootstrap config keys [" + bootstrapKeys + "]");
@@ -90,6 +100,10 @@ public final class ConfigRetriever {
         // when the previous generation was invalidated due to an exception upon creating the component graph.
         if (newestBootstrapGeneration < leastGeneration) {
             return Optional.empty();
+        }
+        if (retryBootstrap) {
+            log.log(FINE, () -> "getConfigsOptional: retrying with bootstrap configs for generation " + newestBootstrapGeneration);
+            return Optional.of(new BootstrapConfigs(Keys.covariantCopy(bootstrapSubscriber.config())));
         }
         return bootstrapConfigIfChanged()
                 // At this point, we normally assume that the bootstrap subscriber is one generation ahead

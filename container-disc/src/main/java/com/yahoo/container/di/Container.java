@@ -62,6 +62,12 @@ public class Container {
     // Used in recovery mode to subscribe to the right set of configs.
     private Set<ConfigKey<? extends ConfigInstance>> failedGraphConfigKeys = Set.of();
 
+    // Set when graph creation fails (e.g. an application bundle could not be installed). The failed generation's
+    // bootstrap configs have already been consumed by the bootstrap subscriber, so a later generation with
+    // identical bootstrap configs would not be seen as changed. Retry with the bootstrap configs of the next
+    // generation regardless, so that transient failures are recovered from without a restart.
+    private boolean retryBootstrapConfigs = false;
+
     public Container(SubscriberFactory subscriberFactory,
                      com.yahoo.container.Container vespaContainer,
                      String configId,
@@ -90,6 +96,7 @@ public class Container {
             // Graph creation failed: config keys may be stale (bootstrap changed, component class missing).
             // Use empty keys to force bootstrap-first retrieval on next attempt.
             failedGraphConfigKeys = Set.of();
+            retryBootstrapConfigs = true;
             if (t instanceof SubscriberClosedException) {
                 log.fine("Closing down waitForNextGraphGeneration()");
                 throw t;
@@ -150,7 +157,8 @@ public class Container {
             var configKeys = leastGeneration > graph.generation()
                     ? failedGraphConfigKeys
                     : graph.configKeys();
-            snapshot = retriever.getConfigs(configKeys, leastGeneration, isInitializing);
+            snapshot = retriever.getConfigs(configKeys, leastGeneration, isInitializing, retryBootstrapConfigs);
+            if (snapshot instanceof BootstrapConfigs) retryBootstrapConfigs = false;
 
             if (log.isLoggable(FINE))
                 log.log(FINE, Text.format("getConfigAndCreateGraph:\n" + "configKeys = %s\n" + "graph.generation = %s\n" + "snapshot = %s\n",
@@ -182,6 +190,7 @@ public class Container {
                     // Rebuild graph to discover actual component config keys for next iteration.
                     throwIfPlatformBundlesChanged(snapshot);
                     installApplicationBundles(snapshot.configs());
+                    retryBootstrapConfigs = false;
                     graph = createComponentGraph(snapshot.configs(), getComponentsGeneration(), fallbackInjector);
                     continue;
                 }
