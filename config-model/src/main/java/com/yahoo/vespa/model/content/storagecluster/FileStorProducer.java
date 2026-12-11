@@ -77,7 +77,12 @@ public class FileStorProducer implements StorFilestorConfig.Producer {
         if (maxContentNodeMaintenanceOpConcurrency > 0) {
             var maintenanceThrottleBuilder = new StorFilestorConfig.Maintenance_operation_throttler.Builder();
             maintenanceThrottleBuilder.type(StorFilestorConfig.Maintenance_operation_throttler.Type.DYNAMIC);
+            int minWinSize = Math.min(10, maxContentNodeMaintenanceOpConcurrency); // Always >= 1
+            maintenanceThrottleBuilder.min_window_size(minWinSize);
             maintenanceThrottleBuilder.max_window_size(maxContentNodeMaintenanceOpConcurrency);
+            // The content node will adjust its effective minimum window size to always be at least
+            // as large as the window size increment value, so it must be adjusted simultaneously.
+            maintenanceThrottleBuilder.window_size_increment(minWinSize);
             builder.maintenance_operation_throttler(maintenanceThrottleBuilder);
         }
     }
