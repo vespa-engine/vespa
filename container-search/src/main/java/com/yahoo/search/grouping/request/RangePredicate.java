@@ -4,7 +4,6 @@ package com.yahoo.search.grouping.request;
 import com.yahoo.api.annotations.Beta;
 
 import java.util.Locale;
-import java.util.function.UnaryOperator;
 
 /**
  * Represents a filter expression that matches a value from the evaluated expression within a range.
@@ -46,11 +45,6 @@ public class RangePredicate extends FilterExpression {
     @Override
     public FilterExpression copy() {
         return new RangePredicate(lower, upper, expression.copy(), lowerInclusive, upperInclusive);
-    }
-
-    @Override
-    public FilterExpression transform(UnaryOperator<FilterExpression> op) {
-        return op.apply(this);
     }
 
     @Override
