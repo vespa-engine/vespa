@@ -6,6 +6,8 @@ import com.yahoo.config.ModelReference;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.language.process.Embedder;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
+import com.yahoo.vespa.model.container.ml.GgufModelSpec;
+import com.yahoo.vespa.model.container.ml.LlamacppModelOptions;
 import org.w3c.dom.Element;
 
 import java.util.Locale;
@@ -48,8 +50,10 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
     public GgufEmbedder(ApplicationContainerCluster cluster, Element xml, DeployState state) {
         super(GGUF_EMBEDDER_CLASS, INTEGRATION_BUNDLE_NAME, xml);
         this.cluster = cluster;
-        embeddingModel = Model.fromXml(state, xml, "transformer-model", Set.of(GGUF_MODEL)).orElseThrow().modelReference();
-        multimodalProjector = Model.fromXml(state, xml, "multimodal-projector", Set.of(GGUF_MODEL)).map(Model::modelReference);
+        var model = Model.fromXml(state, xml, "transformer-model", Set.of(GGUF_MODEL)).orElseThrow();
+        var projector = Model.fromXml(state, xml, "multimodal-projector", Set.of(GGUF_MODEL));
+        embeddingModel = model.modelReference();
+        multimodalProjector = projector.map(Model::modelReference);
         imageFirst = getChildValue(xml, "image-first").map(Boolean::parseBoolean).orElse(null);
         imageMinTokens = getChildValue(xml, "image-min-tokens").map(Integer::parseInt).orElse(null);
         imageMaxTokens = getChildValue(xml, "image-max-tokens").map(Integer::parseInt).orElse(null);
@@ -67,6 +71,15 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         seed = getChildValue(xml, "seed").map(Integer::parseInt).orElse(null);
         threads = getChildValue(xml, "threads").map(Double::parseDouble).orElse(null);
         batchThreads = getChildValue(xml, "batch-threads").map(Double::parseDouble).orElse(null);
+
+        cluster.registerMlModel(new GgufModelSpec(model.mlModelFile(), projector.map(Model::mlModelFile), llamacppModelOptions()));
+    }
+
+    // The config has the defaults of the options which services.xml leaves out.
+    private LlamacppModelOptions llamacppModelOptions() {
+        var builder = new GgufEmbedderConfig.Builder();
+        getConfig(builder);
+        return LlamacppModelOptions.of(new GgufEmbedderConfig(builder));
     }
 
     @Override

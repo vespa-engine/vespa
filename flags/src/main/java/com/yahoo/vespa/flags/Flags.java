@@ -43,6 +43,7 @@ import static com.yahoo.vespa.flags.Dimension.VESPA_VERSION;
  * there is a REST API for updating the flags in the config server, which is the root of all flag sources in the zone.</p>
  *
  * @author hakonhall
+ * @author glebashnik
  */
 public class Flags {
 
@@ -201,6 +202,16 @@ public class Flags {
             "triton-onnx-model-cost-factor", 1.5,
             List.of("glebashnik"), "2026-12-04", "2027-06-01",
             "Factor for the estimated memory cost of ONNX models that run in Triton",
+            "Takes effect at redeployment (requires restart)",
+            TENANT_ID, APPLICATION, INSTANCE_ID, CLUSTER_TYPE, CLUSTER_ID, VESPA_VERSION
+    );
+
+    public static final UnboundBooleanFlag USE_ML_MODEL_REGISTRY = defineFeatureFlag(
+            "use-ml-model-registry", false,
+            List.of("glebashnik"), "2026-12-10", "2027-06-01",
+            "Whether the config model estimates the inference memory of ONNX, GGUF and LocalLLM models with MlModelRegistry, " +
+            "instead of only the ONNX models with OnnxModelCost. " +
+            "Without a registered MlModelSizeProvider, MlModelRegistry counts no models",
             "Takes effect at redeployment (requires restart)",
             TENANT_ID, APPLICATION, INSTANCE_ID, CLUSTER_TYPE, CLUSTER_ID, VESPA_VERSION
     );

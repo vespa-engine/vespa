@@ -43,6 +43,9 @@ import com.yahoo.vespa.model.container.component.Component;
 import com.yahoo.vespa.model.container.component.Handler;
 import com.yahoo.vespa.model.container.component.SystemBindingPattern;
 import com.yahoo.vespa.model.container.configserver.ConfigserverCluster;
+import com.yahoo.vespa.model.container.ml.MlModelSpec;
+import com.yahoo.vespa.model.container.ml.MlModelRegistry;
+import com.yahoo.vespa.model.container.ml.OnnxModelSpec;
 import com.yahoo.vespa.model.container.xml.CloudSecrets;
 import com.yahoo.vespa.model.filedistribution.UserConfiguredFiles;
 
@@ -63,6 +66,7 @@ import static java.util.logging.Level.FINE;
  * A container cluster that is typically set up from the user application.
  *
  * @author gjoranv
+ * @author glebashnik
  */
 public final class ApplicationContainerCluster extends ContainerCluster<ApplicationContainer> implements
         ApplicationBundlesConfig.Producer,
@@ -97,6 +101,8 @@ public final class ApplicationContainerCluster extends ContainerCluster<Applicat
     private final Set<String> previousHosts;
     private final OnnxModelCost onnxModelCost;
     private final OnnxModelCost.Calculator onnxModelCostCalculator;
+    private final MlModelRegistry mlModelRegistry;
+    private final boolean usesMlModelRegistry;
     private final DeployLogger logger;
 
     private ContainerModelEvaluation modelEvaluation;
@@ -120,7 +126,7 @@ public final class ApplicationContainerCluster extends ContainerCluster<Applicat
 
     private Integer memoryPercentage = null;
 
-    // When set, overrides estimated ONNX model memory cost
+    // When set, overrides the estimated inference memory
     private Optional<Long> inferenceMemoryBytes = Optional.empty();
 
     private List<ApplicationClusterEndpoint> endpoints = List.of();
@@ -175,6 +181,11 @@ public final class ApplicationContainerCluster extends ContainerCluster<Applicat
         onnxModelCost = deployState.onnxModelCost();
         onnxModelCostCalculator = deployState.onnxModelCost().newCalculator(
                 deployState.getApplicationPackage(), deployState.getProperties().applicationId(), ClusterSpec.Id.from(clusterId));
+        usesMlModelRegistry = deployState.featureFlags().useMlModelRegistryFlag()
+                                                .withClusterType(ClusterSpec.Type.container)
+                                                .withClusterId(id())
+                                                .value();
+        mlModelRegistry = new MlModelRegistry(deployState, this);
         logger = deployState.getDeployLogger();
     }
 
@@ -274,14 +285,14 @@ public final class ApplicationContainerCluster extends ContainerCluster<Applicat
             // Node memory is known, so compute heap size as a percentage of available memory (excluding overhead, which the startup scripts also account for)
             double totalMemoryGb = getContainers().stream().mapToDouble(c -> c.getHostResource().realResources().memoryGiB()).min().orElseThrow();
             double totalMemoryMinusOverhead = Math.max(0, totalMemoryGb - Host.memoryOverheadGiB);
-            // Use configured inference memory if set, otherwise use automatic ONNX model cost estimation
-            double onnxModelCostGb = inferenceMemoryBytes.orElseGet(this::estimatedOnnxModelCostInBytes) / (1024D * 1024 * 1024);
-            double availableMemoryGb = Math.max(0, totalMemoryMinusOverhead - onnxModelCostGb);
+            // Use configured inference memory if set, otherwise use the estimated inference memory
+            double inferenceMemoryGb = inferenceMemoryBytes.orElseGet(this::estimatedInferenceMemoryInBytes) / (1024D * 1024 * 1024);
+            double availableMemoryGb = Math.max(0, totalMemoryMinusOverhead - inferenceMemoryGb);
             int memoryPercentageOfAvailable = (int) (heapSizePercentageOfAvailable * availableMemoryGb / totalMemoryMinusOverhead);
             int memoryPercentageOfTotal = (int) (heapSizePercentageOfAvailable * availableMemoryGb / totalMemoryGb);
             logger.log(FINE, () -> Text.format(("%s: memoryPercentageOfAvailable=%d, memoryPercentageOfTotal=%d, " +
-                                    "availableMemoryGb=%f, totalMemoryGb=%f, heapSizePercentageOfAvailable=%d, onnxModelCostGb=%f"), id(), memoryPercentageOfAvailable, memoryPercentageOfTotal,
-                               availableMemoryGb, totalMemoryGb, heapSizePercentageOfAvailable, onnxModelCostGb));
+                                    "availableMemoryGb=%f, totalMemoryGb=%f, heapSizePercentageOfAvailable=%d, inferenceMemoryGb=%f"), id(), memoryPercentageOfAvailable, memoryPercentageOfTotal,
+                               availableMemoryGb, totalMemoryGb, heapSizePercentageOfAvailable, inferenceMemoryGb));
             return Optional.of(JvmMemoryPercentage.of(memoryPercentageOfAvailable, memoryPercentageOfTotal,
                                                       availableMemoryGb * heapSizePercentageOfAvailable * 1e-2));
         }
@@ -468,8 +479,44 @@ public final class ApplicationContainerCluster extends ContainerCluster<Applicat
 
     public OnnxModelCost.Calculator onnxModelCostCalculator() { return onnxModelCostCalculator; }
 
+    public MlModelRegistry mlModelRegistry() { return mlModelRegistry; }
+
+    /**
+     * Whether {@link MlModelRegistry} estimates the inference memory of the ONNX, GGUF and {@code LocalLLM} models of this cluster.
+     * Otherwise, {@link OnnxModelCost} estimates the inference memory of the ONNX models only.
+     */
+    public boolean usesMlModelRegistry() { return usesMlModelRegistry; }
+
+    /** The factor for the estimated memory of ONNX models which run in Triton's ONNX Runtime backend. */
+    public double tritonOnnxModelCostFactor() { return tritonOnnxModelCostFactor; }
+
+    /**
+     * Registers the machine learning model of the given spec, which this cluster loads.
+     * A cluster which does not use {@link MlModelRegistry} registers only ONNX models, with {@code OnnxModelCost}, and drops other models.
+     */
+    public void registerMlModel(MlModelSpec spec) {
+        if (usesMlModelRegistry) {
+            mlModelRegistry.register(spec);
+            return;
+        }
+
+        if (spec instanceof OnnxModelSpec onnxSpec) {
+            var file = onnxSpec.file();
+            if (file.file().isPresent()) onnxModelCostCalculator.registerModel(file.file().get(), onnxSpec.options());
+            else onnxModelCostCalculator.registerModel(file.url().get(), onnxSpec.options());
+        }
+    }
+
+    /**
+     * Returns the estimated inference memory of this cluster, in bytes:
+     * the memory which the runtimes of its machine learning models use outside the JVM heap.
+     */
+    public long estimatedInferenceMemoryInBytes() {
+        return usesMlModelRegistry ? mlModelRegistry.estimatedInferenceMemoryInBytes() : estimatedOnnxModelCostInBytes();
+    }
+
     /** Returns the estimated memory cost of the ONNX models in this cluster, in bytes, scaled by a factor for models that run in Triton. */
-    public long estimatedOnnxModelCostInBytes() {
+    private long estimatedOnnxModelCostInBytes() {
         long cost = onnxModelCostCalculator.aggregatedModelCostInBytes();
         return usesTritonForOnnx ? (long) (cost * tritonOnnxModelCostFactor) : cost;
     }

@@ -35,6 +35,7 @@ import static com.yahoo.vespa.model.container.ApplicationContainerCluster.defaul
  * <p>Unfortunately this has to be placed in non-test source tree since lots of code already have test code (fix later)
  *
  * @author hakonhall
+ * @author glebashnik
  */
 public class TestProperties implements ModelContext.Properties, ModelContext.FeatureFlags {
 
@@ -84,6 +85,7 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     private boolean tritonShareOnnxSession = false;
     private boolean tritonOnnxPooling = false;
     private double tritonOnnxModelCostFactor = 1.5;
+    private boolean useMlModelRegistry = false;
     private OptionalInt metricsProxyHeapSizeInMib = OptionalInt.empty();
     private OptionalInt metricsProxyAdminNodeHeapSizeInMib = OptionalInt.empty();
     private boolean ignoreConnectivityChecksAtStartup = false;
@@ -160,6 +162,7 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     @Override public ModelContext.FeatureFlag<Boolean> tritonShareOnnxSessionFlag() { return () -> tritonShareOnnxSession; }
     @Override public ModelContext.FeatureFlag<Boolean> tritonOnnxPoolingFlag() { return () -> tritonOnnxPooling; }
     @Override public ModelContext.FeatureFlag<Double> tritonOnnxModelCostFactorFlag() { return () -> tritonOnnxModelCostFactor; }
+    @Override public ModelContext.FeatureFlag<Boolean> useMlModelRegistryFlag() { return () -> useMlModelRegistry; }
     @Override public ModelContext.FeatureFlag<Integer> metricsProxyHeapSizeInMibFlag() { return () -> metricsProxyHeapSizeInMib.orElse(0); }
     @Override public OptionalInt metricsProxyAdminNodeHeapSizeInMib() { return metricsProxyAdminNodeHeapSizeInMib; }
     @Override public boolean ignoreConnectivityChecksAtStartup() { return ignoreConnectivityChecksAtStartup; }
@@ -415,6 +418,11 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
 
     public TestProperties setTritonOnnxModelCostFactor(double value) {
         this.tritonOnnxModelCostFactor = value;
+        return this;
+    }
+
+    public TestProperties setUseMlModelRegistry(boolean value) {
+        this.useMlModelRegistry = value;
         return this;
     }
 

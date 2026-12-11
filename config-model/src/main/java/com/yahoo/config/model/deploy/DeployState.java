@@ -19,6 +19,7 @@ import com.yahoo.config.model.api.ConfigDefinitionRepo;
 import com.yahoo.config.model.api.ContainerEndpoint;
 import com.yahoo.config.model.api.EndpointCertificateSecrets;
 import com.yahoo.config.model.api.HostProvisioner;
+import com.yahoo.config.model.api.MlModelSizeProvider;
 import com.yahoo.config.model.api.Model;
 import com.yahoo.config.model.api.ModelContext;
 import com.yahoo.config.model.api.OnnxModelCost;
@@ -73,6 +74,7 @@ import static com.yahoo.vespa.model.container.search.SemanticRules.SemanticRuleB
  * Contains various state during deploy that should be available in all builders of a {@link com.yahoo.config.model.ConfigModel}
  *
  * @author Ulf Lilleengen
+ * @author glebashnik
  */
 public class DeployState implements ConfigDefinitionStore {
 
@@ -100,6 +102,7 @@ public class DeployState implements ConfigDefinitionStore {
     private final Reindexing reindexing;
     private final ExecutorService executor;
     private final OnnxModelCost onnxModelCost;
+    private final Optional<MlModelSizeProvider> mlModelSizeProvider;
     private final Optional<SidecarProvider> sidecarProvider;
     private final AdditionalContent additionalContent;
     private final ProvisionContext provisionContext;
@@ -128,6 +131,7 @@ public class DeployState implements ConfigDefinitionStore {
                         Reindexing reindexing,
                         Optional<ValidationOverrides> validationOverrides,
                         OnnxModelCost onnxModelCost,
+                        Optional<MlModelSizeProvider> mlModelSizeProvider,
                         Optional<SidecarProvider> sidecarProvider,
                         AdditionalContent additionalContent) {
         this.logger = deployLogger;
@@ -158,6 +162,7 @@ public class DeployState implements ConfigDefinitionStore {
         this.wantedDockerImageRepo = wantedDockerImageRepo;
         this.reindexing = reindexing;
         this.onnxModelCost = onnxModelCost;
+        this.mlModelSizeProvider = mlModelSizeProvider;
         this.sidecarProvider = sidecarProvider;
         this.additionalContent = additionalContent;
 
@@ -339,6 +344,9 @@ public class DeployState implements ConfigDefinitionStore {
 
     public OnnxModelCost onnxModelCost() { return onnxModelCost; }
 
+    /** Returns the provider of the sizes of the machine learning model files of the application, if one is set. */
+    public Optional<MlModelSizeProvider> mlModelSizeProvider() { return mlModelSizeProvider; }
+
     /** Returns the sidecar provider to consult when building container clusters, if any. */
     public Optional<SidecarProvider> getSidecarProvider() { return sidecarProvider; }
 
@@ -383,6 +391,7 @@ public class DeployState implements ConfigDefinitionStore {
         private Reindexing reindexing = null;
         private Optional<ValidationOverrides> validationOverrides = Optional.empty();
         private OnnxModelCost onnxModelCost = OnnxModelCost.disabled();
+        private Optional<MlModelSizeProvider> mlModelSizeProvider = Optional.empty();
         private Optional<SidecarProvider> sidecarProvider = Optional.empty();
         private AdditionalContent additionalContent = AdditionalContent.none();
 
@@ -504,6 +513,8 @@ public class DeployState implements ConfigDefinitionStore {
 
         public Builder onnxModelCost(OnnxModelCost instance) { this.onnxModelCost = instance; return this; }
 
+        public Builder mlModelSizeProvider(MlModelSizeProvider instance) { this.mlModelSizeProvider = Optional.of(instance); return this; }
+
         public Builder modelImportCache(MlModelImportCache mlModelImportCache) {
             this.mlModelImportCache = mlModelImportCache;
             return this;
@@ -559,6 +570,7 @@ public class DeployState implements ConfigDefinitionStore {
                                    reindexing,
                                    validationOverrides,
                                    onnxModelCost,
+                                   mlModelSizeProvider,
                                    sidecarProvider,
                                    additionalContent);
         }

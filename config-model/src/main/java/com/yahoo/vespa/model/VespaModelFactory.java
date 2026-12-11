@@ -16,6 +16,7 @@ import com.yahoo.config.model.MapConfigModelRegistry;
 import com.yahoo.config.model.NullConfigModelRegistry;
 import com.yahoo.config.model.api.ConfigChangeAction;
 import com.yahoo.config.model.api.ConfigModelPlugin;
+import com.yahoo.config.model.api.MlModelSizeProvider;
 import com.yahoo.config.model.api.Model;
 import com.yahoo.config.model.api.ModelContext;
 import com.yahoo.config.model.api.ModelCreateResult;
@@ -48,6 +49,7 @@ import java.util.logging.Logger;
  * Factory for creating {@link VespaModel} instances.
  *
  * @author Ulf Lilleengen
+ * @author glebashnik
  */
 public class VespaModelFactory implements ModelFactory {
 
@@ -60,6 +62,7 @@ public class VespaModelFactory implements ModelFactory {
     private final List<Validator> additionalValidators;
     private final Optional<SidecarProvider> sidecarProvider;
     private final Optional<ProductDiscoveryProvider> productDiscoveryProvider;
+    private final Optional<MlModelSizeProvider> mlModelSizeProvider;
 
     /** Creates a factory for Vespa models for this version of the source */
     @Inject
@@ -67,6 +70,7 @@ public class VespaModelFactory implements ModelFactory {
                              ComponentRegistry<Validator> additionalValidators,
                              ComponentRegistry<SidecarProvider> sidecarProviders,
                              ComponentRegistry<ProductDiscoveryProvider> productDiscoveryProviders,
+                             ComponentRegistry<MlModelSizeProvider> mlModelSizeProviders,
                              Zone zone) {
         this.version = new Version(VespaVersion.major, VespaVersion.minor, VespaVersion.micro);
         List<ConfigModelBuilder<?>> modelBuilders = new ArrayList<>();
@@ -83,6 +87,10 @@ public class VespaModelFactory implements ModelFactory {
             throw new IllegalStateException("At most one product discovery provider may be registered per config model, got " +
                                             productDiscoveryProviders.allComponents());
         this.productDiscoveryProvider = productDiscoveryProviders.allComponents().stream().findFirst();
+        if (mlModelSizeProviders.allComponents().size() > 1)
+            throw new IllegalStateException("At most one ML model size provider may be registered, got " +
+                                            mlModelSizeProviders.allComponents());
+        this.mlModelSizeProvider = mlModelSizeProviders.allComponents().stream().findFirst();
         this.modelImporters = List.of(
                 new VespaImporter(),
                 new OnnxImporter(),
@@ -94,11 +102,14 @@ public class VespaModelFactory implements ModelFactory {
         this.clock = Clock.systemUTC();
     }
 
-    /** Creates a factory without a sidecar provider, for deployment forms without sidecar support. */
+    /**
+     * Creates a factory without a sidecar provider, a product discovery provider or an ML model size provider,
+     * for deployment forms without sidecar support.
+     */
     protected VespaModelFactory(ComponentRegistry<ConfigModelPlugin> pluginRegistry,
                                 ComponentRegistry<Validator> additionalValidators,
                                 Zone zone) {
-        this(pluginRegistry, additionalValidators, new ComponentRegistry<>(), new ComponentRegistry<>(), zone);
+        this(pluginRegistry, additionalValidators, new ComponentRegistry<>(), new ComponentRegistry<>(), new ComponentRegistry<>(), zone);
     }
 
     // For testing only
@@ -119,6 +130,7 @@ public class VespaModelFactory implements ModelFactory {
         this.additionalValidators = List.of();
         this.sidecarProvider = Optional.empty();
         this.productDiscoveryProvider = Optional.empty();
+        this.mlModelSizeProvider = Optional.empty();
         this.zone = zone;
         this.clock = clock;
     }
@@ -221,6 +233,7 @@ public class VespaModelFactory implements ModelFactory {
         if (modelContext.properties().featureFlags().useMlModelImportCache())
             modelContext.mlModelImportCacheDir().ifPresent(dir -> builder.modelImportCache(new MlModelImportCacheImpl(dir.toPath())));
         sidecarProvider.ifPresent(builder::sidecarProvider);
+        mlModelSizeProvider.ifPresent(builder::mlModelSizeProvider);
         if (modelContext.properties().hostedVespa() && modelContext.properties().featureFlags().productDiscovery())
             productDiscoveryProvider.ifPresent(provider ->
                     builder.additionalContent(provider.additionalContent(modelContext.applicationPackage())));

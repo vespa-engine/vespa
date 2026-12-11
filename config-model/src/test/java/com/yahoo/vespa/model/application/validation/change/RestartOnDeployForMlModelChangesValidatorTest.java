@@ -16,6 +16,7 @@ import com.yahoo.config.provision.NodeResources;
 import com.yahoo.text.Text;
 import com.yahoo.vespa.model.VespaModel;
 import com.yahoo.vespa.model.application.validation.ValidationTester;
+import com.yahoo.vespa.model.container.ml.MockMlModelSizeProvider;
 import com.yahoo.vespa.model.test.utils.VespaModelCreatorWithMockPkg;
 import org.junit.jupiter.api.Test;
 
@@ -23,6 +24,7 @@ import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -30,13 +32,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author hmusum
+ * @author glebashnik
  */
-public class RestartOnDeployForOnnxModelChangesValidatorTest {
+public class RestartOnDeployForMlModelChangesValidatorTest {
 
     // Must be so large that changing model set or options requires restart (due to using more memory than available),
     // but not so large that deployment will not work at all with one model
     private static final long defaultCost = 635241309;
     private static final long defaultHash = 0;
+    // A node with 2 GiB has enough memory for one model of these sizes, but not for the current and the next model at once,
+    // so a changed model requires restart
+    private static final long onnxModelSize = 200L * 1024 * 1024;
+    private static final long ggufModelSize = 400L * 1024 * 1024;
 
 
     @Test
@@ -54,7 +61,7 @@ public class RestartOnDeployForOnnxModelChangesValidatorTest {
         List<ConfigChangeAction> result = validateModel(current, next);
         assertEquals(1, result.size());
         assertTrue(result.get(0).validationId().isEmpty());
-        assertEquals("Onnx model 'https://data.vespa-cloud.com/onnx_models/e5-base-v2/model.onnx' has changed (estimated cost), need to restart services in container cluster 'cluster1'", result.get(0).getMessage());
+        assertEquals("Model 'https://data.vespa-cloud.com/onnx_models/e5-base-v2/model.onnx' has changed (estimated inference memory), need to restart services in container cluster 'cluster1'", result.get(0).getMessage());
         assertEquals(ConfigChangeAction.Type.RESTART, result.get(0).getType());
 
         var restartAction = (VespaRestartAction) result.get(0);
@@ -76,7 +83,7 @@ public class RestartOnDeployForOnnxModelChangesValidatorTest {
         VespaModel next = createModel(onnxModelCost(defaultCost, 123));
         List<ConfigChangeAction> result = validateModel(current, next);
         assertEquals(1, result.size());
-        assertStartsWith("Onnx model 'https://data.vespa-cloud.com/onnx_models/e5-base-v2/model.onnx' has changed (model hash)", result);
+        assertStartsWith("Model 'https://data.vespa-cloud.com/onnx_models/e5-base-v2/model.onnx' has changed (model file)", result);
         assertEquals(ConfigChangeAction.Type.RESTART, result.get(0).getType());
 
         var restartAction = (VespaRestartAction) result.get(0);
@@ -89,7 +96,7 @@ public class RestartOnDeployForOnnxModelChangesValidatorTest {
         VespaModel next = createModel(onnxModelCost(), true, "sequential");
         List<ConfigChangeAction> result = validateModel(current, next);
         assertEquals(1, result.size());
-        assertStartsWith("Onnx model 'https://data.vespa-cloud.com/onnx_models/e5-base-v2/model.onnx' has changed (model option(s))", result);
+        assertStartsWith("Model 'https://data.vespa-cloud.com/onnx_models/e5-base-v2/model.onnx' has changed (model option(s))", result);
         assertEquals(ConfigChangeAction.Type.RESTART, result.get(0).getType());
 
         var restartAction = (VespaRestartAction) result.get(0);
@@ -102,7 +109,7 @@ public class RestartOnDeployForOnnxModelChangesValidatorTest {
         VespaModel next = createModel(onnxModelCost(), true, "parallel", "e5-small-v2");
         List<ConfigChangeAction> result = validateModel(current, next);
         assertEquals(1, result.size());
-        assertStartsWith("Onnx model set has changed from [https://data.vespa-cloud.com/onnx_models/e5-base-v2/model.onnx] " +
+        assertStartsWith("Model set has changed from [https://data.vespa-cloud.com/onnx_models/e5-base-v2/model.onnx] " +
                                  "to [https://data.vespa-cloud.com/onnx_models/e5-small-v2/model.onnx",
                          result);
         assertEquals(ConfigChangeAction.Type.RESTART, result.get(0).getType());
@@ -111,12 +118,89 @@ public class RestartOnDeployForOnnxModelChangesValidatorTest {
         assertEquals(ConfigChange.DEFER_UNTIL_RESTART, restartAction.configChange());
     }
 
+    @Test
+    void validate_no_changes_with_ml_model_registry() {
+        VespaModel current = createModelWithMlModelRegistry(onnxServices("e5-base-v2"), onnxModelSize);
+        VespaModel next = createModelWithMlModelRegistry(onnxServices("e5-base-v2"), onnxModelSize);
+
+        List<ConfigChangeAction> result = validateModel(current, next);
+
+        assertEquals(0, result.size());
+    }
+
+    @Test
+    void validate_changed_size_with_ml_model_registry() {
+        VespaModel current = createModelWithMlModelRegistry(onnxServices("e5-base-v2"), onnxModelSize);
+        VespaModel next = createModelWithMlModelRegistry(onnxServices("e5-base-v2"), onnxModelSize + 1024 * 1024);
+
+        List<ConfigChangeAction> result = validateModel(current, next);
+
+        assertEquals(1, result.size());
+        assertStartsWith("Model 'https://data.vespa-cloud.com/onnx_models/e5-base-v2/model.onnx' has changed (estimated inference memory)", result);
+    }
+
+    @Test
+    void validate_changed_model_set_with_ml_model_registry() {
+        VespaModel current = createModelWithMlModelRegistry(onnxServices("e5-base-v2"), onnxModelSize);
+        VespaModel next = createModelWithMlModelRegistry(onnxServices("e5-small-v2"), onnxModelSize);
+
+        List<ConfigChangeAction> result = validateModel(current, next);
+
+        assertEquals(1, result.size());
+        assertStartsWith("Model set has changed from [https://data.vespa-cloud.com/onnx_models/e5-base-v2/model.onnx] " +
+                         "to [https://data.vespa-cloud.com/onnx_models/e5-small-v2/model.onnx]", result);
+    }
+
+    @Test
+    void validate_changed_gguf_model_with_ml_model_registry() {
+        VespaModel current = createModelWithMlModelRegistry(ggufServices("https://my/url/a.gguf"), ggufModelSize);
+        VespaModel next = createModelWithMlModelRegistry(ggufServices("https://my/url/b.gguf"), ggufModelSize);
+
+        List<ConfigChangeAction> result = validateModel(current, next);
+
+        assertEquals(1, result.size());
+        assertStartsWith("Model set has changed from [https://my/url/a.gguf] to [https://my/url/b.gguf]", result);
+    }
+
+    @Test
+    void validate_changed_gguf_options_with_ml_model_registry() {
+        VespaModel current = createModelWithMlModelRegistry(ggufServices("https://my/url/a.gguf", "<context-size>512</context-size>"), ggufModelSize);
+        VespaModel next = createModelWithMlModelRegistry(ggufServices("https://my/url/a.gguf", "<context-size>1024</context-size>"), ggufModelSize);
+
+        List<ConfigChangeAction> result = validateModel(current, next);
+
+        assertEquals(1, result.size());
+        assertStartsWith("Model 'https://my/url/a.gguf' has changed (model option(s))", result);
+    }
+
+    @Test
+    void validate_leaves_out_the_user_info_and_query_of_a_model_url_in_messages_with_ml_model_registry() {
+        var url = "https://user:password@my/url/a.gguf?token=secret";
+        VespaModel current = createModelWithMlModelRegistry(ggufServices(url, "<context-size>512</context-size>"), ggufModelSize);
+        VespaModel next = createModelWithMlModelRegistry(ggufServices(url, "<context-size>1024</context-size>"), ggufModelSize);
+
+        List<ConfigChangeAction> result = validateModel(current, next);
+
+        assertEquals(1, result.size());
+        assertStartsWith("Model 'https://my/url/a.gguf' has changed (model option(s))", result);
+    }
+
+    @Test
+    void validate_ignores_local_llm_models_with_ml_model_registry() {
+        VespaModel current = createModelWithMlModelRegistry(localLlmServices("https://my/url/a.gguf"), ggufModelSize);
+        VespaModel next = createModelWithMlModelRegistry(localLlmServices("https://my/url/b.gguf"), ggufModelSize);
+
+        List<ConfigChangeAction> result = validateModel(current, next);
+
+        assertEquals(0, result.size());
+    }
+
     private static List<ConfigChangeAction> validateModel(VespaModel current, VespaModel next) {
         return validateModel(current, next, true);
     }
 
     private static List<ConfigChangeAction> validateModel(VespaModel current, VespaModel next, boolean hosted) {
-        return ValidationTester.validateChanges(new RestartOnDeployForOnnxModelChangesValidator(),
+        return ValidationTester.validateChanges(new RestartOnDeployForMlModelChangesValidator(),
                                                 next,
                                                 deployStateBuilder(hosted).previousModel(current).build());
     }
@@ -160,6 +244,45 @@ public class RestartOnDeployForOnnxModelChangesValidatorTest {
         return createModel(onnxModelCost(), true);
     }
 
+    private static VespaModel createModelWithMlModelRegistry(String servicesXml, long modelSizeInBytes) {
+        var builder = deployStateBuilder(true)
+                .properties(new TestProperties().setHostedVespa(true).setUseMlModelRegistry(true))
+                .mlModelSizeProvider(new MockMlModelSizeProvider(uri -> OptionalLong.of(modelSizeInBytes)));
+        return hostedModel(builder, servicesXml);
+    }
+
+    private static String onnxServices(String modelId) {
+        return Text.format("""
+                <component id="hf-embedder" type="hugging-face-embedder">
+                  <transformer-model model-id="%s"/>
+                  <tokenizer-model model-id="e5-base-v2-vocab"/>
+                </component>
+                """, modelId);
+    }
+
+    private static String localLlmServices(String url) {
+        return Text.format("""
+                <component id="llm" class="ai.vespa.llm.clients.LocalLLM">
+                  <config name="ai.vespa.llm.clients.llm-local-client">
+                    <model url="%s"/>
+                  </config>
+                </component>
+                """, url);
+    }
+
+    private static String ggufServices(String url) {
+        return ggufServices(url, "");
+    }
+
+    private static String ggufServices(String url, String options) {
+        return Text.format("""
+                <component id="gguf-embedder" type="gguf-embedder">
+                  <transformer-model url="%s"/>
+                  %s
+                </component>
+                """, url, options);
+    }
+
     private static VespaModel createModel(OnnxModelCost onnxModelCost) {
         return createModel(onnxModelCost, true, "parallel");
     }
@@ -179,20 +302,27 @@ public class RestartOnDeployForOnnxModelChangesValidatorTest {
     }
 
     private static VespaModel hostedModel(DeployState.Builder builder, String executionMode, String modelId) {
-        var servicesXml  = Text.format("""
-                          <services version='1.0'>
-                            <container id='cluster1' version='1.0'>
+        var components = Text.format("""
                               <component id="hf-embedder" type="hugging-face-embedder">
                                            <transformer-model model-id="%s" url="https://my/url/%s.onnx"/>
                                            <tokenizer-model model-id="e5-base-v2-vocab" path="app/tokenizer.json"/>
                                            <onnx-execution-mode>%s</onnx-execution-mode>
                               </component>
+                          """, modelId, modelId, executionMode);
+        return hostedModel(builder, components);
+    }
+
+    private static VespaModel hostedModel(DeployState.Builder builder, String components) {
+        var servicesXml  = Text.format("""
+                          <services version='1.0'>
+                            <container id='cluster1' version='1.0'>
+                              %s
                               <nodes count='1'>
                                 <resources vcpu='1' memory='2Gb' disk='25Gb'/>
                               </nodes>
                             </container>
                           </services>
-                          """, modelId, modelId, executionMode);
+                          """, components);
 
         var deploymentXml = """
                             <deployment version='1.0' empty-host-ttl='1d'>
@@ -236,7 +366,7 @@ public class RestartOnDeployForOnnxModelChangesValidatorTest {
 
     private static DeployState.Builder deployStateBuilder(boolean hosted) {
         var builder = new DeployState.Builder()
-                .properties((new TestProperties()).setHostedVespa(hosted));
+                .properties(new TestProperties().setHostedVespa(hosted));
         if (hosted)
             builder.endpoints(Set.of(new ContainerEndpoint("cluster1", ApplicationClusterEndpoint.Scope.zone, List.of("tc.example.com"))))
                     .modelHostProvisioner(new InMemoryProvisioner(5, new NodeResources(1, 2, 25, 0.3), true));
