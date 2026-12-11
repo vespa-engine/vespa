@@ -17,17 +17,24 @@ import com.yahoo.search.grouping.request.AttributeMapLookupValue;
 import com.yahoo.search.grouping.request.AttributeValue;
 import com.yahoo.search.grouping.request.FastSearchMapDecodeFunction;
 import com.yahoo.search.grouping.request.ExpressionVisitor;
+import com.yahoo.search.grouping.request.FilterExpression;
 import com.yahoo.search.grouping.request.GroupingExpression;
+import com.yahoo.search.grouping.request.GroupingOperation;
+import com.yahoo.search.grouping.request.InPredicate;
 import com.yahoo.search.schema.Field;
 import com.yahoo.search.schema.Schema;
 import com.yahoo.search.schema.SchemaInfo;
 import com.yahoo.search.searchchain.Execution;
 import com.yahoo.search.searchchain.PhaseNames;
+import com.yahoo.searchlib.document.FastMapSearch;
 import com.yahoo.vespa.config.search.AttributesConfig;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import static com.yahoo.search.grouping.GroupingQueryParser.SELECT_PARAMETER_PARSING;
@@ -77,14 +84,30 @@ public class GroupingRewriteSearcher extends Searcher {
         visitExpressions(query, new FieldAliasResolver(query, execution.context().getIndexFacts()));
         if (streamingMode)
             visitExpressions(query, new StreamingRejecter());
-        else
+        else {
             visitExpressions(query, new FastMapLookupResolver(query, execution.context().schemaInfo()));
+            transformFilters(query, new FastMapInPredicateEncoder());
+        }
         return execution.search(query);
     }
 
     private static void visitExpressions(Query query, ExpressionVisitor visitor) {
         for (GroupingRequest req : query.getSelect().getGrouping())
             req.getRootOperation().visitExpressions(visitor);
+    }
+
+    private static void transformFilters(Query query, UnaryOperator<FilterExpression> operator) {
+        for (GroupingRequest req : query.getSelect().getGrouping()) {
+            transformFiltersHelper(req.getRootOperation(), operator);
+        }
+    }
+
+    private static void transformFiltersHelper(GroupingOperation op, UnaryOperator<FilterExpression> operator) {
+        FilterExpression filter = op.getFilterBy();
+        if (filter != null)
+            op.setFilterBy(filter.transform(operator));
+        for (GroupingOperation child : op.getChildren())
+            transformFiltersHelper(child, operator);
     }
 
     /**
@@ -188,6 +211,87 @@ public class GroupingRewriteSearcher extends Searcher {
             };
         }
 
+    }
+
+    /**
+     * Optimizes usages of InPredicate with a FastSearchMapDecodeFunction by removing the FastSearchMapDecodeFunction
+     * and encoding the arguments of the InPredicate in the correct fast-search-map-field format instead.
+     * Then, the backend does not have to decode the entries of a fast-search map field and can instead compare the
+     * encoded entries instead.
+     */
+    private static class FastMapInPredicateEncoder implements UnaryOperator<FilterExpression> {
+        private static String encodeArg(String arg, String separator, Field.Type.Kind kind) {
+            if (arg.contains(FastMapSearch.keyValueSeparator())) {
+                // The special separator value was smuggled into the argument
+                return null;
+            }
+            int pos = arg.indexOf(separator);
+            if (pos < 0 || pos != arg.lastIndexOf(separator)) {
+                // Separator does not occur in arg or appears multiple times
+                return null;
+            }
+            String key = arg.substring(0, pos);
+            String value = arg.substring(pos + separator.length());
+
+            if (kind == Field.Type.Kind.STRING) {
+                return FastMapSearch.toKeyValueTerm(key, value);
+            } else if (kind == Field.Type.Kind.INT) {
+                try {
+                    int parsed = Integer.parseInt(value);
+                    // Only encode the canonical representation, which is what the backend decodes to
+                    return Integer.toString(parsed).equals(value) ? FastMapSearch.toKeyValue8Term(key, parsed) : null;
+                } catch (NumberFormatException e) {
+                    return null;
+                }
+            } else if (kind == Field.Type.Kind.LONG) {
+                try {
+                    long parsed = Long.parseLong(value);
+                    // Only encode the canonical representation, which is what the backend decodes to
+                    return Long.toString(parsed).equals(value) ? FastMapSearch.toKeyValue16Term(key, parsed) : null;
+                } catch (NumberFormatException e) {
+                    return null;
+                }
+            } else {
+                // Unsupported type, return null and do not encode
+                return null;
+            }
+        }
+
+        private static InPredicate encodeInPredicate(InPredicate inPredicate) {
+            if (inPredicate.getExpression() instanceof FastSearchMapDecodeFunction fastSearchMapDecodeFunction) {
+                String separator = fastSearchMapDecodeFunction.getSeparator();
+
+                // The value type was filled in by the FastMapLookupResolver before
+                Optional<Field.Type> valueType = fastSearchMapDecodeFunction.getValueType();
+                // Only string, int and long values are encoded. Float and double are not, since the backend
+                // may format decoded values differently than Java does.
+                if (!separator.isEmpty() && valueType.isPresent()) {
+                    Field.Type.Kind kind = valueType.get().kind();
+                    List<String> encodedArgs = new ArrayList<>(inPredicate.getArgs().size());
+                    for (String arg : inPredicate.getArgs()) {
+                        String encodedArg = encodeArg(arg, separator, kind);
+                        if (encodedArg == null) {
+                            // Return unchanged InPredicate since we failed to encode it
+                            return inPredicate;
+                        }
+                        encodedArgs.add(encodedArg);
+                    }
+                    return new InPredicate(new AttributeValue(fastSearchMapDecodeFunction.getAttributeName()), encodedArgs);
+                }
+            }
+
+            // Just return the unchanged InPredicate if we cannot encode it
+            return inPredicate;
+        }
+
+        @Override
+        public FilterExpression apply(FilterExpression filterExpression) {
+            if (filterExpression instanceof InPredicate inPredicate) {
+                return encodeInPredicate(inPredicate);
+            }
+
+            return filterExpression;
+        }
     }
 
     /**
