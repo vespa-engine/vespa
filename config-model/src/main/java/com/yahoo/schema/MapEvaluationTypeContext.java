@@ -46,6 +46,12 @@ import java.util.stream.Collectors;
  */
 public class MapEvaluationTypeContext extends FunctionReferenceContext implements TypeContext<Reference> {
 
+    /**
+     * Features returning a tensor which must have arguments, so that a bare identifier with that name is not the
+     * feature. Not matches_for_labels: it may have no arguments, so a bare matches_for_labels is that feature.
+     */
+    private static final Set<String> featuresRequiringArguments = Set.of("bm25_for_labels", "labeled");
+
     private final Optional<MapEvaluationTypeContext> parent;
 
     private final Map<Reference, TensorType> featureTypes = new HashMap<>();
@@ -228,6 +234,12 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
                     return featureTypes.get(asConst);
                 }
             }
+
+            // A bare identifier with the name of a feature which requires arguments, and which is not a constant,
+            // an input or a function: the arguments are missing. ReferenceNode.type() prefixes the message with
+            // "<name> is invalid: ", so it does not repeat the name.
+            if (reference.isIdentifier() && featuresRequiringArguments.contains(reference.name()))
+                throw new IllegalArgumentException("not a constant, input or function, and as a feature it must have arguments");
 
             // We do not know what this is - since we do not have complete knowledge about the match features
             // in Java we must assume this is a match feature and return the double type - which is the type of
@@ -436,7 +448,9 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
                 throw new IllegalArgumentException(reference.name() + " must have one argument");
             return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("term").build());
         }
-        if (reference.name().equals("bm25_for_labels")) {
+        // A bare identifier (no parentheses) with the name of this feature may be a constant or an
+        // injected input: it is resolved by the lookups after this (and if they don't, it fails there)
+        if (reference.name().equals("bm25_for_labels") && ! reference.isIdentifier()) {
             if (reference.arguments().size() != 1)
                 throw new IllegalArgumentException(reference.name() + " must have one argument");
             return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("label").build());
@@ -447,7 +461,7 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
             return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("label").build());
         }
         // A bare identifier (no parentheses) named labeled may be a constant or an injected input:
-        // it is resolved by the lookups after this
+        // it is resolved by the lookups after this (and if they don't, it fails there)
         if (reference.name().equals("labeled") && ! reference.isIdentifier()) {
             return Optional.of(labeledFeatureType(reference));
         }
