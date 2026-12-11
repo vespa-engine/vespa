@@ -132,7 +132,7 @@ public class GroupingRewriteSearcherTestCase {
         var query = createQuery(groupingExpression);
         rewriteGrouping(ClusterConfig.IndexMode.Enum.INDEX, createFastMapLookupConfig(), schemaInfo(schemaWithLookup("one", valueType)), query);
         assertEquals(1, query.getSelect().getGrouping().size());
-        assertEquals(expectedGroupingExpression, query.getSelect().getGrouping().getFirst().toString());
+        assertEquals(expectedGroupingExpression, query.getSelect().getGrouping().get(0).toString());
     }
 
     // Check that the filter expression is rewritten as expected
@@ -153,12 +153,12 @@ public class GroupingRewriteSearcherTestCase {
         String groupingExpression = "all(group(foo) filter(%s) each(output(max(bar))))";
         var query = createQuery(groupingExpression.formatted(filterExpression));
         assertEquals(1, query.getSelect().getGrouping().size());
-        FilterExpression before = query.getSelect().getGrouping().getFirst().getRootOperation().getFilterBy();
+        FilterExpression before = query.getSelect().getGrouping().get(0).getRootOperation().getFilterBy();
         String beforeString = before.toString();
 
         rewriteGrouping(ClusterConfig.IndexMode.Enum.INDEX, createFastMapLookupConfig(), schemaInfo(schemaWithLookup("one", valueType)), query);
         assertEquals(1, query.getSelect().getGrouping().size());
-        FilterExpression after = query.getSelect().getGrouping().getFirst().getRootOperation().getFilterBy();
+        FilterExpression after = query.getSelect().getGrouping().get(0).getRootOperation().getFilterBy();
         String afterString = after.toString();
         // Check that the filter object is still the same object
         assertSame(before, after);
