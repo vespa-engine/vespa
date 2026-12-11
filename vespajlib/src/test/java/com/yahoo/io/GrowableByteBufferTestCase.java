@@ -3,6 +3,7 @@ package com.yahoo.io;
 
 import org.junit.Test;
 
+import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.InvalidMarkException;
@@ -792,6 +793,47 @@ public class GrowableByteBufferTestCase {
             caught = true;
         }
         assertTrue(caught);
+    }
+
+    @Test
+    public void utf8StringsAreReadFromASliceOfAnArray() {
+        byte[] bytes = encodeUtf8Strings("skip", "plain", "æøå \uD83D\uDE00", "");
+        // The slice starts after the first string, so its backing array starts at a non-zero offset
+        ByteBuffer slice = ByteBuffer.wrap(bytes, 5, bytes.length - 5).slice();
+        assertUtf8StringsAreRead(new GrowableByteBuffer(slice), "plain", "æøå \uD83D\uDE00", "");
+    }
+
+    @Test
+    public void utf8StringsAreReadFromABufferWithoutArray() {
+        byte[] bytes = encodeUtf8Strings("plain", "æøå", "");
+        ByteBuffer direct = ByteBuffer.allocateDirect(bytes.length).put(bytes).flip();
+        assertUtf8StringsAreRead(new GrowableByteBuffer(direct), "plain", "æøå", "");
+    }
+
+    @Test
+    public void readingAUtf8StringLongerThanTheBufferFails() {
+        GrowableByteBuffer buffer = GrowableByteBuffer.wrap(new byte[] { 5, 'a', 'b' });
+        try {
+            buffer.getUtf8String();
+            fail("Expected BufferUnderflowException");
+        } catch (BufferUnderflowException expected) {
+        }
+    }
+
+    private static byte[] encodeUtf8Strings(String ... strings) {
+        GrowableByteBuffer buffer = new GrowableByteBuffer();
+        for (String s : strings)
+            buffer.putUtf8String(s);
+        buffer.flip();
+        byte[] bytes = new byte[buffer.remaining()];
+        buffer.get(bytes);
+        return bytes;
+    }
+
+    private static void assertUtf8StringsAreRead(GrowableByteBuffer buffer, String ... expected) {
+        for (String s : expected)
+            assertEquals(s, buffer.getUtf8String());
+        assertEquals(0, buffer.remaining());
     }
 
 }

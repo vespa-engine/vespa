@@ -7,6 +7,7 @@ import com.yahoo.tensor.serialization.JsonFormat;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
+import java.util.List;
 
 /**
  * Emits tensor data to a DataSink, allowing format-agnostic tensor rendering.
@@ -75,25 +76,36 @@ public class TensorDataSource implements DataSource {
     }
 
     private void emitCells(DataSink sink)  {
+        List<TensorType.Dimension> dimensions = tensor.type().dimensions();
+        TensorType.Value valueType = tensor.type().valueType();
         sink.startArray();
-        for (Iterator<Tensor.Cell> i = tensor.cellIterator(); i.hasNext(); ) {
-            Tensor.Cell cell = i.next();
-            sink.startObject();
-
-            sink.fieldName("address");
-            sink.startObject();
-            TensorAddress address = cell.getKey();
-            for (int j = 0; j < address.size(); j++) {
-                sink.fieldName(tensor.type().dimensions().get(j).name());
-                sink.stringValue(address.label(j));
+        if (tensor instanceof MappedTensor mapped) {
+            // Same order as cellIterator(), without creating a cell object for each cell
+            mapped.cells().forEach((address, value) -> emitCell(address, value, dimensions, valueType, sink));
+        } else {
+            for (Iterator<Tensor.Cell> i = tensor.cellIterator(); i.hasNext(); ) {
+                Tensor.Cell cell = i.next();
+                emitCell(cell.getKey(), cell.getValue(), dimensions, valueType, sink);
             }
-            sink.endObject();
-
-            sink.fieldName("value");
-            emitValue(cell.getValue(), tensor.type().valueType(), sink);
-            sink.endObject();
         }
         sink.endArray();
+    }
+
+    private void emitCell(TensorAddress address, double value, List<TensorType.Dimension> dimensions,
+                          TensorType.Value valueType, DataSink sink) {
+        sink.startObject();
+
+        sink.fieldName("address");
+        sink.startObject();
+        for (int j = 0; j < address.size(); j++) {
+            sink.fieldName(dimensions.get(j).name());
+            sink.stringValue(address.label(j));
+        }
+        sink.endObject();
+
+        sink.fieldName("value");
+        emitValue(value, valueType, sink);
+        sink.endObject();
     }
 
     private void emitSingleDimensionCells(MappedTensor tensor, DataSink sink)  {

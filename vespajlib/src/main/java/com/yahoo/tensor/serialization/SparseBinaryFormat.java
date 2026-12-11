@@ -114,19 +114,31 @@ class SparseBinaryFormat implements BinaryFormat {
     private void decodeCells(GrowableByteBuffer buffer, Tensor.Builder builder, TensorType type, Supplier<Double> supplier) {
         long numCells = buffer.getInt1_4Bytes(); // XXX: Size truncation
         for (long i = 0; i < numCells; ++i) {
-            Tensor.Builder.CellBuilder cellBuilder = builder.cell();
-            decodeAddress(buffer, cellBuilder, type);
-            cellBuilder.value(supplier.get());
+            String[] labels = decodeLabels(buffer, type);
+            double value = supplier.get();
+            builder.cell(toAddress(labels, type), value);
         }
     }
 
-    private void decodeAddress(GrowableByteBuffer buffer, Tensor.Builder.CellBuilder builder, TensorType type) {
-        for (TensorType.Dimension dimension : type.dimensions()) {
-            String label = buffer.getUtf8String();
-            if ( ! label.isEmpty()) {
-                builder.label(dimension.name(), label);
-            }
+    /** Reads one label for each dimension, in the order of the dimensions in the type. */
+    private String[] decodeLabels(GrowableByteBuffer buffer, TensorType type) {
+        String[] labels = new String[type.dimensions().size()];
+        for (int i = 0; i < labels.length; i++)
+            labels[i] = buffer.getUtf8String();
+        return labels;
+    }
+
+    /**
+     * Creates the cell address from labels given in dimension order, so no dimension needs to be looked up by name.
+     * An empty label means the label is missing, which is an error for a cell.
+     */
+    private TensorAddress toAddress(String[] labels, TensorType type) {
+        for (int i = 0; i < labels.length; i++) {
+            if (labels[i].isEmpty())
+                throw new IllegalArgumentException("Missing a label for dimension '" +
+                                                   type.dimensions().get(i).name() + "' for " + type);
         }
+        return TensorAddress.of(labels);
     }
 
 }

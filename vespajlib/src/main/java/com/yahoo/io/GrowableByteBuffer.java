@@ -4,6 +4,7 @@ package com.yahoo.io;
 import com.yahoo.text.Utf8;
 
 import java.nio.BufferOverflowException;
+import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.CharBuffer;
@@ -385,9 +386,17 @@ public class GrowableByteBuffer implements Comparable<GrowableByteBuffer> {
     /** Reads a string from the buffer as a 1_4 encoded length in bytes followed by the utf8 bytes */
     public String getUtf8String() {
         int stringLength = getInt1_4Bytes();
-        byte[] stringBytes = new byte[stringLength];
-        get(stringBytes);
-        return Utf8.toString(stringBytes);
+        if ( ! buffer.hasArray()) {
+            byte[] stringBytes = new byte[stringLength];
+            get(stringBytes);
+            return Utf8.toString(stringBytes);
+        }
+        // Decode straight from the backing array, without copying the bytes first
+        if (stringLength > buffer.remaining()) throw new BufferUnderflowException();
+        int start = buffer.position();
+        String value = Utf8.toString(buffer.array(), buffer.arrayOffset() + start, stringLength);
+        buffer.position(start + stringLength);
+        return value;
     }
 
     /**

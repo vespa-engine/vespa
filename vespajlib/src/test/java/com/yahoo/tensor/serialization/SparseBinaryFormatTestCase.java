@@ -116,6 +116,44 @@ public class SparseBinaryFormatTestCase {
         assertSerialization("tensor<int8>(x{},y{}):{{x:0,y:0}:2, {x:0,y:1}:3, {x:1,y:0}:4, {x:1,y:1}:5}");
     }
 
+    @Test
+    public void decodingACellWithAnEmptyLabelFails() {
+        byte[] encodedTensor = new byte[] {1, // binary format type
+                2, // num dimensions
+                1, (byte)'x', 1, (byte)'y', // dimensions
+                1, // num cells
+                1, (byte)'a', 0, 64, 0, 0, 0, 0, 0, 0, 0}; // cell 0, with an empty label for y
+        try {
+            TypedBinaryFormat.decode(Optional.empty(), GrowableByteBuffer.wrap(encodedTensor));
+            fail("Expected exception");
+        }
+        catch (IllegalArgumentException expected) {
+            assertEquals("Missing a label for dimension 'y' for tensor(x{},y{})", expected.getMessage());
+        }
+    }
+
+    @Test
+    public void decodingTheSameCellTwiceFails() {
+        byte[] encodedTensor = new byte[] {1, // binary format type
+                1, // num dimensions
+                1, (byte)'x', // dimensions
+                2, // num cells
+                1, (byte)'a', 64, 0, 0, 0, 0, 0, 0, 0, // cell 0
+                1, (byte)'a', 64, 8, 0, 0, 0, 0, 0, 0}; // cell 1, with the same address
+        try {
+            TypedBinaryFormat.decode(Optional.empty(), GrowableByteBuffer.wrap(encodedTensor));
+            fail("Expected exception");
+        }
+        catch (IllegalArgumentException expected) {
+        }
+    }
+
+    @Test
+    public void testSerializationOfNonAsciiAndNumericLabels() {
+        assertSerialization("tensor(x{},y{}):{{x:'æøå',y:'\uD83D\uDE00'}:2.0,{x:'007',y:'12'}:3.0}");
+        assertSerialization("tensor(a{},b{},c{},d{},e{}):{{a:1,b:2,c:3,d:4,e:5}:2.0}");
+    }
+
     private void assertSerialization(String tensorString) {
         assertSerialization(Tensor.from(tensorString));
     }
