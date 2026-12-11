@@ -223,7 +223,7 @@ public class ConnectorFactory {
         var fac = new SslConnectionFactory(createSslContextFactory(), wrappedFactory.getProtocol());
         fac.setDirectBuffersForDecryption(false);
         fac.setDirectBuffersForEncryption(false);
-        fac.addBean(new SslHandshakeFailedListener(metric, connectorConfig.name(), connectorConfig.listenPort()));
+        fac.addBean(new SslHandshakeMetricsListener(metric, connectorConfig.name(), connectorConfig.listenPort()));
         return fac;
     }
 
