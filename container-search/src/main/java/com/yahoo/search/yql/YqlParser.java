@@ -1355,6 +1355,11 @@ public class YqlParser implements Parser {
         String grammar = getAnnotation(ast, USER_INPUT_GRAMMAR, String.class,
                                        defaultGrammar.toString(), "grammar for text processing");
         QueryType queryType = buildQueryType(ast, defaultGrammar, useModelType);
+        if (queryType.getProfile() == null && field != null && indexNameExpander.elementValueField() != null) {
+            // Inside sameElement the field name is relative to the enclosing field, so the sub-parser
+            // cannot resolve its linguistics profile: Resolve it here, where we know the full name.
+            queryType = queryType.setProfile(linguisticsProfileFor(field));
+        }
         if (USER_INPUT_GRAMMAR_RAW.equals(grammar)) {
             return assignQueryType(instantiateWordItem(field, text, ast, null, SegmentWhen.NEVER, true, language),
                                    queryType);
@@ -1376,6 +1381,14 @@ public class YqlParser implements Parser {
                 setLanguageRecursively(item, language);
 
             propagateUserInputAnnotationsRecursively(ast, item);
+
+            // A phrase requested by the grammar is explicit, so language-based rewrites must not relax it
+            if (queryType.getComposite() == QueryType.Composite.phrase) {
+                if (item instanceof PhraseItem phrase)
+                    phrase.setExplicit(true);
+                else if (item instanceof PhraseSegmentItem segment) // a single word which was segmented
+                    segment.setExplicit(true);
+            }
 
             // Set grammar-specific annotations
             if (queryType.getComposite() == QueryType.Composite.weakAnd && item instanceof WeakAndItem weakAndItem) {

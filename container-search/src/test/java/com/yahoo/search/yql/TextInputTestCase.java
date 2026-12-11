@@ -318,4 +318,41 @@ public class TextInputTestCase {
                             "select * from schema1 where fieldSet1 contains ({grammar.composite:'and'}text('the text'))");
     }
 
+    @Test
+    void textInSameElementUsesStructFieldProfile() {
+        var sd = new SearchDefinition("schema1");
+        sd.addIndex(new Index("people"));
+        var name = new Index("people.name");
+        name.setLinguisticsProfile("noStem");
+        sd.addIndex(name);
+        var tester = new LinguisticsParserTester(null, new IndexFacts(new IndexModel(sd)));
+        tester.tokenizer().putTokens("noStem", "registered nurse", "registered", "nurse");
+
+        tester.assertParsed("people:{(WEAKAND name:registered name:nurse)}",
+                            "select * from schema1 where people contains sameElement(name contains text('registered nurse'))");
+        assertEquals(List.of("noStem"), profilesUsed(tester));
+    }
+
+    @Test
+    void textProfileAnnotationDoesNotLeakToLaterTerms() {
+        var sd = new SearchDefinition("schema1");
+        var body = new Index("body");
+        body.setLinguisticsProfile("bodyProfile");
+        sd.addIndex(body);
+        var title = new Index("title");
+        title.setLinguisticsProfile("titleProfile");
+        sd.addIndex(title);
+        var tester = new LinguisticsParserTester(null, new IndexFacts(new IndexModel(sd)));
+        tester.tokenizer().putTokens("bodyProfile", "r and d", "r", "and", "d");
+        tester.tokenizer().putTokens("titleProfile", "r and d", "r&d");
+
+        tester.parse("select * from schema1 where body contains ({grammar.profile:'bodyProfile'}text('registered')) " +
+                     "and title contains phrase('r and d') and title contains 'r and d'");
+        assertEquals(List.of("bodyProfile", "titleProfile", "titleProfile"), profilesUsed(tester));
+    }
+
+    private static List<String> profilesUsed(LinguisticsParserTester tester) {
+        return tester.tokenizer().invocations().stream().map(LinguisticsParameters::profile).toList();
+    }
+
 }
