@@ -14,6 +14,12 @@ using proton::DocumentDBInitializationStatus;
 using proton::IReplayProgressProducer;
 using proton::ProtonInitializationStatus;
 
+namespace {
+
+const std::string wait_for_replay_limiter_token_label("wait_for_replay_limiter_token");
+
+}
+
 class DummyReplayProgressProducer : public proton::IReplayProgressProducer {
     float getProgress() const override { return 0.23f; }
 };
@@ -46,12 +52,13 @@ protected:
     ~ProtonInitializationStatusTest() override
         __attribute__((noinline)) = default; // Avoid warning about inline-unit-growth limit
 
-    void expect_db_counts(size_t load, size_t replay, size_t online) const {
+    void expect_db_counts(size_t load, size_t wait_for_replay_limiter_token, size_t replay, size_t online) const {
         vespalib::Slime                slime;
         vespalib::slime::SlimeInserter inserter(slime);
         _status.report_initialization_status(inserter);
 
         EXPECT_EQ(slime.get()["load"].asLong(), load);
+        EXPECT_EQ(slime.get()[wait_for_replay_limiter_token_label].asLong(), wait_for_replay_limiter_token);
         EXPECT_EQ(slime.get()["replay_transaction_log"].asLong(), replay);
         EXPECT_EQ(slime.get()["online"].asLong(), online);
     }
@@ -91,7 +98,7 @@ TEST_F(ProtonInitializationStatusTest, test_reporting_initializing_no_dbs) {
     vespalib::slime::SlimeInserter inserter(slime);
     _status.report_initialization_status(inserter);
 
-    EXPECT_EQ(slime.get().children(), 7);
+    EXPECT_EQ(slime.get().children(), 8);
     EXPECT_EQ(slime.get()["state"].asString().make_string(), std::string("initializing"));
     EXPECT_TRUE(slime.get()["current_time"].valid());
     EXPECT_EQ(slime.get()["start_time"].asString().make_string(),
@@ -113,7 +120,7 @@ TEST_F(ProtonInitializationStatusTest, test_reporting_ready_no_dbs) {
     vespalib::slime::SlimeInserter inserter(slime);
     _status.report_initialization_status(inserter);
 
-    EXPECT_EQ(slime.get().children(), 8);
+    EXPECT_EQ(slime.get().children(), 9);
     EXPECT_EQ(slime.get()["state"].asString().make_string(), std::string("ready"));
     EXPECT_TRUE(slime.get()["current_time"].valid());
     EXPECT_EQ(slime.get()["start_time"].asString().make_string(),
@@ -142,12 +149,13 @@ TEST_F(ProtonInitializationStatusTest, test_reporting_with_dbs) {
         vespalib::slime::SlimeInserter inserter(slime);
         _status.report_initialization_status(inserter);
 
-        EXPECT_EQ(slime.get().children(), 7);
+        EXPECT_EQ(slime.get().children(), 8);
         EXPECT_EQ(slime.get()["state"].asString().make_string(), std::string("initializing"));
         EXPECT_TRUE(slime.get()["current_time"].valid());
         EXPECT_EQ(slime.get()["start_time"].asString().make_string(),
                   ProtonInitializationStatus::timepoint_to_string(_status.get_start_time()));
         EXPECT_EQ(slime.get()["load"].asLong(), 2);
+        EXPECT_EQ(slime.get()[wait_for_replay_limiter_token_label].asLong(), 0);
         EXPECT_EQ(slime.get()["replay_transaction_log"].asLong(), 0);
         EXPECT_EQ(slime.get()["online"].asLong(), 0);
 
@@ -158,11 +166,13 @@ TEST_F(ProtonInitializationStatusTest, test_reporting_with_dbs) {
         EXPECT_EQ(dbs[1]["name"].asString().make_string(), std::string("db2"));
     }
 
+    _db_state1->enter_wait_for_replay_limiter_token_state();
     _db_state1->enterReplayTransactionLogState();
     _db_state1->enterApplyLiveConfigState();
     _db_state1->enterReprocessState();
     _db_state1->enterOnlineState();
 
+    _db_state2->enter_wait_for_replay_limiter_token_state();
     _db_state2->enterReplayTransactionLogState();
     _db_state2->enterApplyLiveConfigState();
     _db_state2->enterReprocessState();
@@ -175,7 +185,7 @@ TEST_F(ProtonInitializationStatusTest, test_reporting_with_dbs) {
         vespalib::slime::SlimeInserter inserter(slime);
         _status.report_initialization_status(inserter);
 
-        EXPECT_EQ(slime.get().children(), 8);
+        EXPECT_EQ(slime.get().children(), 9);
         EXPECT_EQ(slime.get()["state"].asString().make_string(), std::string("ready"));
         EXPECT_TRUE(slime.get()["current_time"].valid());
         EXPECT_EQ(slime.get()["start_time"].asString().make_string(),
@@ -183,6 +193,7 @@ TEST_F(ProtonInitializationStatusTest, test_reporting_with_dbs) {
         EXPECT_EQ(slime.get()["end_time"].asString().make_string(),
                   ProtonInitializationStatus::timepoint_to_string(_status.get_end_time()));
         EXPECT_EQ(slime.get()["load"].asLong(), 0);
+        EXPECT_EQ(slime.get()[wait_for_replay_limiter_token_label].asLong(), 0);
         EXPECT_EQ(slime.get()["replay_transaction_log"].asLong(), 0);
         EXPECT_EQ(slime.get()["online"].asLong(), 2);
 
@@ -201,12 +212,14 @@ TEST_F(ProtonInitializationStatusTest, test_reporting_with_dbs_when_removing_and
     _status.addDocumentDBInitializationStatus(_db_status2);
 
     _db_state1->enterLoadState();
+    _db_state1->enter_wait_for_replay_limiter_token_state();
     _db_state1->enterReplayTransactionLogState();
     _db_state1->enterApplyLiveConfigState();
     _db_state1->enterReprocessState();
     _db_state1->enterOnlineState();
 
     _db_state2->enterLoadState();
+    _db_state2->enter_wait_for_replay_limiter_token_state();
     _db_state2->enterReplayTransactionLogState();
     _db_state2->enterApplyLiveConfigState();
     _db_state2->enterReprocessState();
@@ -220,8 +233,9 @@ TEST_F(ProtonInitializationStatusTest, test_reporting_with_dbs_when_removing_and
         vespalib::slime::SlimeInserter inserter(slime);
         _status.report_initialization_status(inserter);
 
-        EXPECT_EQ(slime.get().children(), 8);
+        EXPECT_EQ(slime.get().children(), 9);
         EXPECT_EQ(slime.get()["load"].asLong(), 0);
+        EXPECT_EQ(slime.get()[wait_for_replay_limiter_token_label].asLong(), 0);
         EXPECT_EQ(slime.get()["replay_transaction_log"].asLong(), 0);
         EXPECT_EQ(slime.get()["online"].asLong(), 1);
 
@@ -237,8 +251,9 @@ TEST_F(ProtonInitializationStatusTest, test_reporting_with_dbs_when_removing_and
         vespalib::slime::SlimeInserter inserter(slime);
         _status.report_initialization_status(inserter);
 
-        EXPECT_EQ(slime.get().children(), 8);
+        EXPECT_EQ(slime.get().children(), 9);
         EXPECT_EQ(slime.get()["load"].asLong(), 1);
+        EXPECT_EQ(slime.get()[wait_for_replay_limiter_token_label].asLong(), 0);
         EXPECT_EQ(slime.get()["replay_transaction_log"].asLong(), 0);
         EXPECT_EQ(slime.get()["online"].asLong(), 1);
 
@@ -250,6 +265,7 @@ TEST_F(ProtonInitializationStatusTest, test_reporting_with_dbs_when_removing_and
     }
 
     _db_state3->enterLoadState();
+    _db_state3->enter_wait_for_replay_limiter_token_state();
     _db_state3->enterReplayTransactionLogState();
     _db_state3->enterApplyLiveConfigState();
     _db_state3->enterReprocessState();
@@ -260,8 +276,9 @@ TEST_F(ProtonInitializationStatusTest, test_reporting_with_dbs_when_removing_and
         vespalib::slime::SlimeInserter inserter(slime);
         _status.report_initialization_status(inserter);
 
-        EXPECT_EQ(slime.get().children(), 8);
+        EXPECT_EQ(slime.get().children(), 9);
         EXPECT_EQ(slime.get()["load"].asLong(), 0);
+        EXPECT_EQ(slime.get()[wait_for_replay_limiter_token_label].asLong(), 0);
         EXPECT_EQ(slime.get()["replay_transaction_log"].asLong(), 0);
         EXPECT_EQ(slime.get()["online"].asLong(), 2);
 
@@ -281,34 +298,38 @@ TEST_F(ProtonInitializationStatusTest, test_reporting_db_counts) {
     _db_state1->enterLoadState();
     _db_state2->enterLoadState();
 
-    expect_db_counts(2, 0, 0);
+    expect_db_counts(2, 0, 0, 0);
+
+    _db_state1->enter_wait_for_replay_limiter_token_state();
+    expect_db_counts(1, 1, 0, 0);
 
     _db_state1->enterReplayTransactionLogState();
-    expect_db_counts(1, 1, 0);
+    expect_db_counts(1, 0, 1, 0);
 
     _db_state1->enterApplyLiveConfigState();
-    expect_db_counts(2, 0, 0);
+    expect_db_counts(2, 0, 0, 0);
 
     _db_state1->enterReprocessState();
-    expect_db_counts(2, 0, 0);
+    expect_db_counts(2, 0, 0, 0);
 
     _db_state1->enterOnlineState();
-    expect_db_counts(1, 0, 1);
+    expect_db_counts(1, 0, 0, 1);
 
+    _db_state2->enter_wait_for_replay_limiter_token_state();
     _db_state2->enterReplayTransactionLogState();
-    expect_db_counts(0, 1, 1);
+    expect_db_counts(0, 0, 1, 1);
 
     _db_state2->enterApplyLiveConfigState();
-    expect_db_counts(1, 0, 1);
+    expect_db_counts(1, 0, 0, 1);
 
     _db_state2->enterReprocessState();
-    expect_db_counts(1, 0, 1);
+    expect_db_counts(1, 0, 0, 1);
 
     _db_state2->enterOnlineState();
-    expect_db_counts(0, 0, 2);
+    expect_db_counts(0, 0, 0, 2);
 
     _status.end_initialization();
-    expect_db_counts(0, 0, 2);
+    expect_db_counts(0, 0, 0, 2);
 }
 
 TEST_F(ProtonInitializationStatusTest, test_reporting_db_counts_when_removing_and_adding_dbs) {
@@ -318,39 +339,42 @@ TEST_F(ProtonInitializationStatusTest, test_reporting_db_counts_when_removing_an
     _status.addDocumentDBInitializationStatus(_db_status2);
 
     _db_state1->enterLoadState();
+    _db_state1->enter_wait_for_replay_limiter_token_state();
     _db_state1->enterReplayTransactionLogState();
     _db_state1->enterApplyLiveConfigState();
     _db_state1->enterReprocessState();
     _db_state1->enterOnlineState();
 
     _db_state2->enterLoadState();
+    _db_state2->enter_wait_for_replay_limiter_token_state();
     _db_state2->enterReplayTransactionLogState();
     _db_state2->enterApplyLiveConfigState();
     _db_state2->enterReprocessState();
     _db_state2->enterOnlineState();
 
     _status.end_initialization();
-    expect_db_counts(0, 0, 2);
+    expect_db_counts(0, 0, 0, 2);
 
     _status.removeDocumentDBInitializationStatus(_db_status1);
-    expect_db_counts(0, 0, 1);
+    expect_db_counts(0, 0, 0, 1);
 
     _status.addDocumentDBInitializationStatus(_db_status3);
-    expect_db_counts(1, 0, 1);
+    expect_db_counts(1, 0, 0, 1);
 
     _db_state3->enterLoadState();
-    expect_db_counts(1, 0, 1);
+    expect_db_counts(1, 0, 0, 1);
 
+    _db_state3->enter_wait_for_replay_limiter_token_state();
     _db_state3->enterReplayTransactionLogState();
     _db_state3->enterApplyLiveConfigState();
     _db_state3->enterReprocessState();
     _db_state3->enterOnlineState();
 
-    expect_db_counts(0, 0, 2);
+    expect_db_counts(0, 0, 0, 2);
 
     _status.removeDocumentDBInitializationStatus(_db_status2);
     _status.removeDocumentDBInitializationStatus(_db_status3);
-    expect_db_counts(0, 0, 0);
+    expect_db_counts(0, 0, 0, 0);
 }
 
 GTEST_MAIN_RUN_ALL_TESTS()

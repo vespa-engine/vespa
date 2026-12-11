@@ -18,6 +18,7 @@
 #include "proton_config_snapshot.h"
 #include "proton_disk_layout.h"
 #include "proton_thread_pools_explorer.h"
+#include "replay_limiter.h"
 #include "replay_throttling_policy.h"
 #include "resource_usage_explorer.h"
 #include "resource_usage_write_filter.h"
@@ -343,7 +344,8 @@ Proton::Proton(FNET_Transport& transport, const config::ConfigUri& configUri, co
       _nodeUp(),
       _posting_list_cache(),
       _lid_space_compaction_job_token_source(std::make_shared<MaintenanceJobTokenSource>()),
-      _shared_replay_throttler(vespalib::SharedOperationThrottler::make_unlimited_throttler()) {
+      _shared_replay_throttler(vespalib::SharedOperationThrottler::make_unlimited_throttler()),
+      _replay_limiter() {
 }
 
 BootstrapConfig::SP Proton::init() {
@@ -363,6 +365,7 @@ void Proton::init(const BootstrapConfig::SP& configSnapshot) {
     CHECK(_initStarted && !_initComplete);
     const ProtonConfig& protonConfig = configSnapshot->getProtonConfig();
     ensureWritableDir(protonConfig.basedir);
+    _replay_limiter = std::make_shared<ReplayLimiter>(std::max(1, protonConfig.replayLimiterConcurrency));
     const vespalib::HwInfo& hwInfo = configSnapshot->getHwInfo();
     _hw_info = hwInfo;
     _numThreadsPerSearch = std::min(hwInfo.cpu().cores(), uint32_t(protonConfig.numthreadspersearch));
@@ -1171,6 +1174,10 @@ std::shared_ptr<MaintenanceJobTokenSource> Proton::get_lid_space_compaction_job_
 
 std::shared_ptr<vespalib::SharedOperationThrottler> Proton::shared_replay_throttler() const {
     return _shared_replay_throttler;
+}
+
+std::shared_ptr<ReplayLimiter> Proton::replay_limiter() const noexcept {
+    return _replay_limiter;
 }
 
 storage::spi::PersistenceProvider& Proton::getPersistence() {

@@ -401,6 +401,7 @@ struct FeedHandlerFixture {
           _bucketDBHandler(_bucketDB),
           handler(_service.write(), tlsSpec, schema.getDocType(), owner, replayConfig, tls, &tls_writer) {
         _state.enterLoadState();
+        _state.enter_wait_for_replay_limiter_token_state();
         _state.enterReplayTransactionLogState();
         handler.setActiveFeedView(&feedView);
         handler.setBucketDBHandler(&_bucketDBHandler);

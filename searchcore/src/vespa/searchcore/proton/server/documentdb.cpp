@@ -15,6 +15,7 @@
 #include "idocumentsubdb.h"
 #include "maintenance_jobs_injector.h"
 #include "reconfig_params.h"
+#include "replay_limiter.h"
 #include "replay_throttling_policy.h"
 #include "vespa/config-proton.h"
 
@@ -200,7 +201,8 @@ DocumentDB::DocumentDB(const std::string& baseDir, DocumentDBConfig::SP configSn
       _jobTrackers(),
       _calc(),
       _metricsUpdater(_subDBs, _writeService, _jobTrackers, _writeFilter, *_feedHandler),
-      _initializationStatus(std::make_shared<DocumentDBInitializationStatus>(_docTypeName.getName(), _state)) {
+      _initializationStatus(std::make_shared<DocumentDBInitializationStatus>(_docTypeName.getName(), _state)),
+      _replay_limiter_token() {
     CHECK(configSnapshot);
 
     LOG(debug, "DocumentDB(%s): Creating database in directory '%s'", _docTypeName.toString().c_str(),
@@ -310,7 +312,7 @@ void DocumentDB::initFinish(DocumentDBConfig::SP configSnapshot) {
     // Check that feed view has been activated.
     CHECK(_feedView.get());
     setActiveConfig(std::move(configSnapshot));
-    startTransactionLogReplay();
+    wait_for_replay_limiter_token();
 }
 
 std::unique_ptr<DocumentDBReconfig> DocumentDB::prepare_reconfig(const DocumentDBConfig&  new_config_snapshot,
@@ -644,7 +646,17 @@ void DocumentDB::waitForInitDone() {
     _initGate.await();
 }
 
+void DocumentDB::wait_for_replay_limiter_token() {
+    // Called by document db main executor thread
+    CHECK(_writeService.main().isCurrentThread());
+    (void)_state->enter_wait_for_replay_limiter_token_state();
+    _owner.replay_limiter()->async_acquire_token(shared_from_this());
+    _initGate.countDown();
+}
+
 void DocumentDB::startTransactionLogReplay() {
+    // Called by document db main executor thread
+    CHECK(_writeService.main().isCurrentThread());
     // This configSnapshot is only used to reuse DocumentTypeRepo
     // and TuneFile when loading configs during replay.
     DocumentDBConfig::SP configSnapshot = getActiveConfig();
@@ -657,7 +669,6 @@ void DocumentDB::startTransactionLogReplay() {
                                        oldestFlushedSerial, newestFlushedSerial, *_config_store,
                                        _owner.shared_replay_throttler());
     _initializationStatus->set_replay_progress_producer(_feedHandler->get_tls_replay_progress());
-    _initGate.countDown();
 
     LOG(debug, "DocumentDB(%s): Database started.", _docTypeName.toString().c_str());
 }
@@ -724,6 +735,7 @@ void DocumentDB::reconfigure(DocumentDBConfig::SP snapshot) {
 
 void DocumentDB::enterRedoReprocessState() {
     CHECK(_writeService.main().isCurrentThread());
+    _replay_limiter_token.reset();
     ReprocessingRunner& runner = _subDBs.getReprocessingRunner();
     if (!runner.empty()) {
         if (!_state->enterRedoReprocessState()) {
@@ -780,6 +792,9 @@ StatusReport::UP DocumentDB::reportStatus() const {
     if (_initGate.getCount() != 0) {
         return StatusReport::create(
             params.state(StatusReport::PARTIAL).message("DocumentDB initializing components"));
+    } else if (rawState == DDBState::State::WAIT_FOR_REPLAY_LIMITER_TOKEN) {
+        return StatusReport::create(
+            params.state(StatusReport::PARTIAL).message("DocumentDB waiting for replay limiter token"));
     } else if (_feedHandler->isDoingReplay()) {
         float progress = _feedHandler->getReplayProgress() * 100.0f;
         auto  msg =
@@ -938,7 +953,7 @@ void DocumentDB::notifyAllBucketsChanged() {
 }
 
 void DocumentDB::updateMetrics(const metrics::MetricLockGuard& guard) {
-    if (_state->getState() < DDBState::State::REPLAY_TRANSACTION_LOG) {
+    if (_state->getState() < DDBState::State::WAIT_FOR_REPLAY_LIMITER_TOKEN) {
         return;
     }
     _metricsUpdater.updateMetrics(guard, _metrics);
@@ -978,6 +993,17 @@ document::BucketSpace DocumentDB::getBucketSpace() const {
 
 uint32_t DocumentDB::getDistributionKey() const {
     return _owner.getDistributionKey();
+}
+
+void DocumentDB::receive_replay_limiter_token(std::shared_ptr<ReplayLimiterToken> token) noexcept {
+    auto task = makeLambdaTask(
+        [this, token(std::move(token))]() mutable { handle_receive_replay_limiter_token(std::move(token)); });
+    (void)_writeService.main().execute(std::move(task));
+}
+
+void DocumentDB::handle_receive_replay_limiter_token(std::shared_ptr<ReplayLimiterToken> token) noexcept {
+    _replay_limiter_token = std::move(token);
+    startTransactionLogReplay();
 }
 
 std::shared_ptr<const IResourceUsageProvider> DocumentDB::resource_usage_provider() {

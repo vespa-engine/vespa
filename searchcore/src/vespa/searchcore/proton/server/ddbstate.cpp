@@ -19,6 +19,7 @@ namespace proton {
 std::vector<std::string> DDBState::_stateNames = {
     "CONSTRUCT",
     "LOAD",
+    "WAIT_FOR_REPLAY_LIMITER_TOKEN",
     "REPLAY_TRANSACTION_LOG",
     "REDO_REPROCESS",
     "DOC_STORE_VALIDATION",
@@ -37,8 +38,9 @@ DDBState::DDBState(const DocTypeName& doc_type_name)
       _lock(),
       _cond(),
       _load_time(),
-      _online_time(),
+      _wait_for_replay_limiter_token_time(),
       _replay_time(),
+      _online_time(),
       _doc_type_name(doc_type_name),
       _multistate_span(),
       _state_span() {
@@ -102,12 +104,23 @@ bool DDBState::enterLoadState() {
     return true;
 }
 
-bool DDBState::enterReplayTransactionLogState() {
+bool DDBState::enter_wait_for_replay_limiter_token_state() {
     Guard guard(_lock);
     if (getClosed()) {
         return false;
     }
     CHECK(getState() == State::LOAD);
+    _wait_for_replay_limiter_token_time = std::chrono::system_clock::now();
+    set_state(State::WAIT_FOR_REPLAY_LIMITER_TOKEN);
+    return true;
+}
+
+bool DDBState::enterReplayTransactionLogState() {
+    Guard guard(_lock);
+    if (getClosed()) {
+        return false;
+    }
+    CHECK(getState() == State::WAIT_FOR_REPLAY_LIMITER_TOKEN);
     _replay_time = std::chrono::system_clock::now();
     set_state(State::REPLAY_TRANSACTION_LOG);
     return true;

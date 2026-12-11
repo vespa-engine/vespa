@@ -13,6 +13,7 @@ struct DummyDBOwner : IDocumentDBOwner {
     std::unique_ptr<SessionManager>                     _sessionManager;
     std::shared_ptr<MaintenanceJobTokenSource>          _lid_space_compaction_job_token_source;
     std::shared_ptr<vespalib::SharedOperationThrottler> _shared_replay_throttler;
+    std::shared_ptr<ReplayLimiter>                      _replay_limiter;
 
     DummyDBOwner();
     ~DummyDBOwner() override;
@@ -25,6 +26,7 @@ struct DummyDBOwner : IDocumentDBOwner {
     SessionManager& session_manager() override;
     std::shared_ptr<MaintenanceJobTokenSource> get_lid_space_compaction_job_token_source() override;
     std::shared_ptr<vespalib::SharedOperationThrottler> shared_replay_throttler() const override;
+    [[nodiscard]] std::shared_ptr<ReplayLimiter> replay_limiter() const noexcept override;
 };
 
 } // namespace proton
