@@ -49,6 +49,15 @@
             <version>${project.version}</version>
             <scope>provided</scope>
         </dependency>
+        <dependency>
+            <!-- Vtag: the Vespa version of the running binary, for the service.version resource attribute.
+                 Must stay provided: with compile scope component.jar is embedded, and this bundle gets its
+                 own copy of com.yahoo.component. -->
+            <groupId>com.yahoo.vespa</groupId>
+            <artifactId>component</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+        </dependency>
 
         <!-- compile => embedded into the bundle; versions managed by container-dependency-versions (opentelemetry-bom).
              Every module is declared directly (not via transitive resolution): the maven-bundle-plugin does not
@@ -136,6 +145,15 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- Vtag's static initializer builds a com.yahoo.component.Version, which uses com.yahoo.text.
+                 component has vespajlib in provided scope, so it does not come with component. At runtime
+                 Vtag is loaded by the container-disc bundle, which gets com.yahoo.text from jdisc_core. -->
+            <groupId>com.yahoo.vespa</groupId>
+            <artifactId>vespajlib</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <!-- InMemorySpanExporter for asserting on emitted spans -->
             <groupId>io.opentelemetry</groupId>
             <artifactId>opentelemetry-sdk-testing</artifactId>
@@ -215,10 +233,13 @@
                              ai.vespa.telemetry <- configdefinitions bundle (TelemetryConfig; preinstalled)
                              com.yahoo.security, com.yahoo.security.tls <- security-utils bundle (preinstalled);
                                  these are two SEPARATE OSGi packages, listing the first does not cover the second
-                             com.yahoo.vespa.defaults <- jdisc_core system packages (Defaults) -->
+                             com.yahoo.vespa.defaults <- jdisc_core system packages (Defaults)
+                             com.yahoo.component <- container-disc bundle (Vtag; container-disc embeds component.jar
+                                 and pre-installs this bundle, so the two bundles import from each other) -->
                         <Import-Package>
                             ai.vespa.telemetry,
                             com.fasterxml.jackson.core,
+                            com.yahoo.component,
                             com.yahoo.security,
                             com.yahoo.security.tls,
                             com.yahoo.vespa.defaults,
