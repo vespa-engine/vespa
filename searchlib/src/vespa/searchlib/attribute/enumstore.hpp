@@ -79,7 +79,8 @@ EnumStoreT<EntryT>::EnumStoreT(bool has_postings, const DictionaryConfig& dict_c
       _compaction_spec(),
       _default_value(default_value),
       _default_value_ref() {
-    _store.set_dictionary(make_enum_store_dictionary(*this, has_postings, dict_cfg, allocate_comparator(),
+    _store.set_dictionary(make_enum_store_dictionary(*this, has_postings, dict_cfg,
+                                                     std::make_unique<ComparatorType>(get_comparator()),
                                                      optionally_allocate_folded_comparator()));
     _dict = static_cast<IEnumStoreDictionary*>(&_store.get_dictionary());
     setup_default_value_ref();
@@ -238,10 +239,6 @@ bool EnumStoreT<EntryT>::consider_compact_dictionary(const CompactionStrategy& c
 
 template <typename EntryT> std::unique_ptr<IEnumStore::Enumerator> EnumStoreT<EntryT>::make_enumerator() {
     return std::make_unique<Enumerator>(*_dict, _store.get_data_store(), false);
-}
-
-template <typename EntryT> std::unique_ptr<EntryComparator> EnumStoreT<EntryT>::allocate_comparator() const {
-    return std::make_unique<ComparatorType>(_store.get_comparator());
 }
 
 template <typename EntryT>
