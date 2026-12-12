@@ -207,8 +207,7 @@ void FileStorManager::on_configure(const StorFilestorConfig& config) {
         uint32_t numStripes = std::max(1u, numThreads / 2);
         _metrics->initDiskMetrics(numStripes, computeAllPossibleHandlerThreads(*_config));
         auto op_dyn_params = dynamic_throttle_params_from_config(_config->asyncOperationThrottler, numThreads);
-        auto maintenance_dyn_params =
-            dynamic_throttle_params_from_config(_config->maintenanceOperationThrottler, numStripes);
+        auto maintenance_dyn_params = dynamic_throttle_params_from_config(_config->maintenanceOperationThrottler, 1u);
         if (use_dynamic_maintenance_throttling) {
             LOG(info, "Using maintenance operation throttling: %s", maintenance_dyn_params.to_string().c_str());
         }
