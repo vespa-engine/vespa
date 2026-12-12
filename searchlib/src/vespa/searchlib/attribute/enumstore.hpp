@@ -29,9 +29,10 @@ using vespalib::Generation;
 using vespalib::datastore::CompactionStrategy;
 using vespalib::datastore::EntryComparator;
 
-std::unique_ptr<vespalib::datastore::IUniqueStoreDictionary>
-make_enum_store_dictionary(IEnumStore& store, bool has_postings, const search::DictionaryConfig& dict_cfg,
-                           std::unique_ptr<EntryComparator> compare, std::unique_ptr<EntryComparator> folded_compare);
+std::unique_ptr<IEnumStoreDictionary> make_enum_store_dictionary(IEnumStore& store, bool has_postings,
+                                                                 const search::DictionaryConfig&  dict_cfg,
+                                                                 std::unique_ptr<EntryComparator> compare,
+                                                                 std::unique_ptr<EntryComparator> folded_compare);
 
 template <typename EntryT> void EnumStoreT<EntryT>::free_value_if_unused(Index idx, IndexList& unused) {
     const auto& entry = get_entry_base(idx);
@@ -79,10 +80,11 @@ EnumStoreT<EntryT>::EnumStoreT(bool has_postings, const DictionaryConfig& dict_c
       _compaction_spec(),
       _default_value(default_value),
       _default_value_ref() {
-    _store.set_dictionary(make_enum_store_dictionary(*this, has_postings, dict_cfg,
-                                                     std::make_unique<ComparatorType>(get_comparator()),
-                                                     optionally_allocate_folded_comparator()));
-    _dict = static_cast<IEnumStoreDictionary*>(&_store.get_dictionary());
+    auto dict =
+        make_enum_store_dictionary(*this, has_postings, dict_cfg, std::make_unique<ComparatorType>(get_comparator()),
+                                   optionally_allocate_folded_comparator());
+    _dict = dict.get();
+    _store.set_dictionary(std::move(dict));
     setup_default_value_ref();
 }
 
