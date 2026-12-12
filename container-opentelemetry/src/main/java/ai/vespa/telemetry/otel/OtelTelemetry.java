@@ -5,6 +5,7 @@ import ai.vespa.telemetry.TelemetryConfig;
 import ai.vespa.telemetry.api.NoopTelemetry;
 import ai.vespa.telemetry.api.Telemetry;
 import ai.vespa.telemetry.api.trace.ScopedTracer;
+import com.yahoo.component.Vtag;
 import com.yahoo.security.X509SslContext;
 import com.yahoo.security.tls.TlsContext;
 import com.yahoo.security.tls.TransportSecurityUtils;
@@ -86,9 +87,7 @@ public final class OtelTelemetry implements Telemetry, AutoCloseable {
         }
         X509SslContext ssl = tlsContext.sslContext();
 
-        AttributesBuilder attributes = Attributes.builder();
-        config.resourceAttribute().forEach(attributes::put);
-        Resource resource = Resource.getDefault().merge(Resource.create(attributes.build()));
+        Resource resource = resource(config);
 
         return new OtelTelemetry(OpenTelemetrySdk.builder()
                 .setTracerProvider(SdkTracerProvider.builder()
@@ -102,6 +101,22 @@ public final class OtelTelemetry implements Telemetry, AutoCloseable {
                         .build())
                 .setPropagators(ContextPropagators.create(W3CTraceContextPropagator.getInstance()))
                 .build());
+    }
+
+    /**
+     * Builds the OTel resource from the resource attributes in the config, and adds the Vespa version of the
+     * running binary as {@code service.version}.
+     *
+     * <p>The version is not part of the config, because a config value that changes on every Vespa upgrade
+     * makes the container rebuild this component and everything that depends on it, including the HTTP server.
+     * It is set after the attributes from the config are copied, so that it wins over a {@code service.version}
+     * sent by the config model of an older Vespa version.</p>
+     */
+    static Resource resource(TelemetryConfig config) {
+        AttributesBuilder attributes = Attributes.builder();
+        config.resourceAttribute().forEach(attributes::put);
+        attributes.put("service.version", Vtag.currentVersion.toFullString());
+        return Resource.getDefault().merge(Resource.create(attributes.build()));
     }
 
     /**

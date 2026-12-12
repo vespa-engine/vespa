@@ -7,6 +7,7 @@ import com.yahoo.cloud.config.ConfigserverConfig;
 import com.yahoo.cloud.config.CuratorConfig;
 import com.yahoo.cloud.config.ZookeeperServerConfig;
 import com.yahoo.component.ComponentId;
+import com.yahoo.component.Version;
 import com.yahoo.config.model.api.ApplicationClusterEndpoint;
 import com.yahoo.config.model.api.ContainerEndpoint;
 import com.yahoo.config.model.builder.xml.test.DomBuilderTest;
@@ -388,7 +389,28 @@ public class ContainerClusterTest {
         TelemetryConfig config = builder.build();
 
         assertEquals("a1.i1.search-cluster", config.resourceAttribute("service.name"));
-        assertEquals(state.getWantedNodeVespaVersion().toFullString(), config.resourceAttribute("service.version"));
+        // The container sets service.version itself, from the version of the running binary.
+        assertFalse(config.resourceAttribute().containsKey("service.version"));
+    }
+
+    @Test
+    void telemetryConfigDoesNotDependOnWantedVespaVersion() {
+        // A config value that changes on every Vespa upgrade makes all containers rebuild the HTTP server
+        // at the start of the upgrade, because the HTTP server depends on the telemetry component.
+        assertEquals(telemetryConfig(new Version(8, 600, 1)), telemetryConfig(new Version(8, 601, 2)));
+    }
+
+    private static TelemetryConfig telemetryConfig(Version wantedNodeVespaVersion) {
+        DeployState state = new DeployState.Builder()
+                .properties(new TestProperties().setApplicationId(ApplicationId.from("t1", "a1", "i1")))
+                .wantedNodeVespaVersion(wantedNodeVespaVersion)
+                .build();
+        MockRoot root = new MockRoot("foo", state);
+        ApplicationContainerCluster cluster = new ApplicationContainerCluster(root, "container", "search-cluster", state);
+
+        TelemetryConfig.Builder builder = new TelemetryConfig.Builder();
+        cluster.getConfig(builder);
+        return builder.build();
     }
 
     private void assertNames(SystemName systemName, ApplicationId appId, Set<ContainerEndpoint> globalEndpoints, List<String> expectedSharedL4Names) {
