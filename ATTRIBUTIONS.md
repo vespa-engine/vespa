@@ -6,7 +6,7 @@ dependencies of Vespa detected by scanning package manifests.
 For the hand-maintained list of vendored C/C++ libraries (Boost, OpenSSL,
 ICU, etc.), see [`NOTICES`](NOTICES).
 
-Last updated: 2026-12-11
+Last updated: 2026-12-12
 
 ---
 
@@ -529,30 +529,30 @@ Last updated: 2026-12-11
 
 ---
 
-## golang.org/x/net v0.62.0 — Golang BSD + Patents
+## golang.org/x/net v0.64.0 — Golang BSD + Patents
 
-- Homepage: <https://pkg.go.dev/golang.org/x/net@v0.62.0>
+- Homepage: <https://pkg.go.dev/golang.org/x/net@v0.64.0>
 - Copyright 2009 The Go Authors
 
 ---
 
-## golang.org/x/sys v0.49.0 — Golang BSD + Patents
+## golang.org/x/sys v0.50.0 — Golang BSD + Patents
 
-- Homepage: <https://pkg.go.dev/golang.org/x/sys@v0.49.0>
+- Homepage: <https://pkg.go.dev/golang.org/x/sys@v0.50.0>
 - Copyright 2009 The Go Authors
 
 ---
 
-## golang.org/x/term v0.47.0 — Golang BSD + Patents
+## golang.org/x/term v0.48.0 — Golang BSD + Patents
 
-- Homepage: <https://pkg.go.dev/golang.org/x/term@v0.47.0>
+- Homepage: <https://pkg.go.dev/golang.org/x/term@v0.48.0>
 - Copyright 2009 The Go Authors
 
 ---
 
-## golang.org/x/text v0.43.0 — Golang BSD + Patents
+## golang.org/x/text v0.44.0 — Golang BSD + Patents
 
-- Homepage: <https://pkg.go.dev/golang.org/x/text@v0.43.0>
+- Homepage: <https://pkg.go.dev/golang.org/x/text@v0.44.0>
 - Copyright 2009 The Go Authors
 
 ---
