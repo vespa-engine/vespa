@@ -6,10 +6,10 @@
 #include <vespa/document/base/exceptions.h>
 #include <vespa/document/fieldvalue/document.h>
 #include <vespa/document/fieldvalue/structfieldvalue.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
+#include <format>
 #include <ostream>
 
 #include <vespa/log/log.h>
@@ -18,7 +18,6 @@ LOG_SETUP(".document.datatype.struct");
 namespace document {
 
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 
 StructDataType::StructDataType(std::string_view name) : StructuredDataType(name), _nameFieldMap(), _idFieldMap() {
 }
@@ -54,9 +53,9 @@ void StructDataType::print(std::ostream& out, bool verbose, const std::string& i
 
 void StructDataType::addField(const Field& field) {
     if (auto error = containsConflictingField(field); error) {
-        throw IllegalArgumentException(make_string("Failed to add field '%s' to struct '%s': %s",
-                                                   field.getName().data(), getName().c_str(), error.value().c_str()),
-                                       VESPA_STRLOC);
+        throw IllegalArgumentException(
+            std::format("Failed to add field '{}' to struct '{}': {}", field.getName(), getName(), error.value()),
+            VESPA_STRLOC_F);
     }
     if (hasField(field.getName())) {
         return;
@@ -91,7 +90,7 @@ FieldValue::UP StructDataType::createFieldValue() const {
 const Field& StructDataType::getField(std::string_view name) const {
     StringFieldMap::const_iterator it(_nameFieldMap.find(name));
     if (it == _nameFieldMap.end()) {
-        throw FieldNotFoundException(std::string(name), VESPA_STRLOC);
+        throw FieldNotFoundException(std::string(name), VESPA_STRLOC_F);
     } else {
         return *it->second;
     }
@@ -102,7 +101,7 @@ namespace {
 [[noreturn]] void throwFieldNotFound(int32_t fieldId, int version) __attribute__((noinline));
 
 void throwFieldNotFound(int32_t fieldId, int version) {
-    throw FieldNotFoundException(fieldId, version, VESPA_STRLOC);
+    throw FieldNotFoundException(fieldId, version, VESPA_STRLOC_F);
 }
 
 } // namespace
@@ -144,10 +143,10 @@ std::optional<std::string> StructDataType::containsConflictingField(const Field&
     IntFieldMap::const_iterator    it2(_idFieldMap.find(field.getId()));
 
     if (it1 != _nameFieldMap.end() && differs(field, *it1->second)) {
-        return make_string("Name in use by field with different id %s.", it1->second->toString().c_str());
+        return std::format("Name in use by field with different id {}.", it1->second->toString());
     }
     if (it2 != _idFieldMap.end() && differs(field, *it2->second)) {
-        return make_string("Field id in use by field %s.", it2->second->toString().c_str());
+        return std::format("Field id in use by field {}.", it2->second->toString());
     }
 
     return std::nullopt;

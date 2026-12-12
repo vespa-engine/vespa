@@ -5,16 +5,14 @@
 #include <vespa/eval/eval/test/gen_spec.h>
 #include <vespa/eval/eval/value_codec.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <optional>
 
 using namespace document;
 using namespace vespalib;
 using namespace vespalib::eval;
 using namespace vespalib::eval::test;
-
-using vespalib::make_string_short::fmt;
 
 std::vector<std::pair<std::string, std::string>> modify_layouts = {
     {"x4_1", "x4_1"},    {"x4_1", "x4_2"}, {"x4", "x4_2"}, {"x4_1y4_2", "x4_2y4_1"}, {"x4y4_1z4", "x4_2y4_2z4_2"},
@@ -24,7 +22,7 @@ TensorSpec::Address sparsify(const TensorSpec::Address& input) {
     TensorSpec::Address output;
     for (const auto& kv : input) {
         if (kv.second.is_indexed()) {
-            auto val = fmt("%zu", kv.second.index);
+            auto val = std::format("{}", kv.second.index);
             output.emplace(kv.first, val);
         } else {
             output.emplace(kv.first, kv.second);
@@ -83,7 +81,7 @@ void expect_modify_with_defaults(const std::string& lhs_expr, const std::string&
     auto rhs = TensorSpec::from_expr(rhs_expr);
     auto exp = TensorSpec::from_expr(exp_expr);
     auto act = perform_partial_modify_with_defaults(lhs, rhs, fun, default_cell_value);
-    SCOPED_TRACE(fmt("\n===\nLHS: %s\nRHS: %s\n===\n", lhs.to_string().c_str(), rhs.to_string().c_str()));
+    SCOPED_TRACE(std::format("\n===\nLHS: {}\nRHS: {}\n===\n", lhs.to_string(), rhs.to_string()));
     EXPECT_EQ(exp, act);
 }
 
@@ -93,7 +91,7 @@ TEST(PartialModifyTest, partial_modify_works_for_simple_values) {
             for (auto rhs_ct : CellTypeUtils::list_types()) {
                 TensorSpec lhs = GenSpec::from_desc(layouts.first).cells(lhs_ct).seq(N());
                 TensorSpec rhs = GenSpec::from_desc(layouts.second).cells(rhs_ct).seq(Div16(N()));
-                SCOPED_TRACE(fmt("\n===\nLHS: %s\nRHS: %s\n===\n", lhs.to_string().c_str(), rhs.to_string().c_str()));
+                SCOPED_TRACE(std::format("\n===\nLHS: {}\nRHS: {}\n===\n", lhs.to_string(), rhs.to_string()));
                 for (auto fun : {operation::Add::f, operation::Mul::f, operation::Sub::f}) {
                     auto expect = reference_modify(lhs, rhs, fun);
                     auto actual = perform_partial_modify(lhs, rhs, fun);
@@ -137,7 +135,7 @@ TEST(PartialModifyTest, partial_modify_returns_nullptr_on_invalid_inputs) {
     for (const auto& layouts : bad_layouts) {
         TensorSpec lhs = GenSpec::from_desc(layouts.first).seq(N());
         TensorSpec rhs = GenSpec::from_desc(layouts.second).seq(Div16(N()));
-        SCOPED_TRACE(fmt("\n===\nLHS: %s\nRHS: %s\n===\n", lhs.to_string().c_str(), rhs.to_string().c_str()));
+        SCOPED_TRACE(std::format("\n===\nLHS: {}\nRHS: {}\n===\n", lhs.to_string(), rhs.to_string()));
         for (auto fun : {operation::Add::f}) {
             auto actual = try_partial_modify(lhs, rhs, fun);
             auto expect = Value::UP();
@@ -150,7 +148,7 @@ TEST(PartialModifyTest, partial_modify_with_defaults_returns_nullptr_on_invalid_
     for (const auto& layouts : bad_layouts) {
         TensorSpec lhs = GenSpec::from_desc(layouts.first).seq(N());
         TensorSpec rhs = GenSpec::from_desc(layouts.second).seq(Div16(N()));
-        SCOPED_TRACE(fmt("\n===\nLHS: %s\nRHS: %s\n===\n", lhs.to_string().c_str(), rhs.to_string().c_str()));
+        SCOPED_TRACE(std::format("\n===\nLHS: {}\nRHS: {}\n===\n", lhs.to_string(), rhs.to_string()));
         for (auto fun : {operation::Add::f}) {
             auto actual = try_partial_modify_with_defaults(lhs, rhs, fun, 0.0);
             auto expect = Value::UP();

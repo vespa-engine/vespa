@@ -4,8 +4,8 @@
 
 #include <vespa/document/fieldvalue/fieldvalues.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <sstream>
 
 #include <vespa/log/log.h>
@@ -54,8 +54,8 @@ const std::string_view getTypeName(DataType::Type type) {
     case DataType::T_TENSOR:
         return Tensor;
     default:
-        throw vespalib::IllegalArgumentException(vespalib::make_string("Type %i is not a primitive type", type),
-                                                 VESPA_STRLOC);
+        throw vespalib::IllegalArgumentException(
+            std::format("Type {} is not a primitive type", static_cast<int32_t>(type)), VESPA_STRLOC_F);
     }
 }
 

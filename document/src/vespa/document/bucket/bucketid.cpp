@@ -5,10 +5,10 @@
 #include <vespa/vespalib/objects/nbostream.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/vespalib/stllike/hash_set.hpp>
 
+#include <format>
 #include <iomanip>
 #include <limits>
 #include <ostream>
@@ -84,7 +84,7 @@ std::string BucketId::toString() const {
 
 void BucketId::throwFailedSetUsedBits(uint32_t used, uint32_t availBits) {
     throw vespalib::IllegalArgumentException(
-        vespalib::make_string("Failed to set used bits to %u, max is %u.", used, availBits), VESPA_STRLOC);
+        std::format("Failed to set used bits to {}, max is {}.", used, availBits), VESPA_STRLOC_F);
 }
 
 BucketId::Type BucketId::reverse(Type id) noexcept {
