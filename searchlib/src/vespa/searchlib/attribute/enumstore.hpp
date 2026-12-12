@@ -122,7 +122,7 @@ template <typename EntryT> bool EnumStoreT<EntryT>::get_value(Index idx, EntryT&
 template <typename EntryT> EnumStoreT<EntryT>::NonEnumeratedLoader::~NonEnumeratedLoader() = default;
 
 template <typename EntryT> IEnumStore::Index EnumStoreT<EntryT>::BatchUpdater::insert(EntryType value) {
-    auto cmp = _store.make_comparator(value);
+    auto cmp = _store.make_lookup_comparator(value);
     auto result = _store._dict->add(
         cmp, [this, &value]() -> EntryRef { return _store._store.get_allocator().allocate(value); });
     if (result.inserted()) {
@@ -142,7 +142,7 @@ template <class EntryT> bool EnumStoreT<EntryT>::is_folded_change(Index idx1, In
 }
 
 template <typename EntryT> bool EnumStoreT<EntryT>::find_enum(EntryType value, IEnumStore::EnumHandle& e) const {
-    auto  cmp = make_comparator(value);
+    auto  cmp = make_lookup_comparator(value);
     Index idx;
     if (_dict->find_frozen_index(cmp, idx)) {
         e = idx.ref();
@@ -152,7 +152,7 @@ template <typename EntryT> bool EnumStoreT<EntryT>::find_enum(EntryType value, I
 }
 
 template <typename EntryT> bool EnumStoreT<EntryT>::find_index(EntryType value, Index& idx) const {
-    auto cmp = make_comparator(value);
+    auto cmp = make_lookup_comparator(value);
     return _dict->find_index(cmp, idx);
 }
 

@@ -185,7 +185,7 @@ public:
 
     const EntryComparator& get_comparator() const noexcept { return _store.get_comparator(); }
 
-    ComparatorType make_comparator(const EntryType& lookup_value) const {
+    ComparatorType make_lookup_comparator(const EntryType& lookup_value) const {
         return _store.get_comparator().make_for_lookup(lookup_value);
     }
 
