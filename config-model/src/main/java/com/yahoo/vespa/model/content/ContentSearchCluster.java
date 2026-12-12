@@ -67,6 +67,7 @@ public class ContentSearchCluster extends TreeConfigProducer<AnyConfigProducer> 
     private final boolean forwardIssuesToQrs;
     private final int searchNodeInitializerThreads;
     private final double searchNodeReservedMemoryFactor;
+    private final int searchNodeReplayConcurrency;
     private final boolean summaryCacheSizePerDocumentType;
     private final OpenTelemetryConfiguration opentelemetrySdk;
     private final Map<String, String> telemetryResourceAttributes;
@@ -94,6 +95,7 @@ public class ContentSearchCluster extends TreeConfigProducer<AnyConfigProducer> 
         this.forwardIssuesToQrs = featureFlags.forwardIssuesAsErrors();
         this.searchNodeInitializerThreads = searchNodeInitializeThreads;
         this.searchNodeReservedMemoryFactor = featureFlags.searchNodeReservedMemoryFactor();
+        this.searchNodeReplayConcurrency = featureFlags.searchNodeReplayConcurrency();
         this.summaryCacheSizePerDocumentType = featureFlags.summaryCacheSizePerDocumentType();
         this.opentelemetrySdk = featureFlags.opentelemetrySdk();
         this.telemetryResourceAttributes = telemetryResourceAttributes(applicationId, zone, clusterName);
@@ -275,6 +277,7 @@ public class ContentSearchCluster extends TreeConfigProducer<AnyConfigProducer> 
         builder.summary.log.compact.compression.level(DEFAULT_DOC_STORE_COMPRESSION_LEVEL);
         builder.forward_issues(forwardIssuesToQrs);
         builder.writefilter.reserved_memory_factor(searchNodeReservedMemoryFactor);
+        builder.replay_limiter_concurrency(searchNodeReplayConcurrency);
 
         int numDocumentDbs = builder.documentdb.size();
         builder.initialize(

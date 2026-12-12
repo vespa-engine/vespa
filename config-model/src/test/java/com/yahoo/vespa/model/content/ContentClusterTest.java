@@ -1422,6 +1422,20 @@ public class ContentClusterTest extends ContentBaseTest {
         assertEquals(0.3, resolveSearchNodeReservedMemoryFactor(0.3), 0.0);
     }
 
+    private int resolveSearchNodeReplayConcurrency(TestProperties properties) {
+        var model = createEnd2EndOneNode(properties);
+        var cc = model.getContentClusters().get("storage");
+        var protonBuilder = new ProtonConfig.Builder();
+        cc.getSearch().getConfig(protonBuilder);
+        return new ProtonConfig(protonBuilder).replay_limiter_concurrency();
+    }
+
+    @Test
+    public void searchNodeReplayConcurrencyIsControlledByProperties() {
+        assertEquals(1000, resolveSearchNodeReplayConcurrency(new TestProperties()));
+        assertEquals(2, resolveSearchNodeReplayConcurrency(new TestProperties().setSearchNodeReplayConcurrency(2)));
+    }
+
     void assertZookeeperServerImplementation(String expectedClassName,
                                              ClusterControllerContainerCluster clusterControllerCluster) {
         for (ClusterControllerContainer c : clusterControllerCluster.getContainers()) {

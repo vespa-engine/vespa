@@ -245,6 +245,13 @@ public class Flags {
         INSTANCE_ID
     );
 
+    public static final UnboundIntFlag SEARCHNODE_REPLAY_CONCURRENCY = defineIntFlag(
+            "searchnode-replay-concurrency", 1000,
+            List.of("hmusum", "toregge"), "2026-12-11", "2027-03-11",
+            "Number of document dbs that can replay transaction log at the same time on a search node",
+            "Takes effect at redeployment",
+            TENANT_ID, APPLICATION, INSTANCE_ID);
+
     public static final UnboundStringFlag ALLOW_STRUCT_FIELD_INDEX = defineStringFlag(
             "allow-struct-field-index", "allow_alone",
             List.of("arnej"), "2026-10-30", "2027-12-01",

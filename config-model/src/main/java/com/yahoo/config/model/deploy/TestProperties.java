@@ -89,6 +89,7 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     private boolean ignoreConnectivityChecksAtStartup = false;
     private boolean skipConnectivityChecksAtStartup = false;
     private double searchNodeReservedMemoryFactor = 0.0;
+    private int searchNodeReplayConcurrency = 1000;
     private int clusterControllerHeapManyNodesThreshold = 300;
     private double clusterControllerHeapAdjustmentFactorManyNodes = 0.75;
     private String allowStructFieldIndex = "allow_alone";
@@ -165,6 +166,7 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     @Override public boolean ignoreConnectivityChecksAtStartup() { return ignoreConnectivityChecksAtStartup; }
     @Override public boolean skipConnectivityChecksAtStartup() { return skipConnectivityChecksAtStartup; }
     @Override public double searchNodeReservedMemoryFactor() { return searchNodeReservedMemoryFactor; }
+    @Override public int searchNodeReplayConcurrency() { return searchNodeReplayConcurrency; }
     @Override public int clusterControllerHeapManyNodesThreshold() { return clusterControllerHeapManyNodesThreshold; }
     @Override public double clusterControllerHeapAdjustmentFactorManyNodes() { return clusterControllerHeapAdjustmentFactorManyNodes; }
     @Override public String allowStructFieldIndex() { return allowStructFieldIndex; }
@@ -430,6 +432,11 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
 
     public TestProperties setSearchNodeReservedMemoryFactor(double value) {
         this.searchNodeReservedMemoryFactor = value;
+        return this;
+    }
+
+    public TestProperties setSearchNodeReplayConcurrency(int value) {
+        this.searchNodeReplayConcurrency = value;
         return this;
     }
 
