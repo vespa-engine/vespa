@@ -4,7 +4,6 @@
 
 #include <vespa/check_require.h>
 #include <vespa/searchlib/attribute/attributefactory.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 namespace search::fef::test {
 

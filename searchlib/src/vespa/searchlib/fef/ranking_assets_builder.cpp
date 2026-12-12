@@ -8,9 +8,9 @@
 
 #include <vespa/config/common/exceptions.h>
 #include <vespa/config/file_acquirer/file_acquirer.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/time.h>
 
+#include <format>
 #include <thread>
 
 #include <vespa/log/log.h>
@@ -19,7 +19,6 @@ LOG_SETUP(".fef.ranking_assets_builder");
 using vespa::config::search::core::OnnxModelsConfig;
 using vespa::config::search::core::RankingConstantsConfig;
 using vespa::config::search::core::RankingExpressionsConfig;
-using vespalib::make_string_short::fmt;
 
 namespace search::fef {
 
@@ -48,7 +47,7 @@ std::string RankingAssetsBuilder::resolve_file(const std::string& desc, const st
         fileref.c_str());
     if (file_path == "") {
         throw config::ConfigTimeoutException(
-            fmt("could not get file path from file acquirer for %s (ref=%s)", desc.c_str(), fileref.c_str()));
+            std::format("could not get file path from file acquirer for {} (ref={})", desc, fileref));
     }
     return file_path;
 }
@@ -57,7 +56,7 @@ std::shared_ptr<const OnnxModels> RankingAssetsBuilder::build(const OnnxModelsCo
     OnnxModels::Vector models;
     if (_file_acquirer) {
         for (const auto& rc : config.model) {
-            auto        desc = fmt("name='%s'", rc.name.c_str());
+            auto        desc = std::format("name='{}'", rc.name);
             std::string file_path = resolve_file(desc, rc.fileref);
             models.emplace_back(rc.name, file_path);
             OnnxModels::configure(rc, models.back());
@@ -70,7 +69,7 @@ std::shared_ptr<const RankingConstants> RankingAssetsBuilder::build(const Rankin
     RankingConstants::Vector constants;
     if (_file_acquirer) {
         for (const auto& rc : config.constant) {
-            auto        desc = fmt("name='%s', type='%s'", rc.name.c_str(), rc.type.c_str());
+            auto        desc = std::format("name='{}', type='{}'", rc.name, rc.type);
             std::string file_path = resolve_file(desc, rc.fileref);
             constants.emplace_back(rc.name, rc.type, file_path);
         }
@@ -82,7 +81,7 @@ std::shared_ptr<const RankingExpressions> RankingAssetsBuilder::build(const Rank
     RankingExpressions expressions;
     if (_file_acquirer) {
         for (const auto& rc : config.expression) {
-            auto        desc = fmt("name='%s'", rc.name.c_str());
+            auto        desc = std::format("name='{}'", rc.name);
             std::string filePath = resolve_file(desc, rc.fileref);
             expressions.add(rc.name, filePath);
         }
