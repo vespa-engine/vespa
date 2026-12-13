@@ -26,8 +26,7 @@ public final class PublicDimensions {
     public static final String CLUSTER_ID = "clusterId";
     public static final String DEPLOYMENT_CLUSTER = "deploymentCluster";
 
-    // This dimension is not currently (March 2021) added to the 'commonDimensions' allow-list below, due to the
-    // limit of 10 total dimensions in public http apis. See e.g. MetricsV2Handler#MAX_DIMENSIONS.
+    // The index of the group the node belongs to. Node-specific.
     public static final String GROUP_ID = "groupId";
 
     // Internal name (instance) is confusing, so renamed to 'serviceId' for public use.
