@@ -791,6 +791,9 @@ public class VespaSerializer {
                 destination.append(item.getIndexName()).append(", ");
                 destination.append(loc.bbInDegrees()).append(')');
             }
+            if (!annotations.isEmpty()) {
+                destination.append(')');
+            }
             return false;
         }
     }
