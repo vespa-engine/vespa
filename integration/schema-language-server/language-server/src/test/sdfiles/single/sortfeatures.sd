@@ -11,7 +11,7 @@ schema sortfeatures {
 
     rank-profile short_form {
         function title_bm25() {
-            expression: bm25(title)
+            bm25(title)
         }
         first-phase {
             expression: bm25(title)
@@ -21,7 +21,7 @@ schema sortfeatures {
 
     rank-profile block_form {
         function title_bm25() {
-            expression: bm25(title)
+            bm25(title)
         }
         first-phase {
             expression: title_bm25

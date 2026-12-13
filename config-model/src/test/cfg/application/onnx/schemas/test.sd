@@ -17,7 +17,7 @@ search test {
 
     rank-profile test {
         function my_function() {
-            expression: tensor<float>(d0[1])(1)
+            tensor<float>(d0[1])(1)
         }
         first-phase {
             expression: onnx(my_add).out{d0:1}

@@ -11,7 +11,7 @@ schema foreach {
         }
 
         function func() {
-            expression: map(attribute(foo), f(N)(N+foreach(fields, N, attribute(N).count, "aaa", sum)))
+            map(attribute(foo), f(N)(N+foreach(fields, N, attribute(N).count, "aaa", sum)))
         }
     }
 }

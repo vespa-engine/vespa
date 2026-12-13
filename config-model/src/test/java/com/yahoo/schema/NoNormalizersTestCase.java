@@ -62,10 +62,10 @@ public class NoNormalizersTestCase extends AbstractSchemaTestCase {
                             }
                             rank-profile p2 {
                                 function foobar() {
-                                    expression: 42 + reciprocal_rank(whatever, 1.0)
+                                    42 + reciprocal_rank(whatever, 1.0)
                                 }
                                 function whatever() {
-                                    expression: fieldMatch(title)
+                                    fieldMatch(title)
                                 }
                                 first-phase {
                                     expression: nativeRank
@@ -92,7 +92,7 @@ public class NoNormalizersTestCase extends AbstractSchemaTestCase {
                             document test { }
                             rank-profile p3 {
                                 function foobar() {
-                                    expression: normalize_linear(nativeRank)
+                                    normalize_linear(nativeRank)
                                 }
                                 first-phase {
                                     expression: nativeRank
@@ -120,7 +120,7 @@ public class NoNormalizersTestCase extends AbstractSchemaTestCase {
                             document test { }
                             rank-profile p4 {
                                 function foobar() {
-                                    expression: normalize_linear(nativeRank)
+                                    normalize_linear(nativeRank)
                                 }
                                 first-phase {
                                     expression: nativeRank
@@ -152,7 +152,7 @@ public class NoNormalizersTestCase extends AbstractSchemaTestCase {
                             }
                             rank-profile p5 {
                                 function foobar() {
-                                    expression: reciprocal_rank(nativeRank)
+                                    reciprocal_rank(nativeRank)
                                 }
                                 first-phase {
                                     expression: nativeRank
@@ -179,7 +179,7 @@ public class NoNormalizersTestCase extends AbstractSchemaTestCase {
                             document test { }
                             rank-profile p6 {
                                 function foobar() {
-                                    expression: normalize_linear(nativeRank)
+                                    normalize_linear(nativeRank)
                                 }
                                 first-phase {
                                     expression: nativeRank

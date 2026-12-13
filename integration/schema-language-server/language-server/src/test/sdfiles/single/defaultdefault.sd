@@ -19,13 +19,13 @@ schema defaultdefault {
 
     rank-profile default inherits default {
         function cos_sim() {
-            expression: cos(distance(field, embedding))
+            cos(distance(field, embedding))
         }
     }
 
     rank-profile custom inherits default {
         function foo() {
-            expression: cos_sim()
+            cos_sim()
         }
         
     }

@@ -204,7 +204,7 @@ schema rankexpression {
       total-rerank-count: 2001
     }
     function fourtimessum(var1, var2) {
-      expression: 4*(var1+var2)
+      4*(var1+var2)
     }
     function myfeature() {
        expression {
@@ -229,7 +229,7 @@ schema rankexpression {
       expression: fourtimessum(match,match) + mysummaryfeature + myfeature
     }
     function fourtimessum(var1, var2) {
-      expression: 4*(var1+var2)
+      4*(var1+var2)
     }
     function myfeature() {
        expression {
@@ -255,7 +255,7 @@ schema rankexpression {
 
   rank-profile macros3 {
     function onlyusedinsummaryfeature() {
-      expression: 5
+      5
     }
     summary-features {
       rankingExpression(matches(title,rankingExpression(onlyusedinsummaryfeature)))
@@ -305,7 +305,7 @@ schema rankexpression {
 
   rank-profile macros-refering-macros {
     function m2() {
-      expression: m1 * 67
+      m1 * 67
     }
 
     function m1() {
@@ -363,10 +363,10 @@ schema rankexpression {
 
   rank-profile withmf {
       function myplus() {
-        expression: attribute(foo1)+attribute(foo2)
+        attribute(foo1)+attribute(foo2)
       }
       function mymul() {
-        expression: attribute(t1)*query(fromq)
+        attribute(t1)*query(fromq)
       }
       first-phase {
         expression: attribute(foo1)
@@ -390,22 +390,22 @@ schema rankexpression {
 
   rank-profile withboolean {
       function mytrue() {
-        expression: true
+        true
       }
       function myfalse() {
-        expression: false
+        false
       }
       function mybooleanexpression() {
-        expression: true + if(false, 3.0, 4.0)
+        true + if(false, 3.0, 4.0)
       }
   }
 
   rank-profile withglobalphase {
       function myplus() {
-        expression: attribute(foo1)+attribute(foo2)
+        attribute(foo1)+attribute(foo2)
       }
       function mymul() {
-        expression: attribute(t1)*query(fromq)
+        attribute(t1)*query(fromq)
       }
       first-phase {
         expression: attribute(foo1)
@@ -422,13 +422,13 @@ schema rankexpression {
 	query(pickelems) tensor<float>(elemidx{})
       }
       function mymul() {
-        expression: tensorFromLabels(attribute(labels), m) * query(v)
+        tensorFromLabels(attribute(labels), m) * query(v)
       }
       function chunkscores() {
-        expression: elementwise(bm25(textchunks), elemidx, float)
+        elementwise(bm25(textchunks), elemidx, float)
       }
       function weightedBm25() {
-        expression: sum(chunkscores * query(pickelems))
+        sum(chunkscores * query(pickelems))
       }
       first-phase {
         expression: attribute(foo1) + weightedBm25
@@ -447,7 +447,7 @@ schema rankexpression {
          query(v) tensor(v[3])
       }
       function mymul() {
-        expression: tensorFromLabels(attribute(labels), m) * query(v)
+        tensorFromLabels(attribute(labels), m) * query(v)
       }
       first-phase {
         expression: attribute(foo1)
@@ -465,7 +465,7 @@ schema rankexpression {
          query(v) tensor(v[3])
       }
       function mymul() {
-        expression: tensorFromLabels(attribute(labels), m) * query(v)
+        tensorFromLabels(attribute(labels), m) * query(v)
       }
       first-phase {
         expression: attribute(foo1)
@@ -480,7 +480,7 @@ schema rankexpression {
         expression: attribute(foo1)
       }
       function normBar() {
-        expression: attribute(foo1) + attribute(year)
+        attribute(foo1) + attribute(year)
       }
       global-phase {
         expression: normalize_linear(nativeRank) + reciprocal_rank(normBar(), 42.0)
@@ -494,7 +494,7 @@ schema rankexpression {
         expression: attribute(foo1)
       }
       function normBar() {
-        expression: attribute(foo1) + attribute(year)
+        attribute(foo1) + attribute(year)
       }
       global-phase {
         expression: reciprocal_rank_fusion(normBar, nativeRank)
@@ -505,10 +505,10 @@ schema rankexpression {
 
   rank-profile function-with-arg-as-summary-feature {
       function plusOne(x) {
-        expression: x + 1
+        x + 1
       }
       function useAttr(name, weight) {
-        expression: attribute(name) * weight
+        attribute(name) * weight
       }
       first-phase {
         expression: nativeRank
@@ -522,13 +522,13 @@ schema rankexpression {
 
   rank-profile function-with-arg-in-global-phase {
       function plusOne(x) {
-        expression: x + 1
+        x + 1
       }
       function useAttr(name, weight) {
-        expression: attribute(name) * weight
+        attribute(name) * weight
       }
       function withIndirect(name) {
-        expression: useAttr(name, 1.25)
+        useAttr(name, 1.25)
       }
       first-phase {
         expression: nativeRank

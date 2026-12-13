@@ -27,10 +27,10 @@ schema foo {
 
   rank-profile default {
       function myplus() {
-        expression: attribute(foo1)+attribute(foo2)
+        attribute(foo1)+attribute(foo2)
       }
       function mymul() {
-        expression: attribute(t1)*query(fromq)
+        attribute(t1)*query(fromq)
       }
       first-phase {
         expression: classicRank
@@ -42,10 +42,10 @@ schema foo {
 
   rank-profile withsf {
       function myplus() {
-        expression: attribute(foo1)+attribute(foo2)
+        attribute(foo1)+attribute(foo2)
       }
       function mymul() {
-        expression: attribute(t1)*query(fromq)
+        attribute(t1)*query(fromq)
       }
       first-phase {
         expression { attribute(year) }
@@ -59,10 +59,10 @@ schema foo {
 
   rank-profile withmf {
       function myplus() {
-        expression: attribute(foo1)+attribute(foo2)
+        attribute(foo1)+attribute(foo2)
       }
       function mymul() {
-        expression: attribute(t1)*query(fromq)
+        attribute(t1)*query(fromq)
       }
       first-phase {
         expression: attribute(foo1)

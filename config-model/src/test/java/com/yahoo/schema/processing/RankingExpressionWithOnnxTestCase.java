@@ -220,10 +220,10 @@ public class RankingExpressionWithOnnxTestCase {
         String rankProfile =
                 "  rank-profile my_profile {\n" +
                         "    function Placeholder() {\n" +
-                        "      expression: tensor<float>(d0[1],d1[784])(0.0)\n" +
+                        "      tensor<float>(d0[1],d1[784])(0.0)\n" +
                         "    }\n" +
                         "    function " + name + "_layer_Variable() {\n" +
-                        "      expression: tensor<float>(d1[10],d2[784])(0.0)\n" +
+                        "      tensor<float>(d1[10],d2[784])(0.0)\n" +
                         "    }\n" +
                         "    first-phase {\n" +
                         "      expression: onnx_vespa('mnist_softmax.onnx')" +
@@ -269,7 +269,7 @@ public class RankingExpressionWithOnnxTestCase {
         final String rankProfiles =
                 "  rank-profile my_profile {\n" +
                         "    function input() {\n" +
-                        "      expression: tensor<float>(d0[3])(0.0)\n" +
+                        "      tensor<float>(d0[3])(0.0)\n" +
                         "    }\n" +
                         "    first-phase {\n" +
                         "      expression: onnx_vespa('" + name + ".onnx')" +
@@ -291,7 +291,7 @@ public class RankingExpressionWithOnnxTestCase {
         final String rankProfiles =
                 "  rank-profile my_profile {\n" +
                         "    function input() {\n" +
-                        "      expression: tensor<float>(d0[3])(0.0)\n" +
+                        "      tensor<float>(d0[3])(0.0)\n" +
                         "    }\n" +
                         "    first-phase {\n" +
                         "      expression: onnx_vespa('" + name + ".onnx')" +
@@ -380,7 +380,7 @@ public class RankingExpressionWithOnnxTestCase {
                     application.getQueryProfiles(),
                     "  rank-profile my_profile {\n" +
                             "    function " + functionName + "() {\n" +
-                            "      expression: " + functionExpression +
+                            "      " + functionExpression +
                             "    }\n" +
                             "    first-phase {\n" +
                             "      expression: " + firstPhaseExpression +

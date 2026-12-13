@@ -30,7 +30,7 @@ public class RankingExpressionLoopDetectionTestCase {
                         "            expression: foo\n" +
                         "        }\n" +
                         "        function foo() {\n" +
-                        "            expression: foo\n" +
+                        "            foo\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +
@@ -62,10 +62,10 @@ public class RankingExpressionLoopDetectionTestCase {
                         "            expression: foo\n" +
                         "        }\n" +
                         "        function foo() {\n" +
-                        "            expression: arg(5)\n" +
+                        "            arg(5)\n" +
                         "        }\n" +
                         "        function arg(a1) {\n" +
-                        "            expression: foo + a1*2\n" +
+                        "            foo + a1*2\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +
@@ -97,10 +97,10 @@ public class RankingExpressionLoopDetectionTestCase {
                         "            expression: foo\n" +
                         "        }\n" +
                         "        function foo() {\n" +
-                        "            expression: arg(foo)\n" +
+                        "            arg(foo)\n" +
                         "        }\n" +
                         "        function arg(a1) {\n" +
-                        "            expression: a1*2\n" +
+                        "            a1*2\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +
@@ -132,10 +132,10 @@ public class RankingExpressionLoopDetectionTestCase {
                         "            expression: foo(3)\n" +
                         "        }\n" +
                         "        function foo(a1) {\n" +
-                        "            expression: bar(3)\n" +
+                        "            bar(3)\n" +
                         "        }\n" +
                         "        function bar(a1) {\n" +
-                        "            expression: a1*2\n" +
+                        "            a1*2\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +
@@ -160,10 +160,10 @@ public class RankingExpressionLoopDetectionTestCase {
                         "            expression: foo(3)\n" +
                         "        }\n" +
                         "        function foo(a1) {\n" +
-                        "            expression: bar(3) + bar(a1)\n" +
+                        "            bar(3) + bar(a1)\n" +
                         "        }\n" +
                         "        function bar(a1) {\n" +
-                        "            expression: a1*2\n" +
+                        "            a1*2\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +
@@ -184,10 +184,10 @@ public class RankingExpressionLoopDetectionTestCase {
                         "            expression: foo(bar(2))\n" +
                         "        }\n" +
                         "        function foo(x) {\n" +
-                        "            expression: x * x\n" +
+                        "            x * x\n" +
                         "        }\n" +
                         "        function bar(x) {\n" +
-                        "            expression: x + x\n" +
+                        "            x + x\n" +
                         "        }\n" +
                         "    }\n" +
                         "}\n");
@@ -207,10 +207,10 @@ public class RankingExpressionLoopDetectionTestCase {
                         "            expression: foo()\n" +
                         "        }\n" +
                         "        function foo() {\n" +
-                        "            expression: bar(x)\n" +
+                        "            bar(x)\n" +
                         "        }\n" +
                         "        function bar(x) {\n" +
-                        "            expression: x + x\n" +
+                        "            x + x\n" +
                         "        }\n" +
                         "    }\n" +
                         "}\n");
@@ -230,13 +230,13 @@ public class RankingExpressionLoopDetectionTestCase {
                         "            expression: foo()\n" +
                         "        }\n" +
                         "        function foo() {\n" +
-                        "            expression: bar(x)\n" +
+                        "            bar(x)\n" +
                         "        }\n" +
                         "        function bar(y) {\n" +
-                        "            expression: baz(y)\n" +
+                        "            baz(y)\n" +
                         "        }\n" +
                         "        function baz(x) {\n" +
-                        "            expression: x + x\n" +
+                        "            x + x\n" +
                         "        }\n" +
                         "    }\n" +
                         "}\n");
