@@ -770,6 +770,10 @@ public class YqlParser implements Parser {
         var neCorner = new Location.Point(coord_3.degrees, coord_4.degrees);
         var loc = Location.fromBoundingBox(swCorner, neCorner);
         var item = new GeoLocationItem(loc, field);
+        String label = getAnnotation(ast, LABEL, String.class, null, "item label");
+        if (label != null) {
+            item.setLabel(label);
+        }
         return item;
     }
 

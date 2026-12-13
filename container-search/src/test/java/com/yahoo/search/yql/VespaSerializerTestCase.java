@@ -152,11 +152,15 @@ public class VespaSerializerTestCase {
         parseAndConfirm("geoLocation(headquarters, 37.41638, -122.024683, \"180.0 deg\")");
         parseAndConfirm("geoLocation(home, -17.0, 42.0, \"0.0 deg\")");
         parseAndConfirm("geoLocation(workplace, -12.0, -34.0, \"-1.0 deg\")");
+        parseAndConfirm("({label: \"x\"}geoLocation(workplace, 63.418417, 10.433033, \"0.5 deg\"))");
+        parseAndConfirm("(({label: \"x\"}geoLocation(pos, 63.4, 10.4, \"0.5 deg\")) AND foo contains \"bar\")");
     }
 
     @Test
     void testGeoBoundingBox() {
         parseAndConfirm("geoBoundingBox(workplace, -63.418417, -10.433033, 63.5, 10.5)");
+        parseAndConfirm("({label: \"x\"}geoBoundingBox(workplace, -63.418417, -10.433033, 63.5, 10.5))");
+        parseAndConfirm("(({label: \"x\"}geoBoundingBox(pos, -63.418417, -10.433033, 63.5, 10.5)) AND foo contains \"bar\")");
     }
 
     @Test
