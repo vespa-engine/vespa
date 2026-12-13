@@ -615,7 +615,7 @@ schema newsindex {
     }
 
     macro freshness_logscale() {
-      expression: (log(maxAge + scale) - log(max(0, age(pubdate) - attribute(nsite_sourcerank) * time_rewards) + scale)) / (log(maxAge + scale) - log(scale))
+      (log(maxAge + scale) - log(max(0, age(pubdate) - attribute(nsite_sourcerank) * time_rewards) + scale)) / (log(maxAge + scale) - log(scale))
     }
 
     second-phase {

@@ -62,7 +62,7 @@ public class RankingExpressionConstantsTestCase extends AbstractSchemaTestCase {
                         "            p2: 2.0 \n" +
                         "        }\n" +
                         "        function foo() {\n" +
-                        "            expression: p2*p1\n" +
+                        "            p2*p1\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +
@@ -106,7 +106,7 @@ public class RankingExpressionConstantsTestCase extends AbstractSchemaTestCase {
                         "            c: 7 \n" +
                         "        }\n" +
                         "        function c() {\n" +
-                        "            expression: p2*p1\n" +
+                        "            p2*p1\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +
@@ -137,7 +137,7 @@ public class RankingExpressionConstantsTestCase extends AbstractSchemaTestCase {
                         "    \n" +
                         "    rank-profile test {\n" +
                         "        function POP_SLOW_SCORE() {\n" +
-                        "            expression:  safeLog(popShareSlowDecaySignal, -9.21034037)\n" +
+                        "            safeLog(popShareSlowDecaySignal, -9.21034037)\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +
@@ -165,7 +165,7 @@ public class RankingExpressionConstantsTestCase extends AbstractSchemaTestCase {
                         "            myValue: -9.21034037\n" +
                         "        }\n" +
                         "        function POP_SLOW_SCORE() {\n" +
-                        "            expression:  safeLog(popShareSlowDecaySignal, myValue)\n" +
+                        "            safeLog(popShareSlowDecaySignal, myValue)\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +
@@ -189,7 +189,7 @@ public class RankingExpressionConstantsTestCase extends AbstractSchemaTestCase {
                         "    \n" +
                         "    rank-profile test {\n" +
                         "        function rank_default(){\n" +
-                        "            expression: k1 + (k2 + k3) / 100000000.0\n\n" +
+                        "            k1 + (k2 + k3) / 100000000.0\n\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +
@@ -215,7 +215,7 @@ public class RankingExpressionConstantsTestCase extends AbstractSchemaTestCase {
                         "    \n" +
                         "    rank-profile test {\n" +
                         "        function rank_default(){\n" +
-                        "            expression: 0.5+50*(attribute(rating_yelp)-3)\n\n" +
+                        "            0.5+50*(attribute(rating_yelp)-3)\n\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +

@@ -10,7 +10,7 @@ schema sortfeaturesbad {
     }
     rank-profile invalid_entries {
         function key() {
-            expression: 1.0
+            1.0
         }
         sort-features {
             bm25(title)

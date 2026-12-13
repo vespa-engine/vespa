@@ -29,7 +29,7 @@ schema onnxmodelinput {
         }
 
         function onnx_model_preprocessing() {
-            expression: attribute(foo) * bm25(str)
+            attribute(foo) * bm25(str)
         }
     }
 }

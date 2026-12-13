@@ -48,7 +48,7 @@ schema tensor {
     }
 
     function joinedtensors() {
-        expression: tensor(i[10])(i) * attribute(f4)
+        tensor(i[10])(i) * attribute(f4)
     }
 
   }
@@ -76,7 +76,7 @@ schema tensor {
     }
 
     function joinedtensors() {
-        expression: tensor(i[10])(i) * attribute(f4)
+        tensor(i[10])(i) * attribute(f4)
     }
 
   }
@@ -88,11 +88,11 @@ schema tensor {
     }
 
     function reshaped() {
-      expression: tensor<float>(d0[1],x[2])(attribute(f2){x:1-x, y:d0})
+      tensor<float>(d0[1],x[2])(attribute(f2){x:1-x, y:d0})
     }
 
     function literal() {
-      expression: tensor<float>(key{}):{ 'foo':0.5, bar:1.2, "han's":3.1}
+      tensor<float>(key{}):{ 'foo':0.5, bar:1.2, "han's":3.1}
     }
 
   }
@@ -104,7 +104,7 @@ schema tensor {
     }
 
     function functionNotLabel() {
-      expression: 3
+      3
     }
 
   }
@@ -117,7 +117,7 @@ schema tensor {
     }
 
     function shadow() {
-      expression: 3
+      3
     }
 
   }
@@ -128,7 +128,7 @@ schema tensor {
       query(qvec) tensor<float>(x[40])
     }
     function myunpack() {
-      expression: unpack_bits(attribute(f7))
+      unpack_bits(attribute(f7))
     }
     first-phase {
       expression: sum(query(para)*myunpack*query(qvec))
@@ -150,7 +150,7 @@ schema tensor {
       query(qvec) tensor<double>(x[5])
     }
     function dot_products() {
-      expression: reduce(query(qvec)*attribute(f7), sum, x)
+      reduce(query(qvec)*attribute(f7), sum, x)
     }
     first-phase {
       expression: reduce(dot_products, max, p)

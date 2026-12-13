@@ -10,23 +10,23 @@ search test {
     rank-profile test {
 
         function input() {
-            expression: attribute(argument)
+            attribute(argument)
         }
 
         function Placeholder() {
-            expression: attribute(argument)
+            attribute(argument)
         }
 
         function mnist_softmax_onnx() {
-            expression: onnx_vespa("mnist_softmax")
+            onnx_vespa("mnist_softmax")
         }
 
         function my_xgboost() {
-            expression: xgboost("xgboost_2_2")
+            xgboost("xgboost_2_2")
         }
 
         function my_lightgbm() {
-            expression: lightgbm("lightgbm_regression")
+            lightgbm("lightgbm_regression")
         }
 
         first-phase {

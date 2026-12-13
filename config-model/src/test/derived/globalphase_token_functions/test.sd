@@ -28,13 +28,13 @@ schema test {
             query(input) tensor(d0[32])
         }
         function input_ids() {
-            expression: tokenInputIds(128, query(input), attribute(tokens))
+            tokenInputIds(128, query(input), attribute(tokens))
         }
         function token_type_ids() {
-            expression: tokenTypeIds(128, query(input), attribute(tokens))
+            tokenTypeIds(128, query(input), attribute(tokens))
         }
         function attention_mask() {
-            expression: tokenAttentionMask(128, query(input), attribute(tokens))
+            tokenAttentionMask(128, query(input), attribute(tokens))
         }
         global-phase {
             rerank-count: 1000
@@ -44,7 +44,7 @@ schema test {
 
     rank-profile with-fun {
         function use_model() {
-            expression: attribute(outputidx) + 1.0
+            attribute(outputidx) + 1.0
         }
         global-phase {
             expression: use_model
