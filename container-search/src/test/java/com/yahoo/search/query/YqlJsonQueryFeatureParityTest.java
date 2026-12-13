@@ -43,7 +43,7 @@ public class YqlJsonQueryFeatureParityTest {
     @Test
     void testDocumentFrequency() {
         var yqlWord = (WordItem) yqlParser.parse(new Parsable().setQuery(
-                "select * from sources * where title contains ({documentFrequency: {frequency: 13, count: 101}}\"colors\")")).getRoot();
+                "select * from * where title contains ({documentFrequency: {frequency: 13, count: 101}}\"colors\")")).getRoot();
         var json = "{ \"contains\": { \"children\": [\"title\", \"colors\"], \"attributes\": {\"documentFrequency\": {\"frequency\": 13, \"count\": 101}} } }";
         var jsonWord = (WordItem) selectParser.parse(new Parsable().setSelect(new Select(json, "", new Query()))).getRoot();
 
@@ -426,7 +426,7 @@ public class YqlJsonQueryFeatureParityTest {
         Query query = new Query();
         parameters.forEach((name, value) -> query.properties().set(name, value));
         yqlParser.setUserQuery(query);
-        yqlParser.parse(new Parsable().setQuery("select * from sources * where true | " +
+        yqlParser.parse(new Parsable().setQuery("select * from * where true | " +
                                                 "all(group(a) filter(regex(@pattern, a) and in(a, @zones)) each(output(count())))"));
         var yqlSteps = yqlParser.getGroupingSteps();
 
@@ -442,8 +442,8 @@ public class YqlJsonQueryFeatureParityTest {
 
     @Test
     void testSelectFields() {
-        // YQL: select id, title from sources * where title contains 'madonna'
-        yqlParser.parse(new Parsable().setQuery("select id, title from sources * where title contains 'madonna'"));
+        // YQL: select id, title from * where title contains 'madonna'
+        yqlParser.parse(new Parsable().setQuery("select id, title from * where title contains 'madonna'"));
 
         // JSON: { "select": { "fields": ["id", "title"], "where": { "contains": ["title", "madonna"] } } }
         var select = new Select("{ \"contains\": [\"title\", \"madonna\"] }", "", new Query());
@@ -455,9 +455,9 @@ public class YqlJsonQueryFeatureParityTest {
         assertEquals(Set.of("id", "title"), selectParser.getSelectSummaryFields());
     }
 
-    /** Asserts parity using a where-clause; automatically wraps the YQL in {@code select * from sources * where ...} */
+    /** Asserts parity using a where-clause; automatically wraps the YQL in {@code select * from * where ...} */
     private void assertWhereParity(String yqlWhereClause, String jsonWhere) {
-        assertParity("select * from sources * where " + yqlWhereClause, jsonWhere);
+        assertParity("select * from * where " + yqlWhereClause, jsonWhere);
     }
 
     /** Asserts parity using a full YQL query string and a JSON where-clause. */
@@ -477,7 +477,7 @@ public class YqlJsonQueryFeatureParityTest {
 
     /** Asserts that YQL grouping and JSON select grouping produce the same grouping operations. */
     private void assertGroupingParity(String yqlGrouping, String jsonGrouping) {
-        yqlParser.parse(new Parsable().setQuery("select * from sources * where true | " + yqlGrouping));
+        yqlParser.parse(new Parsable().setQuery("select * from * where true | " + yqlGrouping));
         var yqlSteps = yqlParser.getGroupingSteps();
 
         var normalizedJson = SlimeUtils.toJson(SlimeUtils.jsonToSlime(jsonGrouping));

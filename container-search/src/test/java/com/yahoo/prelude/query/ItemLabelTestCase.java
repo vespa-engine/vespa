@@ -241,7 +241,7 @@ public class ItemLabelTestCase {
 
     @Test
     final void testSameElementLabelFromYqlReachesBackend() {
-        String yql = "select * from sources * where title contains \"a\" and " +
+        String yql = "select * from * where title contains \"a\" and " +
                      "persons contains ({label: \"se\"} sameElement(name contains \"john\"))";
         Query query = new Query();
         query.getModel().getQueryTree().setRoot(
