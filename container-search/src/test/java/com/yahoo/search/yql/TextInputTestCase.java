@@ -212,8 +212,8 @@ public class TextInputTestCase {
     @Test
     void emptyOutput() {
         var tester = new LinguisticsParserTester();
-        tester.assertParsed("WEAKAND", "select * from sources * where title contains text('empty output')");
-        tester.assertParsed("FALSE", "select * from sources * where title contains ({matchEmpty:false}text('empty output'))");
+        tester.assertParsed("WEAKAND", "select * from * where title contains text('empty output')");
+        tester.assertParsed("FALSE", "select * from * where title contains ({matchEmpty:false}text('empty output'))");
     }
 
     @Test
