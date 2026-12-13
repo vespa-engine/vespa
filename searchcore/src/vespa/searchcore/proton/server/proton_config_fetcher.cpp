@@ -13,7 +13,7 @@
 
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.proton_config_fetcher");
 
 using namespace vespa::config::search;
@@ -47,7 +47,7 @@ void ProtonConfigFetcher::run() {
         try {
             fetchConfigs();
         } catch (const config::InvalidConfigException& e) {
-            LOG(warning, "Invalid config received. Ignoring and continuing with old config : %s", e.what());
+            LOGF(warning, "Invalid config received. Ignoring and continuing with old config : {}", e.what());
             std::this_thread::sleep_for(100ms);
         }
     }
@@ -64,7 +64,7 @@ const ConfigKeySet ProtonConfigFetcher::pruneManagerMap(const BootstrapConfig::S
     lock_guard guard(_mutex);
     for (const ProtonConfig::Documentdb& ddb : protonConfig.documentdb) {
         DocTypeName docTypeName(ddb.inputdoctypename);
-        LOG(debug, "Document type(%s), configid(%s)", ddb.inputdoctypename.c_str(), ddb.configid.c_str());
+        LOGF(debug, "Document type({}), configid({})", ddb.inputdoctypename, ddb.configid);
         DocumentDBConfigManager::SP mgr;
         if (_dbManagerMap.find(docTypeName) != _dbManagerMap.end()) {
             mgr = _dbManagerMap[docTypeName];
@@ -100,21 +100,21 @@ void ProtonConfigFetcher::reconfigure() {
         }
     }
     auto configSnapshot = std::make_shared<ProtonConfigSnapshot>(bootstrapConfig, std::move(dbConfigs));
-    LOG(debug, "Reconfiguring proton with gen %" PRId64, generation);
+    LOGF(debug, "Reconfiguring proton with gen {}", generation);
     _owner.reconfigure(std::move(configSnapshot));
-    LOG(debug, "Reconfigured proton with gen %" PRId64, generation);
+    LOGF(debug, "Reconfigured proton with gen {}", generation);
     rememberDocumentTypeRepo(bootstrapConfig->getDocumentTypeRepoSP());
 }
 
 void ProtonConfigFetcher::fetchConfigs() {
-    LOG(debug, "Waiting for new config generation");
+    LOGF(debug, "Waiting for new config generation");
     bool configured = false;
     while (!configured) {
         ConfigSnapshot bootstrapSnapshot = _retriever.getBootstrapConfigs(5000ms);
         if (_retriever.isClosed()) {
             return;
         }
-        LOG(debug, "Fetching snapshot");
+        LOGF(debug, "Fetching snapshot");
         if (!bootstrapSnapshot.empty()) {
             _bootstrapConfigManager.update(bootstrapSnapshot);
             BootstrapConfig::SP config = _bootstrapConfigManager.getConfig();
@@ -132,8 +132,7 @@ void ProtonConfigFetcher::fetchConfigs() {
                         }
                     } while (snapshot.empty() && !_retriever.bootstrapRequired());
                     if (!snapshot.empty()) {
-                        LOG(debug, "Set is not empty, reconfiguring with generation %" PRId64,
-                            _retriever.getGeneration());
+                        LOGF(debug, "Set is not empty, reconfiguring with generation {}", _retriever.getGeneration());
                         // Update document dbs first, so that we are prepared for
                         // getConfigs.
                         _bootstrapConfigManager.update(bootstrapSnapshot);
@@ -145,7 +144,7 @@ void ProtonConfigFetcher::fetchConfigs() {
                         configured = true;
                     }
                 } else {
-                    LOG(warning, "No document databases in config, trying to re-fetch bootstrap config");
+                    LOGF(warning, "No document databases in config, trying to re-fetch bootstrap config");
                     break;
                 }
             }

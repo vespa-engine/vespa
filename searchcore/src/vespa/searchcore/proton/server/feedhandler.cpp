@@ -28,7 +28,7 @@
 #include <format>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.feedhandler");
 
 using document::BucketId;
@@ -75,8 +75,8 @@ void TlsMgrWriter::appendOperation(const FeedOperation& op, DoneCallback onDone)
     using Packet = search::transactionlog::Packet;
     vespalib::nbostream stream;
     op.serialize(stream);
-    LOG(debug, "appendOperation(): serialNum(%" PRIu64 "), type(%u), size(%zu)", op.getSerialNum(),
-        (uint32_t)op.getType(), stream.size());
+    LOGF(debug, "appendOperation(): serialNum({}), type({}), size({})", op.getSerialNum(), (uint32_t)op.getType(),
+         stream.size());
     Packet::Entry entry(op.getSerialNum(), op.getType(), vespalib::ConstBufferRef(stream.data(), stream.size()));
     Packet        packet(entry.serializedSize());
     packet.add(entry);
@@ -90,18 +90,18 @@ bool TlsMgrWriter::erase(SerialNum oldest_to_keep) {
 SerialNum TlsMgrWriter::sync(SerialNum syncTo) {
     for (int retryCount = 0; retryCount < 10; ++retryCount) {
         SerialNum syncedTo(0);
-        LOG(debug, "Trying tls sync(%" PRIu64 ")", syncTo);
+        LOGF(debug, "Trying tls sync({})", syncTo);
         bool res = _tls_mgr.getSession()->sync(syncTo, syncedTo);
         if (!res) {
-            LOG(debug, "Tls sync failed, retrying");
+            LOGF(debug, "Tls sync failed, retrying");
             std::this_thread::sleep_for(100ms);
             continue;
         }
         if (syncedTo >= syncTo) {
-            LOG(debug, "Tls sync complete, reached %" PRIu64 ", returning", syncedTo);
+            LOGF(debug, "Tls sync complete, reached {}, returning", syncedTo);
             return syncedTo;
         }
-        LOG(debug, "Tls sync incomplete, reached %" PRIu64 ", retrying", syncedTo);
+        LOGF(debug, "Tls sync incomplete, reached {}, retrying", syncedTo);
     }
     throw IllegalStateException(std::format("Failed to sync TLS to token {}.", syncTo));
 }
@@ -146,9 +146,9 @@ void FeedHandler::performPut(FeedToken token, PutOperation& op) {
     op.set_prepare_serial_num(inc_prepare_serial_num());
     _activeFeedView->preparePut(op);
     if (ignoreOperation(op)) {
-        LOG(debug, "performPut(): ignoreOperation: docId(%s), timestamp(%" PRIu64 "), prevTimestamp(%" PRIu64 ")",
-            op.getDocument()->getId().toString().c_str(), (uint64_t)op.getTimestamp(),
-            (uint64_t)op.getPrevTimestamp());
+        LOGF(debug, "performPut(): ignoreOperation: docId({}), timestamp({}), prevTimestamp({})",
+             op.getDocument()->getId().toString(), static_cast<uint64_t>(op.getTimestamp()),
+             static_cast<uint64_t>(op.getPrevTimestamp()));
         if (token) {
             token->setResult(make_unique<Result>(), false);
         }
@@ -216,8 +216,8 @@ void FeedHandler::performRemove(FeedToken token, RemoveOperation& op) {
     op.set_prepare_serial_num(inc_prepare_serial_num());
     _activeFeedView->prepareRemove(op);
     if (ignoreOperation(op)) {
-        LOG(debug, "performRemove(): ignoreOperation: remove(%s), timestamp(%" PRIu64 "), prevTimestamp(%" PRIu64 ")",
-            op.toString().c_str(), (uint64_t)op.getTimestamp(), (uint64_t)op.getPrevTimestamp());
+        LOGF(debug, "performRemove(): ignoreOperation: remove({}), timestamp({}), prevTimestamp({})", op.toString(),
+             static_cast<uint64_t>(op.getTimestamp()), static_cast<uint64_t>(op.getPrevTimestamp()));
         if (token) {
             token->setResult(make_unique<RemoveResult>(false), false);
         }
@@ -277,11 +277,11 @@ void FeedHandler::performJoin(FeedToken token, JoinBucketsOperation& op) {
 void FeedHandler::performEof() {
     CHECK(_writeService.main().isCurrentThread());
     _activeFeedView->forceCommitAndWait(CommitParam(load_relaxed(_serialNum), CommitParam::UpdateStats::SKIP));
-    LOG(debug, "Visiting done for transaction log domain '%s', eof received", _tlsMgr.getDomainName().c_str());
+    LOGF(debug, "Visiting done for transaction log domain '{}', eof received", _tlsMgr.getDomainName());
     // Replay must be complete
     if (_replay_end_serial_num != load_relaxed(_serialNum)) {
-        LOG(warning, "Expected replay end serial number %" PRIu64 ", got serial number %" PRIu64,
-            _replay_end_serial_num, load_relaxed(_serialNum));
+        LOGF(warning, "Expected replay end serial number {}, got serial number {}", _replay_end_serial_num,
+             load_relaxed(_serialNum));
         CHECK(_replay_end_serial_num == load_relaxed(_serialNum));
     }
     _owner.onTransactionLogReplayDone();
@@ -310,11 +310,11 @@ void FeedHandler::performFlushDone(SerialNum flushedSerial) {
 void FeedHandler::performPrune(SerialNum flushedSerial) {
     try {
         tlsPrune(flushedSerial); // throws on error
-        LOG(debug, "Pruned TLS to token %" PRIu64 ".", flushedSerial);
+        LOGF(debug, "Pruned TLS to token {}.", flushedSerial);
         _owner.onPerformPrune(flushedSerial);
         EventLogger::transactionLogPruneComplete(_tlsMgr.getDomainName(), flushedSerial);
     } catch (const IllegalStateException& e) {
-        LOG(warning, "FeedHandler::performPrune failed due to '%s'.", e.what());
+        LOGF(warning, "FeedHandler::performPrune failed due to '{}'.", e.what());
     }
 }
 
@@ -342,7 +342,7 @@ void FeedHandler::changeFeedState(FeedStateSP newState) {
 
 void FeedHandler::doChangeFeedState(FeedStateSP newState) {
     WriteGuard guard(_feedLock);
-    LOG(debug, "Change feed state from '%s' -> '%s'", _feedState->getName().c_str(), newState->getName().c_str());
+    LOGF(debug, "Change feed state from '{}' -> '{}'", _feedState->getName(), newState->getName());
     _feedState = std::move(newState);
 }
 
