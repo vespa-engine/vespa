@@ -2,14 +2,18 @@
 package com.yahoo.schema.processing;
 
 import com.yahoo.config.application.api.DeployLogger;
+import com.yahoo.config.model.application.provider.BaseDeployLogger;
 import com.yahoo.search.query.profile.types.FieldDescription;
 import com.yahoo.search.query.profile.types.QueryProfileType;
 import com.yahoo.search.query.profile.types.TensorFieldType;
 import com.yahoo.schema.RankProfile;
 import com.yahoo.schema.RankProfileRegistry;
 import com.yahoo.schema.ApplicationBuilder;
+import com.yahoo.searchlib.rankingexpression.ExpressionFunction;
+import com.yahoo.searchlib.rankingexpression.RankingExpression;
 import com.yahoo.searchlib.rankingexpression.rule.ReferenceNode;
 import com.yahoo.tensor.TensorType;
+import com.yahoo.vespa.model.container.search.QueryProfiles;
 import com.yahoo.yolean.Exceptions;
 import org.junit.jupiter.api.Test;
 
@@ -740,6 +744,94 @@ public class RankingExpressionTypeResolverTestCase {
                      summaryFeatures(profile).get("elementwise(bm25(chunks),x)").type(context));
     }
 
+    @Test
+    void constantNamedBm25ForLabelsIsResolvedAsConstant() throws Exception {
+        // A bare identifier with the name of the bm25_for_labels feature is not that feature
+        ApplicationBuilder builder = buildWithFirstPhase("reduce(bm25_for_labels, sum)",
+                                                         "summary-features {",
+                                                         "  bm25_for_labels",
+                                                         "}",
+                                                         "constants {",
+                                                         "  bm25_for_labels tensor(y{}):{{y:bar}:2}",
+                                                         "}");
+        RankProfile profile = builder.getRankProfileRegistry().get(builder.getSchema(), "my_rank_profile");
+        assertEquals(TensorType.fromSpec("tensor(y{})"),
+                     summaryFeatures(profile).get("bm25_for_labels").type(profile.typeContext(builder.getQueryProfileRegistry())));
+    }
+
+    private static ApplicationBuilder buildWithFirstPhase(String expression, String... profileLines) throws Exception {
+        ApplicationBuilder builder = new ApplicationBuilder();
+        builder.addSchema(joinLines(
+                "schema test {",
+                "  document test { ",
+                "    field title type string {",
+                "      indexing: index | summary",
+                "    }",
+                "  }",
+                "  rank-profile my_rank_profile {",
+                "    first-phase {",
+                "      expression: " + expression,
+                "    }",
+                "    " + String.join("\n    ", profileLines),
+                "  }",
+                "}"));
+        builder.build(true);
+        return builder;
+    }
+
+    @Test
+    void bareLabelFeaturesWithoutArgumentsAreRejected() throws Exception {
+        for (String name : List.of("bm25_for_labels", "labeled")) {
+            try {
+                buildWithFirstPhase("reduce(" + name + ", sum)");
+                fail("Expected exception for a bare " + name);
+            }
+            catch (IllegalArgumentException expected) {
+                String message = Exceptions.toMessageString(expected);
+                assertTrue(message.endsWith(": " + name + " is invalid: " +
+                                            "not a constant, input or function, and as a feature it must have arguments"),
+                           message);
+            }
+        }
+    }
+
+    @Test
+    void functionsNamedAsLabelFeaturesShadowTheFeatures() throws Exception {
+        // with no constant, a function with the name is used, also when called without parentheses
+        for (String name : List.of("bm25_for_labels", "labeled")) {
+            ApplicationBuilder builder = buildWithFirstPhase("reduce(" + name + " + " + name + "(), sum)",
+                                                             "function " + name + "() {",
+                                                             "  expression: tensor(z{}):{{z:a}:1}",
+                                                             "}",
+                                                             "summary-features {",
+                                                             "  " + name,
+                                                             "  " + name + "()",
+                                                             "}");
+            RankProfile profile = builder.getRankProfileRegistry().get(builder.getSchema(), "my_rank_profile");
+            var context = profile.typeContext(builder.getQueryProfileRegistry());
+            // name and name() are both written as name, so they can't be told apart by toString()
+            var features = profile.getSummaryFeatures();
+            assertEquals(2, features.size(), name);
+            for (var feature : features)
+                assertEquals(TensorType.fromSpec("tensor(z{})"), feature.type(context), feature.toString());
+        }
+    }
+
+    @Test
+    void typedFunctionArgumentsNamedAsLabelFeaturesGetTheirTypes() throws Exception {
+        // Typed function arguments come from imported models, so add such a function directly
+        for (String name : List.of("bm25_for_labels", "labeled")) {
+            ApplicationBuilder builder = buildWithFirstPhase("1");
+            RankProfile profile = builder.getRankProfileRegistry().get(builder.getSchema(), "my_rank_profile");
+            var body = new RankingExpression("reduce(" + name + ", sum, x)");
+            profile.addFunction(new ExpressionFunction("f", List.of(), body).withArgument(name, TensorType.fromSpec("tensor(x{},y{})")),
+                                false);
+            new RankingExpressionTypeResolver(builder.getSchema(), new BaseDeployLogger(), builder.getRankProfileRegistry(),
+                                              new QueryProfiles()).process(true, false);
+            assertEquals(TensorType.fromSpec("tensor(y{})"), profile.getFunctions().get("f").function().returnType().get(), name);
+        }
+    }
+
     private static ApplicationBuilder buildLabeled(String... features) throws Exception {
         ApplicationBuilder builder = new ApplicationBuilder();
         builder.addSchema(joinLines(
@@ -904,6 +996,37 @@ public class RankingExpressionTypeResolverTestCase {
         RankProfile profile = builder.getRankProfileRegistry().get(builder.getSchema(), "my_rank_profile");
         assertEquals(TensorType.fromSpec("tensor(y{})"),
                      summaryFeatures(profile).get("labeled").type(profile.typeContext(builder.getQueryProfileRegistry())));
+    }
+
+    @Test
+    void labelFeaturesOnlyHaveTheirOwnOutput() throws Exception {
+        // the only output of bm25_for_labels is 'score', and of matches_for_labels 'out'
+        ApplicationBuilder builder = buildWithFirstPhase("1",
+                                                         "summary-features {",
+                                                         "  bm25_for_labels(title).score",
+                                                         "  matches_for_labels(title).out",
+                                                         "}");
+        RankProfile profile = builder.getRankProfileRegistry().get(builder.getSchema(), "my_rank_profile");
+        var context = profile.typeContext(builder.getQueryProfileRegistry());
+        var features = summaryFeatures(profile);
+        assertEquals(TensorType.fromSpec("tensor<float>(label{})"), features.get("bm25_for_labels(title).score").type(context));
+        assertEquals(TensorType.fromSpec("tensor<float>(label{})"), features.get("matches_for_labels(title).out").type(context));
+
+        assertWrongOutputFails("bm25_for_labels(title).out",
+                               "bm25_for_labels(title).out has no output 'out': the only output of bm25_for_labels is 'score'");
+        assertWrongOutputFails("matches_for_labels(title).score",
+                               "matches_for_labels(title).score has no output 'score': the only output of matches_for_labels is 'out'");
+    }
+
+    private static void assertWrongOutputFails(String feature, String expectedMessageEnd) throws Exception {
+        try {
+            buildWithFirstPhase("1", "summary-features {", "  " + feature, "}");
+            fail("Expected exception for " + feature);
+        }
+        catch (IllegalArgumentException expected) {
+            String message = Exceptions.toMessageString(expected);
+            assertTrue(message.endsWith(expectedMessageEnd), "'" + message + "' should end with '" + expectedMessageEnd + "'");
+        }
     }
 
     private Map<String, ReferenceNode> summaryFeatures(RankProfile profile) {

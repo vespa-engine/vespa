@@ -72,7 +72,7 @@ public class RankingExpressionTypeResolver extends Processor {
             // Add any missing inputs for type resolution
             for (String argument : expressionFunction.arguments()) {
                 Reference ref = Reference.fromIdentifier(argument);
-                if (context.getType(ref).equals(TensorType.empty)) {
+                if (typeOrEmpty(ref, context).equals(TensorType.empty)) {
                     context.setType(ref, expressionFunction.getArgumentType(argument));
                 }
             }
@@ -103,6 +103,20 @@ public class RankingExpressionTypeResolver extends Processor {
                                                                       context.queryFeaturesNotDeclared());
                 warnedAbout.addAll(context.queryFeaturesNotDeclared());
             }
+        }
+    }
+
+    /**
+     * Returns the type of the given function argument name in the given context, or the empty type if it has none,
+     * or if it cannot be resolved, as for the name of a feature which must have arguments (e.g. labeled): as an
+     * argument name it is not that feature. Errors other than that will show when the function body is resolved.
+     */
+    private static TensorType typeOrEmpty(Reference argument, MapEvaluationTypeContext context) {
+        try {
+            return context.getType(argument);
+        }
+        catch (IllegalArgumentException e) {
+            return TensorType.empty;
         }
     }
 

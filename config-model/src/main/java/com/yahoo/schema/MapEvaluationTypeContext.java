@@ -46,6 +46,12 @@ import java.util.stream.Collectors;
  */
 public class MapEvaluationTypeContext extends FunctionReferenceContext implements TypeContext<Reference> {
 
+    /**
+     * Features returning a tensor which must have arguments, so that a bare identifier with that name is not the
+     * feature. Not matches_for_labels: it may have no arguments, so a bare matches_for_labels is that feature.
+     */
+    private static final Set<String> featuresRequiringArguments = Set.of("bm25_for_labels", "labeled");
+
     private final Optional<MapEvaluationTypeContext> parent;
 
     private final Map<Reference, TensorType> featureTypes = new HashMap<>();
@@ -229,6 +235,12 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
                 }
             }
 
+            // A bare identifier with the name of a feature which requires arguments, and which is not a constant,
+            // an input or a function: the arguments are missing. ReferenceNode.type() prefixes the message with
+            // "<name> is invalid: ", so it does not repeat the name.
+            if (reference.isIdentifier() && featuresRequiringArguments.contains(reference.name()))
+                throw new IllegalArgumentException("not a constant, input or function, and as a feature it must have arguments");
+
             // We do not know what this is - since we do not have complete knowledge about the match features
             // in Java we must assume this is a match feature and return the double type - which is the type of
             // all match features
@@ -334,10 +346,7 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
      * that the other arguments are distinct name: value pairs.
      */
     private static LabeledArguments labeledArguments(Reference reference) {
-        // the only output is the default one, 'out'
-        if (reference.output() != null && ! reference.output().equals("out"))
-            throw new IllegalArgumentException(reference + " has no output '" + reference.output() +
-                                               "': the only output of " + reference.name() + " is 'out'");
+        requireOnlyOutput(reference, "out");
         var args = reference.arguments().expressions();
         if (args.isEmpty())
             throw new IllegalArgumentException(reference.name() + " must have the variant ('bm25' or 'item') as its first argument");
@@ -409,6 +418,13 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
             throw new IllegalArgumentException(reference + " must have one of the arguments 'label' or 'label.1'");
     }
 
+    /** Throws if the given feature reference has an output other than the given one, the only output of the feature */
+    private static void requireOnlyOutput(Reference reference, String output) {
+        if (reference.output() != null && ! reference.output().equals(output))
+            throw new IllegalArgumentException(reference + " has no output '" + reference.output() +
+                                               "': the only output of " + reference.name() + " is '" + output + "'");
+    }
+
     private static ExpressionNode getArgExp(Reference reference, int idx) {
         if (reference.arguments().size() > idx) {
             return reference.arguments().expressions().get(idx);
@@ -436,18 +452,22 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
                 throw new IllegalArgumentException(reference.name() + " must have one argument");
             return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("term").build());
         }
-        if (reference.name().equals("bm25_for_labels")) {
+        // A bare identifier (no parentheses) with the name of this feature may be a constant or an
+        // injected input: it is resolved by the lookups after this (and if they don't, it fails there)
+        if (reference.name().equals("bm25_for_labels") && ! reference.isIdentifier()) {
             if (reference.arguments().size() != 1)
                 throw new IllegalArgumentException(reference.name() + " must have one argument");
+            requireOnlyOutput(reference, "score");
             return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("label").build());
         }
         if (reference.name().equals("matches_for_labels")) {
             if (reference.arguments().size() > 1)
                 throw new IllegalArgumentException(reference.name() + " must have zero or one argument");
+            requireOnlyOutput(reference, "out");
             return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("label").build());
         }
         // A bare identifier (no parentheses) named labeled may be a constant or an injected input:
-        // it is resolved by the lookups after this
+        // it is resolved by the lookups after this (and if they don't, it fails there)
         if (reference.name().equals("labeled") && ! reference.isIdentifier()) {
             return Optional.of(labeledFeatureType(reference));
         }
