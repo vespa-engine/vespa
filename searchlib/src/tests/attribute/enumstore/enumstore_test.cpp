@@ -545,7 +545,7 @@ public:
     }
 
     void expect_posting_idx(size_t values_idx, uint32_t exp_posting_idx) const {
-        auto  cmp = store.make_comparator(Values::values[values_idx]);
+        auto  cmp = store.make_lookup_comparator(Values::values[values_idx]);
         auto& dict = store.get_dictionary();
         auto  find_result = dict.find_posting_list(cmp, dict.get_frozen_root());
         ASSERT_TRUE(find_result.first.valid());
@@ -620,8 +620,8 @@ public:
     // Reuse test values from LoaderTest
     const std::vector<EntryType>& values() const noexcept { return LoaderTestValues<EnumStoreType>::values; }
 
-    typename EnumStoreType::ComparatorType make_bound_comparator(int value_idx) {
-        return store.make_comparator(values()[value_idx]);
+    typename EnumStoreType::ComparatorType make_lookup_comparator(int value_idx) {
+        return store.make_lookup_comparator(values()[value_idx]);
     }
 
     void update_posting_idx(EnumIndex enum_idx, EntryRef old_posting_idx, EntryRef new_posting_idx);
@@ -709,7 +709,7 @@ std::vector<EntryRef> EnumStoreDictionaryTest<EnumStoreTypeAndDictionaryType>::g
     store.freeze_dictionary();
     auto& dict = store.get_dictionary();
     for (uint32_t i = 0; i < cnt; ++i) {
-        auto compare = store.make_comparator(i);
+        auto compare = store.make_lookup_comparator(i);
         auto enum_idx = dict.find(compare);
         EXPECT_TRUE(enum_idx.valid());
         EntryRef posting_idx;
@@ -729,7 +729,7 @@ template <typename EnumStoreTypeAndDictionaryType>
 void EnumStoreDictionaryTest<EnumStoreTypeAndDictionaryType>::clear_sample_values(uint32_t cnt) {
     auto& dict = store.get_dictionary();
     for (uint32_t i = 0; i < cnt; ++i) {
-        auto comparator = store.make_comparator(i);
+        auto comparator = store.make_lookup_comparator(i);
         auto enum_idx = dict.find(comparator);
         EXPECT_TRUE(enum_idx.valid());
         dict.update_posting_list(enum_idx, comparator, [](EntryRef) noexcept -> EntryRef { return {}; });
@@ -826,17 +826,17 @@ TYPED_TEST(EnumStoreDictionaryTest, find_frozen_index_works) {
     auto&     dict = this->store.get_dictionary();
     EnumIndex idx;
     if (TypeParam::type == Type::BTREE) {
-        EXPECT_FALSE(dict.find_frozen_index(this->make_bound_comparator(0), idx));
+        EXPECT_FALSE(dict.find_frozen_index(this->make_lookup_comparator(0), idx));
     } else {
-        EXPECT_TRUE(dict.find_frozen_index(this->make_bound_comparator(0), idx));
+        EXPECT_TRUE(dict.find_frozen_index(this->make_lookup_comparator(0), idx));
         EXPECT_EQ(value_0_idx, idx);
     }
-    EXPECT_FALSE(dict.find_frozen_index(this->make_bound_comparator(1), idx));
+    EXPECT_FALSE(dict.find_frozen_index(this->make_lookup_comparator(1), idx));
     this->store.freeze_dictionary();
     idx = EnumIndex();
-    EXPECT_TRUE(dict.find_frozen_index(this->make_bound_comparator(0), idx));
+    EXPECT_TRUE(dict.find_frozen_index(this->make_lookup_comparator(0), idx));
     EXPECT_EQ(value_0_idx, idx);
-    EXPECT_FALSE(dict.find_frozen_index(this->make_bound_comparator(1), idx));
+    EXPECT_FALSE(dict.find_frozen_index(this->make_lookup_comparator(1), idx));
     this->update_posting_idx(value_0_idx, this->fake_pidx(), EntryRef());
 }
 
@@ -845,7 +845,7 @@ TYPED_TEST(EnumStoreDictionaryTest, find_posting_list_works) {
     this->update_posting_idx(value_0_idx, EntryRef(), this->fake_pidx());
     auto& dict = this->store.get_dictionary();
     auto  root = dict.get_frozen_root();
-    auto  find_result = dict.find_posting_list(this->make_bound_comparator(0), root);
+    auto  find_result = dict.find_posting_list(this->make_lookup_comparator(0), root);
     if (TypeParam::type == Type::BTREE) {
         EXPECT_FALSE(find_result.first.valid());
         EXPECT_FALSE(find_result.second.valid());
@@ -853,14 +853,14 @@ TYPED_TEST(EnumStoreDictionaryTest, find_posting_list_works) {
         EXPECT_EQ(value_0_idx, find_result.first);
         EXPECT_EQ(this->fake_pidx(), find_result.second);
     }
-    find_result = dict.find_posting_list(this->make_bound_comparator(1), root);
+    find_result = dict.find_posting_list(this->make_lookup_comparator(1), root);
     EXPECT_FALSE(find_result.first.valid());
     this->store.freeze_dictionary();
     root = dict.get_frozen_root();
-    find_result = dict.find_posting_list(this->make_bound_comparator(0), root);
+    find_result = dict.find_posting_list(this->make_lookup_comparator(0), root);
     EXPECT_EQ(value_0_idx, find_result.first);
     EXPECT_EQ(this->fake_pidx(), find_result.second);
-    find_result = dict.find_posting_list(this->make_bound_comparator(1), root);
+    find_result = dict.find_posting_list(this->make_lookup_comparator(1), root);
     EXPECT_FALSE(find_result.first.valid());
     this->update_posting_idx(value_0_idx, this->fake_pidx(), EntryRef());
 }
