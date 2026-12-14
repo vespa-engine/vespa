@@ -1,0 +1,17 @@
+schema labeledpositionalbad {
+    document labeledpositionalbad {
+        field title type string {
+            indexing: index
+            index: enable-bm25
+        }
+        field tags type array<string> {
+            indexing: attribute
+        }
+    }
+
+    rank-profile myprofile {
+        first-phase {
+            expression: reduce(labeled(item, label: lbl, title), max)
+        }
+    }
+}

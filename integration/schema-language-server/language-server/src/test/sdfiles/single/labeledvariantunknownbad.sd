@@ -1,0 +1,13 @@
+schema labeledvariantunknownbad {
+    document labeledvariantunknownbad {
+        field title type string {
+            indexing: index
+        }
+    }
+
+    rank-profile myprofile {
+        first-phase {
+            expression: reduce(labeled(foo, label: lbl), max)
+        }
+    }
+}

@@ -1,0 +1,37 @@
+schema labeled {
+    document labeled {
+        field title type string {
+            indexing: index
+            index: enable-bm25
+        }
+        field tags type array<string> {
+            indexing: attribute
+        }
+    }
+
+    rank-profile whole_label {
+        first-phase {
+            expression: reduce(labeled(bm25, label: lbl), max)
+        }
+    }
+
+    rank-profile all_dimensions {
+        first-phase {
+            expression: reduce(labeled(bm25, fields: f, elements: e, label.1: clause, label.2: variant), max, clause, variant, f, e)
+        }
+        match-features {
+            labeled(bm25, field: title, label: lbl)
+            labeled(bm25, fields: f, elements: e, label.1: clause, label.2: variant)
+            labeled(item, label.1: a, label.2: b, label.3: c, label.4: d, celltype: int8)
+            labeled(item, field: tags, label: lbl, elements: e)
+            labeled(item, field: "-", label: lbl)
+            labeled(item, "field:title", " label.1 : a ", "label.2:b", "celltype:double")
+        }
+    }
+
+    rank-profile output {
+        first-phase {
+            expression: reduce(labeled(item, label: "lbl").out, sum)
+        }
+    }
+}

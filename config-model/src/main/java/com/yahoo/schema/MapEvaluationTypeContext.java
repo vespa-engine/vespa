@@ -5,6 +5,7 @@ import com.google.common.collect.ImmutableMap;
 import com.yahoo.searchlib.ranking.features.FeatureNames;
 import com.yahoo.schema.expressiontransforms.OnnxModelTransformer;
 import com.yahoo.schema.expressiontransforms.TokenTransformer;
+import com.yahoo.schema.parser.LabeledFeatureArguments;
 import com.yahoo.searchlib.rankingexpression.ExpressionFunction;
 import com.yahoo.searchlib.rankingexpression.RankingExpression;
 import com.yahoo.searchlib.rankingexpression.Reference;
@@ -302,31 +303,6 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
         return Optional.of(TokenTransformer.createTensorType(reference.name(), size));
     }
 
-    /** The highest N of the label.N arguments of labeled: the same as LabeledBlueprint::max_label_parts in searchlib */
-    private static final int maxLabelParts = 4;
-
-    /** The named arguments of labeled which give the name of a dimension, other than label.N */
-    private static final Set<String> labeledDimensionArguments = Set.of("fields", "elements", "label");
-
-    /** Removes the same whitespace around a labeled argument as the backend: space, tab, CR and LF. */
-    private static String trimLabeledArgument(String s) {
-        int start = 0;
-        int end = s.length();
-        while (start < end && isLabeledArgumentSpace(s.charAt(start))) start++;
-        while (end > start && isLabeledArgumentSpace(s.charAt(end - 1))) end--;
-        return s.substring(start, end);
-    }
-
-    private static boolean isLabeledArgumentSpace(char c) {
-        return c == ' ' || c == '\t' || c == '\n' || c == '\r';
-    }
-
-    /** Returns whether the given argument name is label.N, where N is 1 to maxLabelParts */
-    private static boolean isLabelPartName(String name) {
-        return name.length() == 7 && name.startsWith("label.") &&
-               name.charAt(6) >= '1' && name.charAt(6) < (char)('1' + maxLabelParts);
-    }
-
     /**
      * The type of labeled(variant, name: value, ...): a mapped dimension for each of the named arguments
      * fields, elements, label and label.N, with the cell type given by the celltype argument (default float).
@@ -336,7 +312,7 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
         validateLabeledArguments(reference, arguments);
         var builder = new TensorType.Builder(TensorType.Value.fromId(arguments.named().getOrDefault("celltype", "float")));
         for (var argument : arguments.named().entrySet()) {
-            if ( ! isLabeledDimensionArgument(argument.getKey())) continue;
+            if ( ! LabeledFeatureArguments.isDimensionArgument(argument.getKey())) continue;
             String dimension = argument.getValue();
             if (builder.getDimension(dimension).isPresent())
                 throw new IllegalArgumentException("Dimension name '" + dimension + "' is used more than once in " + reference);
@@ -382,8 +358,8 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
             int colon = nameAndValue.indexOf(':');
             if (colon < 0)
                 throw new IllegalArgumentException(formError);
-            String name = trimLabeledArgument(nameAndValue.substring(0, colon));
-            String value = trimLabeledArgument(nameAndValue.substring(colon + 1));
+            String name = LabeledFeatureArguments.trim(nameAndValue.substring(0, colon));
+            String value = LabeledFeatureArguments.trim(nameAndValue.substring(colon + 1));
             if (name.isEmpty() || value.isEmpty())
                 throw new IllegalArgumentException(formError);
             if (named.put(name, value) != null)
@@ -416,26 +392,21 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
                     }
                 }
                 default -> {
-                    if ( ! isLabeledDimensionArgument(name))
+                    if ( ! LabeledFeatureArguments.isDimensionArgument(name))
                         throw new IllegalArgumentException("Unknown argument '" + name + "' of " + reference);
                 }
             }
         }
         // 'label' gives the whole label; label.1, label.2, ... give its parts, in sequence
-        boolean hasLabelParts = named.keySet().stream().anyMatch(name -> isLabelPartName(name));
+        boolean hasLabelParts = named.keySet().stream().anyMatch(LabeledFeatureArguments::isLabelPartName);
         if (named.containsKey("label") && hasLabelParts)
             throw new IllegalArgumentException("Arguments 'label' and 'label.N' of " + reference + " cannot be combined");
-        for (int n = 2; n <= maxLabelParts; n++) {
+        for (int n = 2; n <= LabeledFeatureArguments.MAX_LABEL_PARTS; n++) {
             if (named.containsKey("label." + n) && ! named.containsKey("label." + (n - 1)))
                 throw new IllegalArgumentException("Argument 'label." + n + "' of " + reference + " requires 'label." + (n - 1) + "'");
         }
         if ( ! named.containsKey("label") && ! hasLabelParts)
             throw new IllegalArgumentException(reference + " must have one of the arguments 'label' or 'label.1'");
-    }
-
-    /** Returns whether the given named argument of labeled gives the name of a dimension */
-    private static boolean isLabeledDimensionArgument(String name) {
-        return labeledDimensionArguments.contains(name) || isLabelPartName(name);
     }
 
     private static ExpressionNode getArgExp(Reference reference, int idx) {

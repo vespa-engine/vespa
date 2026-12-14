@@ -625,7 +625,7 @@
         },
         {
           "name": "entity.name.function.rank-feature.vespa",
-          "match": "\\b(queryTermDocumentFrequency|tensorFromLabelsWithOffset|tensorFromWeightedSet|nativeAttributeMatch|customTokenInputIds|elementCompleteness|averageFieldLength|randomNormalStable|tokenAttentionMask|elementSimilarity|rankingExpression|tensorFromStructs|nativeDotProduct|nativeFieldMatch|tensorFromLabels|nativeProximity|attributeMatch|distanceToPath|fieldTermMatch|firstPhaseRank|globalSequence|queryTermCount|relevanceScore|textSimilarity|tokenInputIds|itemRawScore|randomNormal|termDistance|tokenTypeIds|elementwise|fieldLength|secondPhase|dotProduct|fieldMatch|firstPhase|matchCount|nativeRank|subqueries|attribute|closeness|freshness|onnxModel|constant|distance|lightgbm|rawScore|closest|foreach|matches|xgboost|random|match|query|bm25|file|onnx|term|age|now)\\s*(?=\\()"
+          "match": "\\b(queryTermDocumentFrequency|tensorFromLabelsWithOffset|tensorFromWeightedSet|nativeAttributeMatch|customTokenInputIds|elementCompleteness|averageFieldLength|randomNormalStable|tokenAttentionMask|elementSimilarity|rankingExpression|tensorFromStructs|nativeDotProduct|nativeFieldMatch|tensorFromLabels|nativeProximity|attributeMatch|distanceToPath|fieldTermMatch|firstPhaseRank|globalSequence|queryTermCount|relevanceScore|textSimilarity|tokenInputIds|itemRawScore|randomNormal|termDistance|tokenTypeIds|elementwise|fieldLength|secondPhase|dotProduct|fieldMatch|firstPhase|matchCount|nativeRank|subqueries|attribute|closeness|freshness|onnxModel|constant|distance|lightgbm|rawScore|closest|foreach|labeled|matches|xgboost|random|match|query|bm25|file|onnx|term|age|now)\\s*(?=\\()"
         },
         {
           "name": "entity.name.function.rank-feature.vespa",
