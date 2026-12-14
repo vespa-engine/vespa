@@ -1,0 +1,10 @@
+schema expressionextrabracebad {
+    document expressionextrabracebad {
+        field foo type int {
+            indexing: attribute
+        }
+    }
+    rank-profile r {
+        first-phase { expression: attribute(foo) } }
+    }
+}

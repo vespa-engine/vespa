@@ -1,0 +1,10 @@
+schema featurelistbracebad {
+    document featurelistbracebad {
+        field foo type int {
+            indexing: attribute
+        }
+    }
+    rank-profile line {
+        summary-features: attribute(foo) query(q){x:1}
+    }
+}

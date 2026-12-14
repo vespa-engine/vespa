@@ -255,6 +255,7 @@ public class SchemaParserTest {
             "src/test/sdfiles/single/mapcompletion.sd",
             "src/test/sdfiles/single/mapfastsearch.sd",
             "src/test/sdfiles/single/rankprofilebuiltin.sd",
+            "src/test/sdfiles/single/singlelinebraces.sd",
             "src/test/sdfiles/single/sortfeatures.sd",
             "src/test/sdfiles/single/structinfieldset.sd",
             "src/test/sdfiles/single/subqueries.sd",
@@ -352,6 +353,9 @@ public class SchemaParserTest {
             new BadFileTestCase("src/test/sdfiles/single/bm25numericfieldbad.sd", 1),
             new BadFileTestCase("src/test/sdfiles/single/bm25quotefieldattrbad.sd", 1),
             new BadFileTestCase("src/test/sdfiles/single/bm25quotefieldunknownbad.sd", 1),
+            new BadFileTestCase("src/test/sdfiles/single/expressionextrabracebad.sd", 1),
+            new BadFileTestCase("src/test/sdfiles/single/featurelistblockbracebad.sd", 2),
+            new BadFileTestCase("src/test/sdfiles/single/featurelistbracebad.sd", 2),
             new BadFileTestCase("src/test/sdfiles/single/elementwisebm25labelbad.sd", 1),
             new BadFileTestCase("src/test/sdfiles/single/featuresinheritance.sd", 1),
             new BadFileTestCase("src/test/sdfiles/single/foreachbad.sd", 1),
@@ -380,11 +384,14 @@ public class SchemaParserTest {
             new BadFileTestCase("src/test/sdfiles/single/labeledvariantunknownbad.sd", 1),
             new BadFileTestCase("src/test/sdfiles/single/matchesforlabelsargsbad.sd", 1),
             new BadFileTestCase("src/test/sdfiles/single/matchesforlabelssummarybad.sd", 1),
+            new BadFileTestCase("src/test/sdfiles/single/onnxinputbracebad.sd", 3),
             new BadFileTestCase("src/test/sdfiles/single/onnxmodel.sd", 1),
             new BadFileTestCase("src/test/sdfiles/single/onnxmodelinput.sd", 6),
             new BadFileTestCase("src/test/sdfiles/single/rankprofilefuncs.sd", 2),
             new BadFileTestCase("src/test/sdfiles/single/unprefixedfunctionsbad.sd", 3),
             new BadFileTestCase("src/test/sdfiles/single/rankproperties.sd", 1),
+            new BadFileTestCase("src/test/sdfiles/single/selectelementsbybad.sd", 1),
+            new BadFileTestCase("src/test/sdfiles/single/selectelementsbyunparsablebad.sd", 1),
             new BadFileTestCase("src/test/sdfiles/single/sortfeaturesbad.sd", 11),
             new BadFileTestCase("src/test/sdfiles/single/tensorGenerate.sd", 2),
             new BadFileTestCase("src/test/sdfiles/single/tensorfromlabelsbad.sd", 1),
@@ -420,5 +427,19 @@ public class SchemaParserTest {
         assertEquals(1, deprecatedSearchDiagnostics(parseResult.diagnostics()).size(),
                      "Expected search used as the schema keyword to be reported as deprecated"
                    + Utils.constructDiagnosticMessage(parseResult.diagnostics(), 1));
+    }
+
+    /**
+     * A select-elements-by feature list with more than one feature is reported on its own line,
+     * not as an error spanning the whole document.
+     */
+    @Test
+    void selectElementsByWithTwoFeaturesIsReportedLocally() throws Exception {
+        var parseResult = parseFile("src/test/sdfiles/single/selectelementsbybad.sd");
+        String message = Utils.constructDiagnosticMessage(parseResult.diagnostics(), 1);
+        assertEquals(1, Utils.countErrors(parseResult.diagnostics()), message);
+        var range = parseResult.diagnostics().get(0).getRange();
+        assertEquals(5, range.getStart().getLine(), message);
+        assertEquals(5, range.getEnd().getLine(), message);
     }
 }
