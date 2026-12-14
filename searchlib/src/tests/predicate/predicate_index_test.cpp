@@ -6,7 +6,6 @@
 #include <vespa/searchlib/predicate/predicate_tree_annotator.h>
 #include <vespa/searchlib/util/data_buffer_writer.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/searchlib/predicate/simple_index.hpp>
 #include <vespa/vespalib/btree/btreeiterator.hpp>

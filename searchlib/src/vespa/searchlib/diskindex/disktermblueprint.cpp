@@ -10,6 +10,7 @@
 #include <vespa/searchlib/queryeval/intermediate_blueprints.h>
 #include <vespa/vespalib/objects/visit.h>
 
+#include <cinttypes>
 #include <format>
 
 #include <vespa/log/log.h>

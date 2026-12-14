@@ -5,10 +5,10 @@
 #include <vespa/check_require.h>
 #include <vespa/vespalib/util/crc.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <xxhash.h>
 
+#include <format>
 #include <ostream>
 
 #include <vespa/log/log.h>
@@ -18,7 +18,6 @@ using std::make_unique;
 using vespalib::IllegalArgumentException;
 using vespalib::nbostream_longlivedbuf;
 using vespalib::compression::CompressionConfig;
-using vespalib::make_string_short::fmt;
 
 namespace search::transactionlog {
 
@@ -75,8 +74,8 @@ IChunk::UP IChunk::create(Encoding encoding, uint8_t compressionLevel) {
         case Encoding::Compression::zstd:
             return make_unique<XXH64CompressedChunk>(CompressionConfig::ZSTD, compressionLevel);
         default:
-            throw IllegalArgumentException(
-                fmt("Unhandled compression type '%d' for xxh64, compression=", encoding.getCompression()));
+            throw IllegalArgumentException(std::format("Unhandled compression type '{}' for xxh64, compression=",
+                                                       static_cast<int32_t>(encoding.getCompression())));
         }
     case Encoding::Crc::ccitt_crc32:
         switch (encoding.getCompression()) {
@@ -84,10 +83,12 @@ IChunk::UP IChunk::create(Encoding encoding, uint8_t compressionLevel) {
             return make_unique<CCITTCRC32NoneChunk>();
         default:
             throw IllegalArgumentException(
-                fmt("Unhandled compression type '%d' for ccitt_crc32, compression=", encoding.getCompression()));
+                std::format("Unhandled compression type '{}' for ccitt_crc32, compression=",
+                            static_cast<int32_t>(encoding.getCompression())));
         }
     default:
-        throw IllegalArgumentException(fmt("Unhandled crc type '%d'", encoding.getCrc()));
+        throw IllegalArgumentException(
+            std::format("Unhandled crc type '{}'", static_cast<int32_t>(encoding.getCrc())));
     }
 }
 

@@ -6,9 +6,7 @@
 #include "blueprintresolver.h"
 #include "iindexenvironment.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
-
-using vespalib::make_string_short::fmt;
+#include <format>
 
 namespace search::fef {
 
@@ -23,8 +21,8 @@ bool verifyFeature(const BlueprintFactory& factory, const IIndexEnvironment& ind
         for (const auto& msg : warnings) {
             errors.emplace_back(Level::WARNING, msg);
         }
-        std::string msg = fmt("verification failed: %s (%s)",
-                              BlueprintResolver::describe_feature(featureName).c_str(), desc.c_str());
+        std::string msg =
+            std::format("verification failed: {} ({})", BlueprintResolver::describe_feature(featureName), desc);
         errors.emplace_back(Level::ERROR, msg);
     }
     return result;

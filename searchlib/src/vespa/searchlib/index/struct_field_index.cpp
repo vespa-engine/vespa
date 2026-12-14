@@ -7,13 +7,13 @@
 #include <vespa/document/datatype/documenttype.h>
 #include <vespa/searchlib/common/document_field_extractor.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 namespace search::index {
 
 using document::DocumentType;
 using document::FieldPath;
-using vespalib::make_string_short::fmt;
 
 std::unique_ptr<const FieldPath> get_struct_field_path(const DocumentType& doc_type, std::string_view name) {
     if (name.find('.') == std::string_view::npos) {
@@ -37,19 +37,19 @@ std::unique_ptr<const FieldPath> get_struct_field_path(const DocumentType& doc_t
 std::string get_struct_field_index_problem(const Schema::IndexField& index_field, const FieldPath& field_path) {
     std::string problem;
     if (index_field.getDataType() != Schema::DataType::STRING ||
-        index_field.getCollectionType() != Schema::CollectionType::ARRAY) {
-        problem = fmt("the index is %s %s, expected %s %s", getTypeName(index_field.getCollectionType()).c_str(),
-                      getTypeName(index_field.getDataType()).c_str(),
-                      getTypeName(Schema::CollectionType::ARRAY).c_str(),
-                      getTypeName(Schema::DataType::STRING).c_str());
+        index_field.getCollectionType() != Schema::CollectionType::ARRAY)
+    {
+        problem = std::format("the index is {} {}, expected {} {}", getTypeName(index_field.getCollectionType()),
+                              getTypeName(index_field.getDataType()), getTypeName(Schema::CollectionType::ARRAY),
+                              getTypeName(Schema::DataType::STRING));
     }
     const auto& field_type = field_path.back().getDataType();
     if (field_type != *document::DataType::STRING) {
         if (!problem.empty()) {
             problem += ", and ";
         }
-        problem += fmt("the field has type %s, expected %s", field_type.getName().c_str(),
-                       document::DataType::STRING->getName().c_str());
+        problem += std::format("the field has type {}, expected {}", field_type.getName(),
+                               document::DataType::STRING->getName());
     }
     return problem;
 }
