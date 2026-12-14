@@ -447,6 +447,46 @@ public class ToProtobufTest {
     }
 
     @Test
+    void testConvertFromQueryWithMapMatchItem() {
+        MapMatchItem mapMatch = new MapMatchItem("mymap", new WordItem("k", "key"), new WordItem("v", "value"));
+
+        assertConvertsToJson(mapMatch, """
+            {
+              "itemSameElement": {
+                "properties": {"index": "mymap"},
+                "children": [
+                  {"itemWordTerm": {"properties": {"index": "key"}, "word": "k"}},
+                  {"itemWordTerm": {"properties": {"index": "value"}, "word": "v"}}
+                ]
+              }
+            }
+            """);
+    }
+
+    @Test
+    void testConvertFromQueryWithMapMatchItemWithTermProperties() {
+        // The unique id, weight and flags are sent, as in the binary stack dump
+        MapMatchItem mapMatch = new MapMatchItem("mymap", new WordItem("k", "key"), new WordItem("v", "value"));
+        mapMatch.setWeight(150);
+        mapMatch.setRanked(false);
+        mapMatch.setPositionData(false);
+        mapMatch.setHasUniqueID(true);
+        mapMatch.uniqueID = 7;
+
+        assertConvertsToJson(mapMatch, """
+            {
+              "itemSameElement": {
+                "properties": {"index": "mymap", "itemWeight": 150, "uniqueId": 7, "doNotRank": true, "doNotUsePositionData": true},
+                "children": [
+                  {"itemWordTerm": {"properties": {"index": "key"}, "word": "k"}},
+                  {"itemWordTerm": {"properties": {"index": "value"}, "word": "v"}}
+                ]
+              }
+            }
+            """);
+    }
+
+    @Test
     void testConvertFromQueryWithNearItem() {
         NearItem near = new NearItem();
         near.addItem(new WordItem("foo", "myindex"));
