@@ -22,7 +22,7 @@
 
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.bucketmovejob");
 
 using document::BucketId;
@@ -143,8 +143,8 @@ BucketMoveJob::NeedResult BucketMoveJob::needMove(BucketId bucketId, const Bucke
     }
     const bool isActive = itr.isActive();
     const bool wantReady = (shouldBeReady == Trinary::True);
-    LOG(spam, "needMove(): bucket(%s), shouldBeReady(%s), active(%s)", bucketId.toString().c_str(),
-        toStr(shouldBeReady), toStr(isActive));
+    LOGF(spam, "needMove(): bucket({}), shouldBeReady({}), active({})", bucketId.toString(), toStr(shouldBeReady),
+         toStr(isActive));
     if (wantReady) {
         if (!hasNotReadyDocs) {
             return noMove; // No notready bucket to make ready
@@ -231,8 +231,8 @@ void BucketMoveJob::prepareMove(std::shared_ptr<BucketMoveJob> job, BucketMover:
 void BucketMoveJob::completeMove(GuardedMoveOps ops, IDestructorCallbackSP onDone) {
     BucketMover& mover = ops.mover();
     if (mover.cancelled()) {
-        LOG(spam, "completeMove(%s, mover@%p): mover already cancelled, not processing it further",
-            mover.getBucket().toString().c_str(), &mover);
+        LOGF(spam, "completeMove({}, mover@{}): mover already cancelled, not processing it further",
+             mover.getBucket().toString(), static_cast<const void*>(&mover));
         return;
     }
     mover.moveDocuments(std::move(ops.success()), std::move(onDone));
@@ -271,8 +271,8 @@ bool BucketMoveJob::checkIfMoverComplete(const BucketMover& mover) {
 void BucketMoveJob::cancelBucket(BucketId bucket) {
     auto inFlight = _bucketsInFlight.find(bucket);
     if (inFlight != _bucketsInFlight.end()) {
-        LOG(spam, "cancelBucket(%s): cancelling existing mover %p", bucket.toString().c_str(),
-            inFlight->second.get());
+        LOGF(spam, "cancelBucket({}): cancelling existing mover {}", bucket.toString(),
+             static_cast<const void*>(inFlight->second.get()));
         inFlight->second->cancel();
         checkIfMoverComplete(*inFlight->second);
     }
@@ -315,8 +315,8 @@ BucketMoveJob::BucketMoveSet BucketMoveJob::computeBuckets2Move(const bucketdb::
 std::shared_ptr<BucketMover> BucketMoveJob::createMover(BucketId bucket, bool wantReady) {
     const MaintenanceDocumentSubDB& source(wantReady ? _notReady : _ready);
     const MaintenanceDocumentSubDB& target(wantReady ? _ready : _notReady);
-    LOG(debug, "createMover(): BucketMover::create(%s, source:%u, target:%u)", bucket.toString().c_str(),
-        source.sub_db_id(), target.sub_db_id());
+    LOGF(debug, "createMover(): BucketMover::create({}, source:{}, target:{})", bucket.toString(), source.sub_db_id(),
+         target.sub_db_id());
     return BucketMover::create(bucket, &source, target.sub_db_id(), _moveHandler);
 }
 

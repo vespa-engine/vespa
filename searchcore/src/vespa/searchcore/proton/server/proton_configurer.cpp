@@ -21,7 +21,7 @@
 
 #include <future>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.proton_configurer");
 
 using searchcorespi::common::get_tracer;
@@ -206,10 +206,10 @@ void ProtonConfigurer::configureDocumentDB(const ProtonConfigSnapshot& configSna
         if (bucketSpace != old_bucket_space) {
             const std::string& old_bucket_space_name(document::FixedBucketSpaces::to_string(old_bucket_space));
             const std::string& bucket_space_name(document::FixedBucketSpaces::to_string(bucketSpace));
-            LOG(fatal,
-                "Bucket space for document type %s changed from %s to %s. This triggers undefined behavior on a "
-                "running system. Restarting process immediately to fix it.",
-                docTypeName.getName().c_str(), old_bucket_space_name.c_str(), bucket_space_name.c_str());
+            LOGF(fatal,
+                 "Bucket space for document type {} changed from {} to {}. This triggers undefined behavior on a "
+                 "running system. Restarting process immediately to fix it.",
+                 docTypeName.getName(), old_bucket_space_name, bucket_space_name);
             std::_Exit(1);
         }
         documentDB->reconfigure(documentDBConfig);

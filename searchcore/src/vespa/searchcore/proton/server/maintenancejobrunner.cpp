@@ -5,7 +5,7 @@
 #include <vespa/vespalib/util/cpu_usage.h>
 #include <vespa/vespalib/util/lambdatask.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.maintenancejobrunner");
 
 using vespalib::CpuUsage;
@@ -46,7 +46,7 @@ void MaintenanceJobRunner::runJobInExecutor() {
     }
     bool finished = _job->run();
     if (LOG_WOULD_LOG(debug)) {
-        LOG(debug, "runJobInExecutor(): job='%s', task='%p'", _job->getName().c_str(), this);
+        LOGF(debug, "runJobInExecutor(): job='{}', task='{}'", _job->getName(), static_cast<const void*>(this));
     }
     if (!finished) {
         addExecutorTask();

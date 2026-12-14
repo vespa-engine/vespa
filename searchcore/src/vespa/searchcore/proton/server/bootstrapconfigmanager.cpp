@@ -16,7 +16,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.bootstrapconfigmanager");
 
 using namespace vespa::config::search;
@@ -78,7 +78,7 @@ void BootstrapConfigManager::update(const ConfigSnapshot& snapshot) {
     }
 
     if (snapshot.isChanged<ProtonConfig>(_configId, currentGen)) {
-        LOG(spam, "Proton config is changed");
+        LOGF(spam, "Proton config is changed");
         std::unique_ptr<ProtonConfig> protonConfig = snapshot.getConfig<ProtonConfig>(_configId);
         auto                          tuneFileDocumentDB = std::make_shared<TuneFileDocumentDB>();
         TuneFileDocumentDB&           tune = *tuneFileDocumentDB;
@@ -99,21 +99,21 @@ void BootstrapConfigManager::update(const ConfigSnapshot& snapshot) {
     }
 
     if (snapshot.isChanged<FiledistributorrpcConfig>(_configId, currentGen)) {
-        LOG(info, "Filedistributorrpc config is changed");
+        LOGF(info, "Filedistributorrpc config is changed");
         newFiledistRpcConfSP = snapshot.getConfig<FiledistributorrpcConfig>(_configId);
     }
 
     if (snapshot.isChanged<DocumenttypesConfig>(_configId, currentGen)) {
-        LOG(spam, "Documenttypes config is changed");
+        LOGF(spam, "Documenttypes config is changed");
         newDocumenttypesConfig = snapshot.getConfig<DocumenttypesConfig>(_configId);
         newRepo = DocumentTypeRepoFactory::make(*newDocumenttypesConfig);
     }
     if (snapshot.isChanged<BucketspacesConfig>(_configId, currentGen)) {
-        LOG(spam, "Bucketspaces config is changed");
+        LOGF(spam, "Bucketspaces config is changed");
         newBucketspacesConfig = snapshot.getConfig<BucketspacesConfig>(_configId);
     }
     if (snapshot.isChanged<TelemetryConfig>(_configId, currentGen)) {
-        LOG(spam, "Telemetry config is changed");
+        LOGF(spam, "Telemetry config is changed");
         new_telemetry_config = snapshot.getConfig<TelemetryConfig>(_configId);
     }
     CHECK(newProtonConfig);

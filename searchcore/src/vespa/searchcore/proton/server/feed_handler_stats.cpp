@@ -4,7 +4,7 @@
 
 #include <vespa/check_require.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 
 LOG_SETUP(".proton.server.feed_handler_stats");
 
@@ -65,8 +65,8 @@ void FeedOperationCounter::commitCompleted(size_t numOperations) {
     CHECK(_operationsStarted >= _operationsCompleted + numOperations);
     _operationsCompleted += numOperations;
     _commitsCompleted++;
-    LOG(spam, "%zu: onCommitDone(%zu) total=%zu left=%zu", _commitsCompleted, numOperations, _operationsCompleted,
-        operationsInFlight());
+    LOGF(spam, "{}: onCommitDone({}) total={} left={}", _commitsCompleted, numOperations, _operationsCompleted,
+         operationsInFlight());
 }
 
 } // namespace proton

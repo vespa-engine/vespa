@@ -11,7 +11,7 @@
 #include <vespa/vespalib/util/lambdatask.h>
 #include <vespa/vespalib/util/thread.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.maintenancecontroller");
 
 using document::BucketId;
@@ -65,7 +65,7 @@ void MaintenanceController::killJobs() {
     }
     // Called by document db main executor thread
     CHECK(_main_thread_service.isCurrentThread());
-    LOG(debug, "killJobs(): threadId=%zu", as_zu(std::this_thread::get_id()));
+    LOGF(debug, "killJobs(): threadId={}", as_zu(std::this_thread::get_id()));
     _periodicTaskHandles.clear();
     // No need to take _jobsLock as modification of _jobs also happens in document db main executor thread.
     for (auto& job : _jobs) {
@@ -90,7 +90,7 @@ void MaintenanceController::updateMetrics(DocumentDBTaggedMetrics& metrics) {
 
 void MaintenanceController::performHoldJobs(JobList jobs) {
     // Called by document db main executor thread
-    LOG(debug, "performHoldJobs(): threadId=%zu", as_zu(std::this_thread::get_id()));
+    LOGF(debug, "performHoldJobs(): threadId={}", as_zu(std::this_thread::get_id()));
     (void)jobs;
 }
 
@@ -135,9 +135,9 @@ void MaintenanceController::addJobsToPeriodicTimer() {
     // No need to take _jobsLock as modification of _jobs also happens in document db main executor thread.
     for (const auto& jw : _jobs) {
         const IMaintenanceJob& job = jw->getJob();
-        LOG(debug, "addJobsToPeriodicTimer(): docType='%s', job.name='%s', job.delay=%f, job.interval=%f",
-            _docTypeName.getName().c_str(), job.getName().c_str(), vespalib::to_s(job.getDelay()),
-            vespalib::to_s(job.getInterval()));
+        LOGF(debug, "addJobsToPeriodicTimer(): docType='{}', job.name='{}', job.delay={}, job.interval={}",
+             _docTypeName.getName(), job.getName(), vespalib::to_s(job.getDelay()),
+             vespalib::to_s(job.getInterval()));
         if (job.getInterval() == vespalib::duration::zero()) {
             jw->run();
             continue;

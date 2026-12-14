@@ -32,7 +32,7 @@
 #include <filesystem>
 #include <sstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.fileconfigmanager");
 
 using ai::vespa::telemetry::TelemetryConfig;
@@ -71,11 +71,11 @@ void fsyncFile(const std::string& fileName) {
     FastOS_File f;
     f.OpenReadWrite(fileName.c_str());
     if (!f.IsOpened()) {
-        LOG(error, "Could not open file '%s' for fsync", fileName.c_str());
+        LOGF(error, "Could not open file '{}' for fsync", fileName);
         return;
     }
     if (!f.Sync()) {
-        LOG(error, "Could not fsync file '%s'", fileName.c_str());
+        LOGF(error, "Could not fsync file '{}'", fileName);
     }
 }
 
@@ -193,7 +193,7 @@ void addEmptyFile(std::string snapDir, std::string fileName) {
     }
     int fd = creat(path.c_str(), 0444);
     if (fd < 0) {
-        LOG(error, "Could not create empty file '%s': %s", path.c_str(), strerror(errno));
+        LOGF(error, "Could not create empty file '{}': {}", path, strerror(errno));
         return;
     }
     fsync(fd);
@@ -245,7 +245,7 @@ SerialNum FileConfigManager::getOldestSerialNum() const {
 
 void FileConfigManager::saveConfig(const DocumentDBConfig& snapshot, SerialNum serialNum) {
     if (getBestSerialNum() >= serialNum) {
-        LOG(warning, "Config for serial >= %" PRIu64 " already saved", static_cast<uint64_t>(serialNum));
+        LOGF(warning, "Config for serial >= {} already saved", static_cast<uint64_t>(serialNum));
         return;
     }
     std::string snapDirBaseName(makeSnapDirBaseName(serialNum));
@@ -351,7 +351,7 @@ void FileConfigManager::removeInvalid() {
         try {
             std::filesystem::remove_all(std::filesystem::path(snapDir));
         } catch (const std::exception& e) {
-            LOG(warning, "Removing obsolete config directory '%s' failed due to %s", snapDir.c_str(), e.what());
+            LOGF(warning, "Removing obsolete config directory '{}' failed due to {}", snapDir, e.what());
         }
     }
     vespalib::File::sync(_baseDir);
