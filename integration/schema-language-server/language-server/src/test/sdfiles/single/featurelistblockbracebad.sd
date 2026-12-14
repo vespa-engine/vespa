@@ -1,0 +1,13 @@
+schema featurelistblockbracebad {
+    document featurelistblockbracebad {
+        field foo type int {
+            indexing: attribute
+        }
+    }
+    rank-profile block {
+        summary-features {
+            attribute(foo)
+            query(q){x:1}
+        }
+    }
+}

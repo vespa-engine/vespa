@@ -1,0 +1,37 @@
+schema singlelinebraces {
+    document singlelinebraces {
+        field title type string {
+            indexing: index | summary
+            index: enable-bm25
+        }
+        field tags type array<string> {
+            indexing: index | summary
+            index: enable-bm25
+            summary { select-elements-by: elementwise(bm25(tags),x,double) }
+        }
+    }
+
+    document-summary short {
+        summary tags { select-elements-by: elementwise(bm25(tags),x,double) }
+    }
+
+    rank-profile single_line {
+        function f() { expression: bm25(title) }
+        function g(x) { expression: x * 2 }
+        function h() { bm25(title) + f }
+        function k(x) { x * g(x) }
+        first-phase { expression: nativeRank }
+        second-phase { rerank-count: 10
+            expression: f + g(1) + h + k(2) }
+        global-phase { expression: sum(tensor(x{}):{a:1.0, b:2.0}) }
+        summary-features: f nativeRank }
+
+    rank-profile feature_lists inherits single_line {
+        match-features: f }
+
+    rank-profile more_lists inherits single_line {
+        rank-features: g(1) }
+
+    rank-profile sorting inherits single_line {
+        sort-features: f }
+}

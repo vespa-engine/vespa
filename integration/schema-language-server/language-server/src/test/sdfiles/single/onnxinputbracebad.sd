@@ -1,0 +1,12 @@
+schema onnxinputbracebad {
+    document onnxinputbracebad {
+        field foo type int {
+            indexing: attribute
+        }
+    }
+    rank-profile profile {
+        onnx-model m {
+            file: files/models/model.onnx
+            input "foo_input_layer": attribute(foo) }
+    }
+}
