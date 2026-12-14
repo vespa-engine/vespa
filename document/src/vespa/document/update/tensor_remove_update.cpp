@@ -13,11 +13,11 @@
 #include <vespa/eval/eval/value.h>
 #include <vespa/vespalib/util/xmlstream.h>
 
+#include <format>
 #include <ostream>
 
 using vespalib::IllegalArgumentException;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 using vespalib::eval::CellType;
 using vespalib::eval::FastValueBuilderFactory;
 using vespalib::eval::Value;
@@ -66,8 +66,8 @@ bool TensorRemoveUpdate::operator==(const ValueUpdate& other) const {
 void TensorRemoveUpdate::checkCompatibility(const Field& field) const {
     if (!field.getDataType().isTensor()) {
         throw IllegalArgumentException(
-            make_string("Cannot perform tensor remove update on non-tensor field '%s'", field.getName().data()),
-            VESPA_STRLOC);
+            std::format("Cannot perform tensor remove update on non-tensor field '{}'", field.getName()),
+            VESPA_STRLOC_F);
     }
 }
 
@@ -95,8 +95,8 @@ bool TensorRemoveUpdate::applyTo(FieldValue& value) const {
         }
     } else {
         std::string err =
-            make_string("Unable to perform a tensor remove update on a '%s' field value", value.className());
-        throw IllegalStateException(err, VESPA_STRLOC);
+            std::format("Unable to perform a tensor remove update on a '{}' field value", value.className());
+        throw IllegalStateException(err, VESPA_STRLOC_F);
     }
     return true;
 }
@@ -117,23 +117,23 @@ namespace {
 
 void verifyAddressTensorIsSparse(const Value* addressTensor) {
     if (addressTensor == nullptr) {
-        throw IllegalStateException("Address tensor is not set", VESPA_STRLOC);
+        throw IllegalStateException("Address tensor is not set", VESPA_STRLOC_F);
     }
     if (addressTensor->type().is_sparse()) {
         return;
     }
-    auto err = make_string("Expected address tensor to be sparse, but has type '%s'",
-                           addressTensor->type().to_spec().c_str());
-    throw IllegalStateException(err, VESPA_STRLOC);
+    auto err =
+        std::format("Expected address tensor to be sparse, but has type '{}'", addressTensor->type().to_spec());
+    throw IllegalStateException(err, VESPA_STRLOC_F);
 }
 
 void verify_tensor_type_dimensions_are_subset_of(const ValueType& lhs_type, const ValueType& rhs_type) {
     for (const auto& dim : lhs_type.dimensions()) {
         if (rhs_type.dimension_index(dim.name) == ValueType::Dimension::npos) {
-            auto err = make_string("Unexpected type '%s' for address tensor. "
-                                   "Expected dimensions to be a subset of '%s'",
-                                   lhs_type.to_spec().c_str(), rhs_type.to_spec().c_str());
-            throw IllegalStateException(err, VESPA_STRLOC);
+            auto err = std::format("Unexpected type '{}' for address tensor. "
+                                   "Expected dimensions to be a subset of '{}'",
+                                   lhs_type.to_spec(), rhs_type.to_spec());
+            throw IllegalStateException(err, VESPA_STRLOC_F);
         }
     }
 }
