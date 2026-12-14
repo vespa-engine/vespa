@@ -5,10 +5,10 @@
 #include <vespa/document/fieldvalue/referencefieldvalue.h>
 #include <vespa/vespalib/util/exceptions.h>
 
+#include <format>
 #include <ostream>
 
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 
 namespace {
 uint32_t crappyJavaStringHash(std::string_view value) {
@@ -20,7 +20,7 @@ uint32_t crappyJavaStringHash(std::string_view value) {
 }
 
 std::string refTypeName(const std::string& targetDocType) {
-    return make_string("Reference<%s>", targetDocType.c_str());
+    return std::format("Reference<{}>", targetDocType);
 }
 
 } // namespace
@@ -50,9 +50,8 @@ void ReferenceDataType::print(std::ostream& os, bool verbose, const std::string&
 void ReferenceDataType::onBuildFieldPath(FieldPath&, std::string_view remainingFieldName) const {
     if (!remainingFieldName.empty()) {
         throw IllegalArgumentException(
-            make_string("Reference data type does not support further field recursion: '%s'",
-                        std::string(remainingFieldName).c_str()),
-            VESPA_STRLOC);
+            std::format("Reference data type does not support further field recursion: '{}'", remainingFieldName),
+            VESPA_STRLOC_F);
     }
 }
 

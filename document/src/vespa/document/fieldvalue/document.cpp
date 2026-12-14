@@ -17,11 +17,11 @@
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
+#include <format>
 #include <sstream>
 
 using vespalib::IllegalArgumentException;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 using vespalib::nbostream;
 using namespace vespalib::xml;
 
@@ -32,16 +32,14 @@ void documentTypeError(std::string_view name) __attribute__((noinline));
 void throwTypeMismatch(std::string_view type, std::string_view docidType) __attribute__((noinline));
 
 void documentTypeError(std::string_view name) {
-    throw IllegalArgumentException(
-        make_string("Cannot generate a document with non-document type %s.", std::string(name).c_str()),
-        VESPA_STRLOC);
+    throw IllegalArgumentException(std::format("Cannot generate a document with non-document type {}.", name),
+                                   VESPA_STRLOC_F);
 }
 
 void throwTypeMismatch(std::string_view type, std::string_view docidType) {
     throw IllegalArgumentException(
-        make_string("Trying to create a document with type %s that don't match the id (type %s).",
-                    std::string(type).c_str(), std::string(docidType).c_str()),
-        VESPA_STRLOC);
+        std::format("Trying to create a document with type {} that don't match the id (type {}).", type, docidType),
+        VESPA_STRLOC_F);
 }
 
 } // namespace

@@ -14,14 +14,13 @@
 #include <vespa/eval/eval/fast_value.h>
 #include <vespa/eval/eval/value.h>
 #include <vespa/vespalib/stllike/asciistream.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/xmlstream.h>
 
+#include <format>
 #include <ostream>
 
 using vespalib::IllegalArgumentException;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 using vespalib::eval::FastValueBuilderFactory;
 
 namespace document {
@@ -49,8 +48,8 @@ bool TensorAddUpdate::operator==(const ValueUpdate& other) const {
 void TensorAddUpdate::checkCompatibility(const Field& field) const {
     if (!field.getDataType().isTensor()) {
         throw IllegalArgumentException(
-            make_string("Cannot perform tensor add update on non-tensor field '%s'", field.getName().data()),
-            VESPA_STRLOC);
+            std::format("Cannot perform tensor add update on non-tensor field '{}'", field.getName()),
+            VESPA_STRLOC_F);
     }
 }
 
@@ -78,8 +77,8 @@ bool TensorAddUpdate::applyTo(FieldValue& value) const {
         }
     } else {
         std::string err =
-            make_string("Unable to perform a tensor add update on a '%s' field value", value.className());
-        throw IllegalStateException(err, VESPA_STRLOC);
+            std::format("Unable to perform a tensor add update on a '{}' field value", value.className());
+        throw IllegalStateException(err, VESPA_STRLOC_F);
     }
     return true;
 }
@@ -101,8 +100,8 @@ void TensorAddUpdate::deserialize(const DocumentTypeRepo& repo, const DataType& 
     if (tensor->isA(FieldValue::Type::TENSOR)) {
         _tensor.reset(static_cast<TensorFieldValue*>(tensor.release()));
     } else {
-        std::string err = make_string("Expected tensor field value, got a '%s' field value", tensor->className());
-        throw IllegalStateException(err, VESPA_STRLOC);
+        std::string err = std::format("Expected tensor field value, got a '{}' field value", tensor->className());
+        throw IllegalStateException(err, VESPA_STRLOC_F);
     }
     VespaDocumentDeserializer deserializer(repo, stream, Document::getNewestSerializationVersion());
     deserializer.read(*_tensor);

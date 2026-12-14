@@ -8,9 +8,9 @@
 #include <vespa/vespalib/util/exceptions.h>
 
 #include <cctype>
+#include <format>
 
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 
 namespace document {
 
@@ -149,9 +149,8 @@ std::string FieldPathEntry::parseKey(std::string_view& key) {
             if ((c < e) && (c[0] == '"')) {
                 c++;
             } else {
-                throw IllegalArgumentException(
-                    make_string("Escaped key '%s' is incomplete. No matching '\"'", std::string(key).c_str()),
-                    VESPA_STRLOC);
+                throw IllegalArgumentException(std::format("Escaped key '{}' is incomplete. No matching '\"'", key),
+                                               VESPA_STRLOC_F);
             }
         } else {
             const char* start = c;
@@ -165,12 +164,11 @@ std::string FieldPathEntry::parseKey(std::string_view& key) {
         if ((c < e) && (c[0] == '}')) {
             key = std::string_view(c + 1, e - (c + 1));
         } else {
-            throw IllegalArgumentException(
-                make_string("Key '%s' is incomplete. No matching '}'", std::string(key).c_str()), VESPA_STRLOC);
+            throw IllegalArgumentException(std::format("Key '{}' is incomplete. No matching '}}'", key),
+                                           VESPA_STRLOC_F);
         }
     } else {
-        throw IllegalArgumentException(make_string("key '%s' does not start with '{'", std::string(key).c_str()),
-                                       VESPA_STRLOC);
+        throw IllegalArgumentException(std::format("key '{}' does not start with '{{'", key), VESPA_STRLOC_F);
     }
     return v;
 }

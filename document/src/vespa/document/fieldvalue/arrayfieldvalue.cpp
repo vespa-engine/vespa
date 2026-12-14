@@ -10,6 +10,7 @@
 #include <vespa/vespalib/util/polymorphicarrays.h>
 #include <vespa/vespalib/util/xmlstream.h>
 
+#include <format>
 #include <ostream>
 #include <ranges>
 
@@ -18,7 +19,6 @@
 LOG_SETUP(".document.fieldvalue.array");
 
 using namespace vespalib::xml;
-using vespalib::make_string;
 
 namespace document {
 
@@ -50,8 +50,7 @@ ArrayFieldValue& ArrayFieldValue::operator=(const ArrayFieldValue& other) {
 void ArrayFieldValue::remove(uint32_t index) {
     if (_array->size() <= index) {
         throw IllegalArgumentException(
-            make_string("Cannot remove index %u from an array of size %lu.", index, (unsigned long)_array->size()),
-            VESPA_STRLOC);
+            std::format("Cannot remove index {} from an array of size {}.", index, _array->size()), VESPA_STRLOC_F);
     }
     _array->erase(array().begin() + index);
 }
@@ -60,10 +59,9 @@ bool ArrayFieldValue::addValue(const FieldValue& value) {
     if (getNestedType().isValueType(value)) {
         _array->push_back(value);
     } else {
-        throw IllegalArgumentException(make_string("Cannot add value of type %s to array containing type %s.",
-                                                   value.getDataType()->toString().c_str(),
-                                                   getNestedType().toString().c_str()),
-                                       VESPA_STRLOC);
+        throw IllegalArgumentException(std::format("Cannot add value of type {} to array containing type {}.",
+                                                   value.getDataType()->toString(), getNestedType().toString()),
+                                       VESPA_STRLOC_F);
     }
     return true;
 }
@@ -77,10 +75,9 @@ bool ArrayFieldValue::containsValue(const FieldValue& value) const {
         }
         return false;
     } else {
-        throw IllegalArgumentException(make_string("Value of type %s can't possibly be in array of type %s.",
-                                                   value.getDataType()->toString().c_str(),
-                                                   getDataType()->toString().c_str()),
-                                       VESPA_STRLOC);
+        throw IllegalArgumentException(std::format("Value of type {} can't possibly be in array of type {}.",
+                                                   value.getDataType()->toString(), getDataType()->toString()),
+                                       VESPA_STRLOC_F);
     }
 }
 
@@ -97,10 +94,9 @@ bool ArrayFieldValue::removeValue(const FieldValue& value) {
         }
         return (oldSize != _array->size());
     } else {
-        throw IllegalArgumentException(make_string("Value of type %s can't possibly be in array of type %s.",
-                                                   value.getDataType()->toString().c_str(),
-                                                   getDataType()->toString().c_str()),
-                                       VESPA_STRLOC);
+        throw IllegalArgumentException(std::format("Value of type {} can't possibly be in array of type {}.",
+                                                   value.getDataType()->toString(), getDataType()->toString()),
+                                       VESPA_STRLOC_F);
     }
 }
 

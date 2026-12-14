@@ -17,6 +17,7 @@
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
+#include <format>
 #include <fstream>
 #include <set>
 
@@ -31,7 +32,6 @@ using std::unique_ptr;
 using std::vector;
 using vespalib::hash_map;
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 
 namespace document {
 
@@ -97,14 +97,14 @@ bool Repo::addDataType(const DataType& type) {
             return false; // Redefinition of identical type is ok.
         }
         throw IllegalArgumentException(
-            make_string("Redefinition of data type %d, \"%s\". Previously defined as \"%s\".", type.getId(),
-                        type.getName().c_str(), data_type->getName().c_str()));
+            std::format("Redefinition of data type {}, \"{}\". Previously defined as \"{}\".", type.getId(),
+                        type.getName(), data_type->getName()));
     }
     const DataType*& data_type_by_name = _name_map[type.getName()];
     if (data_type_by_name) {
         throw IllegalArgumentException(
-            make_string("Redefinition of data type \"%s\", with id %d. Previously defined with id %d.",
-                        type.getName().c_str(), type.getId(), data_type_by_name->getId()));
+            std::format("Redefinition of data type \"{}\", with id {}. Previously defined with id {}.",
+                        type.getName(), type.getId(), data_type_by_name->getId()));
     }
     data_type = &type;
     data_type_by_name = &type;
@@ -144,7 +144,7 @@ const DataType& Repo::findOrThrow(int32_t id) const {
     if (type) {
         return *type;
     }
-    throw IllegalArgumentException(make_string("Unknown datatype %d", id));
+    throw IllegalArgumentException(std::format("Unknown datatype {}", id));
 }
 
 const DataType& Repo::findOrThrowOrCreate(int32_t id, const string& detailedType) {
@@ -177,8 +177,8 @@ AnnotationType* AnnotationTypeRepo::addAnnotationType(AnnotationType::UP type) {
     if (a_type) {
         if (*type != *a_type) {
             throw IllegalArgumentException(
-                make_string("Redefinition of annotation type %d, \"%s\". Previously defined as \"%s\".",
-                            type->getId(), type->getName().c_str(), a_type->getName().c_str()));
+                std::format("Redefinition of annotation type {}, \"{}\". Previously defined as \"{}\".",
+                            type->getId(), type->getName(), a_type->getName()));
         }
     } else {
         a_type = type.get();
@@ -194,9 +194,9 @@ void AnnotationTypeRepo::setAnnotationDataType(int32_t id, const DataType& d) {
         annotation_type->setDataType(d);
     } else if (!annotation_type->getDataType()->equals(d)) {
         throw IllegalArgumentException(
-            make_string("Redefinition of annotation type %d, \"%s\" = '%s'. Previously defined as '%s'.",
-                        annotation_type->getId(), annotation_type->getName().c_str(),
-                        annotation_type->getDataType()->toString().c_str(), d.toString().c_str()));
+            std::format("Redefinition of annotation type {}, \"{}\" = '{}'. Previously defined as '{}'.",
+                        annotation_type->getId(), annotation_type->getName(),
+                        annotation_type->getDataType()->toString(), d.toString()));
     }
 }
 
@@ -321,7 +321,7 @@ void addMap(int32_t id, const Datatype::Map& m, Repo& repo) {
 void addAnnotationRef(int32_t id, const Datatype::Annotationref& a, Repo& r, const AnnotationTypeRepo& annotations) {
     const AnnotationType* type = annotations.lookup(a.annotation.id);
     if (!type) {
-        throw IllegalArgumentException(make_string("Unknown AnnotationType %d", a.annotation.id));
+        throw IllegalArgumentException(std::format("Unknown AnnotationType {}", a.annotation.id));
     }
     r.addDataType(std::make_unique<AnnotationReferenceDataType>(*type, id));
 }
@@ -341,7 +341,7 @@ void addDataType(const Datatype& type, Repo& repo, const AnnotationTypeRepo& a_r
         return addAnnotationRef(type.id, type.annotationref, repo, a_repo);
     default:
         throw IllegalArgumentException(
-            make_string("Unknown datatype type %d for id %d", static_cast<int>(type.type), type.id));
+            std::format("Unknown datatype type {} for id {}", static_cast<int>(type.type), type.id));
     }
 }
 
@@ -381,7 +381,7 @@ const DataTypeRepo& lookupRepo(int32_t id, const DocumentTypeMap& type_map) {
     if (const auto* p = type_map.findRepo(id)) {
         return *p;
     } else {
-        throw IllegalArgumentException(make_string("Unable to find document type %d.", id));
+        throw IllegalArgumentException(std::format("Unable to find document type {}.", id));
     }
 }
 
