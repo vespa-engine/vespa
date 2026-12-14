@@ -410,6 +410,12 @@ public class TensorParserTestCase {
                                    .cell(TensorAddress.ofLabels("b", "1", "1"), 8).build(),
                      Tensor.from("tensor(key{},x[2],y[2]):{a:[1,2,3,4], b:[[5,6],[7,8]]}"));
 
+        // Hex, flat and nested subspaces can be mixed in one tensor
+        assertEquals("tensor<int8>(key{},x[2],y[2]):{a:[[1.0, 2.0], [3.0, 4.0]], b:[[5.0, 6.0], [7.0, 8.0]], " +
+                     "c:[[9.0, 10.0], [11.0, 12.0]], d:[[13.0, 14.0], [15.0, 16.0]]}",
+                     Tensor.from("tensor<int8>(key{},x[2],y[2]):" +
+                                 "{a:01020304, b:[5,6,7,8], c: [ [9,10], [11,12] ], d:0D0E0F10}").toString());
+
         // Positions in messages are relative to the start of the subspace
         assertIllegal("At value position 3: '4-' is not a valid double",
                       "tensor(key{},x[2]):{a:[1,2], b:[3,4-]}");

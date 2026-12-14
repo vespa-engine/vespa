@@ -299,7 +299,6 @@ class TensorParser {
 
         private final IndexedTensor.DirectIndexBuilder builder;
         private final IndexedTensor.Indexes indexes;
-        private final boolean hasInnerStructure;
 
         /** Parses the value starting at start in string */
         public DenseValueParser(String string,
@@ -309,7 +308,6 @@ class TensorParser {
             super(string, start);
             this.builder = builder;
             indexes = IndexedTensor.Indexes.of(builder.type(), dimensionOrder);
-            hasInnerStructure = hasInnerStructure(string, start);
         }
 
         public void parse() {
@@ -331,6 +329,7 @@ class TensorParser {
                     return;
                 }
             }
+            boolean hasInnerStructure = hasInnerStructure();
             if (!hasInnerStructure)
                 consume('[');
 
@@ -352,13 +351,15 @@ class TensorParser {
         /** Returns the position after the parsed value, relative to start */
         public int position() { return position - start; }
 
-        /** Are there inner square brackets in this or is it just a flat list of numbers until ']'? */
-        private static boolean hasInnerStructure(String valueString, int start) {
-            int first = start;
-            while (first < valueString.length() && valueString.charAt(first) <= ' ')
-                first++;
-            int firstLeftBracket = valueString.indexOf('[', first + 1);
-            return firstLeftBracket >= 0 && firstLeftBracket < valueString.indexOf(']', first + 1);
+        /** Does the current position nest square brackets, or is it a flat list of numbers until ']'? */
+        private boolean hasInnerStructure() {
+            // pre-condition: must have a square bracket here:
+            if (position >= string.length() || string.charAt(position) != '[') return false;
+            int next = position + 1;
+            while (next < string.length() && Character.isWhitespace(string.charAt(next)))
+                next++;
+            // is the next significant character *also* a square bracket?
+            return next < string.length() && string.charAt(next) == '[';
         }
 
         protected void consumeNumber() {
