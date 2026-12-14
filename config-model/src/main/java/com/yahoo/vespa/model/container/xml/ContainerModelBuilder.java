@@ -105,6 +105,7 @@ import com.yahoo.vespa.model.container.http.JettyHttpServer;
 import com.yahoo.vespa.model.container.http.ssl.HostedSslConnectorFactory;
 import com.yahoo.vespa.model.container.http.ssl.HostedSslConnectorFactory.SslClientAuth;
 import com.yahoo.vespa.model.container.http.xml.HttpBuilder;
+import com.yahoo.vespa.model.container.ml.OnnxModelSpec;
 import com.yahoo.vespa.model.container.processing.ProcessingChains;
 import com.yahoo.vespa.model.container.search.ContainerSearch;
 import com.yahoo.vespa.model.container.search.PageTemplates;
@@ -972,7 +973,7 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
                 onnxModel.setOptimizeModel(false);
         }
         for (OnnxModel onnxModel : models.asMap().values())
-            cluster.onnxModelCostCalculator().registerModel(context.getApplicationPackage().getFile(onnxModel.getFilePath()), onnxModel.onnxModelOptions());
+            cluster.registerMlModel(OnnxModelSpec.of(context.getApplicationPackage().getFile(onnxModel.getFilePath()), onnxModel.onnxModelOptions()));
 
         cluster.setModelEvaluation(new ContainerModelEvaluation(cluster, profiles, models));
     }
@@ -1548,7 +1549,12 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
                                                 Element parent, String componentName) {
         for (Element component : XML.getChildren(parent, componentName)) {
             ModelIdResolver.resolveModelIds(component, deployState.isHosted());
-            cluster.addComponent(new DomComponentBuilder().build(deployState, cluster, component));
+            var builtComponent = new DomComponentBuilder().build(deployState, cluster, component);
+            cluster.addComponent(builtComponent);
+            // The models of {@code LocalLLM} and {@code OnnxEncoderDecoder} are registered only when the cluster uses {@code MlModelRegistry},
+            // so that the estimate of {@code OnnxModelCost} stays the same.
+            if (cluster instanceof ApplicationContainerCluster applicationCluster && applicationCluster.usesMlModelRegistry())
+                MlModelSpecBuilder.build(deployState, builtComponent.getClassId().getName(), component).forEach(applicationCluster::registerMlModel);
         }
     }
 

@@ -5,6 +5,7 @@ import com.yahoo.config.ModelReference;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.embedding.huggingface.HuggingFaceEmbedderConfig;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
+import com.yahoo.vespa.model.container.ml.OnnxModelSpec;
 import org.w3c.dom.Element;
 
 import java.util.Set;
@@ -47,7 +48,7 @@ public class HuggingFaceEmbedder extends OnnxEmbedder implements HuggingFaceEmbe
         normalize = getChildValue(xml, "normalize").map(Boolean::parseBoolean).orElse(null);
         poolingStrategy = parsePoolingStrategy(xml, PoolingStrategy.Enum.class).orElse(null);
         prepend = parsePrependElement(xml);
-        model.registerOnnxModelCost(cluster, onnxModelOptions);
+        cluster.registerMlModel(new OnnxModelSpec(model.mlModelFile(), onnxModelOptions));
     }
 
     @Override

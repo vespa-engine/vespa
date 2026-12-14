@@ -20,8 +20,8 @@ import com.yahoo.vespa.model.application.validation.change.IndexedSearchClusterC
 import com.yahoo.vespa.model.application.validation.change.IndexingModeChangeValidator;
 import com.yahoo.vespa.model.application.validation.change.NodeResourceChangeValidator;
 import com.yahoo.vespa.model.application.validation.change.RestartOnDeployForLocalLLMValidator;
+import com.yahoo.vespa.model.application.validation.change.RestartOnDeployForMlModelChangesValidator;
 import com.yahoo.vespa.model.application.validation.change.RestartOnDeployForContainerThreadpoolChangeValidator;
-import com.yahoo.vespa.model.application.validation.change.RestartOnDeployForOnnxModelChangesValidator;
 import com.yahoo.vespa.model.application.validation.change.RestartOnDeployForSidecarValidator;
 import com.yahoo.vespa.model.application.validation.change.RestartOnDeployForTritonRuntimeValidator;
 import com.yahoo.vespa.model.application.validation.change.StartupCommandChangeValidator;
@@ -146,7 +146,7 @@ public class Validation {
         new CertificateRemovalChangeValidator().validate(execution);
         new RedundancyValidator().validate(execution);
         new MinimumNodeCountValidator().validate(execution);
-        new RestartOnDeployForOnnxModelChangesValidator().validate(execution);
+        new RestartOnDeployForMlModelChangesValidator().validate(execution);
         new RestartOnDeployForLocalLLMValidator().validate(execution);
         new RestartOnDeployForTritonRuntimeValidator().validate(execution);
         new DataplaneTokenRemovalValidator().validate(execution);

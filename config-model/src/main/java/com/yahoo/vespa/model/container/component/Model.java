@@ -4,12 +4,11 @@ package com.yahoo.vespa.model.container.component;
 
 import com.yahoo.config.ModelReference;
 import com.yahoo.config.application.api.ApplicationFile;
-import com.yahoo.config.model.api.OnnxModelOptions;
 import com.yahoo.config.model.builder.xml.XmlHelper;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.path.Path;
 import com.yahoo.text.Text;
-import com.yahoo.vespa.model.container.ApplicationContainerCluster;
+import com.yahoo.vespa.model.container.ml.MlModelFile;
 import com.yahoo.vespa.model.container.xml.ModelIdResolver;
 import org.w3c.dom.Element;
 
@@ -23,6 +22,7 @@ import java.util.Set;
  * Represents a model, e.g ONNX model for an embedder.
  *
  * @author bjorncs
+ * @author glebashnik
  */
 class Model {
     private final String paramName;
@@ -83,10 +83,9 @@ class Model {
                 });
     }
 
-    void registerOnnxModelCost(ApplicationContainerCluster c, OnnxModelOptions onnxModelOptions) {
-        var resolvedUrl = resolvedUrl().orElse(null);
-        if (file != null) c.onnxModelCostCalculator().registerModel(file, onnxModelOptions);
-        else if (resolvedUrl != null) c.onnxModelCostCalculator().registerModel(resolvedUrl, onnxModelOptions);
+    /** Returns the file of this model, which a runtime loads from its URL, or else from its file in the application package. */
+    MlModelFile mlModelFile() {
+        return new MlModelFile(resolvedUrl(), file());
     }
 
     String name() { return paramName; }
