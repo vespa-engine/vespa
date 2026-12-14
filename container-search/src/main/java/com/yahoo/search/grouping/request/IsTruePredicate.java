@@ -3,6 +3,8 @@ package com.yahoo.search.grouping.request;
 
 import com.yahoo.api.annotations.Beta;
 
+import java.util.function.UnaryOperator;
+
 /**
  * Represents a filter that evaluates to true when its expression evaluates to a boolean true value.
  *
@@ -29,6 +31,11 @@ public class IsTruePredicate extends FilterExpression {
     @Override
     public FilterExpression copy() {
         return new IsTruePredicate(expression.copy());
+    }
+
+    @Override
+    public FilterExpression transform(UnaryOperator<FilterExpression> op) {
+        return op.apply(this);
     }
 
     @Override

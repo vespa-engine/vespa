@@ -4,6 +4,7 @@ package com.yahoo.search.grouping.request;
 import com.yahoo.api.annotations.Beta;
 
 import java.util.List;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -58,6 +59,11 @@ public class InPredicate extends FilterExpression {
     @Override
     public FilterExpression copy() {
         return new InPredicate(expression.copy(), args);
+    }
+
+    @Override
+    public FilterExpression transform(UnaryOperator<FilterExpression> op) {
+        return op.apply(this);
     }
 
     @Override

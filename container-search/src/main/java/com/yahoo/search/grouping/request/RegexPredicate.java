@@ -7,6 +7,8 @@ import com.yahoo.text.Text;
 import com.google.re2j.Pattern;
 import com.google.re2j.PatternSyntaxException;
 
+import java.util.function.UnaryOperator;
+
 
 /**
  * Represents a filter expression that matches a value from the evaluated expression against a regex.
@@ -51,6 +53,11 @@ public class RegexPredicate extends FilterExpression {
 
     @Override public String toString() { return Text.format("regex(%s, %s)", GroupingExpression.asImage(pattern), expression); }
     @Override public FilterExpression copy() { return new RegexPredicate(pattern, expression.copy()); }
+
+    @Override
+    public FilterExpression transform(UnaryOperator<FilterExpression> op) {
+        return op.apply(this);
+    }
 
     @Override
     public void visitExpressions(ExpressionVisitor visitor) {
