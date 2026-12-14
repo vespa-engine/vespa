@@ -28,7 +28,7 @@
 #include <algorithm>
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.storeonlyfeedview");
 
 using document::BucketId;
@@ -258,7 +258,7 @@ void StoreOnlyFeedView::forceCommit(const CommitParam& param, const DoneCallback
 }
 
 void StoreOnlyFeedView::internalForceCommit(const CommitParam& param, const OnForceCommitDoneType& onCommitDone) {
-    LOG(debug, "internalForceCommit: serial=%" PRIu64 ".", param.lastSerialNum());
+    LOGF(debug, "internalForceCommit: serial={}.", param.lastSerialNum());
     _writeService.summary().execute(makeLambdaTask([onDone = onCommitDone]() { (void)onDone; }));
     _writeService.summary().wakeup();
     std::vector<uint32_t> lidsToReuse;
@@ -446,7 +446,7 @@ void StoreOnlyFeedView::heartBeatSummary(SerialNum serialNum, const DoneCallback
 
 void StoreOnlyFeedView::internalUpdate(FeedToken token, const UpdateOperation& updOp) {
     if (!updOp.getUpdate()) {
-        LOG(warning, "database(%s): ignoring invalid update operation", _params._docTypeName.toString().c_str());
+        LOGF(warning, "database({}): ignoring invalid update operation", _params._docTypeName.toString());
         return;
     }
 
@@ -682,8 +682,8 @@ void StoreOnlyFeedView::prepareDeleteBucket(DeleteBucketOperation& delOp) {
     const BucketId& bucket = delOp.getBucketId();
     LidVector       lidsToRemove;
     _metaStore.getLids(bucket, lidsToRemove);
-    LOG(debug, "prepareDeleteBucket(): docType(%s), bucket(%s), lidsToRemove(%zu)",
-        _params._docTypeName.toString().c_str(), bucket.toString().c_str(), lidsToRemove.size());
+    LOGF(debug, "prepareDeleteBucket(): docType({}), bucket({}), lidsToRemove({})", _params._docTypeName.toString(),
+         bucket.toString(), lidsToRemove.size());
 
     if (!lidsToRemove.empty()) {
         delOp.setLidsToRemove(_params._subDbId,
@@ -697,8 +697,8 @@ void StoreOnlyFeedView::handleDeleteBucket(const DeleteBucketOperation& delOp, c
 
 void StoreOnlyFeedView::internalDeleteBucket(const DeleteBucketOperation& delOp, const DoneCallback& onDone) {
     size_t rm_count = removeDocuments(delOp, true, onDone);
-    LOG(debug, "internalDeleteBucket(): docType(%s), bucket(%s), lidsToRemove(%zu)",
-        _params._docTypeName.toString().c_str(), delOp.getBucketId().toString().c_str(), rm_count);
+    LOGF(debug, "internalDeleteBucket(): docType({}), bucket({}), lidsToRemove({})", _params._docTypeName.toString(),
+         delOp.getBucketId().toString(), rm_count);
 }
 
 bool StoreOnlyFeedView::isMoveStillValid(const MoveOperation& moveOp) const {
@@ -776,9 +776,9 @@ void StoreOnlyFeedView::handlePruneRemovedDocuments(const PruneRemovedDocumentsO
     CHECK(pruneOp.getSubDbId() == _params._subDbId);
     uint32_t rm_count = removeDocuments(pruneOp, false, onDone);
 
-    LOG(debug, "MinimalFeedView::handlePruneRemovedDocuments called, doctype(%s) %u lids pruned, limit %u",
-        _params._docTypeName.toString().c_str(), rm_count,
-        static_cast<uint32_t>(pruneOp.getLidsToRemove()->getDocIdLimit()));
+    LOGF(debug, "MinimalFeedView::handlePruneRemovedDocuments called, doctype({}) {} lids pruned, limit {}",
+         _params._docTypeName.toString(), rm_count,
+         static_cast<uint32_t>(pruneOp.getLidsToRemove()->getDocIdLimit()));
 }
 
 void StoreOnlyFeedView::handleCompactLidSpace(const CompactLidSpaceOperation& op, const DoneCallback& onDone) {

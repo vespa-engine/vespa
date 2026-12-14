@@ -52,7 +52,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 
 LOG_SETUP(".proton.server.documentdb");
 
@@ -205,8 +205,7 @@ DocumentDB::DocumentDB(const std::string& baseDir, DocumentDBConfig::SP configSn
       _replay_limiter_token() {
     CHECK(configSnapshot);
 
-    LOG(debug, "DocumentDB(%s): Creating database in directory '%s'", _docTypeName.toString().c_str(),
-        _baseDir.c_str());
+    LOGF(debug, "DocumentDB({}): Creating database in directory '{}'", _docTypeName.toString(), _baseDir);
 
     _feedHandler->init(_config_store->getOldestSerialNum());
     _feedHandler->setBucketDBHandler(&_subDBs.getBucketDBHandler());
@@ -388,7 +387,7 @@ void DocumentDB::applyConfig(DocumentDBConfig::SP configSnapshot, SerialNum seri
     // Called by replayConfig() in visitor callback by document db main executor thread
     // when using config from transaction log.
     if (_state->getClosed()) {
-        LOG(error, "Applying config to closed document db");
+        LOGF(error, "Applying config to closed document db");
         return;
     }
 
@@ -399,8 +398,7 @@ void DocumentDB::applyConfig(DocumentDBConfig::SP configSnapshot, SerialNum seri
         CHECK(_activeConfigSnapshot.get());
         if (configSnapshot->getDelayedAttributeAspects()) {
             _state->setConfigState(DDBState::ConfigState::NEED_RESTART);
-            LOG(info, "DocumentDB(%s): Delaying attribute aspect changes: need restart",
-                _docTypeName.toString().c_str());
+            LOGF(info, "DocumentDB({}): Delaying attribute aspect changes: need restart", _docTypeName.toString());
         }
         cmpres = _activeConfigSnapshot->compare(*configSnapshot);
     }
@@ -456,7 +454,7 @@ void DocumentDB::applyConfig(DocumentDBConfig::SP configSnapshot, SerialNum seri
     }
     if (!configSnapshot->getDelayedAttributeAspects()) {
         if (_state->getDelayedConfig()) {
-            LOG(info, "DocumentDB(%s): Stopped delaying attribute aspect changes", _docTypeName.toString().c_str());
+            LOGF(info, "DocumentDB({}): Stopped delaying attribute aspect changes", _docTypeName.toString());
         }
         _state->clearDelayedConfig();
     }
@@ -474,11 +472,11 @@ void DocumentDB::applyConfig(DocumentDBConfig::SP configSnapshot, SerialNum seri
     auto        state_string = DDBState::getStateString(_state->getState());
     auto        config_state_string = DDBState::getConfigStateString(_state->getConfigState());
     std::string saved_string(save_config ? "yes" : "no");
-    LOG(info,
-        "DocumentDB(%s): Applied config, state=%s, config_state=%s, saved=%s, serialNum=%" PRIu64
-        ", %.3fs of %.3fs in write thread",
-        _docTypeName.toString().c_str(), state_string.c_str(), config_state_string.c_str(), saved_string.c_str(),
-        serialNum, vespalib::to_s(end_time - start_time), vespalib::to_s(end_time - prepare_start_time));
+    LOGF(info,
+         "DocumentDB({}): Applied config, state={}, config_state={}, saved={}, serialNum={}, {:.3f}s of {:.3f}s in "
+         "write thread",
+         _docTypeName.toString(), state_string, config_state_string, saved_string, serialNum,
+         vespalib::to_s(end_time - start_time), vespalib::to_s(end_time - prepare_start_time));
 }
 
 void DocumentDB::tearDownReferences() {
@@ -590,8 +588,8 @@ void DocumentDB::saveInitialConfig(std::shared_ptr<DocumentDBConfig> configSnaps
     try {
         _feedHandler->tlsPrune(confSerial); // throws on error
     } catch (const vespalib::IllegalStateException& e) {
-        LOG(warning, "DocumentDB(%s): saveInitialConfig() failed pruning due to '%s'",
-            _docTypeName.toString().c_str(), e.what());
+        LOGF(warning, "DocumentDB({}): saveInitialConfig() failed pruning due to '{}'", _docTypeName.toString(),
+             e.what());
     }
     auto replay_config = DocumentDBConfig::makeReplayConfig(configSnapshot);
     _config_store->saveConfig(*replay_config, confSerial);
@@ -603,8 +601,8 @@ void DocumentDB::resumeSaveConfig() {
     if (bestSerial != _feedHandler->get_replay_end_serial_num() + 1) {
         return;
     }
-    LOG(warning, "DocumentDB(%s): resumeSaveConfig() resuming save config for serial %" PRIu64,
-        _docTypeName.toString().c_str(), bestSerial);
+    LOGF(warning, "DocumentDB({}): resumeSaveConfig() resuming save config for serial {}", _docTypeName.toString(),
+         bestSerial);
     // proton was interrupted when saving later config.
     SerialNum confSerial = _feedHandler->inc_replay_end_serial_num();
     CHECK(confSerial == bestSerial);
@@ -637,7 +635,7 @@ bool DocumentDB::getAllowPrune() const {
 }
 
 void DocumentDB::start() {
-    LOG(debug, "DocumentDB(%s): Database starting.", _docTypeName.toString().c_str());
+    LOGF(debug, "DocumentDB({}): Database starting.", _docTypeName.toString());
 
     internalInit();
 }
@@ -670,7 +668,7 @@ void DocumentDB::startTransactionLogReplay() {
                                        _owner.shared_replay_throttler());
     _initializationStatus->set_replay_progress_producer(_feedHandler->get_tls_replay_progress());
 
-    LOG(debug, "DocumentDB(%s): Database started.", _docTypeName.toString().c_str());
+    LOGF(debug, "DocumentDB({}): Database started.", _docTypeName.toString());
 }
 
 std::shared_ptr<std::vector<IDocumentRetriever::SP>>
@@ -757,7 +755,7 @@ void DocumentDB::enter_doc_store_validation_state() {
         return;
     }
     if (_validateAndSanitizeDocStore || _subDBs.requires_doc_store_validation()) {
-        LOG(info, "Validating documentdb %s", getName().c_str());
+        LOGF(info, "Validating documentdb {}", getName());
         SerialNum serialNum = _feedHandler->getSerialNum();
         sync(serialNum);
         _subDBs.validateDocStore(*_feedHandler, serialNum);
@@ -822,8 +820,8 @@ void DocumentDB::replayConfig(search::SerialNum serialNum) {
     // Called by document db main executor thread during transaction log replay.
     DocumentDBConfig::SP configSnapshot = getActiveConfig();
     if (!configSnapshot) {
-        LOG(warning, "DocumentDB(%s): Missing old config when replaying config, serialNum=%" PRIu64,
-            _docTypeName.toString().c_str(), serialNum);
+        LOGF(warning, "DocumentDB({}): Missing old config when replaying config, serialNum={}",
+             _docTypeName.toString(), serialNum);
         return;
     }
     // Load config to replay
@@ -834,7 +832,7 @@ void DocumentDB::replayConfig(search::SerialNum serialNum) {
     configSnapshot = DocumentDBConfig::makeReplayConfig(configSnapshot);
     auto prepared_reconfig = prepare_reconfig(*configSnapshot, serialNum);
     applyConfig(configSnapshot, serialNum, std::move(prepared_reconfig));
-    LOG(info, "DocumentDB(%s): Replayed config with serialNum=%" PRIu64, _docTypeName.toString().c_str(), serialNum);
+    LOGF(info, "DocumentDB({}): Replayed config with serialNum={}", _docTypeName.toString(), serialNum);
 }
 
 int64_t DocumentDB::getActiveGeneration() const {
@@ -939,7 +937,7 @@ void notifyBucketsChanged(const documentmetastore::IBucketHandler& metaStore, IB
     for (document::BucketId bucketId : buckets) {
         handler.notifyBucketModified(bucketId);
     }
-    LOG(debug, "notifyBucketsChanged(%s, %zu)", name.c_str(), buckets.size());
+    LOGF(debug, "notifyBucketsChanged({}, {})", name, buckets.size());
 }
 
 } // namespace
@@ -968,7 +966,7 @@ void DocumentDB::updateMetrics(const metrics::MetricLockGuard& guard) {
 }
 
 void DocumentDB::sync(SerialNum syncTo) {
-    LOG(spam, "DocumentDB(%s): sync(): serialNum=%" PRIu64, _docTypeName.toString().c_str(), syncTo);
+    LOGF(spam, "DocumentDB({}): sync(): serialNum={}", _docTypeName.toString(), syncTo);
     _feedHandler->syncTls(syncTo);
 }
 

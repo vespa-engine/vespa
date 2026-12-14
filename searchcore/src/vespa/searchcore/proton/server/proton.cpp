@@ -74,7 +74,7 @@
 
 #include <sstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.proton");
 
 using CpuCategory = vespalib::CpuUsage::Category;
@@ -416,8 +416,8 @@ void Proton::init(const BootstrapConfig::SP& configSnapshot) {
                                                                  *_resource_usage_notifier, *_flushEngine);
     _diskMemUsageSampler->add_resource_usage_provider(std::make_shared<ProtonResourceUsageProvider>(*this));
 
-    LOG(debug, "Start proton server with root at %s and cwd at %s", protonConfig.basedir.c_str(),
-        std::filesystem::current_path().string().c_str());
+    LOGF(debug, "Start proton server with root at {} and cwd at {}", protonConfig.basedir,
+         std::filesystem::current_path().string());
 
     _persistenceEngine = std::make_unique<PersistenceEngine>(*this, *_write_filter, *_resource_usage_notifier,
                                                              protonConfig.visit.defaultserializedsize,
@@ -445,8 +445,8 @@ void Proton::init(const BootstrapConfig::SP& configSnapshot) {
     _initialization_root_token = _stateServer->repo().add_root_resource(INITIALIZATION_API_PATH);
 
     InitializeThreadsCalculator calc(hwInfo.cpu(), protonConfig.basedir, protonConfig.initialize.threads);
-    LOG(info, "Start initializing components: threads=%u, configured=%u", calc.num_threads(),
-        protonConfig.initialize.threads);
+    LOGF(info, "Start initializing components: threads={}, configured={}", calc.num_threads(),
+         protonConfig.initialize.threads);
     _initDocumentDbsInSequence = (calc.num_threads() == 1);
     _protonConfigurer.applyInitialConfig(calc.threads());
 
@@ -457,7 +457,7 @@ void Proton::init(const BootstrapConfig::SP& configSnapshot) {
     _metricsEngine->addExternalMetrics(_rpcHooks->proto_rpc_adapter_metrics());
 
     waitForInitDone();
-    LOG(info, "Done initializing components");
+    LOGF(info, "Done initializing components");
     calc.init_done();
     _diskMemUsageSampler->restart(*_scheduler); // Need a resource sample where all document dbs are initialized
 
@@ -473,11 +473,10 @@ void Proton::init(const BootstrapConfig::SP& configSnapshot) {
     _executor.sync();
     waitForOnlineState();
     if (replay_throttle_policy.get_params() && (replay_throttle_policy.get_params()->resource_usage_soft_limit > 0)) {
-        LOG(info,
-            "Estimated maximum memory usage during transaction log replay was %" PRIu64
-            " bytes. Soft limit was %" PRIu64 " bytes",
-            _shared_replay_throttler->max_resource_usage(),
-            replay_throttle_policy.get_params()->resource_usage_soft_limit);
+        LOGF(info,
+             "Estimated maximum memory usage during transaction log replay was {} bytes. Soft limit was {} bytes",
+             _shared_replay_throttler->max_resource_usage(),
+             replay_throttle_policy.get_params()->resource_usage_soft_limit);
     }
     _rpcHooks->set_online();
 
@@ -531,22 +530,21 @@ Proton::addDocumentDB(const DocTypeName& docTypeName, document::BucketSpace buck
         const std::shared_ptr<const DocumentTypeRepo> repo = bootstrapConfig->getDocumentTypeRepoSP();
         const document::DocumentType*                 docType = repo->getDocumentType(docTypeName.getName());
         if (docType != nullptr) {
-            LOG(info, "Add document database: doctypename(%s), configid(%s)", docTypeName.toString().c_str(),
-                configId.c_str());
+            LOGF(info, "Add document database: doctypename({}), configid({})", docTypeName.toString(), configId);
             return addDocumentDB(*docType, bucketSpace, bootstrapConfig, documentDBConfig, initializeThreads);
         } else {
 
-            LOG(warning,
-                "Did not find document type '%s' in the document manager. "
-                "Skipping creating document database for this type",
-                docTypeName.toString().c_str());
+            LOGF(warning,
+                 "Did not find document type '{}' in the document manager. "
+                 "Skipping creating document database for this type",
+                 docTypeName.toString());
             return {};
         }
     } catch (const document::DocumentTypeNotFoundException& e) {
-        LOG(warning,
-            "Did not find document type '%s' in the document manager. "
-            "Skipping creating document database for this type",
-            docTypeName.toString().c_str());
+        LOGF(warning,
+             "Did not find document type '{}' in the document manager. "
+             "Skipping creating document database for this type",
+             docTypeName.toString());
         return {};
     }
 }
@@ -554,7 +552,7 @@ Proton::addDocumentDB(const DocTypeName& docTypeName, document::BucketSpace buck
 Proton::~Proton() {
     CHECK(_initStarted);
     if (!_initComplete) {
-        LOG(warning, "Initialization of proton was halted. Shutdown sequence has been initiated.");
+        LOGF(warning, "Initialization of proton was halted. Shutdown sequence has been initiated.");
     }
     shutdown_config_fetching_and_state_exposing_components_once();
     _executor.sync();
@@ -613,7 +611,7 @@ Proton::~Proton() {
     _tls.reset();
     _compile_cache_executor_binding.reset();
     _shared_service.reset();
-    LOG(debug, "Explicit destructor done");
+    LOGF(debug, "Explicit destructor done");
 }
 
 void Proton::shutdown_config_fetching_and_state_exposing_components_once() noexcept {
@@ -748,7 +746,7 @@ DocumentDB::SP Proton::addDocumentDB(const document::DocumentType& docType, docu
     try {
         ret->start();
     } catch (vespalib::Exception& e) {
-        LOG(warning, "Failed to start database for document type '%s'; %s", docTypeName.toString().c_str(), e.what());
+        LOGF(warning, "Failed to start database for document type '{}'; {}", docTypeName.toString(), e.what());
         return {};
     }
     // Wait for replay done on document dbs added due to reconfigs, since engines are already up and running.

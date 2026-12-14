@@ -35,7 +35,7 @@
 #include <filesystem>
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("persistenceconformance_test");
 
 using namespace config;
@@ -256,7 +256,7 @@ public:
             if (!docType.empty() && docType != dbEntry.first.getName()) {
                 continue;
             }
-            LOG(info, "putHandler(%s)", dbEntry.first.toString().c_str());
+            LOGF(info, "putHandler({})", dbEntry.first.toString());
             auto proxy = std::make_shared<PersistenceHandlerProxy>(dbEntry.second);
             putHandler(get_unique_lock(), dbEntry.second->getBucketSpace(), dbEntry.first, proxy);
         }

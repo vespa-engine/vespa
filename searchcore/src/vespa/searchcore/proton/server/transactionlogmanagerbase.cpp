@@ -5,10 +5,9 @@
 #include <vespa/searchcore/proton/common/memory_usage_logger.h>
 #include <vespa/searchlib/transactionlog/translogclient.h>
 
-#include <cinttypes>
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.transactionlogmanagerbase");
 
 using search::transactionlog::client::Visitor;
@@ -36,7 +35,7 @@ TransactionLogManagerBase::StatusResult TransactionLogManagerBase::init() {
             auto str = std::format("Failed creating domain '{}' on TLS '{}'", _domainName, _tlc->getRPCTarget());
             throw std::runtime_error(str);
         }
-        LOG(debug, "Created domain '%s' on TLS '%s'", _domainName.c_str(), _tlc->getRPCTarget().c_str());
+        LOGF(debug, "Created domain '{}' on TLS '{}'", _domainName, _tlc->getRPCTarget());
         session = _tlc->open(_domainName);
         if (!session) {
             auto str =
@@ -44,15 +43,15 @@ TransactionLogManagerBase::StatusResult TransactionLogManagerBase::init() {
             throw std::runtime_error(str);
         }
     }
-    LOG(debug, "Opened domain '%s' on TLS '%s'", _domainName.c_str(), _tlc->getRPCTarget().c_str());
+    LOGF(debug, "Opened domain '{}' on TLS '{}'", _domainName, _tlc->getRPCTarget());
     StatusResult res;
     if (!session->status(res.serialBegin, res.serialEnd, res.count)) {
         std::string str = std::format("Could not get status from session with domain '{}' on TLS '{}'", _domainName,
                                       _tlc->getRPCTarget());
         throw std::runtime_error(str);
     }
-    LOG(debug, "Status for domain '%s': serialBegin(%" PRIu64 "), serialEnd(%" PRIu64 "), count(%zu)",
-        _domainName.c_str(), res.serialBegin, res.serialEnd, res.count);
+    LOGF(debug, "Status for domain '{}': serialBegin({}), serialEnd({}), count({})", _domainName, res.serialBegin,
+         res.serialEnd, res.count);
     _tlcSession = std::move(session);
     return res;
 }

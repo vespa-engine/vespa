@@ -28,7 +28,7 @@
 #include <iostream>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("proton");
 
 using SIG = vespalib::SignalHandler;
@@ -268,9 +268,9 @@ void runDeadlockMonitor() {
 
 void App::startAndRun(FNET_Transport& transport, int argc, char** argv) {
     Params params = parseParams(argc, argv);
-    LOG(debug, "identity: '%s'", params.identity.c_str());
-    LOG(debug, "serviceidentity: '%s'", params.serviceidentity.c_str());
-    LOG(debug, "subscribeTimeout: '%" PRIu64 "'", params.subscribeTimeout);
+    LOGF(debug, "identity: '{}'", params.identity);
+    LOGF(debug, "serviceidentity: '{}'", params.serviceidentity);
+    LOGF(debug, "subscribeTimeout: '{}'", params.subscribeTimeout);
     std::chrono::milliseconds subscribeTimeout(params.subscribeTimeout);
 
     config::ConfigServerSpec configServerSpec(transport);
@@ -348,26 +348,26 @@ int App::main(int argc, char** argv) {
         Transport transport(buildTransportConfig());
         startAndRun(transport.transport(), argc, argv);
     } catch (const vespalib::InvalidCommandLineArgumentsException& e) {
-        LOG(warning, "Invalid commandline arguments: '%s'", e.what());
+        LOGF(warning, "Invalid commandline arguments: '{}'", e.what());
         return 1;
     } catch (const config::ConfigTimeoutException& e) {
-        LOG(warning, "Error subscribing to initial config: '%s'", e.what());
+        LOGF(warning, "Error subscribing to initial config: '{}'", e.what());
         return 1;
     } catch (const vespalib::PortListenException& e) {
-        LOG(warning, "Failed listening to a network port(%d) with protocol(%s): '%s'", e.get_port(),
-            e.get_protocol().c_str(), e.what());
+        LOGF(warning, "Failed listening to a network port({}) with protocol({}): '{}'", e.get_port(),
+             e.get_protocol(), e.what());
         return 1;
     } catch (const vespalib::NetworkSetupFailureException& e) {
-        LOG(warning, "Network failure: '%s'", e.what());
+        LOGF(warning, "Network failure: '{}'", e.what());
         return 1;
     } catch (const config::InvalidConfigException& e) {
-        LOG(warning, "Invalid config failure: '%s'", e.what());
+        LOGF(warning, "Invalid config failure: '{}'", e.what());
         return 1;
     } catch (const vespalib::IllegalStateException& e) {
-        LOG(error, "Unknown IllegalStateException: '%s'", e.what());
+        LOGF(error, "Unknown IllegalStateException: '{}'", e.what());
         throw;
     }
-    LOG(debug, "Fully stopped, all destructors run.)");
+    LOGF(debug, "Fully stopped, all destructors run.)");
     return 0;
 }
 
