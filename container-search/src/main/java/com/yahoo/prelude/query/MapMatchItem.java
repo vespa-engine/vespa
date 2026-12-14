@@ -103,9 +103,8 @@ public class MapMatchItem extends NonReducibleCompositeItem implements HasIndexI
     @Override
     SearchProtocol.QueryTreeItem toProtobuf(SerializationContext context) {
         var builder = SearchProtocol.ItemSameElement.newBuilder();
-        var props = SearchProtocol.TermItemProperties.newBuilder();
-        props.setIndex(fieldName);
-        builder.setProperties(props.build());
+        // the unique id, weight and flags, as in the binary stack dump
+        builder.setProperties(ToProtobuf.buildTermProperties(this, fieldName));
         for (var child : items()) {
             builder.addChildren(child.toProtobuf(context));
         }
