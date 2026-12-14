@@ -425,6 +425,55 @@ public class TensorParserTestCase {
                       "tensor(key{},x[2]):{a:[1,2], b:[3,4");
     }
 
+    @Test
+    public void testCellsAreParsedAsByFloatAndDoubleParse() {
+        String[] numbers = {
+                "0", "-0", "0.0", "-0.0", "00", "0e0", "0e9999", "-0e-9999", "1.", ".5", "-.5", "1.e5", "1E-05", "1e0005",
+                "0.031121889301695318", "3.4028235e38", "3.4028236e38", "3.4028235677973366e38", "1e39", "1.4e-45", "7e-46",
+                "9007199254740993", "9999999999999999999", "12345678901234567890", "1234567890123456789e-30",
+                "16777217", "1.00000005960464477539062", "1.000000059604644775390625", "1.0000001788139343",
+                "-", "+", ".", "e5", "1e", "1e+", "--1", "1-", "1..2", "1e5.5", "+1", "1f", "1D", "0x1p3", "0X1.8P1",
+                "Infinity", "-Infinity", "NaN", "inf", "1_0", "\u0661" };
+        for (String number : numbers)
+            assertParsedAsByFloatAndDoubleParse(number);
+        var random = new java.util.Random(1);
+        for (int i = 0; i < 10000; i++) {
+            assertParsedAsByFloatAndDoubleParse(Float.toString(Float.intBitsToFloat(random.nextInt())));
+            assertParsedAsByFloatAndDoubleParse(Double.toString(Double.longBitsToDouble(random.nextLong())));
+        }
+    }
+
+    private void assertParsedAsByFloatAndDoubleParse(String number) {
+        assertFloatParsedAsByFloatParseFloat(number);
+        assertDoubleParsedAsByDoubleParseDouble(number);
+    }
+
+    private void assertDoubleParsedAsByDoubleParseDouble(String number) {
+        String tensor = "tensor(x[1]):[" + number + "]";
+        Double expected;
+        try {
+            expected = Double.parseDouble(number);
+        }
+        catch (NumberFormatException e) {
+            assertIllegal("At value position 1: '" + number + "' is not a valid double", tensor);
+            return;
+        }
+        assertEquals(tensor, Double.doubleToRawLongBits(expected), Double.doubleToRawLongBits(Tensor.from(tensor).get(TensorAddress.of(0))));
+    }
+
+    private void assertFloatParsedAsByFloatParseFloat(String number) {
+        String tensor = "tensor<float>(x[1]):[" + number + "]";
+        Float expected;
+        try {
+            expected = Float.parseFloat(number);
+        }
+        catch (NumberFormatException e) {
+            assertIllegal("At value position 1: '" + number + "' is not a valid float", tensor);
+            return;
+        }
+        assertEquals(tensor, Float.floatToRawIntBits(expected), Float.floatToRawIntBits((float)Tensor.from(tensor).get(TensorAddress.of(0))));
+    }
+
     private void assertIllegal(String message, String tensor) {
         try {
             Tensor.from(tensor);

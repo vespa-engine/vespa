@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Optional;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import ch.randelshofer.fastdoubleparser.JavaDoubleParser;
+import ch.randelshofer.fastdoubleparser.JavaFloatParser;
 import com.yahoo.tensor.serialization.HexEncoding;
 import com.yahoo.tensor.serialization.JsonFormat;
 
@@ -242,16 +244,15 @@ class TensorParser {
                                      Consumer<Double> consumeDouble) {
             skipSpace();
             int nextNumberEnd = requiredNextStopCharIndex(position);
-            String cellValueString = string.substring(position, nextNumberEnd);
             try {
                 switch (cellValueType) {
-                    case DOUBLE -> consumeDouble.accept(Double.parseDouble(cellValueString));
-                    case FLOAT, BFLOAT16, INT8 -> consumeFloat.accept(Float.parseFloat(cellValueString));
+                    case DOUBLE -> consumeDouble.accept(JavaDoubleParser.parseDouble(string, position, nextNumberEnd - position));
+                    case FLOAT, BFLOAT16, INT8 -> consumeFloat.accept(JavaFloatParser.parseFloat(string, position, nextNumberEnd - position));
                     default -> throw new IllegalArgumentException(cellValueType + " is not supported");
                 };
             } catch (NumberFormatException e) {
                 throw new IllegalArgumentException("At value position " + (position - start) + ": '" +
-                                                   cellValueString + "' is not a valid " + cellValueType);
+                                                   string.substring(position, nextNumberEnd) + "' is not a valid " + cellValueType);
             }
             finally {
                 position = nextNumberEnd;
