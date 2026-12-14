@@ -231,7 +231,7 @@ public class NodeStateChangeChecker {
             return allow();
         }
 
-        result = checkIfNodesAreUpOrRetired(clusterState);
+        result = verifyOtherNodesAreUpOrRetired(nodeInfo, clusterState);
         if (result.notAllowed()) {
             log.log(FINE, "nodesAreUpOrRetired: " + result);
             return result;
@@ -474,8 +474,10 @@ public class NodeStateChangeChecker {
     }
 
     /** Verifies that storage nodes and distributors are up (or retired). */
-    private Result checkIfNodesAreUpOrRetired(ClusterState clusterState) {
+    private Result verifyOtherNodesAreUpOrRetired(StorageNodeInfo storageNodeInfo, ClusterState clusterState) {
         for (NodeInfo nodeInfo : clusterInfo.getAllNodeInfos()) {
+            if (nodeInfo.getNodeIndex() == storageNodeInfo.getNodeIndex()) continue;
+
             State wantedState = nodeInfo.getUserWantedState().getState();
             if (wantedState != UP && wantedState != RETIRED)
                 return disallow("Another " + nodeInfo.type() + " wants state " +
