@@ -83,6 +83,13 @@ heap_min=32
 heap_max=256
 addopts="-server -Xms${heap_min}m -Xmx${heap_max}m -XX:+PreserveFramePointer $(get_jvm_hugepage_settings $heap_max) -XX:CompressedClassSpaceSize=32m -XX:MaxDirectMemorySize=32m -XX:ThreadStackSize=448 -XX:MaxJavaStackTraceDepth=1000 -XX:ActiveProcessorCount=2 -XX:-OmitStackTraceInFastThrow -Djava.io.tmpdir=${VESPA_HOME}/var/tmp"
 
+# The logserver uses JNA for native I/O. From Java 24 the JVM warns on stderr when it calls a restricted
+# method, unless native access is enabled. As in the Go launcher (VersionOptions), enable it from Java 19.
+java_major=$(java -version 2>&1 | sed -n 's/.* version "\([0-9]*\).*/\1/p' | head -n 1)
+if [ -n "$java_major" ] && [ "$java_major" -ge 19 ]; then
+    addopts="$addopts --enable-native-access=ALL-UNNAMED"
+fi
+
 oomopt="-XX:+ExitOnOutOfMemoryError"
 
 jar="-jar ${VESPA_HOME}/lib/jars/logserver-jar-with-dependencies.jar"
