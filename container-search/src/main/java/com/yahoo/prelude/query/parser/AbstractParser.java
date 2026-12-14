@@ -371,7 +371,8 @@ public abstract class AbstractParser implements CustomParser {
             return w;
         }
 
-        if (language == Language.UNKNOWN) {
+        String profile = linguisticsProfileFor(indexName);
+        if ( ! TermProcessing.canSegmentAndStem(language, profile)) {
             var word = new WordItem(normalizedToken, true, token.substring);
             word.setQueryType(environment.getType());
             return word;
@@ -379,7 +380,7 @@ public abstract class AbstractParser implements CustomParser {
 
         Segmenter segmenter = environment.getLinguistics().getSegmenter();
         List<String> segments = segmenter.segment(normalizedToken,
-                                                  new LinguisticsParameters(linguisticsProfileFor(indexName),
+                                                  new LinguisticsParameters(profile,
                                                                             language,
                                                                             StemMode.NONE,
                                                                             false,
