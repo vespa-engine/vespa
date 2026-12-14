@@ -9,7 +9,7 @@
 #include <vespa/searchcore/proton/feedoperation/operations.h>
 #include <vespa/vespalib/util/idestructorcallback.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.combiningfeedview");
 
 using document::DocumentId;
@@ -228,9 +228,9 @@ void CombiningFeedView::setCalculator(const std::shared_ptr<IBucketStateCalculat
 
 Trinary CombiningFeedView::shouldBeReady(const document::BucketId& bucket) const {
     document::Bucket dbucket(_bucketSpace, bucket);
-    LOG(debug, "shouldBeReady(%s): forceReady(%s), clusterUp(%s), calcReady(%s)", bucket.toString().c_str(),
-        (_forceReady ? "true" : "false"), (_clusterUp ? "true" : "false"),
-        (_calc ? toStr(_calc->shouldBeReady(dbucket)) : "null"));
+    LOGF(debug, "shouldBeReady({}): forceReady({}), clusterUp({}), calcReady({})", bucket.toString(),
+         (_forceReady ? "true" : "false"), (_clusterUp ? "true" : "false"),
+         (_calc ? toStr(_calc->shouldBeReady(dbucket)) : "null"));
     const documentmetastore::IBucketHandler* readyMetaStore = _metaStores[getReadyFeedViewId()];
     bool isActive = readyMetaStore->getBucketDB().takeGuard()->isActiveBucket(bucket);
     return (_forceReady || isActive) ? Trinary::True : _calc->shouldBeReady(dbucket);

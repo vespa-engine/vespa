@@ -35,7 +35,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.storeonlydocsubdb");
 
 using proton::initializer::InitializerTask;
@@ -256,8 +256,8 @@ void StoreOnlyDocSubDB::setupDocumentMetaStore(const DocumentMetaStoreInitialize
     }
     _bucketDBHandlerInitializer.addDocumentMetaStore(dms.get(), _flushedDocumentMetaStoreSerialNum);
     _metaStoreCtx = std::make_shared<DocumentMetaStoreContext>(dms);
-    LOG(debug, "Added document meta store '%s' with flushed serial num %" PRIu64, name.c_str(),
-        _flushedDocumentMetaStoreSerialNum);
+    LOGF(debug, "Added document meta store '{}' with flushed serial num {}", name,
+         _flushedDocumentMetaStoreSerialNum);
     _dms = dms;
     _dmsFlushTarget = std::make_shared<DocumentMetaStoreFlushTarget>(
         dms, _tlsSyncer, baseDir, _doc_type_and_subdb_name, dmsResult.tuneFile(), _fileHeaderContext, _hwInfo);
@@ -349,8 +349,8 @@ void StoreOnlyDocSubDB::initViews(const DocumentDBConfig& configSnapshot) {
 }
 
 void StoreOnlyDocSubDB::validateDocStore(FeedHandler& feedHandler, SerialNum serialNum) const {
-    LOG(info, "Validating document store for sub db %u doctype %s", _subDbId,
-        _doc_type_and_subdb_name->doc_type_name().getName().c_str());
+    LOGF(info, "Validating document store for sub db {} doctype {}", _subDbId,
+         _doc_type_and_subdb_name->doc_type_name().getName());
 
     search::IDocumentStore&              docStore = _iSummaryMgr->getBackingStore();
     DocStoreValidator                    validator(_metaStoreCtx->get(), _dmsFlushTarget);
@@ -360,10 +360,10 @@ void StoreOnlyDocSubDB::validateDocStore(FeedHandler& feedHandler, SerialNum ser
 
     validator.visitDone();
 
-    LOG(info,
-        "Validated document store for sub db %u, doctype %s, %u orphans, %u invalid, %u visits, %u empty visits",
-        _subDbId, _doc_type_and_subdb_name->doc_type_name().getName().c_str(), validator.getOrphanCount(),
-        validator.getInvalidCount(), validator.getVisitCount(), validator.getVisitEmptyCount());
+    LOGF(info,
+         "Validated document store for sub db {}, doctype {}, {} orphans, {} invalid, {} visits, {} empty visits",
+         _subDbId, _doc_type_and_subdb_name->doc_type_name().getName(), validator.getOrphanCount(),
+         validator.getInvalidCount(), validator.getVisitCount(), validator.getVisitEmptyCount());
 
     validator.killOrphans(docStore, serialNum);
     if (validator.getInvalidCount() != 0u) {

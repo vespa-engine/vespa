@@ -10,7 +10,7 @@
 #include <iomanip>
 #include <sstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.resource_usage_write_filter");
 
 using vespalib::HwInfo;
@@ -146,7 +146,7 @@ void ResourceUsageWriteFilter::recalc_state(const Guard& guard) {
     }
     if (hasMessage) {
         if (_acceptWrite) {
-            LOG(warning, "Write operations are now blocked: '%s'", message.str().c_str());
+            LOGF(warning, "Write operations are now blocked: '{}'", message.str());
         }
         _state = State(false, message.str());
         _acceptWrite = false;
@@ -155,7 +155,7 @@ void ResourceUsageWriteFilter::recalc_state(const Guard& guard) {
             std::string unblockMsg = makeUnblockingMessage(
                 _usage_state.memoryState().usage(), _usage_state.memoryState().limit(), _memoryStats, _hwInfo,
                 _usage_state.diskState().usage(), _usage_state.diskState().limit(), _disk_usage);
-            LOG(info, "Write operations are now un-blocked: '%s'", unblockMsg.c_str());
+            LOGF(info, "Write operations are now un-blocked: '{}'", unblockMsg);
         }
         _state = State();
         _acceptWrite = true;

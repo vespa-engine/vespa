@@ -20,7 +20,7 @@
 
 #include <cinttypes>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.feedstates");
 
 using proton::bucketdb::IBucketDBHandler;
@@ -112,8 +112,7 @@ public:
     void check_serial_num(search::SerialNum serial_num) override {
         auto exp_serial_num = _inc_serial_num.inc_serial_num();
         if (exp_serial_num != serial_num) {
-            LOG(warning, "Expected replay serial number %" PRIu64 ", got serial number %" PRIu64, exp_serial_num,
-                serial_num);
+            LOGF(warning, "Expected replay serial number {}, got serial number {}", exp_serial_num, serial_num);
             CHECK(exp_serial_num == serial_num);
         }
     }
@@ -151,7 +150,7 @@ void PacketDispatcher::handlePacket(PacketWrapper& wrap) {
 
 void PacketDispatcher::handleEntry(const Packet::Entry& entry) {
     // Called by handlePacket() in document db main executor thread.
-    LOG(spam, "replay packet entry: entrySerial(%" PRIu64 "), entryType(%u)", entry.serial(), entry.type());
+    LOGF(spam, "replay packet entry: entrySerial({}), entryType({})", entry.serial(), entry.type());
 
     auto entry_serial_num = entry.serial();
     _packet_handler->check_serial_num(entry_serial_num);

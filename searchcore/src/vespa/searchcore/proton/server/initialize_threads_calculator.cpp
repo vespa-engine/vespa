@@ -8,7 +8,7 @@
 
 #include <fstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.initialize_threads_calculator");
 
 using vespalib::CpuUsage;
@@ -44,7 +44,7 @@ void atomic_write(const std::filesystem::path& path, uint32_t num_threads) {
         }
     }
     if (!success) {
-        LOG(warning, "Failed to write headstone file. Thread count will not be reduced should initialization fail.");
+        LOGF(warning, "Failed to write headstone file. Thread count will not be reduced should initialization fail.");
     }
 }
 
@@ -102,7 +102,7 @@ void InitializeThreadsCalculator::init_done() {
     std::error_code ec;
     std::filesystem::remove(_path, ec);
     if (ec) {
-        LOG(warning, "Failed to remove headstone file. Thread count will be reduced in next initialization.");
+        LOGF(warning, "Failed to remove headstone file. Thread count will be reduced in next initialization.");
     }
     _threads = InitializeThreads();
 }

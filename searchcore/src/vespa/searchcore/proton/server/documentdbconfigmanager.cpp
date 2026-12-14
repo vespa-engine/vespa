@@ -30,7 +30,7 @@
 #include <cinttypes>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.documentdbconfigmanager");
 
 using namespace config;
@@ -232,12 +232,12 @@ AllocConfig build_alloc_config(const vespalib::HwInfo& hwInfo, const ProtonConfi
      * document db is present. This might still cause live reconfig to fail if we add more document dbs and existing
      * document dbs have used more than their share of memory using the new calculations.
      */
-    uint32_t             target_numdocs = use_hw_memory_presized_target_num_docs(document_db_config_entry.mode)
-                                              ? (hwInfo.memory().sizeBytes() /
+    uint32_t target_numdocs = use_hw_memory_presized_target_num_docs(document_db_config_entry.mode)
+                                  ? (hwInfo.memory().sizeBytes() /
                                      (MIN_MEMORY_COST_PER_DOCUMENT * proton_config.distribution.searchablecopies *
                                       proton_config.documentdb.size()))
-                                              : alloc_config.initialnumdocs;
-    auto&                distribution_config = proton_config.distribution;
+                                  : alloc_config.initialnumdocs;
+    auto&    distribution_config = proton_config.distribution;
     search::GrowStrategy grow_strategy(target_numdocs, alloc_config.growfactor, alloc_config.growbias, target_numdocs,
                                        alloc_config.multivaluegrowfactor);
     CompactionStrategy   compaction_strategy(alloc_config.maxDeadBytesRatio, alloc_config.maxDeadAddressSpaceRatio,
@@ -277,8 +277,7 @@ void DocumentDBConfigManager::update(FNET_Transport& transport, const ConfigSnap
     }
 
     int64_t generation = snapshot.getGeneration();
-    LOG(debug, "Forwarded generation %" PRId64 ", generation %" PRId64, _bootstrapConfig->getGeneration(),
-        generation);
+    LOGF(debug, "Forwarded generation {}, generation {}", _bootstrapConfig->getGeneration(), generation);
     if (!_ignoreForwardedConfig && _bootstrapConfig->getGeneration() != generation) {
         return;
     }

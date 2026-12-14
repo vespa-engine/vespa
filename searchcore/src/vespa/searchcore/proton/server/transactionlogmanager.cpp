@@ -12,7 +12,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.transactionlogmanager");
 
 using search::transactionlog::client::Session;
@@ -119,9 +119,9 @@ void TransactionLogManager::startReplay(SerialNum first, SerialNum syncToken, Ca
 
 void TransactionLogManager::replayDone() {
     CHECK(_visitor);
-    LOG(debug, "Transaction log replayed for domain '%s'", getDomainName().c_str());
+    LOGF(debug, "Transaction log replayed for domain '{}'", getDomainName());
     changeReplayDone();
-    LOG(debug, "Broadcasted replay done for domain '%s'", getDomainName().c_str());
+    LOGF(debug, "Broadcasted replay done for domain '{}'", getDomainName());
     if (LOG_WOULD_LOG(event)) {
         logReplayComplete();
     }

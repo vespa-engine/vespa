@@ -15,7 +15,7 @@
 #include <vespa/searchlib/common/bitvector.h>
 #include <vespa/searchlib/common/flush_token.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".server.docstorevalidator");
 
 namespace proton {
@@ -134,9 +134,8 @@ void DocStoreValidator::performRemoves(FeedHandler& feedHandler, const search::I
             CHECK(metadata.valid());
             document::Document::UP document = store.read(lid, repo);
             CHECK(document);
-            LOG(info, "Removing document with id %s and lid %u with gid %s in bucket %s",
-                document->getId().toString().c_str(), lid, metadata.gid.toString().c_str(),
-                metadata.bucketId.toString().c_str());
+            LOGF(info, "Removing document with id {} and lid {} with gid {} in bucket {}",
+                 document->getId().toString(), lid, metadata.gid.toString(), metadata.bucketId.toString());
             auto remove = std::make_unique<RemoveOperationWithGid>(
                 metadata.bucketId, storage::spi::Timestamp(metadata.timestamp), gid, document->getType().getName());
             feedHandler.performOperation(FeedToken(), std::move(remove));

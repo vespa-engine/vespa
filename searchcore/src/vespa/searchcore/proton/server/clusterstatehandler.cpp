@@ -9,7 +9,7 @@
 
 #include <sstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.clusterstatehandler");
 
 using storage::spi::Bucket;
@@ -54,13 +54,13 @@ public:
 } // namespace
 
 void ClusterStateHandler::performSetClusterState(const ClusterState* calc, IGenericResultHandler* resultHandler) {
-    LOG(debug,
-        "performSetClusterState(): "
-        "clusterUp(%s), nodeUp(%s), nodeInitializing(%s), nodeMaintenance(%s)"
-        "changedHandlers.size() = %zu",
-        (calc->clusterUp() ? "true" : "false"), (calc->nodeUp() ? "true" : "false"),
-        (calc->nodeInitializing() ? "true" : "false"), (calc->nodeMaintenance() ? "true" : "false"),
-        _changedHandlers.size());
+    LOGF(debug,
+         "performSetClusterState(): "
+         "clusterUp({}), nodeUp({}), nodeInitializing({}), nodeMaintenance({})"
+         "changedHandlers.size() = {}",
+         (calc->clusterUp() ? "true" : "false"), (calc->nodeUp() ? "true" : "false"),
+         (calc->nodeInitializing() ? "true" : "false"), (calc->nodeMaintenance() ? "true" : "false"),
+         _changedHandlers.size());
     if (!_changedHandlers.empty()) {
         auto newCalc = std::make_shared<ClusterStateAdapter>(*calc);
         for (const auto& handler : _changedHandlers) {
@@ -81,8 +81,7 @@ void ClusterStateHandler::performGetModifiedBuckets(IBucketIdListResultHandler* 
             }
             oss << modifiedBuckets[i];
         }
-        LOG(debug, "performGetModifiedBuckets(): modifiedBuckets(%zu): %s", modifiedBuckets.size(),
-            oss.str().c_str());
+        LOGF(debug, "performGetModifiedBuckets(): modifiedBuckets({}): {}", modifiedBuckets.size(), oss.str());
     }
     resultHandler->handle(BucketIdListResult(std::move(modifiedBuckets)));
     _modifiedBuckets.clear();

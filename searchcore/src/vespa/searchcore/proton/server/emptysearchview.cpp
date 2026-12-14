@@ -6,7 +6,7 @@
 #include <vespa/searchlib/engine/searchreply.h>
 #include <vespa/vespalib/data/slime/slime.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.emptysearchview");
 
 using search::engine::DocsumReply;
@@ -20,7 +20,7 @@ using namespace vespalib::slime;
 namespace proton {
 
 DocsumReply::UP EmptySearchView::getDocsums(const DocsumRequest& req) {
-    LOG(debug, "getDocsums(): resultClass(%s), numHits(%zu)", req.resultClassName.c_str(), req.hits.size());
+    LOGF(debug, "getDocsums(): resultClass({}), numHits({})", req.resultClassName, req.hits.size());
     return std::make_unique<DocsumReply>();
 }
 
