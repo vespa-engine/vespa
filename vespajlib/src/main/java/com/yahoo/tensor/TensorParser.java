@@ -156,7 +156,7 @@ class TensorParser {
             return checkBoundDimensionSizes(builder.build());
         }
 
-        new DenseValueParser(valueString, dimensionOrder, (IndexedTensor.BoundBuilder) builder).parse();
+        new DenseValueParser(valueString, 0, dimensionOrder, (IndexedTensor.BoundBuilder) builder).parse();
         return builder.build();
     }
 
@@ -175,10 +175,18 @@ class TensorParser {
     private static abstract class ValueParser {
 
         protected final String string;
-        protected int position = 0;
+        /** Where in string the value to parse starts. Positions in messages are relative to this. */
+        protected final int start;
+        protected int position;
 
         protected ValueParser(String string) {
+            this(string, 0);
+        }
+
+        protected ValueParser(String string, int start) {
             this.string = string;
+            this.start = start;
+            this.position = start;
         }
 
         protected void skipSpace() {
@@ -190,10 +198,10 @@ class TensorParser {
             skipSpace();
 
             if (position >= string.length())
-                throw new IllegalArgumentException("At value position " + position + ": Expected a '" + character +
+                throw new IllegalArgumentException("At value position " + (position - start) + ": Expected a '" + character +
                                                    "' but got the end of the string");
             if ( string.charAt(position) != character)
-                throw new IllegalArgumentException("At value position " + position + ": Expected a '" + character +
+                throw new IllegalArgumentException("At value position " + (position - start) + ": Expected a '" + character +
                                                    "' but got '" + string.charAt(position) + "'");
             position++;
         }
@@ -209,7 +217,7 @@ class TensorParser {
             if (consumeOptional('\'')) {
                 int endQuote = string.indexOf('\'', position);
                 if (endQuote < 0)
-                    throw new IllegalArgumentException("At value position " + position +
+                    throw new IllegalArgumentException("At value position " + (position - start) +
                                                        ": A label quoted by a tick (') must end by another tick");
                 String label = string.substring(position, endQuote);
                 position = endQuote + 1;
@@ -218,7 +226,7 @@ class TensorParser {
             else if (consumeOptional('"')) {
                 int endQuote = string.indexOf('"', position);
                 if (endQuote < 0)
-                    throw new IllegalArgumentException("At value position " + position +
+                    throw new IllegalArgumentException("At value position " + (position - start) +
                                                        ": A label quoted by a double quote (\") must end by another double quote");
                 String label = string.substring(position, endQuote);
                 position = endQuote + 1;
@@ -242,7 +250,7 @@ class TensorParser {
                     default -> throw new IllegalArgumentException(cellValueType + " is not supported");
                 };
             } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("At value position " + position + ": '" +
+                throw new IllegalArgumentException("At value position " + (position - start) + ": '" +
                                                    cellValueString + "' is not a valid " + cellValueType);
             }
             finally {
@@ -278,8 +286,8 @@ class TensorParser {
         protected int requiredNextStopCharIndex(int pos) {
             pos = stopCharIndex(pos);
             if (pos == string.length()) {
-                throw new IllegalArgumentException("Malformed tensor string '" + string +
-                                                   "': Expected a ',', ']' or '}', ':' after position " + pos);
+                throw new IllegalArgumentException("Malformed tensor string '" + string.substring(start) +
+                                                   "': Expected a ',', ']' or '}', ':' after position " + (pos - start));
             }
             return pos;
         }
@@ -293,13 +301,15 @@ class TensorParser {
         private final IndexedTensor.Indexes indexes;
         private final boolean hasInnerStructure;
 
+        /** Parses the value starting at start in string */
         public DenseValueParser(String string,
+                                int start,
                                 List<String> dimensionOrder,
                                 IndexedTensor.DirectIndexBuilder builder) {
-            super(string);
+            super(string, start);
             this.builder = builder;
             indexes = IndexedTensor.Indexes.of(builder.type(), dimensionOrder);
-            hasInnerStructure = hasInnerStructure(string);
+            hasInnerStructure = hasInnerStructure(string, start);
         }
 
         public void parse() {
@@ -339,14 +349,16 @@ class TensorParser {
                 consume(']');
         }
 
-        public int position() { return position; }
+        /** Returns the position after the parsed value, relative to start */
+        public int position() { return position - start; }
 
         /** Are there inner square brackets in this or is it just a flat list of numbers until ']'? */
-        private static boolean hasInnerStructure(String valueString) {
-            valueString = valueString.trim();
-            valueString = valueString.substring(1);
-            int firstLeftBracket = valueString.indexOf('[');
-            return firstLeftBracket >= 0 && firstLeftBracket < valueString.indexOf(']');
+        private static boolean hasInnerStructure(String valueString, int start) {
+            int first = start;
+            while (first < valueString.length() && valueString.charAt(first) <= ' ')
+                first++;
+            int firstLeftBracket = valueString.indexOf('[', first + 1);
+            return firstLeftBracket >= 0 && firstLeftBracket < valueString.indexOf(']', first + 1);
         }
 
         protected void consumeNumber() {
@@ -535,8 +547,8 @@ class TensorParser {
 
         private void parseDenseSubspace(TensorAddress mappedAddress, List<String> denseDimensionOrder) {
             var subBuilder = ((MixedTensor.BoundBuilder)builder).denseSubspaceBuilder(mappedAddress);
-            var rest = string.substring(position);
-            DenseValueParser denseParser = new DenseValueParser(rest,
+            DenseValueParser denseParser = new DenseValueParser(string,
+                                                                position,
                                                                 denseDimensionOrder,
                                                                 subBuilder);
             denseParser.parse();
@@ -603,8 +615,8 @@ class TensorParser {
 
         private void parseDenseSubspace(TensorAddress mappedAddress, List<String> denseDimensionOrder) {
             var subBuilder = ((MixedTensor.BoundBuilder)builder).denseSubspaceBuilder(mappedAddress);
-            var rest = string.substring(position);
-            DenseValueParser denseParser = new DenseValueParser(rest,
+            DenseValueParser denseParser = new DenseValueParser(string,
+                                                                position,
                                                                 denseDimensionOrder,
                                                                 subBuilder);
             denseParser.parse();

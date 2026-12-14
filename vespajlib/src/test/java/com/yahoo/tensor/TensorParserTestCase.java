@@ -397,6 +397,28 @@ public class TensorParserTestCase {
                       "tensor(i[3])(i)");
     }
 
+    @Test
+    public void testDenseSubspacesOfMixedTensors() {
+        assertEquals(Tensor.Builder.of(TensorType.fromSpec("tensor(key{},x[2],y[2])"))
+                                   .cell(TensorAddress.ofLabels("a", "0", "0"), 1)
+                                   .cell(TensorAddress.ofLabels("a", "0", "1"), 2)
+                                   .cell(TensorAddress.ofLabels("a", "1", "0"), 3)
+                                   .cell(TensorAddress.ofLabels("a", "1", "1"), 4)
+                                   .cell(TensorAddress.ofLabels("b", "0", "0"), 5)
+                                   .cell(TensorAddress.ofLabels("b", "0", "1"), 6)
+                                   .cell(TensorAddress.ofLabels("b", "1", "0"), 7)
+                                   .cell(TensorAddress.ofLabels("b", "1", "1"), 8).build(),
+                     Tensor.from("tensor(key{},x[2],y[2]):{a:[1,2,3,4], b:[[5,6],[7,8]]}"));
+
+        // Positions in messages are relative to the start of the subspace
+        assertIllegal("At value position 3: '4-' is not a valid double",
+                      "tensor(key{},x[2]):{a:[1,2], b:[3,4-]}");
+        assertIllegal("At value position 4: Expected a ']' but got ','",
+                      "tensor(key{},x[2]):{a:[1,2], b:[3,4,5]}");
+        assertIllegal("Malformed tensor string '[3,4': Expected a ',', ']' or '}', ':' after position 4",
+                      "tensor(key{},x[2]):{a:[1,2], b:[3,4");
+    }
+
     private void assertIllegal(String message, String tensor) {
         try {
             Tensor.from(tensor);
