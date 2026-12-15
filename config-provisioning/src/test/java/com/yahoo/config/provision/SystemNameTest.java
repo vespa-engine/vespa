@@ -29,7 +29,7 @@ public class SystemNameTest {
     void mini() {
         assertEquals(SystemName.Mini, SystemName.from("devcloud"));
         assertEquals(SystemName.Mini, SystemName.from("mini"));
-        assertEquals("devcloud", SystemName.Mini.value());
+        assertEquals("mini", SystemName.Mini.value());
         assertEquals(false, SystemName.Mini.isProductionLike());
         assertEquals(true, SystemName.Mini.isHostedLike());
         assertEquals(true, SystemName.hostedVespa().contains(SystemName.Mini));
