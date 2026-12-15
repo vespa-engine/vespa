@@ -261,40 +261,31 @@ class TensorParser {
 
         /** Parses the number from position to end as Double.parseDouble does, but faster */
         private double parseDouble(int end) {
-            if ( ! fastDoubleParserMayDiffer(end)) {
-                try {
-                    double value = JavaDoubleParser.parseDouble(string, position, end - position);
-                    // FastDoubleParser returns NaN or Infinity for some invalid numbers, such as e5NaN: parse those with the JDK
-                    if (Double.isFinite(value)) return value;
-                }
-                catch (NumberFormatException e) { } // Double.parseDouble below throws the error
+            // FastDoubleParser ignores exponent digits beyond 1024, which changes the value of hex numbers and of
+            // numbers of hundreds of digits, and it rounds some hex numbers of 16 digits wrongly: parse those with the JDK
+            if (end - position <= 100 && ! isHex(end)) {
+                double value = JavaDoubleParser.parseDouble(string, position, end - position);
+                // FastDoubleParser returns NaN or Infinity for some invalid numbers, such as e5NaN: parse those with the JDK
+                if (Double.isFinite(value)) return value;
             }
             return Double.parseDouble(string.substring(position, end));
         }
 
         /** Parses the number from position to end as Float.parseFloat does, but faster */
         private float parseFloat(int end) {
-            if ( ! fastDoubleParserMayDiffer(end)) {
-                try {
-                    float value = JavaFloatParser.parseFloat(string, position, end - position);
-                    // FastDoubleParser returns NaN or Infinity for some invalid numbers, such as e5NaN: parse those with the JDK
-                    if (Float.isFinite(value)) return value;
-                }
-                catch (NumberFormatException e) { } // Float.parseFloat below throws the error
+            // As for doubles, except that hex numbers of less than 20 chars are parsed right, as an exponent
+            // beyond 1024 makes a float overflow or underflow anyway
+            if (end - position < 20 || end - position <= 100 && ! isHex(end)) {
+                float value = JavaFloatParser.parseFloat(string, position, end - position);
+                // FastDoubleParser returns NaN or Infinity for some invalid numbers, such as e5NaN: parse those with the JDK
+                if (Float.isFinite(value)) return value;
             }
             return Float.parseFloat(string.substring(position, end));
         }
 
-        /**
-         * Returns whether FastDoubleParser may return a finite value which differs from the JDK's for the number
-         * from position to end: it rounds hex numbers of more than 16 digits wrongly, and ignores exponent digits
-         * beyond 1024, which changes the value of numbers with hundreds of digits.
-         */
-        private boolean fastDoubleParserMayDiffer(int end) {
-            if (end - position <= 20) return false;
-            if (end - position > 100) return true;
-            int signLength = string.charAt(position) == '-' || string.charAt(position) == '+' ? 1 : 0;
-            return (string.charAt(position + signLength + 1) | 0x20) == 'x';
+        private boolean isHex(int end) {
+            int xPosition = position + (string.charAt(position) == '-' || string.charAt(position) == '+' ? 2 : 1);
+            return xPosition < end && (string.charAt(xPosition) | 0x20) == 'x';
         }
 
         protected boolean consumeOptional(char character) {

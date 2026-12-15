@@ -435,6 +435,7 @@ public class TensorParserTestCase {
                 "-", "+", ".", "e5", "1e", "1e+", "--1", "1-", "1..2", "1e5.5", "+1", "1f", "1D", "0x1p3", "0X1.8P1",
                 "Infinity", "-Infinity", "NaN", "inf", "1_0", "\u0661", "e5NaN", "e0Infinity", "-E+5Infinity",
                 "0x1.0000000000000801p0", "-0X1.0000000000000801P0", "0x1.000001p0", "0x1.0000010000000000001p0",
+                "0x9b9f8ad6b7d7c502p0", "0xd93d148ca21743a6p0", "-0x.3P1025345", "0X.4F0a4fe6b5P10243", "0x1000p-1025345",
                 "0." + "0".repeat(720) + "1e10245", "1" + "0".repeat(720) + "e-10245", "0." + "0".repeat(1233) + "1e12345" };
         for (String number : numbers)
             assertParsedAsByFloatAndDoubleParse(number);
