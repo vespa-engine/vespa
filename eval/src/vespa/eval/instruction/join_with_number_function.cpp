@@ -41,7 +41,7 @@ std::span<OCT> make_dst_cells(std::span<const ICT> src_cells, Stash& stash) {
 template <typename ICT, typename OCT, typename Fun, bool inplace, bool swap>
 void my_number_join_op(State& state, uint64_t param_in) {
     const auto& param = unwrap_param<JoinWithNumberParam>(param_in);
-    using OP = typename std::conditional<swap, SwapArgs2<Fun>, Fun>::type;
+    using OP = std::conditional_t<swap, SwapArgs2<Fun>, Fun>;
     OP           my_op(param.function);
     const Value& tensor = state.peek(swap ? 0 : 1);
     OCT          number = state.peek(swap ? 1 : 0).as_double();

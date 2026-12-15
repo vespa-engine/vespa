@@ -86,7 +86,7 @@ template <typename T> FastCells<T>::~FastCells() = default;
 //-----------------------------------------------------------------------------
 
 template <typename T, bool transient> struct FastValue final : Value, ValueBuilder<T> {
-    using Handles = typename std::conditional<transient, StringIdVector, SharedStringRepo::Handles>::type;
+    using Handles = std::conditional_t<transient, StringIdVector, SharedStringRepo::Handles>;
 
     static const StringIdVector& get_view(const StringIdVector& handles) { return handles; }
     static const StringIdVector& get_view(const SharedStringRepo::Handles& handles) { return handles.view(); }

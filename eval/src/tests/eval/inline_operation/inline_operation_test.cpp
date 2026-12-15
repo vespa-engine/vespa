@@ -191,7 +191,7 @@ TEST(InlineOperationTest, parameter_swap_wrapper_works) {
 
 TEST(InlineOperationTest, op1_cube_is_inlined) {
     TypifyOp1::resolve(Cube::f, [](auto t) {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         bool  type_ok = std::is_same_v<T, InlineOp1<Cube>>;
         op1_t ref = Cube::f;
         EXPECT_TRUE(type_ok);
@@ -203,7 +203,7 @@ TEST(InlineOperationTest, op1_cube_is_inlined) {
 
 TEST(InlineOperationTest, op1_exp_is_inlined) {
     TypifyOp1::resolve(Exp::f, [](auto t) {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         bool  type_ok = std::is_same_v<T, InlineOp1<Exp>>;
         op1_t ref = Exp::f;
         EXPECT_TRUE(type_ok);
@@ -215,7 +215,7 @@ TEST(InlineOperationTest, op1_exp_is_inlined) {
 
 TEST(InlineOperationTest, op1_inv_is_inlined) {
     TypifyOp1::resolve(Inv::f, [](auto t) {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         bool  type_ok = std::is_same_v<T, InlineOp1<Inv>>;
         op1_t ref = Inv::f;
         EXPECT_TRUE(type_ok);
@@ -227,7 +227,7 @@ TEST(InlineOperationTest, op1_inv_is_inlined) {
 
 TEST(InlineOperationTest, op1_sqrt_is_inlined) {
     TypifyOp1::resolve(Sqrt::f, [](auto t) {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         bool  type_ok = std::is_same_v<T, InlineOp1<Sqrt>>;
         op1_t ref = Sqrt::f;
         EXPECT_TRUE(type_ok);
@@ -239,7 +239,7 @@ TEST(InlineOperationTest, op1_sqrt_is_inlined) {
 
 TEST(InlineOperationTest, op1_square_is_inlined) {
     TypifyOp1::resolve(Square::f, [](auto t) {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         bool  type_ok = std::is_same_v<T, InlineOp1<Square>>;
         op1_t ref = Square::f;
         EXPECT_TRUE(type_ok);
@@ -251,7 +251,7 @@ TEST(InlineOperationTest, op1_square_is_inlined) {
 
 TEST(InlineOperationTest, op1_tanh_is_inlined) {
     TypifyOp1::resolve(Tanh::f, [](auto t) {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         bool  type_ok = std::is_same_v<T, InlineOp1<Tanh>>;
         op1_t ref = Tanh::f;
         EXPECT_TRUE(type_ok);
@@ -263,7 +263,7 @@ TEST(InlineOperationTest, op1_tanh_is_inlined) {
 
 TEST(InlineOperationTest, op1_neg_is_not_inlined) {
     TypifyOp1::resolve(Neg::f, [](auto t) {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         bool  type_ok = std::is_same_v<T, CallOp1>;
         op1_t ref = Neg::f;
         EXPECT_TRUE(type_ok);
@@ -277,7 +277,7 @@ TEST(InlineOperationTest, op1_neg_is_not_inlined) {
 
 TEST(InlineOperationTest, op2_add_is_inlined) {
     TypifyOp2::resolve(Add::f, [](auto t) {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         bool  type_ok = std::is_same_v<T, InlineOp2<Add>>;
         op2_t ref = Add::f;
         EXPECT_TRUE(type_ok);
@@ -289,7 +289,7 @@ TEST(InlineOperationTest, op2_add_is_inlined) {
 
 TEST(InlineOperationTest, op2_div_is_inlined) {
     TypifyOp2::resolve(Div::f, [](auto t) {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         bool  type_ok = std::is_same_v<T, InlineOp2<Div>>;
         op2_t ref = Div::f;
         EXPECT_TRUE(type_ok);
@@ -301,7 +301,7 @@ TEST(InlineOperationTest, op2_div_is_inlined) {
 
 TEST(InlineOperationTest, op2_mul_is_inlined) {
     TypifyOp2::resolve(Mul::f, [](auto t) {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         bool  type_ok = std::is_same_v<T, InlineOp2<Mul>>;
         op2_t ref = Mul::f;
         EXPECT_TRUE(type_ok);
@@ -313,7 +313,7 @@ TEST(InlineOperationTest, op2_mul_is_inlined) {
 
 TEST(InlineOperationTest, op2_pow_is_inlined) {
     TypifyOp2::resolve(Pow::f, [](auto t) {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         bool  type_ok = std::is_same_v<T, InlineOp2<Pow>>;
         op2_t ref = Pow::f;
         EXPECT_TRUE(type_ok);
@@ -325,7 +325,7 @@ TEST(InlineOperationTest, op2_pow_is_inlined) {
 
 TEST(InlineOperationTest, op2_sub_is_inlined) {
     TypifyOp2::resolve(Sub::f, [](auto t) {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         bool  type_ok = std::is_same_v<T, InlineOp2<Sub>>;
         op2_t ref = Sub::f;
         EXPECT_TRUE(type_ok);
@@ -337,7 +337,7 @@ TEST(InlineOperationTest, op2_sub_is_inlined) {
 
 TEST(InlineOperationTest, op2_mod_is_not_inlined) {
     TypifyOp2::resolve(Mod::f, [](auto t) {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         bool  type_ok = std::is_same_v<T, CallOp2>;
         op2_t ref = Mod::f;
         EXPECT_TRUE(type_ok);

@@ -6,14 +6,14 @@ namespace vespalib::eval {
 
 uint32_t CellTypeUtils::alignment(CellType cell_type) {
     return TypifyCellType::resolve(cell_type, [](auto t) -> uint32_t {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         return alignof(T);
     });
 }
 
 size_t CellTypeUtils::mem_size(CellType cell_type, size_t sz) {
     return TypifyCellType::resolve(cell_type, [sz](auto t) -> size_t {
-        using T = typename decltype(t)::type;
+        using T = decltype(t)::type;
         return (sz * sizeof(T));
     });
 }
