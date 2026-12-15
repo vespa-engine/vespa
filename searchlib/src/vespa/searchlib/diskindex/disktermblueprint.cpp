@@ -10,10 +10,9 @@
 #include <vespa/searchlib/queryeval/intermediate_blueprints.h>
 #include <vespa/vespalib/objects/visit.h>
 
-#include <cinttypes>
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.disktermblueprint");
 
 using search::BitVectorIterator;
@@ -60,21 +59,16 @@ DiskTermBlueprint::~DiskTermBlueprint() = default;
 
 void DiskTermBlueprint::log_bitvector_read() const {
     auto range = _field_index.get_bitvector_file_range(_bitvector_lookup_result);
-    LOG(debug,
-        "DiskTermBlueprint::fetchPosting "
-        "bitvector %s %s %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu32 " %" PRIu64 " %" PRIu64,
-        _field.getName().c_str(), _query_term.c_str(), _field_index.get_file_id(), _lookupRes.wordNum,
-        _lookupRes.counts._numDocs, _bitvector_lookup_result.idx, range.start_offset, range.size());
+    LOGF(debug, "DiskTermBlueprint::fetchPosting bitvector {} {} {} {} {} {} {} {}", _field.getName(), _query_term,
+         _field_index.get_file_id(), _lookupRes.wordNum, _lookupRes.counts._numDocs, _bitvector_lookup_result.idx,
+         range.start_offset, range.size());
 }
 
 void DiskTermBlueprint::log_posting_list_read() const {
     auto range = _field_index.get_posting_list_file_range(_lookupRes);
-    LOG(debug,
-        "DiskTermBlueprint::fetchPosting "
-        "posting %s %s %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64,
-        _field.getName().c_str(), _query_term.c_str(), _field_index.get_file_id(), _lookupRes.wordNum,
-        _lookupRes.counts._numDocs, _lookupRes.bitOffset, _lookupRes.counts._bitLength, range.start_offset,
-        range.size());
+    LOGF(debug, "DiskTermBlueprint::fetchPosting posting {} {} {} {} {} {} {} {} {}", _field.getName(), _query_term,
+         _field_index.get_file_id(), _lookupRes.wordNum, _lookupRes.counts._numDocs, _lookupRes.bitOffset,
+         _lookupRes.counts._bitLength, range.start_offset, range.size());
 }
 
 void DiskTermBlueprint::fetchPostings(const queryeval::ExecuteInfo& execInfo) {
@@ -124,8 +118,8 @@ const BitVector* DiskTermBlueprint::get_bitvector() const {
 
 SearchIterator::UP DiskTermBlueprint::createLeafSearch(const TermFieldMatchDataArray& tfmda) const {
     if (_bitvector_lookup_result.valid() && (_bitVector || tfmda[0]->isNotNeeded())) {
-        LOG(debug, "Return BitVectorIterator: %s, wordNum(%" PRIu64 "), docCount(%" PRIu64 ")",
-            getName(_field_index.get_field_id()).c_str(), _lookupRes.wordNum, _lookupRes.counts._numDocs);
+        LOGF(debug, "Return BitVectorIterator: {}, wordNum({}), docCount({})", getName(_field_index.get_field_id()),
+             _lookupRes.wordNum, _lookupRes.counts._numDocs);
         auto bv = get_bitvector();
         /*
          * If bitvectors are used when _is_filter_field is false due to word being very common in this disk index
@@ -136,12 +130,12 @@ SearchIterator::UP DiskTermBlueprint::createLeafSearch(const TermFieldMatchDataA
     }
     auto search(_field_index.create_iterator(_lookupRes, _postingHandle, tfmda));
     if (use_bitvector()) {
-        LOG(debug, "Return BooleanMatchIteratorWrapper: %s, wordNum(%" PRIu64 "), docCount(%" PRIu64 ")",
-            getName(_field_index.get_field_id()).c_str(), _lookupRes.wordNum, _lookupRes.counts._numDocs);
+        LOGF(debug, "Return BooleanMatchIteratorWrapper: {}, wordNum({}), docCount({})",
+             getName(_field_index.get_field_id()), _lookupRes.wordNum, _lookupRes.counts._numDocs);
         return std::make_unique<BooleanMatchIteratorWrapper>(std::move(search), tfmda);
     }
-    LOG(debug, "Return posting list iterator: %s, wordNum(%" PRIu64 "), docCount(%" PRIu64 ")",
-        getName(_field_index.get_field_id()).c_str(), _lookupRes.wordNum, _lookupRes.counts._numDocs);
+    LOGF(debug, "Return posting list iterator: {}, wordNum({}), docCount({})", getName(_field_index.get_field_id()),
+         _lookupRes.wordNum, _lookupRes.counts._numDocs);
     return search;
 }
 

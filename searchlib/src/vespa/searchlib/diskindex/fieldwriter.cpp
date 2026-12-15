@@ -12,7 +12,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.fieldwriter");
 
 using search::index::FieldLengthInfo;
@@ -74,13 +74,13 @@ bool FieldWriter::open(uint32_t minSkipDocs, uint32_t minChunkDocs, uint64_t fea
 
     // Open output dictionary file
     if (!_dictFile->open(cname, tuneFileWrite, fileHeaderContext)) {
-        LOG(error, "Could not open posocc count file %s for write: %s", cname.c_str(), getLastErrorString().c_str());
+        LOGF(error, "Could not open posocc count file {} for write: {}", cname, getLastErrorString());
         return false;
     }
 
     // Open output posocc.dat file
     if (!_posoccfile->open(name, tuneFileWrite, fileHeaderContext)) {
-        LOG(error, "Could not open posocc file %s for write: %s", name.c_str(), getLastErrorString().c_str());
+        LOGF(error, "Could not open posocc file {} for write: {}", name, getLastErrorString());
         return false;
     }
 
@@ -132,7 +132,7 @@ bool FieldWriter::close() {
     if (_posoccfile) {
         bool closeRes = _posoccfile->close();
         if (!closeRes) {
-            LOG(error, "Could not close posocc file for write");
+            LOGF(error, "Could not close posocc file for write");
             ret = false;
         }
         _posoccfile.reset();
@@ -140,7 +140,7 @@ bool FieldWriter::close() {
     if (_dictFile) {
         bool closeRes = _dictFile->close();
         if (!closeRes) {
-            LOG(error, "Could not close posocc count file for write");
+            LOGF(error, "Could not close posocc count file for write");
             ret = false;
         }
         _dictFile.reset();

@@ -11,7 +11,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.fieldreader");
 
 #define NO_DOC static_cast<uint32_t>(-1)
@@ -108,7 +108,7 @@ bool FieldReader::open(const std::string& prefix, const TuneFileSeqRead& tuneFil
     std::string name = prefix + "posocc.dat.compressed";
 
     if (!fs::exists(fs::path(name))) {
-        LOG(error, "Compressed posocc file %s does not exist.", name.c_str());
+        LOGF(error, "Compressed posocc file {} does not exist.", name);
         return false;
     }
 
@@ -118,13 +118,13 @@ bool FieldReader::open(const std::string& prefix, const TuneFileSeqRead& tuneFil
     std::string cname = prefix + "dictionary";
 
     if (!_dictFile->open(cname, tuneFileRead)) {
-        LOG(error, "Could not open posocc count file %s for read", cname.c_str());
+        LOGF(error, "Could not open posocc count file {} for read", cname);
         return false;
     }
 
     // open posocc.dat
     if (!_oldposoccfile || !_oldposoccfile->open(name, tuneFileRead)) {
-        LOG(error, "Could not open posocc file %s for read", name.c_str());
+        LOGF(error, "Could not open posocc file {} for read", name);
         return false;
     }
     _oldWordNum = noWordNum();
@@ -141,7 +141,7 @@ bool FieldReader::close() {
     if (_oldposoccfile) {
         bool closeRes = _oldposoccfile->close();
         if (!closeRes) {
-            LOG(error, "Could not close posocc file for read");
+            LOGF(error, "Could not close posocc file for read");
             ret = false;
         }
         _oldposoccfile.reset();
@@ -149,7 +149,7 @@ bool FieldReader::close() {
     if (_dictFile) {
         bool closeRes = _dictFile->close();
         if (!closeRes) {
-            LOG(error, "Could not close posocc file for read");
+            LOGF(error, "Could not close posocc file for read");
             ret = false;
         }
         _dictFile.reset();

@@ -16,7 +16,7 @@
 
 using vespalib::Issue;
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".search.attribute.sortresults");
 
 using search::RankedHit;
@@ -230,8 +230,8 @@ bool FastS_SortSpec::Add(IAttributeContext& vecMan, const FieldSortSpec& field_s
         return false;
     }
 
-    LOG(spam, "SortSpec: adding vector (%s)'%s'", (field_sort_spec.is_ascending()) ? "+" : "-",
-        field_sort_spec._field.c_str());
+    LOGF(spam, "SortSpec: adding vector ({})'{}'", (field_sort_spec.is_ascending()) ? "+" : "-",
+         field_sort_spec._field);
 
     _vectors.emplace_back(type, vector, std::move(sort_blob_writer));
 
@@ -432,7 +432,7 @@ void FastS_SortSpec::prefetch_enum_guards(IAttributeContext& attr_ctx, const Par
 }
 
 bool FastS_SortSpec::Init(const std::string& sortStr, IAttributeContext& vecMan) {
-    LOG(spam, "sortStr = %s", sortStr.c_str());
+    LOGF(spam, "sortStr = {}", sortStr);
     ParsedSortSpec parsed;
     try {
         parsed = ParsedSortSpec(sortStr);

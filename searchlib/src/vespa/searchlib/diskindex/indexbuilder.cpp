@@ -16,7 +16,7 @@
 #include <filesystem>
 #include <string>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.indexbuilder");
 
 namespace search::diskindex {
@@ -142,8 +142,7 @@ void FileHandle::open(std::string_view dir, const SchemaUtil::IndexIterator& ind
     if (!_fieldWriter->open(64, 262144u, 0, false, index.use_interleaved_features(), index.getSchema(),
                             index.getIndex(), field_length_info, tuneFileWrite, fileHeaderContext))
     {
-        LOG(error, "Could not open term writer %s for write (%s)", std::string(dir).c_str(),
-            getLastErrorString().c_str());
+        LOGF(error, "Could not open term writer {} for write ({})", dir, getLastErrorString());
         LOG_ABORT("should not be reached");
     }
 }
@@ -154,7 +153,7 @@ void FileHandle::close() {
         bool closeRes = _fieldWriter->close();
         _fieldWriter.reset();
         if (!closeRes) {
-            LOG(error, "Could not close field writer");
+            LOGF(error, "Could not close field writer");
             ret = false;
         }
     }
@@ -232,14 +231,14 @@ IndexBuilder::IndexBuilder(const Schema& schema, std::string_view prefix, uint32
     }
     std::string schemaFile = appendToPrefix("schema.txt");
     if (!_schema.saveToFile(schemaFile)) {
-        LOG(error, "Cannot save schema to \"%s\"", schemaFile.c_str());
+        LOGF(error, "Cannot save schema to \"{}\"", schemaFile);
         LOG_ABORT("should not be reached");
     }
 }
 
 IndexBuilder::~IndexBuilder() {
     if (!docsummary::DocumentSummary::writeDocIdLimit(_prefix, _docIdLimit)) {
-        LOG(error, "Could not write docsum count in dir %s: %s", _prefix.c_str(), getLastErrorString().c_str());
+        LOGF(error, "Could not write docsum count in dir {}: {}", _prefix, getLastErrorString());
         LOG_ABORT("should not be reached");
     }
 }

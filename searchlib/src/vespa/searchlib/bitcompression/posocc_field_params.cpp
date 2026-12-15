@@ -8,7 +8,7 @@
 #include <vespa/vespalib/data/fileheader.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".posocc_field_params");
 
 using vespalib::GenericHeader;
@@ -107,7 +107,7 @@ void PosOccFieldParams::setSchemaParams(const Schema& schema, uint32_t fieldId) 
         _hasElementWeights = true;
         break;
     default:
-        LOG(error, "Bad collection type");
+        LOGF(error, "Bad collection type");
         LOG_ABORT("should not be reached");
     }
     _avgElemLen = field.getAvgElemLen();
