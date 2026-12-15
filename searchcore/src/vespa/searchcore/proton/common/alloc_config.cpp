@@ -6,7 +6,7 @@
 
 #include <algorithm>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchcore.proton.common.alloc_config");
 
 using search::GrowStrategy;
@@ -19,10 +19,10 @@ AllocConfig::AllocConfig(const AllocStrategy& alloc_strategy, uint32_t redundanc
       _redundancy(redundancy),
       _searchable_copies(std::min(searchable_copies, redundancy)) {
     if (searchable_copies > redundancy) {
-        LOG(error,
-            "searchablecopies(%d) larger than redundancy(%d)."
-            "Internal configuration issue that must be fixed. Capped for now",
-            searchable_copies, redundancy);
+        LOGF(error,
+             "searchablecopies({}) larger than redundancy({})."
+             "Internal configuration issue that must be fixed. Capped for now",
+             searchable_copies, redundancy);
     }
 }
 

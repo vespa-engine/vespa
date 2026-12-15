@@ -30,7 +30,7 @@
 
 #include <future>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.attribute.attribute_writer");
 
 using namespace document;
@@ -639,15 +639,15 @@ search::AttributeVector* AttributeWriter::getWritableAttribute(const std::string
 
 void AttributeWriter::put(SerialNum serialNum, const Document& doc, DocumentIdT lid,
                           const OnWriteDoneType& onWriteDone) {
-    LOG(spam, "Handle put: serial(%" PRIu64 "), docId(%s), lid(%u), document(%s)", serialNum,
-        doc.getId().toString().c_str(), lid, doc.toString(true).c_str());
+    LOGF(spam, "Handle put: serial({}), docId({}), lid({}), document({})", serialNum, doc.getId().toString(), lid,
+         doc.toString(true));
     internalPut(serialNum, doc, lid, true, onWriteDone);
 }
 
 void AttributeWriter::update(SerialNum serialNum, const Document& doc, DocumentIdT lid,
                              const OnWriteDoneType& onWriteDone) {
-    LOG(spam, "Handle update: serial(%" PRIu64 "), docId(%s), lid(%u), document(%s)", serialNum,
-        doc.getId().toString().c_str(), lid, doc.toString(true).c_str());
+    LOGF(spam, "Handle update: serial({}), docId({}), lid({}), document({})", serialNum, doc.getId().toString(), lid,
+         doc.toString(true));
     internalPut(serialNum, doc, lid, false, onWriteDone);
 }
 
@@ -678,7 +678,7 @@ const FieldValue& get_single_assign_update_field_value(const FieldUpdate& update
 
 void AttributeWriter::update(SerialNum serialNum, const DocumentUpdate& upd, DocumentIdT lid,
                              const OnWriteDoneType& onWriteDone, IFieldUpdateCallback& onUpdate) {
-    LOG(debug, "Inspecting update for document %d.", lid);
+    LOGF(debug, "Inspecting update for document {}.", lid);
     std::vector<std::unique_ptr<BatchUpdateTask>> args;
     uint32_t                                      numExecutors = _attributeFieldWriter.getNumExecutors();
     args.reserve(numExecutors);
@@ -688,12 +688,12 @@ void AttributeWriter::update(SerialNum serialNum, const DocumentUpdate& upd, Doc
     }
 
     for (const auto& fupd : upd.getUpdates()) {
-        LOG(debug, "Retrieving guard for attribute vector '%s'.", fupd.getField().getName().c_str());
+        LOGF(debug, "Retrieving guard for attribute vector '{}'.", fupd.getField().getName());
         auto             found = _attrMap.find(fupd.getField().getName());
         AttributeVector* attrp = (found != _attrMap.end()) ? found->second.attribute : nullptr;
         onUpdate.onUpdateField(fupd.getField(), attrp);
         if (__builtin_expect(attrp == nullptr, false)) {
-            LOG(spam, "Failed to find attribute vector %s", fupd.getField().getName().c_str());
+            LOGF(spam, "Failed to find attribute vector {}", fupd.getField().getName());
             continue;
         }
         // TODO: Check if we must use > due to multiple entries for same
@@ -705,13 +705,13 @@ void AttributeWriter::update(SerialNum serialNum, const DocumentUpdate& upd, Doc
             auto prepare_task =
                 std::make_unique<PreparePutTask>(serialNum, lid, *attrp, get_single_assign_update_field_value(fupd));
             auto complete_task = std::make_unique<CompletePutTask>(*prepare_task, onWriteDone);
-            LOG(debug, "About to handle assign update as two phase put for docid %u in attribute vector '%s'", lid,
-                attrp->getName().c_str());
+            LOGF(debug, "About to handle assign update as two phase put for docid {} in attribute vector '{}'", lid,
+                 attrp->getName());
             _shared_executor.execute(CpuUsage::wrap(std::move(prepare_task), CpuUsage::Category::WRITE));
             _attributeFieldWriter.executeTask(found->second.executor_id, std::move(complete_task));
         } else {
             args[found->second.executor_id.getId()]->_updates.emplace_back(attrp, &fupd);
-            LOG(debug, "About to apply update for docId %u in attribute vector '%s'.", lid, attrp->getName().c_str());
+            LOGF(debug, "About to apply update for docId {} in attribute vector '{}'.", lid, attrp->getName());
         }
     }
 
@@ -719,7 +719,7 @@ void AttributeWriter::update(SerialNum serialNum, const DocumentUpdate& upd, Doc
         auto        target = FieldPathTarget::parse(*fpupd, upd.getType());
         const auto* field = target.field();
         if (field == nullptr) {
-            LOG(debug, "Skipping field path with unknown field: %s", fpupd->getOriginalFieldPath().c_str());
+            LOGF(debug, "Skipping field path with unknown field: {}", fpupd->getOriginalFieldPath());
             continue;
         }
 
@@ -728,12 +728,12 @@ void AttributeWriter::update(SerialNum serialNum, const DocumentUpdate& upd, Doc
         onUpdate.onUpdateField(*field, attr);
         if (target.is_unsupported()) {
             if (attr != nullptr) {
-                LOG(warning,
-                    "Field path update '%s' is not supported for attributes. Attribute '%s' is not updated "
-                    "and will disagree with the document until refed",
-                    fpupd->getOriginalFieldPath().c_str(), attr->getName().c_str());
+                LOGF(warning,
+                     "Field path update '{}' is not supported for attributes. Attribute '{}' is not updated "
+                     "and will disagree with the document until refed",
+                     fpupd->getOriginalFieldPath(), attr->getName());
             } else {
-                LOG(debug, "Skipping unsupported field path: %s", fpupd->getOriginalFieldPath().c_str());
+                LOGF(debug, "Skipping unsupported field path: {}", fpupd->getOriginalFieldPath());
             }
             continue;
         }
@@ -749,8 +749,7 @@ void AttributeWriter::update(SerialNum serialNum, const DocumentUpdate& upd, Doc
         }
 
         args[found->second.executor_id.getId()]->_field_path_updates.emplace_back(attr, target, fpupd.get());
-        LOG(debug, "About to apply field path update for docId %u in attribute vector '%s'.", lid,
-            attr->getName().c_str());
+        LOGF(debug, "About to apply field path update for docId {} in attribute vector '{}'.", lid, attr->getName());
     }
 
     // NOTE: The lifetime of the field update will be ensured by keeping the document update alive

@@ -14,7 +14,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.attribute.attribute_directory");
 
 using search::DiskSpaceCalculator;
@@ -81,7 +81,7 @@ std::string AttributeDirectory::getDirName() const {
 void AttributeDirectory::saveSnapInfo() {
     if (!_snapInfo.save()) {
         std::string dirName(getDirName());
-        LOG(warning, "Could not save meta-info file for attribute vector '%s' to disk", dirName.c_str());
+        LOGF(warning, "Could not save meta-info file for attribute vector '{}' to disk", dirName);
         LOG_ABORT("should not be reached");
     }
     IndexMetaInfo::Snapshot bestSnap = _snapInfo.getBestSnapshot();

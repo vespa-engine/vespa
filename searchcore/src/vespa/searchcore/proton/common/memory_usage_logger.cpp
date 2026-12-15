@@ -4,9 +4,7 @@
 
 #include <vespa/vespalib/util/process_memory_stats.h>
 
-#include <cinttypes>
-
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.common.memory_usage_logger");
 
 namespace proton {
@@ -14,7 +12,7 @@ namespace proton {
 void MemoryUsageLogger::log(const std::string& step, const std::string& label) {
     if (LOG_WOULD_LOG(debug)) {
         auto stats = vespalib::ProcessMemoryStats::create(0.01);
-        LOG(debug, "Memory usage for %s %s: %" PRIu64, step.c_str(), label.c_str(), stats.getAnonymousRss());
+        LOGF(debug, "Memory usage for {} {}: {}", step, label, stats.getAnonymousRss());
     }
 }
 

@@ -34,7 +34,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.attribute.attributemanager");
 
 using search::AttributeContext;
@@ -129,7 +129,7 @@ void AttributeManager::addAttribute(AttributeWrap attributeWrap, const ShrinkerS
     AttributeVector::SP attribute = attributeWrap.getAttribute();
     bool                isExtra = attributeWrap.isExtra();
     const std::string&  name = attribute->getName();
-    LOG(debug, "Adding attribute vector '%s'", name.c_str());
+    LOGF(debug, "Adding attribute vector '{}'", name);
     _attributes[name] = std::move(attributeWrap);
     CHECK(attribute->getInterlock() == _interlock);
     if (!isExtra) {
@@ -162,10 +162,9 @@ AttributeManager::transferExistingAttributes(const AttributeManager& currMgr, Sp
         for (auto& aspec : newAttributes) {
             AttributeVector::SP av = currMgr.findAttribute(aspec.getName());
             if (matchingTypes(av, aspec.getConfig())) { // transfer attribute
-                LOG(debug,
-                    "Transferring attribute vector '%s' with %u docs and serial number %" PRIu64
-                    " from current manager",
-                    av->getName().c_str(), av->getNumDocs(), av->getStatus().getLastSyncToken());
+                LOGF(debug,
+                     "Transferring attribute vector '{}' with {} docs and serial number {} from current manager",
+                     av->getName(), av->getNumDocs(), av->getStatus().getLastSyncToken());
                 auto wrap = currMgr.findFlushable(aspec.getName());
                 CHECK(wrap != nullptr);
                 auto shrinker = wrap->getShrinker();
@@ -189,8 +188,8 @@ AttributeManager::transferExistingAttributes(const AttributeManager& currMgr, Sp
 void AttributeManager::addNewAttributes(const Spec& newSpec, Spec::AttributeList&& toBeAdded,
                                         IAttributeInitializerRegistry& initializerRegistry) {
     for (auto& aspec : toBeAdded) {
-        LOG(debug, "Creating initializer for attribute vector '%s': docIdLimit=%u, serialNumber=%" PRIu64,
-            aspec.getName().c_str(), newSpec.getDocIdLimit(), newSpec.getCurrentSerialNum().value_or(0));
+        LOGF(debug, "Creating initializer for attribute vector '{}': docIdLimit={}, serialNumber={}", aspec.getName(),
+             newSpec.getDocIdLimit(), newSpec.getCurrentSerialNum().value_or(0));
 
         auto initializer = std::make_unique<AttributeInitializer>(
             _diskLayout->createAttributeDir(aspec.getName()), _doc_type_and_subdb_name, std::move(aspec),
