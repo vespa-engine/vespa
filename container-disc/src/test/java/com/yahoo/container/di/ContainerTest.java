@@ -324,6 +324,54 @@ public class ContainerTest extends ContainerTestBase {
     }
 
     /**
+     * Like the test above, but recovery starts while the failed generation is still the latest, and the next
+     * generation, with unchanged config, arrives only after the replacement component subscriber has consumed
+     * the failed generation. Then neither subscriber sees a config change, so the bootstrap configs must be retried.
+     */
+    @Test
+    void bundle_install_is_retried_when_unchanged_generation_arrives_after_recovery_started() throws Exception {
+        // Install calls: gen 1 installs bundle-1, gen 2 fails installing bundle-2
+        osgi = new TransientlyFailingOsgi(BundleTestUtil.testBundles(), 2);
+        var subscriberFactory = new ObservingSubscriberFactory(new CloudSubscriberFactory(dirConfigSource.configSource()), 2);
+        ComponentEntry simpleComponent = new ComponentEntry("simpleComponent", SimpleComponent.class);
+
+        // Gen 1: bundle-1: success
+        writeBootstrapConfigsWithBundles(List.of("bundle-1"), List.of(simpleComponent));
+        Container container = new Container(subscriberFactory, new com.yahoo.container.Container(),
+                                            dirConfigSource.configId(), new TestDeconstructor(osgi), osgi);
+        ComponentGraph gen1Graph = getNewComponentGraph(container);
+        assertEquals(1, gen1Graph.generation());
+
+        // Gen 2: bundle-2: install fails once, previous generation is retained
+        writeBootstrapConfigsWithBundles(List.of("bundle-2"), List.of(simpleComponent));
+        container.reloadConfig(2);
+        assertNewComponentGraphFails(container, gen1Graph, RuntimeException.class);
+        assertEquals(List.of("bundle-1"), currentBundleNames());
+
+        // Start recovery while gen 2 is the latest generation
+        ExecutorService exec = Executors.newFixedThreadPool(1);
+        Future<ComponentGraph> future = exec.submit(() -> getNewComponentGraph(container, gen1Graph));
+        try {
+            assertTrue(subscriberFactory.componentSubscriberGotGeneration.await(10, TimeUnit.SECONDS),
+                       "Replacement component subscriber did not get generation 2");
+
+            // Gen 3: same config as gen 2, published after the replacement component subscriber has consumed gen 2
+            container.reloadConfig(3);
+            ComponentGraph gen3Graph = future.get(10, TimeUnit.SECONDS);
+            assertEquals(3, gen3Graph.generation());
+            assertEquals(List.of("bundle-2"), currentBundleNames());
+            container.shutdownConfigRetriever();
+            container.shutdown(gen3Graph);
+        } catch (TimeoutException e) {
+            container.shutdownConfigRetriever();
+            fail("Container got stuck after a transient bundle install failure: generation 3 has unchanged " +
+                 "config, so the failed bundle install is never retried");
+        } finally {
+            exec.shutdownNow();
+        }
+    }
+
+    /**
      * When a failed generation installed some of its new bundles before failing, those are uninstalled
      * asynchronously by the deconstructor. A retry that installs the same bundles must not get the same bundle
      * instances back and then have them uninstalled by the delayed cleanup of the failed generation.
@@ -448,6 +496,45 @@ public class ContainerTest extends ContainerTestBase {
         public synchronized void removeBundle(Bundle bundle) {
             super.removeBundle(bundle);
         }
+    }
+
+    /** Counts down a latch when a component subscriber gets the given config generation. */
+    private static class ObservingSubscriberFactory implements SubscriberFactory {
+
+        private final SubscriberFactory delegate;
+        private final long generation;
+        final CountDownLatch componentSubscriberGotGeneration = new CountDownLatch(1);
+
+        ObservingSubscriberFactory(SubscriberFactory delegate, long generation) {
+            this.delegate = delegate;
+            this.generation = generation;
+        }
+
+        @Override
+        public Subscriber getSubscriber(Set<? extends ConfigKey<?>> configKeys, String name) {
+            Subscriber subscriber = delegate.getSubscriber(configKeys, name);
+            if ( ! name.startsWith("component")) return subscriber;
+
+            return new Subscriber() {
+                @Override
+                public long waitNextGeneration(boolean isInitializing) {
+                    long nextGeneration = subscriber.waitNextGeneration(isInitializing);
+                    if (nextGeneration == generation) componentSubscriberGotGeneration.countDown();
+                    return nextGeneration;
+                }
+                @Override public long generation() { return subscriber.generation(); }
+                @Override public boolean configChanged() { return subscriber.configChanged(); }
+                @Override public Map<ConfigKey<ConfigInstance>, ConfigInstance> config() { return subscriber.config(); }
+                @Override public void close() { subscriber.close(); }
+                @Override public boolean applyOnRestart() { return subscriber.applyOnRestart(); }
+            };
+        }
+
+        @Override
+        public void reloadActiveSubscribers(long generation) { delegate.reloadActiveSubscribers(generation); }
+
+        @Override
+        public void close() { delegate.close(); }
     }
 
     /** Uninstalls bundles asynchronously, but not before {@link #release()} has been called. */
