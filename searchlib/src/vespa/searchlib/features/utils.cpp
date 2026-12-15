@@ -141,7 +141,7 @@ feature_t calculate_legacy_significance(const ITermData& termData) {
     }
 
     feature_t signif = calculate_legacy_significance(df);
-    LOGF(debug, "calculate_legacy_significance {} {} = {}", df.frequency, df.count, signif);
+    LOGF(debug, "calculate_legacy_significance {} {} = {:e}", df.frequency, df.count, signif);
     return signif;
 }
 
