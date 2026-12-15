@@ -45,6 +45,8 @@ import com.yahoo.documentapi.VisitorResponse;
 import com.yahoo.documentapi.VisitorSession;
 import com.yahoo.documentapi.messagebus.protocol.PutDocumentMessage;
 import com.yahoo.documentapi.messagebus.protocol.RemoveDocumentMessage;
+import com.yahoo.jdisc.Request;
+import com.yahoo.jdisc.handler.BufferedContentChannel;
 import com.yahoo.jdisc.http.HttpRequest;
 import com.yahoo.jdisc.test.MockMetric;
 import com.yahoo.messagebus.StaticThrottlePolicy;
@@ -342,6 +344,22 @@ public class DocumentV1ApiTest {
         assertEquals("[FATAL_ERROR @ localhost]: FATAL_ERROR", Json.of(response1.readAll()).f("message").asString());
         assertEquals(500, response1.getStatus());
 
+        driver.close();
+    }
+
+    @Test
+    public void testSingleResponseWhenMethodDoesNotMatch() {
+        var driver = new RequestHandlerTestDriver(handler);
+        for (HttpRequest.Method method : List.of(OPTIONS, PATCH)) {
+            Request request = driver.createRequest("http://localhost/document/v1/space/music/docid/one", method);
+            List<Integer> statuses = new ArrayList<>();
+            handler.handleRequest(request, response -> {
+                statuses.add(response.getStatus());
+                return new BufferedContentChannel();
+            });
+            request.release();
+            assertEquals(List.of(method == OPTIONS ? 204 : 405), statuses);
+        }
         driver.close();
     }
 
