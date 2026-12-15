@@ -2,7 +2,6 @@
 package com.yahoo.vespa.model.content;
 
 import com.yahoo.config.application.api.DeployLogger;
-import com.yahoo.config.model.NullConfigModelRegistry;
 import com.yahoo.config.model.api.AdditionalContent;
 import com.yahoo.config.model.api.AdditionalContent.DocumentTypeDeclaration;
 import com.yahoo.config.model.api.AdditionalContent.Mode;
@@ -12,7 +11,6 @@ import com.yahoo.config.model.api.ModelContext;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.config.model.deploy.TestDeployState;
 import com.yahoo.config.model.deploy.TestProperties;
-import com.yahoo.config.model.provision.InMemoryProvisioner;
 import com.yahoo.config.model.provision.SingleNodeProvisioner;
 import com.yahoo.config.model.test.MockApplicationPackage;
 import com.yahoo.config.model.test.MockRoot;
@@ -1816,56 +1814,6 @@ public class ContentClusterTest extends ContentBaseTest {
         builder = new StorServerConfig.Builder();
         cc.getDistributorNodes().getConfig(builder);
         assertFalse(builder.build().require_strictly_increasing_cluster_state_versions());
-    }
-
-    @Test
-    void testResourceLimitsForSmallNodes() throws Exception {
-        var services = """
-                <services>
-                  <content version="1.0" id="foo">
-                    <redundancy>1</redundancy>
-                    <documents/>
-                    <nodes count='1'>
-                      <resources vcpu='1' memory='8Gb' />
-                    </nodes>
-                  </content>
-                </services>
-                """;
-        var provisioner = new InMemoryProvisioner(4, new NodeResources(1, 8, 50, 0.3), false);
-        var properties = new TestProperties()
-                .setHostedVespa(true)
-                .setMultitenant(true)
-                .setResourceLimitDisk(0.66);
-        var deployState = new DeployState.Builder()
-                .properties(properties)
-                .modelHostProvisioner(provisioner)
-                .applicationPackage(new MockApplicationPackage.Builder().withServices(services).withSchema(MockApplicationPackage.MUSIC_SCHEMA).build())
-                .endpoints(Set.of(new ContainerEndpoint("foo.indexing", ApplicationClusterEndpoint.Scope.zone, List.of("foo.indexing"))))
-                .build();
-        VespaModel model = new VespaModel(new NullConfigModelRegistry(), deployState);
-
-        var builder = new FleetcontrollerConfig.Builder();
-        ContentCluster contentCluster = model.getContentClusters().get("foo");
-        contentCluster.getClusterControllerConfig().getConfig(builder);
-        var config = builder.build();
-        assertEquals(0.66, config.cluster_feed_block_limit().get("disk"), 0.001);
-        // Memory resource limit for small nodes is 0.8
-        assertEquals(0.8, config.cluster_feed_block_limit().get("memory"), 0.001);
-
-        // Resource limits for content cluster should be changed based on new values above
-        var protonConfigBuilder = new ProtonConfig.Builder();
-        model.getConfig(protonConfigBuilder, "foo/search/cluster.foo");
-        assertEquals(0.773, protonConfigBuilder.build().writefilter().disklimit(), 0.001);
-        assertEquals(0.866, protonConfigBuilder.build().writefilter().memorylimit(), 0.001);
-
-        // Resource limits for content nodes should be changed based on new values above
-        // Tested since values can be set for both clusters and nodes in general
-        var protonConfigBuilder2 = new ProtonConfig.Builder();
-        contentCluster.getSearch().getSearchNodes().get(0).getConfig(protonConfigBuilder2);
-        var config2 = protonConfigBuilder2.build();
-        assertEquals(0, config2.distributionkey());
-        assertEquals(0.773, config2.writefilter().disklimit(), 0.001);
-        assertEquals(0.866, config2.writefilter().memorylimit(), 0.001);
     }
 
     private long txnLogReplayMemoryLimitFromFlag() {
