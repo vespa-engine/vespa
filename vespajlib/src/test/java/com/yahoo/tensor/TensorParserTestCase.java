@@ -433,7 +433,9 @@ public class TensorParserTestCase {
                 "9007199254740993", "9999999999999999999", "12345678901234567890", "1234567890123456789e-30",
                 "16777217", "1.00000005960464477539062", "1.000000059604644775390625", "1.0000001788139343",
                 "-", "+", ".", "e5", "1e", "1e+", "--1", "1-", "1..2", "1e5.5", "+1", "1f", "1D", "0x1p3", "0X1.8P1",
-                "Infinity", "-Infinity", "NaN", "inf", "1_0", "\u0661" };
+                "Infinity", "-Infinity", "NaN", "inf", "1_0", "\u0661", "e5NaN", "e0Infinity", "-E+5Infinity",
+                "0x1.0000000000000801p0", "-0X1.0000000000000801P0", "0x1.000001p0", "0x1.0000010000000000001p0",
+                "0." + "0".repeat(720) + "1e10245", "1" + "0".repeat(720) + "e-10245", "0." + "0".repeat(1233) + "1e12345" };
         for (String number : numbers)
             assertParsedAsByFloatAndDoubleParse(number);
         var random = new java.util.Random(1);

@@ -246,8 +246,8 @@ class TensorParser {
             int nextNumberEnd = requiredNextStopCharIndex(position);
             try {
                 switch (cellValueType) {
-                    case DOUBLE -> consumeDouble.accept(JavaDoubleParser.parseDouble(string, position, nextNumberEnd - position));
-                    case FLOAT, BFLOAT16, INT8 -> consumeFloat.accept(JavaFloatParser.parseFloat(string, position, nextNumberEnd - position));
+                    case DOUBLE -> consumeDouble.accept(parseDouble(nextNumberEnd));
+                    case FLOAT, BFLOAT16, INT8 -> consumeFloat.accept(parseFloat(nextNumberEnd));
                     default -> throw new IllegalArgumentException(cellValueType + " is not supported");
                 };
             } catch (NumberFormatException e) {
@@ -257,6 +257,44 @@ class TensorParser {
             finally {
                 position = nextNumberEnd;
             }
+        }
+
+        /** Parses the number from position to end as Double.parseDouble does, but faster */
+        private double parseDouble(int end) {
+            if ( ! fastDoubleParserMayDiffer(end)) {
+                try {
+                    double value = JavaDoubleParser.parseDouble(string, position, end - position);
+                    // FastDoubleParser returns NaN or Infinity for some invalid numbers, such as e5NaN: parse those with the JDK
+                    if (Double.isFinite(value)) return value;
+                }
+                catch (NumberFormatException e) { } // Double.parseDouble below throws the error
+            }
+            return Double.parseDouble(string.substring(position, end));
+        }
+
+        /** Parses the number from position to end as Float.parseFloat does, but faster */
+        private float parseFloat(int end) {
+            if ( ! fastDoubleParserMayDiffer(end)) {
+                try {
+                    float value = JavaFloatParser.parseFloat(string, position, end - position);
+                    // FastDoubleParser returns NaN or Infinity for some invalid numbers, such as e5NaN: parse those with the JDK
+                    if (Float.isFinite(value)) return value;
+                }
+                catch (NumberFormatException e) { } // Float.parseFloat below throws the error
+            }
+            return Float.parseFloat(string.substring(position, end));
+        }
+
+        /**
+         * Returns whether FastDoubleParser may return a finite value which differs from the JDK's for the number
+         * from position to end: it rounds hex numbers of more than 16 digits wrongly, and ignores exponent digits
+         * beyond 1024, which changes the value of numbers with hundreds of digits.
+         */
+        private boolean fastDoubleParserMayDiffer(int end) {
+            if (end - position <= 20) return false;
+            if (end - position > 100) return true;
+            int signLength = string.charAt(position) == '-' || string.charAt(position) == '+' ? 1 : 0;
+            return (string.charAt(position + signLength + 1) | 0x20) == 'x';
         }
 
         protected boolean consumeOptional(char character) {
