@@ -10,7 +10,7 @@
 #include <vespa/searchlib/queryeval/isourceselector.h>
 #include <vespa/searchlib/queryeval/leaf_blueprints.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchcorespi.index.indexcollection");
 
 using namespace search::queryeval;
@@ -67,7 +67,7 @@ void IndexCollection::replace(uint32_t id, const IndexSearchable::SP& fs) {
             return;
         }
     }
-    LOG(warning, "Tried to replace Searchable %d, but it wasn't there.", id);
+    LOGF(warning, "Tried to replace Searchable {}, but it wasn't there.", id);
     append(id, fs);
 }
 

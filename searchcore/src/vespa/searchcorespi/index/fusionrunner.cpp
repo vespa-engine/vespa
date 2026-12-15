@@ -10,7 +10,7 @@
 #include <vespa/searchlib/common/serialnumfileheadercontext.h>
 #include <vespa/searchlib/queryeval/isourceselector.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchcorespi.index.fusionrunner");
 
 using search::FixedSourceSelector;
@@ -69,7 +69,7 @@ bool writeFusionSelector(const IndexDiskLayout& diskLayout, uint32_t fusion_id, 
     fusion_selector.setBaseId(fusion_id);
     string selector_name = IndexDiskLayout::getSelectorFileName(diskLayout.getFusionDir(fusion_id));
     if (!fusion_selector.extractSaveInfo(selector_name)->save(tuneFileAttributes, fileHeaderContext)) {
-        LOG(warning, "Unable to write source selector data for fusion.%u.", fusion_id);
+        LOGF(warning, "Unable to write source selector data for fusion.{}.", fusion_id);
         return false;
     }
     return true;

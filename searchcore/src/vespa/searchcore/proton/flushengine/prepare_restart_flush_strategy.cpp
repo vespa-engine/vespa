@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <sstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.flushengine.prepare_restart_flush_strategy");
 
 using proton::flushengine::FlushStrategyResult;
@@ -97,28 +97,26 @@ FlushContext::List findBestTargetsToFlush(const FlushContext::List&    unsortedF
     auto                  nextSet = bestSet;
     for (size_t numCandidates = 1; numCandidates <= candidates.size(); ++numCandidates) {
         nextSet.inc_num_candidates();
-        if (LOG_WOULD_LOG(debug)) {
-            LOG(debug,
-                "findBestTargetsToFlush(): Created candidate set: "
-                "flushTargets=[%s], tlsReplayBytesCost=%f, tlsReplayOperationsCost=%f, "
-                "flush_targets_replay_cost=%f, "
-                "flushTargetsWriteCost=%f, flush_targets_read_cost=%f, totalCost=%f",
-                toString(nextSet.getCandidates()).c_str(), nextSet.getTlsReplayCost().bytesCost,
-                nextSet.getTlsReplayCost().operationsCost, nextSet.get_flush_targets_replay_cost(),
-                nextSet.getFlushTargetsWriteCost(), nextSet.get_flush_targets_read_cost(), nextSet.getTotalCost());
-        }
+        LOGF(debug,
+             "findBestTargetsToFlush(): Created candidate set: "
+             "flushTargets=[{}], tlsReplayBytesCost={}, tlsReplayOperationsCost={}, "
+             "flush_targets_replay_cost={}, "
+             "flushTargetsWriteCost={}, flush_targets_read_cost={}, totalCost={}",
+             toString(nextSet.getCandidates()), nextSet.getTlsReplayCost().bytesCost,
+             nextSet.getTlsReplayCost().operationsCost, nextSet.get_flush_targets_replay_cost(),
+             nextSet.getFlushTargetsWriteCost(), nextSet.get_flush_targets_read_cost(), nextSet.getTotalCost());
         if (nextSet.getTotalCost() < bestSet.getTotalCost()) {
             bestSet = nextSet;
         }
     }
-    LOG(info,
-        "findBestTargetsToFlush(): Best candidate set: "
-        "flushTargets=[%s], tlsReplayBytesCost=%f, tlsReplayOperationsCost=%f, "
-        "flush_targets_replay_cost=%f, "
-        "flushTargetsWriteCost=%f, flush_targets_read_cost=%f, totalCost=%f",
-        toString(bestSet.getCandidates()).c_str(), bestSet.getTlsReplayCost().bytesCost,
-        bestSet.getTlsReplayCost().operationsCost, bestSet.get_flush_targets_replay_cost(),
-        bestSet.getFlushTargetsWriteCost(), bestSet.get_flush_targets_read_cost(), bestSet.getTotalCost());
+    LOGF(info,
+         "findBestTargetsToFlush(): Best candidate set: "
+         "flushTargets=[{}], tlsReplayBytesCost={}, tlsReplayOperationsCost={}, "
+         "flush_targets_replay_cost={}, "
+         "flushTargetsWriteCost={}, flush_targets_read_cost={}, totalCost={}",
+         toString(bestSet.getCandidates()), bestSet.getTlsReplayCost().bytesCost,
+         bestSet.getTlsReplayCost().operationsCost, bestSet.get_flush_targets_replay_cost(),
+         bestSet.getFlushTargetsWriteCost(), bestSet.get_flush_targets_read_cost(), bestSet.getTotalCost());
     return bestSet.getCandidates();
 }
 

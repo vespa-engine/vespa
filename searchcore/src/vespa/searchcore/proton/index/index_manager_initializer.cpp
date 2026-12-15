@@ -9,7 +9,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.index.indexmanagerinitializer");
 
 using searchcorespi::common::get_tracer;
@@ -50,7 +50,7 @@ void IndexManagerInitializer::run() {
           _doc_type_and_subdb_name->doc_type_name().getName()},
          {vespa_opentelemetry::span_attribute_names::subdb, _doc_type_and_subdb_name->subdb_name()}});
     auto scope = tracer->WithActiveSpan(span);
-    LOG(debug, "About to create proton::IndexManager with %u index field(s)", _schema.getNumIndexFields());
+    LOGF(debug, "About to create proton::IndexManager with {} index field(s)", _schema.getNumIndexFields());
     std::filesystem::create_directory(std::filesystem::path(_baseDir));
     vespalib::File::sync(vespalib::dirname(_baseDir));
     MemoryUsageLogger::log("start load disk index", _baseDir);

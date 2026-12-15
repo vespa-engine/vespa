@@ -17,7 +17,7 @@
 
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchcorespi.index.warmupindexcollection");
 
 namespace searchcorespi {
@@ -96,11 +96,11 @@ WarmupIndexCollection::WarmupIndexCollection(const WarmupConfig& warmupConfig, I
     if (_next->valid()) {
         setCurrentIndex(_next->getCurrentIndex());
     } else {
-        LOG(warning, "Next index is not valid, Dangerous !! : %s", _next->toString().c_str());
+        LOGF(warning, "Next index is not valid, Dangerous !! : {}", _next->toString());
     }
-    LOG(debug, "For %g seconds I will warm up '%s' %s unpack.", vespalib::to_s(warmupConfig.getDuration()),
-        typeid(_warmup).name(), warmupConfig.getUnpack() ? "with" : "without");
-    LOG(debug, "%s", toString().c_str());
+    LOGF(debug, "For {} seconds I will warm up '{}' {} unpack.", vespalib::to_s(warmupConfig.getDuration()),
+         typeid(_warmup).name(), warmupConfig.getUnpack() ? "with" : "without");
+    LOGF(debug, "{}", toString());
 }
 
 void WarmupIndexCollection::setSource(uint32_t docId) {
@@ -126,7 +126,7 @@ std::string WarmupIndexCollection::toString() const {
 
 WarmupIndexCollection::~WarmupIndexCollection() {
     if (_warmupEndTime != vespalib::steady_time()) {
-        LOG(info, "Warmup aborted due to new state change or application shutdown");
+        LOGF(info, "Warmup aborted due to new state change or application shutdown");
     }
     CHECK(_pendingTasks.has_zero_ref_count());
 }
@@ -153,14 +153,14 @@ void WarmupIndexCollection::fireWarmup(Task::UP task) {
         auto bounced = _executor.execute(std::move(task));
         if (bounced) {
             // TODO Reduce to debug
-            LOG(warning, "Warmup prohibited due to overload.");
+            LOGF(warning, "Warmup prohibited due to overload.");
         }
     } else {
         std::unique_lock<std::mutex> guard(_lock);
         if (_warmupEndTime != vespalib::steady_time()) {
             _warmupEndTime = vespalib::steady_time();
             guard.unlock();
-            LOG(info, "Done warming up. Posting WarmupDoneTask");
+            LOGF(info, "Done warming up. Posting WarmupDoneTask");
             _warmupDone.warmupDone(shared_from_this());
         }
     }
@@ -259,7 +259,7 @@ WarmupTask::~WarmupTask() = default;
 
 void WarmupTask::run() {
     if (_warmup->warmupEndTime() != vespalib::steady_time()) {
-        LOG(debug, "Warming up %s", _bluePrint->asString().c_str());
+        LOGF(debug, "Warming up {}", _bluePrint->asString());
         uint32_t dummy_docid_limit = 1337;
         _bluePrint->basic_plan(true, dummy_docid_limit);
         _bluePrint->fetchPostings(search::queryeval::ExecuteInfo::FULL);
@@ -272,7 +272,7 @@ void WarmupTask::run() {
             }
         }
     } else {
-        LOG(debug, "Warmup has finished, ignoring task.");
+        LOGF(debug, "Warmup has finished, ignoring task.");
     }
 }
 

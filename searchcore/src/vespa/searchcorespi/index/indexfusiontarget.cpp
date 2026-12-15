@@ -6,9 +6,8 @@
 #include <vespa/searchcorespi/common/tracing.h>
 
 #include <algorithm>
-#include <cinttypes>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchcorespi.index.indexfusiontarget");
 
 using opentelemetry::trace::Span;
@@ -73,8 +72,7 @@ IndexFusionTarget::IndexFusionTarget(IndexMaintainer& indexMaintainer)
       _fusionStats(indexMaintainer.getFusionStats()),
       _lastStats() {
     _lastStats.setPathElementsToLog(7);
-    LOG(debug, "New target, Num flushed: %d, Disk usage: %" PRIu64, _fusionStats._num_unfused,
-        _fusionStats._disk_usage);
+    LOGF(debug, "New target, Num flushed: {}, Disk usage: {}", _fusionStats._num_unfused, _fusionStats._disk_usage);
 }
 
 IndexFusionTarget::~IndexFusionTarget() = default;
@@ -100,7 +98,7 @@ bool IndexFusionTarget::needUrgentFlush() const {
     bool urgent =
         (_fusionStats._num_unfused > _fusionStats._max_flushed || _indexMaintainer.urgent_disk_index_fusion()) &&
         (_fusionStats._canRunFusion);
-    LOG(debug, "Num flushed: %d Urgent: %d", _fusionStats._num_unfused, urgent);
+    LOGF(debug, "Num flushed: {} Urgent: {}", _fusionStats._num_unfused, urgent);
     return urgent;
 }
 

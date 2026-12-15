@@ -3,9 +3,8 @@
 #include "simpleflush.h"
 
 #include <algorithm>
-#include <cinttypes>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.simpleflush");
 
 using proton::flushengine::FlushStrategyResult;
@@ -40,12 +39,12 @@ bool SimpleFlush::CompareTarget::compare(const IFlushTarget& lhs, const IFlushTa
     IFlushTarget::SerialNum  rhsSerial(rhs.getFlushedSerialNum());
 
     bool ret = lhsSerial < rhsSerial;
-    LOG(spam,
-        "SimpleFlush::compare("
-        "[name = '%s', before = %" PRIu64 ", after = %" PRIu64 ", serial = %" PRIu64 "], "
-        "[name = '%s', before = %" PRIu64 ", after = %" PRIu64 ", serial = %" PRIu64 "]) => %d",
-        lhs.getName().c_str(), lhsMgain.getBefore(), lhsMgain.getAfter(), lhsSerial, rhs.getName().c_str(),
-        rhsMgain.getBefore(), rhsMgain.getAfter(), rhsSerial, ret ? 1 : 0);
+    LOGF(spam,
+         "SimpleFlush::compare("
+         "[name = '{}', before = {}, after = {}, serial = {}], "
+         "[name = '{}', before = {}, after = {}, serial = {}]) => {}",
+         lhs.getName(), lhsMgain.getBefore(), lhsMgain.getAfter(), lhsSerial, rhs.getName(), rhsMgain.getBefore(),
+         rhsMgain.getAfter(), rhsSerial, ret);
     return ret;
 }
 
