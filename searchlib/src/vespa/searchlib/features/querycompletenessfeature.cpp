@@ -10,7 +10,7 @@
 
 #include <limits>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.querycompleteness");
 
 namespace search::features {
@@ -75,9 +75,9 @@ bool QueryCompletenessBlueprint::setup(const search::fef::IIndexEnvironment&,
             _config.fieldEnd = params[2].asInteger();
         }
         if (_config.fieldBegin >= _config.fieldEnd) {
-            LOG(error,
-                "Can not calculate query completeness for field '%s' because range is malformed (from %d to %d).",
-                params[0].getValue().c_str(), _config.fieldBegin, _config.fieldEnd);
+            LOGF(error,
+                 "Can not calculate query completeness for field '{}' because range is malformed (from {} to {}).",
+                 params[0].getValue(), _config.fieldBegin, _config.fieldEnd);
             return false;
         }
     }

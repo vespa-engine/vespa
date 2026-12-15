@@ -11,7 +11,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.termeditdistance");
 
 namespace search::features {
@@ -78,7 +78,7 @@ void TermEditDistanceExecutor::execute(uint32_t docId) {
         for (uint32_t field = 0; field <= numFieldTerms; ++field) {
             _prevRow[field] = TedCell(field * _config.costIns, 0, field, 0);
         }
-        // LOG(debug, "[   F     I     E     L     D     S   ]");
+        // LOGF(debug, "[   F     I     E     L     D     S   ]");
         // logRow(_prevRow, numFieldTerms + 1);
 
         // Iterate over each query term.
@@ -162,7 +162,7 @@ void TermEditDistanceExecutor::logRow(const std::vector<TedCell>& row, size_t nu
             }
         }
         str.append(" ]");
-        LOG(debug, "%s", str.c_str());
+        LOGF(debug, "{}", str);
     }
 }
 

@@ -11,7 +11,7 @@
 #include <vespa/vespalib/stllike/hash_map.h>
 #include <vespa/vespalib/util/stash.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.flowcompleteness");
 
 namespace search::features {
@@ -22,16 +22,16 @@ FlowCompletenessExecutor::FlowCompletenessExecutor(const fef::IQueryEnvironment&
                                                    const FlowCompletenessParams& params)
     : _params(params), _terms(), _queue(), _sumTermWeight(0) {
     for (uint32_t i = 0; i < env.getNumTerms(); ++i) {
-        LOG(spam, "consider term %u", i);
+        LOGF(spam, "consider term {}", i);
         const fef::ITermData* termData = env.getTerm(i);
-        LOG(spam, "term %u weight %u", i, termData->getWeight().percent());
+        LOGF(spam, "term {} weight {}", i, termData->getWeight().percent());
         if (termData->getWeight().percent() != 0) { // only consider query terms with contribution
             using FRA = fef::ITermFieldRangeAdapter;
             uint32_t j = 0;
             for (FRA iter(*termData); iter.valid(); iter.next()) {
                 const fef::ITermFieldData& tfd = iter.get();
-                LOG(spam, "term %u field data %u for field id %u (my field id %u)", i, j++, tfd.getFieldId(),
-                    _params.fieldId);
+                LOGF(spam, "term {} field data {} for field id {} (my field id {})", i, j++, tfd.getFieldId(),
+                     _params.fieldId);
                 if (tfd.getFieldId() == _params.fieldId) {
                     int termWeight = termData->getWeight().percent();
                     _sumTermWeight += termWeight;
@@ -40,7 +40,7 @@ FlowCompletenessExecutor::FlowCompletenessExecutor(const fef::IQueryEnvironment&
             }
         }
     }
-    LOG(spam, "added %zu terms", _terms.size());
+    LOGF(spam, "added {} terms", _terms.size());
 }
 
 namespace {
@@ -187,7 +187,7 @@ void FlowCompletenessExecutor::execute(uint32_t) {
     for (size_t i = 0; i < _terms.size(); ++i) {
         const fef::TermFieldMatchData* tfmd = _md->resolveTermField(_terms[i].termHandle);
         Item                           item(i, tfmd->begin(), tfmd->end());
-        LOG(spam, "found tfmd item with %zu positions", (item.end - item.pos));
+        LOGF(spam, "found tfmd item with {} positions", item.end - item.pos);
         if (item.pos != item.end) {
             _queue.push(item);
         }

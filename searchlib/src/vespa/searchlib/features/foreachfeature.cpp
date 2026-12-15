@@ -11,7 +11,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.foreachfeature");
 
 using namespace search::fef;
@@ -42,8 +42,7 @@ bool ForeachBlueprint::decideDimension(const std::string& param) {
     } else if (param == "attributes") {
         _dimension = ATTRIBUTES;
     } else {
-        LOG(error, "Expected dimension parameter to be 'terms', 'fields', or 'attributes', but was '%s'",
-            param.c_str());
+        LOGF(error, "Expected dimension parameter to be 'terms', 'fields', or 'attributes', but was '{}'", param);
         return false;
     }
     return true;
@@ -57,7 +56,7 @@ bool ForeachBlueprint::decideCondition(const std::string& condition, const std::
     } else if (condition.size() >= 2 && condition[0] == '>') {
         return decideOperation(GreaterThanCondition(util::strToNum<feature_t>(condition.substr(1))), operation);
     } else {
-        LOG(error, "Expected condition parameter to be 'true', '<a', or '>a', but was '%s'", condition.c_str());
+        LOGF(error, "Expected condition parameter to be 'true', '<a', or '>a', but was '{}'", condition);
         return false;
     }
 }
@@ -76,9 +75,9 @@ template <typename CO> bool ForeachBlueprint::decideOperation(CO condition, cons
     } else if (operation == "count") {
         setExecutorCreator<CO, CountOperation>(condition);
     } else {
-        LOG(error,
-            "Expected operation parameter to be 'sum', 'product', 'average', 'max', 'min', or 'count', but was '%s'",
-            operation.c_str());
+        LOGF(error,
+             "Expected operation parameter to be 'sum', 'product', 'average', 'max', 'min', or 'count', but was '{}'",
+             operation);
         return false;
     }
     return true;

@@ -20,7 +20,7 @@
 #include <vespa/searchlib/tensor/direct_tensor_attribute.h>
 #include <vespa/vespalib/util/issue.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.attributefeature");
 
 using search::attribute::BasicType;
@@ -495,7 +495,7 @@ bool AttributeBlueprint::setup(const fef::IIndexEnvironment& env, const fef::Par
     if (!attrType.empty()) {
         _tensorType = ValueType::from_spec(attrType);
         if (_tensorType.is_error()) {
-            LOG(error, "%s: invalid type: '%s'", getName().c_str(), attrType.c_str());
+            LOGF(error, "{}: invalid type: '{}'", getName(), attrType);
         }
     }
     FeatureType output_type = _tensorType.is_double() ? FeatureType::number() : FeatureType::object(_tensorType);
