@@ -282,10 +282,11 @@ public final class DocumentV1ApiHandler extends AbstractRequestHandler {
                     if (methods.containsKey(request.getMethod())) {
                         return methods.get(request.getMethod()).handle(request, new DocumentPath(requestPath, request.getUri().getRawPath()), responseHandler);
                     }
-                    if (request.getMethod() == OPTIONS) {
+                    if (request.getMethod() == OPTIONS)
                         options(methods.keySet(), responseHandler);
-                    }
-                    methodNotAllowed(request, methods.keySet(), responseHandler);
+                    else
+                        methodNotAllowed(request, methods.keySet(), responseHandler);
+                    return ignoredContent;
                 }
             }
             notFound(request, handlers.keySet(), responseHandler);
