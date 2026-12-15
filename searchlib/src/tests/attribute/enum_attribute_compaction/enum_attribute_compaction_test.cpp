@@ -117,7 +117,7 @@ template <typename VectorType> void CompactionTest<VectorType>::set_values(uint3
 
 template <typename VectorType> void CompactionTest<VectorType>::check_values(uint32_t doc_id) {
     using MyTestData = TestData<VectorType>;
-    using CheckType = typename MyTestData::CheckType;
+    using CheckType = MyTestData::CheckType;
     typename MyTestData::BufferType buffer;
     buffer.fill(*_v, doc_id);
     if (_v->hasMultiValue()) {
@@ -137,7 +137,7 @@ template <typename VectorType> void CompactionTest<VectorType>::check_values(uin
 
 template <typename VectorType> void CompactionTest<VectorType>::check_cleared_values(uint32_t doc_id) {
     using MyTestData = TestData<VectorType>;
-    using CheckType = typename MyTestData::CheckType;
+    using CheckType = MyTestData::CheckType;
     typename MyTestData::BufferType buffer;
     buffer.fill(*_v, doc_id);
     if (_v->hasMultiValue()) {

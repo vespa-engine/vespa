@@ -30,7 +30,7 @@ template <typename ElemT> void assertArray(const std::vector<ElemT>& exp, std::s
 }
 
 template <class MvMapping> class MyAttribute : public search::NotImplementedAttribute {
-    using MultiValueType = typename MvMapping::MultiValueType;
+    using MultiValueType = MvMapping::MultiValueType;
     using ConstArrayRef = std::span<const MultiValueType>;
     MvMapping& _mvMapping;
     void onCommit() override {}
@@ -68,7 +68,7 @@ protected:
     std::unique_ptr<MvMapping>     _mvMapping;
     std::unique_ptr<AttributeType> _attr;
     uint32_t                       _maxSmallArraySize;
-    using RefType = typename MvMapping::RefType;
+    using RefType = MvMapping::RefType;
 
 public:
     using ArrayRef = std::span<ElemT>;

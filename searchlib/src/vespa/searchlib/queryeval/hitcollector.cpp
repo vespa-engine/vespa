@@ -175,7 +175,7 @@ struct NoRescorer {
 template <typename Rescorer> class RerankRescorer {
     Rescorer _rescorer;
     using HitVector = std::vector<HitCollector::Hit>;
-    using Iterator = typename HitVector::const_iterator;
+    using Iterator = HitVector::const_iterator;
     Iterator _reranked_cur;
     Iterator _reranked_end;
 

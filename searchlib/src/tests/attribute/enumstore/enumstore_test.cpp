@@ -170,7 +170,7 @@ void checkReaders(const StringEnumStore& ses, const std::vector<Reader>& readers
 
 template <typename EnumStoreTypeAndDictionaryType> class FloatEnumStoreTest : public ::testing::Test {
 public:
-    using EnumStoreType = typename EnumStoreTypeAndDictionaryType::EnumStoreType;
+    using EnumStoreType = EnumStoreTypeAndDictionaryType::EnumStoreType;
     EnumStoreType es;
     FloatEnumStoreTest()
         : es(false, DictionaryConfig(EnumStoreTypeAndDictionaryType::type, EnumStoreTypeAndDictionaryType::match)) {}
@@ -181,7 +181,7 @@ using FloatEnumStoreTestTypes = ::testing::Types<BTreeFloatEnumStore, BTreeDoubl
 TYPED_TEST_SUITE(FloatEnumStoreTest, FloatEnumStoreTestTypes);
 
 TYPED_TEST(FloatEnumStoreTest, numbers_can_be_inserted_and_retrieved) {
-    using EntryType = typename TypeParam::EnumStoreType::EntryType;
+    using EntryType = TypeParam::EnumStoreType::EntryType;
     EnumIndex idx;
 
     EntryType a[5] = {-20.5f, -10.5f, -0.5f, 9.5f, 19.5f};
@@ -481,7 +481,7 @@ TEST_F(BatchUpdaterTest, unused_new_value_is_removed) {
 
 template <typename EnumStoreT> struct LoaderTestValues {
     using EnumStoreType = EnumStoreT;
-    using EntryType = typename EnumStoreType::EntryType;
+    using EntryType = EnumStoreType::EntryType;
     static std::vector<EntryType> values;
 
     static void load_values(enumstore::EnumeratedLoaderBase& loader) {
@@ -506,8 +506,8 @@ template <> void LoaderTestValues<StringEnumStore>::load_values(enumstore::Enume
 
 template <typename EnumStoreTypeAndDictionaryType> class LoaderTest : public ::testing::Test {
 public:
-    using EnumStoreType = typename EnumStoreTypeAndDictionaryType::EnumStoreType;
-    using EntryType = typename EnumStoreType::EntryType;
+    using EnumStoreType = EnumStoreTypeAndDictionaryType::EnumStoreType;
+    using EntryType = EnumStoreType::EntryType;
     EnumStoreType store;
     using Values = LoaderTestValues<EnumStoreType>;
 
@@ -611,8 +611,8 @@ TYPED_TEST(LoaderTest, store_is_instantiated_with_non_enumerated_loader) {
 
 template <typename EnumStoreTypeAndDictionaryType> class EnumStoreDictionaryTest : public ::testing::Test {
 public:
-    using EnumStoreType = typename EnumStoreTypeAndDictionaryType::EnumStoreType;
-    using EntryType = typename EnumStoreType::EntryType;
+    using EnumStoreType = EnumStoreTypeAndDictionaryType::EnumStoreType;
+    using EntryType = EnumStoreType::EntryType;
     EnumStoreType store;
 
     EnumStoreDictionaryTest() : store(true, EnumStoreTypeAndDictionaryType::type) {}

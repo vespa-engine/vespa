@@ -16,14 +16,14 @@ template <typename ParentType, typename PostingStoreType, typename EnumStoreType
 class StringDirectPostingStoreAdapter
     : public DirectPostingStoreAdapter<ParentType, PostingStoreType, EnumStoreType> {
 public:
-    using LookupKey = typename ParentType::LookupKey;
-    using LookupResult = typename ParentType::LookupResult;
+    using LookupKey = ParentType::LookupKey;
+    using LookupResult = ParentType::LookupResult;
 
     StringDirectPostingStoreAdapter(const PostingStoreType& posting_store, const EnumStoreType& enum_store,
                                     bool attr_is_filter);
 
     LookupResult lookup(const LookupKey& key, vespalib::datastore::EntryRef dictionary_snapshot) const override;
-    using EnumHandle = typename ParentType::EnumHandle;
+    using EnumHandle = ParentType::EnumHandle;
     void collect_folded(EnumHandle enum_handle, vespalib::datastore::EntryRef dictionary_snapshot,
                         const std::function<void(EnumHandle)>& callback) const override;
     int64_t get_integer_value(EnumHandle enum_handle) const noexcept override;

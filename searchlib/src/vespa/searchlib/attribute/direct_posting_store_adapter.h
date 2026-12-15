@@ -24,7 +24,7 @@ protected:
     bool                    _attr_is_filter;
 
 public:
-    using IteratorType = typename ParentType::IteratorType;
+    using IteratorType = ParentType::IteratorType;
 
     DirectPostingStoreAdapterBase(const PostingStoreType& posting_store, bool attr_is_filter);
 

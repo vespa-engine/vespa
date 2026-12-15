@@ -46,14 +46,14 @@ protected:
 
 template <typename B> class SingleValueEnumAttribute : public B, public SingleValueEnumAttributeBase {
 protected:
-    using Change = typename B::Change;
-    using ChangeVector = typename B::ChangeVector;
-    using DocId = typename B::DocId;
-    using EnumStore = typename B::EnumStore;
-    using EnumStoreBatchUpdater = typename EnumStore::BatchUpdater;
-    using LoadedVector = typename B::LoadedVector;
-    using ValueModifier = typename B::ValueModifier;
-    using WeightedEnum = typename B::WeightedEnum;
+    using Change = B::Change;
+    using ChangeVector = B::ChangeVector;
+    using DocId = B::DocId;
+    using EnumStore = B::EnumStore;
+    using EnumStoreBatchUpdater = EnumStore::BatchUpdater;
+    using LoadedVector = B::LoadedVector;
+    using ValueModifier = B::ValueModifier;
+    using WeightedEnum = B::WeightedEnum;
 
     using B::getGenerationHolder;
 

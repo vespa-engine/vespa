@@ -19,21 +19,21 @@ namespace search {
  */
 template <typename B> class SingleValueNumericEnumAttribute : public SingleValueEnumAttribute<B> {
 protected:
-    using T = typename B::BaseClass::BaseType;
-    using Change = typename B::BaseClass::Change;
-    using DocId = typename B::BaseClass::DocId;
-    using EnumHandle = typename B::BaseClass::EnumHandle;
-    using EnumIndex = typename SingleValueEnumAttributeBase::EnumIndex;
-    using EnumStore = typename SingleValueEnumAttribute<B>::EnumStore;
-    using EnumStoreBatchUpdater = typename EnumStore::BatchUpdater;
+    using T = B::BaseClass::BaseType;
+    using Change = B::BaseClass::Change;
+    using DocId = B::BaseClass::DocId;
+    using EnumHandle = B::BaseClass::EnumHandle;
+    using EnumIndex = SingleValueEnumAttributeBase::EnumIndex;
+    using EnumStore = SingleValueEnumAttribute<B>::EnumStore;
+    using EnumStoreBatchUpdater = EnumStore::BatchUpdater;
     using EnumVector = IEnumStore::EnumVector;
-    using LoadedNumericValueT = typename B::BaseClass::LoadedNumericValueT;
-    using LoadedVector = typename B::BaseClass::LoadedVector;
+    using LoadedNumericValueT = B::BaseClass::LoadedNumericValueT;
+    using LoadedVector = B::BaseClass::LoadedVector;
     using QueryTermSimpleUP = AttributeVector::QueryTermSimpleUP;
-    using Weighted = typename B::BaseClass::Weighted;
-    using WeightedFloat = typename B::BaseClass::WeightedFloat;
-    using WeightedInt = typename B::BaseClass::WeightedInt;
-    using largeint_t = typename B::BaseClass::largeint_t;
+    using Weighted = B::BaseClass::Weighted;
+    using WeightedFloat = B::BaseClass::WeightedFloat;
+    using WeightedInt = B::BaseClass::WeightedInt;
+    using largeint_t = B::BaseClass::largeint_t;
 
 private:
     // used to make sure several arithmetic operations on the same document in a single commit works

@@ -192,28 +192,28 @@ template <class NodeType> NodeType* as_node(Node* node) {
 }
 
 template <class NodeTypes> void checkQueryTreeTypes(Node* node, bool skip_negative_term_params = false) {
-    using And = typename NodeTypes::And;
-    using AndNot = typename NodeTypes::AndNot;
-    using NumberTerm = typename NodeTypes::NumberTerm;
-    using Near = typename NodeTypes::Near;
-    using ONear = typename NodeTypes::ONear;
-    using SameElement = typename NodeTypes::SameElement;
-    using Or = typename NodeTypes::Or;
-    using Phrase = typename NodeTypes::Phrase;
-    using PrefixTerm = typename NodeTypes::PrefixTerm;
-    using RangeTerm = typename NodeTypes::RangeTerm;
-    using Rank = typename NodeTypes::Rank;
-    using StringTerm = typename NodeTypes::StringTerm;
-    using SuffixTerm = typename NodeTypes::SuffixTerm;
-    using LocationTerm = typename NodeTypes::LocationTerm;
-    using DotProduct = typename NodeTypes::DotProduct;
-    using WandTerm = typename NodeTypes::WandTerm;
-    using WeakAnd = typename NodeTypes::WeakAnd;
-    using PredicateQuery = typename NodeTypes::PredicateQuery;
-    using RegExpTerm = typename NodeTypes::RegExpTerm;
-    using TrueNode = typename NodeTypes::TrueQueryNode;
-    using FalseNode = typename NodeTypes::FalseQueryNode;
-    using FuzzyTerm = typename NodeTypes::FuzzyTerm;
+    using And = NodeTypes::And;
+    using AndNot = NodeTypes::AndNot;
+    using NumberTerm = NodeTypes::NumberTerm;
+    using Near = NodeTypes::Near;
+    using ONear = NodeTypes::ONear;
+    using SameElement = NodeTypes::SameElement;
+    using Or = NodeTypes::Or;
+    using Phrase = NodeTypes::Phrase;
+    using PrefixTerm = NodeTypes::PrefixTerm;
+    using RangeTerm = NodeTypes::RangeTerm;
+    using Rank = NodeTypes::Rank;
+    using StringTerm = NodeTypes::StringTerm;
+    using SuffixTerm = NodeTypes::SuffixTerm;
+    using LocationTerm = NodeTypes::LocationTerm;
+    using DotProduct = NodeTypes::DotProduct;
+    using WandTerm = NodeTypes::WandTerm;
+    using WeakAnd = NodeTypes::WeakAnd;
+    using PredicateQuery = NodeTypes::PredicateQuery;
+    using RegExpTerm = NodeTypes::RegExpTerm;
+    using TrueNode = NodeTypes::TrueQueryNode;
+    using FalseNode = NodeTypes::FalseQueryNode;
+    using FuzzyTerm = NodeTypes::FuzzyTerm;
 
     CHECK(node);
     auto* and_node = as_node<And>(node);

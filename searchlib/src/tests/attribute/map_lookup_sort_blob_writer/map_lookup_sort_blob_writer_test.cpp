@@ -458,7 +458,7 @@ using MapLookupNumericTypes = ::testing::Types<Int8Param, Int16Param, Int32Param
 TYPED_TEST_SUITE(MapLookupNumericTypesTest, MapLookupNumericTypes);
 
 TYPED_TEST(MapLookupNumericTypesTest, selects_and_encodes_value) {
-    using Type = typename TypeParam::Type;
+    using Type = TypeParam::Type;
     auto keys = make_attribute("m.key", BasicType::STRING, CollectionType::ARRAY, false);
     populate_keys(*keys);
     auto values = make_attribute("m.value", TypeParam::basic_type, CollectionType::ARRAY, false);

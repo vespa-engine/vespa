@@ -19,7 +19,7 @@ public:
     using ParentClass::_preRead;
     using ParentClass::_val;
     using ParentClass::_valI;
-    using EC = typename bitcompression::DecodeContext64<bigEndian>::EC;
+    using EC = bitcompression::DecodeContext64<bigEndian>::EC;
 
     BitDecode64(const uint64_t* compr, int bitOffset)
         : bitcompression::DecodeContext64<bigEndian>(compr, bitOffset),

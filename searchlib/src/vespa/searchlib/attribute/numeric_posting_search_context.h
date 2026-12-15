@@ -11,7 +11,7 @@ class NumericPostingSearchContext : public PostingSearchContext<BaseSC, PostingL
 private:
     using ExecuteInfo = queryeval::ExecuteInfo;
     using Parent = PostingSearchContext<BaseSC, PostingListSearchContextT<DataT>, AttrT>;
-    using BaseType = typename AttrT::T;
+    using BaseType = AttrT::T;
     using Params = attribute::SearchContextParams;
     using Parent::_enumStore;
     using Parent::_toBeSearched;

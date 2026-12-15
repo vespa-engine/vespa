@@ -80,7 +80,7 @@ template <typename T, typename OP> struct UpdateFast {
     using F = OP;
     A* attr;
     F  op;
-    using ValueType = typename T::LoadedValueType;
+    using ValueType = T::LoadedValueType;
     UpdateFast(IAttributeVector& attr_in, typename F::V operand) : attr(dynamic_cast<A*>(&attr_in)), op(operand) {}
     void operator()(uint32_t docid) { attr->set(docid, op(attr->getFast(docid))); }
     bool valid() const { return (attr != nullptr) && (attr->isMutable()); }

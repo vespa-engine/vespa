@@ -128,10 +128,10 @@ public:
 template <typename Posting, typename Key = uint64_t, typename DocId = uint32_t> class SimpleIndex {
 public:
     using Dictionary = vespalib::btree::BTree<Key, vespalib::datastore::EntryRef, vespalib::btree::NoAggregated>;
-    using DictionaryIterator = typename Dictionary::ConstIterator;
+    using DictionaryIterator = Dictionary::ConstIterator;
     using BTreeStore = vespalib::btree::BTreeStore<DocId, Posting, vespalib::btree::NoAggregated, std::less<DocId>,
                                                    vespalib::btree::BTreeDefaultTraits>;
-    using BTreeIterator = typename BTreeStore::ConstIterator;
+    using BTreeIterator = BTreeStore::ConstIterator;
     using PostingVector = vespalib::TypeStableVectorBase<Posting>;
     using VectorStore = vespalib::btree::BTree<Key, std::shared_ptr<PostingVector>, vespalib::btree::NoAggregated>;
     using VectorIterator = PostingVectorIterator<Posting, Key, DocId>;

@@ -23,15 +23,15 @@ class StringIdDirectPostingStoreAdapter : public DirectPostingStoreAdapterBase<P
     const StringIdPostingDictionary& _dict;
 
 public:
-    using LookupKey = typename ParentType::LookupKey;
-    using LookupResult = typename ParentType::LookupResult;
+    using LookupKey = ParentType::LookupKey;
+    using LookupResult = ParentType::LookupResult;
 
     StringIdDirectPostingStoreAdapter(const PostingStoreType& posting_store, const StringIdPostingDictionary& dict,
                                       bool attr_is_filter);
 
     vespalib::datastore::EntryRef get_dictionary_snapshot() const override;
     LookupResult lookup(const LookupKey& key, vespalib::datastore::EntryRef dictionary_snapshot) const override;
-    using EnumHandle = typename ParentType::EnumHandle;
+    using EnumHandle = ParentType::EnumHandle;
     void collect_folded(EnumHandle enum_handle, vespalib::datastore::EntryRef dictionary_snapshot,
                         const std::function<void(EnumHandle)>& callback) const override;
     int64_t get_integer_value(EnumHandle enum_handle) const noexcept override;

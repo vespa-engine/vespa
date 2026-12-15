@@ -28,6 +28,6 @@ template <typename T> struct ValueType<WeightedValue<T>> {
     using type = T;
 };
 
-template <typename T> using ValueType_t = typename ValueType<T>::type;
+template <typename T> using ValueType_t = ValueType<T>::type;
 
 } // namespace search::multivalue

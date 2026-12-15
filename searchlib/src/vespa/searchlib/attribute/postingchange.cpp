@@ -185,7 +185,7 @@ private:
 };
 
 template <typename WeightedIndex> class MergeDupIterator {
-    using InnerIter = typename std::vector<WeightedIndex>::const_iterator;
+    using InnerIter = std::vector<WeightedIndex>::const_iterator;
     using EnumIndex = IEnumStore::Index;
     using Entry = multivalue::WeightedValue<AtomicEntryRef>;
     InnerIter _cur;

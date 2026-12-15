@@ -74,8 +74,8 @@ using ChooseQuantizerType =
 // float vector.
 template <typename QuantAccessParams>
 class QuantizedDistanceFunctionVectorAccess {
-    using LhsVectorStoreType = typename QuantAccessParams::VectorStoreType;
-    using LhsFloatType = typename QuantAccessParams::LhsFloatType;
+    using LhsVectorStoreType = QuantAccessParams::VectorStoreType;
+    using LhsFloatType = QuantAccessParams::LhsFloatType;
     using QuantizerType = ChooseQuantizerType<QuantAccessParams>;
 
     QuantizerType                       _quantizer;

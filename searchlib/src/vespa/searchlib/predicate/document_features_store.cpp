@@ -93,7 +93,7 @@ void deserializeWords(DataBuffer& buffer, memoryindex::WordStore& word_store, Wo
 
 template <typename RefsVector, typename RangesStore>
 void deserialize_ranges(DataBuffer& buffer, vector<EntryRef>& word_refs, RefsVector& refs, RangesStore& ranges) {
-    using Range = typename RangesStore::ElemType;
+    using Range = RangesStore::ElemType;
     std::vector<Range> range_vector;
     uint32_t           ranges_size = buffer.readInt32();
     for (uint32_t i = 0; i < ranges_size; ++i) {
