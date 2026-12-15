@@ -14,7 +14,7 @@
 #include <cctype>
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.onnx_feature");
 
 using search::fef::Blueprint;
@@ -44,7 +44,7 @@ std::string normalize_name(const std::string& name, const char* context) {
         }
     }
     if (result != name) {
-        LOG(warning, "normalized %s name: '%s' -> '%s'", context, name.c_str(), result.c_str());
+        LOGF(warning, "normalized {} name: '{}' -> '{}'", context, name, result);
     }
     return result;
 }
@@ -160,7 +160,7 @@ bool OnnxBlueprint::setup(const IIndexEnvironment& env, const ParameterList& par
             return fail("onnx model dry-run failed: %s", error_msg.c_str());
         }
     } else {
-        LOG(warning, "dry-run disabled for onnx model '%s'", model_cfg->name().c_str());
+        LOGF(warning, "dry-run disabled for onnx model '{}'", model_cfg->name());
     }
     return true;
 }

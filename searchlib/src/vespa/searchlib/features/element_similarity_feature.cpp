@@ -11,7 +11,7 @@
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/util/stash.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.elementsimilarity");
 
 namespace search::features {
@@ -345,21 +345,20 @@ bool ElementSimilarityBlueprint::setup(const fef::IIndexEnvironment& env, const 
         std::string expr;
         std::string error;
         if (!vespalib::eval::Function::unwrap(entry.second, aggr_name, expr, error)) {
-            LOG(warning,
-                "'%s': could not extract aggregator and expression for output '%s' from config value '%s' (%s)",
-                fnb.buildName().c_str(), entry.first.c_str(), entry.second.c_str(), error.c_str());
+            LOGF(warning,
+                 "'{}': could not extract aggregator and expression for output '{}' from config value '{}' ({})",
+                 fnb.buildName(), entry.first, entry.second, error);
             return false;
         }
         Aggregator::UP aggr = create_aggregator(aggr_name);
         if (aggr.get() == nullptr) {
-            LOG(warning, "'%s': unknown aggregator '%s'", fnb.buildName().c_str(), aggr_name.c_str());
+            LOGF(warning, "'{}': unknown aggregator '{}'", fnb.buildName(), aggr_name);
             return false;
         }
         std::vector<std::string> args({"p", "o", "q", "f", "w"});
         auto                     function = vespalib::eval::Function::parse(args, expr);
         if (function->has_error()) {
-            LOG(warning, "'%s': per-element expression parse error: %s", fnb.buildName().c_str(),
-                function->get_error().c_str());
+            LOGF(warning, "'{}': per-element expression parse error: {}", fnb.buildName(), function->get_error());
             return false;
         }
         _outputs.push_back(OutputContext_UP(new OutputContext(*function, std::move(aggr))));

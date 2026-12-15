@@ -17,7 +17,7 @@
 #include <vespa/searchlib/tensor/subspace_type.h>
 #include <vespa/vespalib/util/stash.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.closest_feature");
 
 using search::fef::FeatureType;
@@ -212,7 +212,7 @@ fef::ParameterDescriptions ClosestBlueprint::getDescriptions() const {
 
 bool ClosestBlueprint::setup(const fef::IIndexEnvironment& env, const fef::ParameterList& params) {
     if (params.size() < 1 || params.size() > 2) {
-        LOG(error, "%s: Wrong number of parameters, was %d, must be 1 or 2", getName().c_str(), (int)params.size());
+        LOGF(error, "{}: Wrong number of parameters, was {}, must be 1 or 2", getName(), params.size());
         return false;
     }
     _field_name = params[0].getValue();
@@ -223,15 +223,14 @@ bool ClosestBlueprint::setup(const fef::IIndexEnvironment& env, const fef::Param
     CHECK(fi != nullptr);
     std::string attr_type_spec = type::Attribute::lookup(env.getProperties(), _field_name);
     if (attr_type_spec.empty()) {
-        LOG(error, "%s: Field %s lacks a type in index properties", getName().c_str(), _field_name.c_str());
+        LOGF(error, "{}: Field {} lacks a type in index properties", getName(), _field_name);
         return false;
     }
     _field_tensor_type = ValueType::from_spec(attr_type_spec);
     if (_field_tensor_type.is_error() || _field_tensor_type.is_double() ||
         _field_tensor_type.count_mapped_dimensions() < 1 || _field_tensor_type.count_indexed_dimensions() != 1)
     {
-        LOG(error, "%s: Field %s has invalid type: '%s'", getName().c_str(), _field_name.c_str(),
-            attr_type_spec.c_str());
+        LOGF(error, "{}: Field {} has invalid type: '{}'", getName(), _field_name, attr_type_spec);
         return false;
     }
     _output_tensor_type =

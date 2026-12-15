@@ -13,7 +13,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.rankingexpression");
 
 using search::fef::FeatureType;
@@ -271,7 +271,7 @@ bool RankingExpressionBlueprint::setup(const fef::IIndexEnvironment& env, const 
     }
     _intrinsic_expression = _expression_replacer->maybe_replace(*rank_function, env);
     if (_intrinsic_expression) {
-        LOG(info, "%s replaced with %s", getName().c_str(), _intrinsic_expression->describe_self().c_str());
+        LOGF(info, "{} replaced with {}", getName(), _intrinsic_expression->describe_self());
         describeOutput("out", "result of intrinsic expression", _intrinsic_expression->result_type());
         return true;
     }
@@ -303,15 +303,14 @@ bool RankingExpressionBlueprint::setup(const fef::IIndexEnvironment& env, const 
     ValueType root_type = node_types.get_type(rank_function->root());
     if (root_type.is_error()) {
         for (const auto& type_error : node_types.errors()) {
-            LOG(warning, "type error: %s", type_error.c_str());
+            LOGF(warning, "type error: {}", type_error);
         }
         return fail("ranking expression contains type errors: %s", script.c_str());
     }
     auto compile_issues = CompiledFunction::detect_issues(*rank_function);
     auto interpret_issues = InterpretedFunction::detect_issues(*rank_function);
     if (do_compile && compile_issues && !interpret_issues) {
-        LOG(debug, "ranking expression compilation disabled: %s\n%s", script.c_str(),
-            list_issues(compile_issues.list).c_str());
+        LOGF(debug, "ranking expression compilation disabled: {}\n{}", script, list_issues(compile_issues.list));
         do_compile = false;
     }
     const auto& issues = do_compile ? compile_issues : interpret_issues;

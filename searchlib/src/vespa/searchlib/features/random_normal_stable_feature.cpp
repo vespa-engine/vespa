@@ -7,9 +7,7 @@
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/util/stash.h>
 
-#include <cinttypes>
-
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.randomnormalstablefeature");
 
 namespace search::features {
@@ -18,7 +16,7 @@ RandomNormalStableExecutor::RandomNormalStableExecutor(uint64_t seed, double mea
     : search::fef::FeatureExecutor(),
       _rnd(mean, stddev, false), // don't use spares, as we reset seed on every generation
       _seed(seed) {
-    LOG(debug, "RandomNormalStableExecutor: seed=%" PRIu64 ", mean=%f, stddev=%f", seed, mean, stddev);
+    LOGF(debug, "RandomNormalStableExecutor: seed={}, mean={}, stddev={}", seed, mean, stddev);
 }
 
 void RandomNormalStableExecutor::execute(uint32_t docId) {
