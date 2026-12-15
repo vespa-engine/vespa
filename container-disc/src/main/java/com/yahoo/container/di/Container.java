@@ -22,6 +22,7 @@ import com.yahoo.vespa.config.ConfigKey;
 import com.yahoo.yolean.UncheckedInterruptedException;
 import org.osgi.framework.Bundle;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -62,6 +63,22 @@ public class Container {
     // Used in recovery mode to subscribe to the right set of configs.
     private Set<ConfigKey<? extends ConfigInstance>> failedGraphConfigKeys = Set.of();
 
+    // Set when graph creation fails (e.g. an application bundle could not be installed). The failed generation's
+    // bootstrap configs have already been consumed by the bootstrap subscriber, so a later generation with
+    // identical bootstrap configs would not be seen as changed. Retry with the bootstrap configs of the next
+    // generation regardless, so that transient failures are recovered from without a restart.
+    private boolean retryBootstrapConfigs = false;
+
+    // Set when a failed generation installed new bundles, which are uninstalled asynchronously by the deconstructor.
+    // Installing a bundle from the same location before that uninstall has run returns the same bundle instance,
+    // which would then be uninstalled while in use, so pending deconstructions are awaited before installing bundles.
+    private boolean awaitFailedGenerationCleanup = false;
+    private static final Duration failedGenerationCleanupTimeout = Duration.ofMinutes(1);
+    // Lets shutdown cancel the wait for failed generation cleanup, which could otherwise
+    // make shutdown exceed its deadline (the reconfigurer thread is joined without being interrupted)
+    private volatile boolean shuttingDown = false;
+    private volatile Thread awaitingCleanupThread = null;
+
     public Container(SubscriberFactory subscriberFactory,
                      com.yahoo.container.Container vespaContainer,
                      String configId,
@@ -87,9 +104,11 @@ public class Container {
             Collection<Bundle> newBundlesFromFailedGen = osgi.completeBundleGeneration(Osgi.GenerationStatus.FAILURE);
             long bootstrapGeneration = getBootstrapGeneration();
             deconstructComponentsAndBundles(bootstrapGeneration, newBundlesFromFailedGen, List.of());
+            if ( ! newBundlesFromFailedGen.isEmpty()) awaitFailedGenerationCleanup = true;
             // Graph creation failed: config keys may be stale (bootstrap changed, component class missing).
             // Use empty keys to force bootstrap-first retrieval on next attempt.
             failedGraphConfigKeys = Set.of();
+            retryBootstrapConfigs = true;
             if (t instanceof SubscriberClosedException) {
                 log.fine("Closing down waitForNextGraphGeneration()");
                 throw t;
@@ -106,6 +125,7 @@ public class Container {
         } catch (Throwable e) {
             Collection<Bundle> newBundlesFromFailedGen = osgi.completeBundleGeneration(Osgi.GenerationStatus.FAILURE);
             deconstructFailedGraph(oldGraph, newGraph, newBundlesFromFailedGen);
+            if ( ! newBundlesFromFailedGen.isEmpty()) awaitFailedGenerationCleanup = true;
             // Construction failed: the component class exists, so its config keys are valid and can be
             // reused in recovery mode to detect config-only changes without needing a bootstrap reload.
             failedGraphConfigKeys = newGraph.configKeys();
@@ -150,7 +170,8 @@ public class Container {
             var configKeys = leastGeneration > graph.generation()
                     ? failedGraphConfigKeys
                     : graph.configKeys();
-            snapshot = retriever.getConfigs(configKeys, leastGeneration, isInitializing);
+            snapshot = retriever.getConfigs(configKeys, leastGeneration, isInitializing, retryBootstrapConfigs);
+            if (snapshot instanceof BootstrapConfigs) retryBootstrapConfigs = false;
 
             if (log.isLoggable(FINE))
                 log.log(FINE, Text.format("getConfigAndCreateGraph:\n" + "configKeys = %s\n" + "graph.generation = %s\n" + "snapshot = %s\n",
@@ -182,6 +203,7 @@ public class Container {
                     // Rebuild graph to discover actual component config keys for next iteration.
                     throwIfPlatformBundlesChanged(snapshot);
                     installApplicationBundles(snapshot.configs());
+                    retryBootstrapConfigs = false;
                     graph = createComponentGraph(snapshot.configs(), getComponentsGeneration(), fallbackInjector);
                     continue;
                 }
@@ -249,8 +271,26 @@ public class Container {
     }
 
     private void installApplicationBundles(Map<ConfigKey<? extends ConfigInstance>, ConfigInstance> configsIncludingBootstrapConfigs) {
+        if (awaitFailedGenerationCleanup) {
+            awaitFailedGenerationCleanup();
+            awaitFailedGenerationCleanup = false;
+        }
         ApplicationBundlesConfig applicationBundlesConfig = getConfig(applicationBundlesConfigKey, configsIncludingBootstrapConfigs);
         osgi.useApplicationBundles(applicationBundlesConfig.bundles(), getBootstrapGeneration());
+    }
+
+    private void awaitFailedGenerationCleanup() {
+        log.info("Waiting for bundles from failed generation to be uninstalled before installing bundles");
+        awaitingCleanupThread = Thread.currentThread();
+        try {
+            if (shuttingDown)
+                throw new UncheckedInterruptedException("Shutting down, not waiting for failed generation cleanup", false);
+            if ( ! destructor.awaitPendingDeconstructions(failedGenerationCleanupTimeout))
+                throw new IllegalStateException("Timed out after " + failedGenerationCleanupTimeout +
+                                                " waiting for bundles from failed generation to be uninstalled");
+        } finally {
+            awaitingCleanupThread = null;
+        }
     }
 
     private ComponentGraph createComponentGraph(Map<ConfigKey<? extends ConfigInstance>, ConfigInstance> configsIncludingBootstrapConfigs,
@@ -329,6 +369,11 @@ public class Container {
     }
 
     public void shutdownConfigRetriever() {
+        // Set the flag before reading the thread, while the waiter does the opposite, so that either
+        // the waiter sees the flag or we see (and interrupt) the waiter
+        shuttingDown = true;
+        Thread awaitingCleanup = awaitingCleanupThread;
+        if (awaitingCleanup != null) awaitingCleanup.interrupt();
         retriever.shutdown();
     }
 

@@ -6,14 +6,19 @@ import com.yahoo.container.bundle.MockBundle;
 import com.yahoo.container.di.componentgraph.Provider;
 import com.yahoo.jdisc.ResourceReference;
 import com.yahoo.jdisc.SharedResource;
+import com.yahoo.yolean.UncheckedInterruptedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.Supplier;
 
 import static java.util.Collections.singleton;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -73,6 +78,37 @@ public class DeconstructorTest {
         assertTrue(bundle.uninstalled);
     }
 
+    @Test
+    void awaiting_pending_deconstructions_returns_only_after_queued_bundle_uninstalls_have_completed() {
+        var blockingComponent = new BlockingDeconstructComponent();
+        var bundle = new UninstallableMockBundle();
+        deconstructor.deconstruct(0, List.of(blockingComponent), List.of(bundle));
+        try {
+            assertFalse(deconstructor.awaitPendingDeconstructions(Duration.ofMillis(100)));
+            assertFalse(bundle.uninstalled);
+        } finally {
+            blockingComponent.release();
+        }
+        assertTrue(deconstructor.awaitPendingDeconstructions(Duration.ofSeconds(30)));
+        assertTrue(bundle.uninstalled);
+        deconstructor.shutdown();
+    }
+
+    @Test
+    void awaiting_pending_deconstructions_propagates_interruption() {
+        var blockingComponent = new BlockingDeconstructComponent();
+        deconstructor.deconstruct(0, List.of(blockingComponent), List.of());
+        try {
+            Thread.currentThread().interrupt();
+            assertThrows(UncheckedInterruptedException.class,
+                         () -> deconstructor.awaitPendingDeconstructions(Duration.ofSeconds(30)));
+            assertTrue(Thread.interrupted(), "Interrupt flag should be restored");
+        } finally {
+            blockingComponent.release();
+        }
+        deconstructor.shutdown();
+    }
+
     // Deconstruct is async in RECONFIG mode, so must wait even with a zero delay.
     private void waitForDeconstructToComplete(Supplier<Boolean> destructed) throws InterruptedException {
         var end = Instant.now().plusSeconds(30);
@@ -100,6 +136,21 @@ public class DeconstructorTest {
         }
     }
 
+    private static class BlockingDeconstructComponent extends AbstractComponent {
+        private final CountDownLatch released = new CountDownLatch(1);
+
+        void release() { released.countDown(); }
+
+        @Override
+        public void deconstruct() {
+            try {
+                released.await();
+            } catch (InterruptedException e) {
+                throw new RuntimeException("The blocked deconstruct was interrupted.");
+            }
+        }
+    }
+
     private static class TestProvider implements Provider<Void> {
         volatile boolean destructed = false;
 
@@ -115,7 +166,7 @@ public class DeconstructorTest {
     }
 
     private static class UninstallableMockBundle extends MockBundle {
-        boolean uninstalled = false;
+        volatile boolean uninstalled = false;
         @Override public void uninstall() {
             uninstalled = true;
         }

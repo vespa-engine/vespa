@@ -17,9 +17,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -66,6 +68,21 @@ public class Deconstructor implements ComponentDeconstructor {
         }
         if (!destructibleComponents.isEmpty() || !bundles.isEmpty()) {
             executor.execute(new DestructComponentTask(generation, destructibleComponents, bundles));
+        }
+    }
+
+    @Override
+    public boolean awaitPendingDeconstructions(Duration timeout) {
+        // The executor is single-threaded, so a no-op task completes only after all previously submitted tasks.
+        try {
+            executor.submit(() -> { }).get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+            return true;
+        } catch (TimeoutException e) {
+            return false;
+        } catch (InterruptedException e) {
+            throw new UncheckedInterruptedException(e, true);
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("Unexpected failure of no-op task", e);
         }
     }
 
