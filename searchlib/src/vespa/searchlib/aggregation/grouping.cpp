@@ -18,7 +18,7 @@
 #include <vespa/vespalib/objects/deserializer.hpp>
 #include <vespa/vespalib/objects/serializer.hpp>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.aggregation.grouping");
 
 using namespace search::expression;
@@ -114,9 +114,9 @@ public:
         if (_metaStore.getGidEvenIfMoved(hit.getDocId(), gid)) {
             hit.setGlobalId(gid);
         } else {
-            LOG(warning, "Missing globalid for grouping hit %u", hit.getDocId());
+            LOGF(warning, "Missing globalid for grouping hit {}", hit.getDocId());
         }
-        LOG(debug, "GlobalIdConverter: lid(%u) -> gid(%s)", hit.getDocId(), hit.getGlobalId().toString().c_str());
+        LOGF(debug, "GlobalIdConverter: lid({}) -> gid({})", hit.getDocId(), hit.getGlobalId().toString());
     }
     bool check(const vespalib::Identifiable& obj) const override { return obj.inherits(FS4Hit::classId); }
 };
@@ -317,13 +317,13 @@ bool Grouping::needResort() const {
 }
 
 Serializer& Grouping::onSerialize(Serializer& os) const {
-    LOG(spam, "Grouping = %s", asString().c_str());
+    LOGF(spam, "Grouping = {}", asString());
     return os << _id << _valid << _all << _topN << _firstLevel << _lastLevel << LevelListSerializer(_levels) << _root;
 }
 
 Deserializer& Grouping::onDeserialize(Deserializer& is) {
     is >> _id >> _valid >> _all >> _topN >> _firstLevel >> _lastLevel >> LevelListDeserializer(_levels) >> _root;
-    LOG(spam, "Grouping = %s", asString().c_str());
+    LOGF(spam, "Grouping = {}", asString());
     return is;
 }
 

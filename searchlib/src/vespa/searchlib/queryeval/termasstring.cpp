@@ -10,7 +10,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 
 LOG_SETUP(".termasstring");
 
@@ -127,7 +127,7 @@ void throwFailure(const search::query::Node& term_node) __attribute((noinline));
 
 void throwFailure(const search::query::Node& term_node) {
     string err(std::format("Trying to convert a non-term node ('{}') to a term string.", typeid(term_node).name()));
-    LOG(warning, "%s", err.c_str());
+    LOGF(warning, "{}", err);
     throw vespalib::IllegalArgumentException(err, VESPA_STRLOC);
 }
 

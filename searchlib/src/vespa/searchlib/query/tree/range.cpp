@@ -7,7 +7,7 @@
 #include <format>
 #include <limits>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.query.tree.range");
 
 namespace search::query {
@@ -25,9 +25,9 @@ Range::Range(int64_t f, int64_t t) : _spec(std::make_unique<NumericRangeSpec>())
 
 Range::Range(std::string range) : _spec(NumericRangeSpec::fromString(range)) {
     if (!_spec || !_spec->valid) {
-        LOG(warning, "Failed to parse range string: '%s'", range.c_str());
+        LOGF(warning, "Failed to parse range string: '{}'", range);
     } else {
-        LOG(debug, "range spec: %s -> %s", range.c_str(), getRangeString().c_str());
+        LOGF(debug, "range spec: {} -> {}", range, getRangeString());
     }
 }
 

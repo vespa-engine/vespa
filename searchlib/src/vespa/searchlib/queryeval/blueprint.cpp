@@ -28,7 +28,7 @@
 #include <format>
 #include <map>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".queryeval.blueprint");
 
 using vespalib::Trinary;
@@ -734,11 +734,10 @@ UnpackInfo IntermediateBlueprint::calculateUnpackInfo(const fef::MatchData& md) 
                 const Blueprint& child = getChild(i);
                 const State&     cs = child.getState();
                 bool             canSkipUnpack(canBlueprintSkipUnpack(child, md));
-                LOG(debug, "Child[%ld] has %ld fields. canSkipUnpack='%s'.", i, cs.numFields(),
-                    canSkipUnpack ? "true" : "false");
+                LOGF(debug, "Child[{}] has {} fields. canSkipUnpack='{}'.", i, cs.numFields(), canSkipUnpack);
                 for (size_t j = 0; canSkipUnpack && (j < cs.numFields()); ++j) {
                     if (!cs.field(j).resolve(md)->isNotNeeded()) {
-                        LOG(debug, "Child[%ld].field(%ld).fieldId=%d need unpack.", i, j, cs.field(j).getFieldId());
+                        LOGF(debug, "Child[{}].field({}).fieldId={} need unpack.", i, j, cs.field(j).getFieldId());
                         canSkipUnpack = false;
                     }
                 }
@@ -755,7 +754,7 @@ UnpackInfo IntermediateBlueprint::calculateUnpackInfo(const fef::MatchData& md) 
     if (allNeedUnpack) {
         unpackInfo.forceAll();
     }
-    LOG(spam, "UnpackInfo for %s \n is \n %s", asString().c_str(), unpackInfo.toString().c_str());
+    LOGF(spam, "UnpackInfo for {} \n is \n {}", asString(), unpackInfo.toString());
     return unpackInfo;
 }
 
