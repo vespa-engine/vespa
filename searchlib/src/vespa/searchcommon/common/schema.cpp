@@ -14,7 +14,7 @@
 #include <fstream>
 #include <limits>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".index.schema");
 
 using namespace config;
@@ -196,7 +196,7 @@ Schema::~Schema() = default;
 bool Schema::loadFromFile(const std::string& fileName) {
     std::ifstream file(fileName.c_str());
     if (!file) {
-        LOG(error, "Could not open input file '%s' as part of loadFromFile()", fileName.c_str());
+        LOGF(error, "Could not open input file '{}' as part of loadFromFile()", fileName);
         return false;
     }
     config::StringVector lines;
@@ -235,23 +235,23 @@ bool Schema::saveToFile(const std::string& fileName) const {
     writeToStream(os, true);
     std::ofstream file(fileName.c_str());
     if (!file) {
-        LOG(error, "Could not open output file '%s' as part of saveToFile()", fileName.c_str());
+        LOGF(error, "Could not open output file '{}' as part of saveToFile()", fileName);
         return false;
     }
     file << os.view();
     file.close();
     if (file.fail()) {
-        LOG(error, "Could not write to output file '%s' as part of saveToFile()", fileName.c_str());
+        LOGF(error, "Could not write to output file '{}' as part of saveToFile()", fileName);
         return false;
     }
     FastOS_File s;
     s.OpenReadWrite(fileName.c_str());
     if (!s.IsOpened()) {
-        LOG(error, "Could not open schema file '%s' for fsync", fileName.c_str());
+        LOGF(error, "Could not open schema file '{}' for fsync", fileName);
         return false;
     } else {
         if (!s.Sync()) {
-            LOG(error, "Could not fsync schema file '%s'", fileName.c_str());
+            LOGF(error, "Could not fsync schema file '{}'", fileName);
             return false;
         }
     }

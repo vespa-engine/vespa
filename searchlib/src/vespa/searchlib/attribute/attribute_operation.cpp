@@ -15,7 +15,7 @@
 
 #include <type_traits>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.matching.attribute_operation");
 
 namespace search::attribute {
@@ -212,16 +212,16 @@ template <typename ValueType, typename V> std::unique_ptr<AttributeOperation> Op
         try {
             is >> value;
             if (!is.empty()) {
-                LOG(warning, "Invalid operand, unable to consume all of (%s). (%s) is unconsumed.",
-                    std::string(operand).c_str(), is.str().c_str());
+                LOGF(warning, "Invalid operand, unable to consume all of ({}). ({}) is unconsumed.", operand,
+                     is.str());
                 validOp = Type::BAD;
             }
             if (((validOp == Type::DIV) || (validOp == Type::MOD)) && (value == 0)) {
-                LOG(warning, "Division by zero is not acceptable (%s).", std::string(operand).c_str());
+                LOGF(warning, "Division by zero is not acceptable ({}).", operand);
                 validOp = Type::BAD;
             }
         } catch (vespalib::IllegalArgumentException& e) {
-            LOG(warning, "Invalid operand, ignoring : %s", e.what());
+            LOGF(warning, "Invalid operand, ignoring : {}", e.what());
             validOp = Type::BAD;
         }
     }
