@@ -141,18 +141,6 @@ public class ContentCluster extends TreeConfigProducer<AnyConfigProducer> implem
                                                                            ModelElement contentElement) {
             boolean isHosted = stateIsHosted(deployState);
             var resourceLimitMemory = deployState.featureFlags().resourceLimitMemory();
-            if (isHosted) {
-                double memoryGib = contentCluster.getSearch()
-                                                 .getSearchNodes()
-                                                 .stream()
-                                                 .mapToDouble(s -> s.getHostResource().realResources().memoryGiB())
-                                                 .min()
-                                                 .orElse(16);
-                // Use smaller limit for small nodes (when memory < ~8 Gib)
-                if (memoryGib < 8.1)
-                    resourceLimitMemory = 0.8;
-            }
-
             var resourceLimits = new ClusterResourceLimits.Builder(isHosted,
                                                                    deployState.featureFlags().resourceLimitDisk(),
                                                                    resourceLimitMemory,
