@@ -17,6 +17,7 @@ import com.yahoo.container.di.componentgraph.core.ComponentNode.ComponentConstru
 import com.yahoo.container.di.config.Subscriber;
 import com.yahoo.container.di.config.SubscriberFactory;
 import com.yahoo.vespa.config.ConfigKey;
+import com.yahoo.yolean.UncheckedInterruptedException;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.osgi.framework.Bundle;
@@ -373,6 +374,42 @@ public class ContainerTest extends ContainerTestBase {
         }
     }
 
+    /**
+     * Waiting for cleanup of a failed generation must not delay shutdown, as that could exceed the shutdown deadline.
+     */
+    @Test
+    void waiting_for_cleanup_of_failed_generation_is_cancelled_on_shutdown() throws Exception {
+        var availableBundles = Map.of("bundle-1", BundleTestUtil.BUNDLE_1,
+                                      "bundle-2", BundleTestUtil.BUNDLE_2,
+                                      "bundle-3", (Bundle) new TestBundle("bundle-3"));
+        osgi = new TransientlyFailingOsgi(availableBundles, 3);
+        var deconstructor = new GatedDeconstructor(osgi);
+        ComponentEntry simpleComponent = new ComponentEntry("simpleComponent", SimpleComponent.class);
+
+        writeBootstrapConfigsWithBundles(List.of("bundle-1"), List.of(simpleComponent));
+        Container container = newContainer(dirConfigSource, deconstructor);
+        ComponentGraph gen1Graph = getNewComponentGraph(container);
+
+        // Gen 2 fails, and the cleanup of its installed bundle is held back
+        writeBootstrapConfigsWithBundles(List.of("bundle-2", "bundle-3"), List.of(simpleComponent));
+        container.reloadConfig(2);
+        assertNewComponentGraphFails(container, gen1Graph, RuntimeException.class);
+
+        container.reloadConfig(3);
+        ExecutorService exec = Executors.newFixedThreadPool(1);
+        Future<ComponentGraph> future = exec.submit(() -> getNewComponentGraph(container, gen1Graph));
+        try {
+            assertTrue(deconstructor.awaitCalled.await(10, TimeUnit.SECONDS), "Retry did not wait for cleanup");
+            container.shutdownConfigRetriever();
+            ExecutionException e = assertThrows(ExecutionException.class, () -> future.get(10, TimeUnit.SECONDS));
+            assertTrue(e.getCause() instanceof UncheckedInterruptedException, e.getCause().toString());
+        } finally {
+            deconstructor.release();
+            exec.shutdownNow();
+            deconstructor.shutdown();
+        }
+    }
+
     private List<String> currentBundleNames() {
         return osgi.getCurrentBundles().stream().map(Bundle::getSymbolicName).toList();
     }
@@ -446,7 +483,9 @@ public class ContainerTest extends ContainerTestBase {
                 return true;
             } catch (TimeoutException e) {
                 return false;
-            } catch (InterruptedException | ExecutionException e) {
+            } catch (InterruptedException e) {
+                throw new UncheckedInterruptedException(e, true);
+            } catch (ExecutionException e) {
                 throw new RuntimeException(e);
             }
         }

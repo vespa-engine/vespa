@@ -74,6 +74,10 @@ public class Container {
     // which would then be uninstalled while in use, so pending deconstructions are awaited before installing bundles.
     private boolean awaitFailedGenerationCleanup = false;
     private static final Duration failedGenerationCleanupTimeout = Duration.ofMinutes(1);
+    // Lets shutdown cancel the wait for failed generation cleanup, which could otherwise
+    // make shutdown exceed its deadline (the reconfigurer thread is joined without being interrupted)
+    private volatile boolean shuttingDown = false;
+    private volatile Thread awaitingCleanupThread = null;
 
     public Container(SubscriberFactory subscriberFactory,
                      com.yahoo.container.Container vespaContainer,
@@ -268,14 +272,25 @@ public class Container {
 
     private void installApplicationBundles(Map<ConfigKey<? extends ConfigInstance>, ConfigInstance> configsIncludingBootstrapConfigs) {
         if (awaitFailedGenerationCleanup) {
-            log.info("Waiting for bundles from failed generation to be uninstalled before installing bundles");
-            if ( ! destructor.awaitPendingDeconstructions(failedGenerationCleanupTimeout))
-                throw new IllegalStateException("Timed out after " + failedGenerationCleanupTimeout +
-                                                " waiting for bundles from failed generation to be uninstalled");
+            awaitFailedGenerationCleanup();
             awaitFailedGenerationCleanup = false;
         }
         ApplicationBundlesConfig applicationBundlesConfig = getConfig(applicationBundlesConfigKey, configsIncludingBootstrapConfigs);
         osgi.useApplicationBundles(applicationBundlesConfig.bundles(), getBootstrapGeneration());
+    }
+
+    private void awaitFailedGenerationCleanup() {
+        log.info("Waiting for bundles from failed generation to be uninstalled before installing bundles");
+        awaitingCleanupThread = Thread.currentThread();
+        try {
+            if (shuttingDown)
+                throw new UncheckedInterruptedException("Shutting down, not waiting for failed generation cleanup", false);
+            if ( ! destructor.awaitPendingDeconstructions(failedGenerationCleanupTimeout))
+                throw new IllegalStateException("Timed out after " + failedGenerationCleanupTimeout +
+                                                " waiting for bundles from failed generation to be uninstalled");
+        } finally {
+            awaitingCleanupThread = null;
+        }
     }
 
     private ComponentGraph createComponentGraph(Map<ConfigKey<? extends ConfigInstance>, ConfigInstance> configsIncludingBootstrapConfigs,
@@ -354,6 +369,11 @@ public class Container {
     }
 
     public void shutdownConfigRetriever() {
+        // Set the flag before reading the thread, while the waiter does the opposite, so that either
+        // the waiter sees the flag or we see (and interrupt) the waiter
+        shuttingDown = true;
+        Thread awaitingCleanup = awaitingCleanupThread;
+        if (awaitingCleanup != null) awaitingCleanup.interrupt();
         retriever.shutdown();
     }
 
