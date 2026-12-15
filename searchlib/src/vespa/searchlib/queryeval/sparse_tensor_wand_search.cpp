@@ -280,6 +280,9 @@ class PostingTerms {
     double                                    _scale; // conversion factor from double to integer scores
     int64_t                                   _slack; // integer slack for float posting weight rounding
 
+    // docids at or after this are reported as endDocId
+    uint32_t _end_id = endDocId;
+
     static constexpr double score_range = 0x1.0p62;
     // largest double below 2^63, so it converts to int64_t. Also far above score_range plus the
     // rounding slack, so the clamped threshold is never reached by any sum of term scores.
@@ -319,13 +322,22 @@ public:
         return get_docid(ref);
     }
     PostingTerms& iteratorPack() noexcept { return *this; }
-    void initRange(uint32_t begin, uint32_t) {
+    void initRange(uint32_t begin, uint32_t end) {
+        _end_id = end;
         for (auto& child : _children) {
             child.lower_bound(begin);
         }
     }
+    // docids at or after the end of the range are reported as endDocId, so the WAND algorithm
+    // drops the term instead of looking for candidates outside the range.
     uint32_t get_docid(wand::ref_t ref) const noexcept {
-        return _children[ref].valid() ? _children[ref].getKey() : endDocId;
+        if (_children[ref].valid()) [[likely]] {
+            uint32_t docid = _children[ref].getKey();
+            if (docid < _end_id) [[likely]] {
+                return docid;
+            }
+        }
+        return endDocId;
     }
 
     // Integer bound used by the WAND checks for the given (non-negative) score threshold.
@@ -502,10 +514,9 @@ private:
     template <typename AboveBound> void seek_strict(uint32_t docid, double threshold, AboveBound&& above_bound) {
         _algo.set_candidate(_terms, _heaps, docid);
         while (_algo.solve_wand_constraint(_terms, _heaps, above_bound)) {
+            // the candidate is always inside the range, since PostingTerms reports docids at or
+            // after the end of the range as endDocId.
             uint32_t candidate = _algo.get_candidate();
-            if (candidate >= getEndId()) {
-                break;
-            }
             if (check_candidate(threshold, above_bound)) {
                 return;
             }
