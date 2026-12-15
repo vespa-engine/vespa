@@ -41,6 +41,9 @@ import java.util.stream.Collectors;
  */
 public class MapEvaluationTypeContext extends FunctionReferenceContext implements TypeContext<Reference> {
 
+    private final static Map<String, TypedRankFeature> typedRankFeatures =
+            TypedRankFeature.all().stream().collect(Collectors.toMap(TypedRankFeature::name,
+                                                                     feature -> feature));
     /**
      * Features returning a tensor which must have arguments, so that a bare identifier with that name is not the
      * feature. Not matches_for_labels: it may have no arguments, so a bare matches_for_labels is that feature.
@@ -65,8 +68,6 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
     /** Names of the fields which can be used with elementwise(matches(field),...), or empty if unknown */
     private Optional<Set<String>> elementwiseMatchesFields = Optional.empty();
 
-    private final Map<String, TypedRankFeature> typedRankFeatures;
-
     MapEvaluationTypeContext(ImmutableMap<String, ExpressionFunction> functions, Map<Reference, TensorType> featureTypes) {
         this(functions, null, Optional.empty(), featureTypes, new ArrayDeque<>(), new TreeSet<>(), false, new HashMap<>());
     }
@@ -86,8 +87,6 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
         this.queryFeaturesNotDeclared = queryFeaturesNotDeclared;
         this.tensorsAreUsed = tensorsAreUsed;
         this.globallyResolvedTypes = globallyResolvedTypes;
-        this.typedRankFeatures = TypedRankFeature.all().stream().collect(Collectors.toMap(TypedRankFeature::name,
-                                                                                          feature -> feature));
     }
 
     /** Sets the names of the (array of struct or map) fields which can be used with elementwise(matches(field),...) */
