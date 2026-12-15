@@ -32,6 +32,7 @@ struct Inactive : GlobalFilter {
     uint32_t size() const override { abort(); }
     uint32_t count() const override { abort(); }
     bool check(uint32_t) const override { abort(); }
+    std::optional<BitVectorSpan> bit_vectors() const noexcept override { abort(); }
 };
 
 struct EmptyFilter : GlobalFilter {
@@ -42,6 +43,7 @@ struct EmptyFilter : GlobalFilter {
     uint32_t size() const override { return docid_limit; }
     uint32_t count() const override { return 0; }
     bool check(uint32_t) const override { return false; }
+    std::optional<BitVectorSpan> bit_vectors() const noexcept override { return BitVectorSpan{}; }
 };
 
 EmptyFilter::~EmptyFilter() = default;
@@ -53,6 +55,7 @@ struct BitVectorFilter : public GlobalFilter {
     uint32_t size() const override { return vector->size(); }
     uint32_t count() const override { return vector->countTrueBits(); }
     bool check(uint32_t docid) const override { return vector->testBit(docid); }
+    std::optional<BitVectorSpan> bit_vectors() const noexcept override { return BitVectorSpan(&vector, 1); }
 };
 
 struct MultiBitVectorFilter : public GlobalFilter {
@@ -76,6 +79,7 @@ struct MultiBitVectorFilter : public GlobalFilter {
         }
         return vectors[i]->testBit(docid);
     }
+    std::optional<BitVectorSpan> bit_vectors() const noexcept override { return BitVectorSpan(vectors); }
 };
 
 struct PartResult {
