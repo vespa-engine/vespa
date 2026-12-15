@@ -203,6 +203,7 @@ public final class DocumentV1ApiHandler extends AbstractRequestHandler {
     private final ScheduledExecutorService dispatcher = Executors.newSingleThreadScheduledExecutor(new DaemonThreadFactory("document-api-handler-"));
     private final ScheduledExecutorService visitDispatcher = Executors.newSingleThreadScheduledExecutor(new DaemonThreadFactory("document-api-handler-visit-"));
     private final Map<String, Map<Method, Handler>> handlers = defineApi();
+    private final List<Path.Spec> paths = handlers.keySet().stream().map(Path.Spec::of).toList();
     private final HandlerMetricContextUtil metricUtil;
 
     @Inject
@@ -275,16 +276,17 @@ public final class DocumentV1ApiHandler extends AbstractRequestHandler {
             request.setTimeout(doomMillis(request) - clock.millis(), MILLISECONDS);
 
             Path requestPath = Path.withoutValidation(request.getUri()); // No segment validation here, as document IDs can be anything.
-            for (String path : handlers.keySet()) {
+            for (Path.Spec path : paths) {
                 if (requestPath.matches(path)) {
-                    Map<Method, Handler> methods = handlers.get(path);
+                    Map<Method, Handler> methods = handlers.get(path.toString());
                     if (methods.containsKey(request.getMethod())) {
                         return methods.get(request.getMethod()).handle(request, new DocumentPath(requestPath, request.getUri().getRawPath()), responseHandler);
                     }
-                    if (request.getMethod() == OPTIONS) {
+                    if (request.getMethod() == OPTIONS)
                         options(methods.keySet(), responseHandler);
-                    }
-                    methodNotAllowed(request, methods.keySet(), responseHandler);
+                    else
+                        methodNotAllowed(request, methods.keySet(), responseHandler);
+                    return ignoredContent;
                 }
             }
             notFound(request, handlers.keySet(), responseHandler);
