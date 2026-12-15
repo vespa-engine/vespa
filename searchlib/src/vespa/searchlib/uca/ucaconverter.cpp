@@ -10,7 +10,7 @@
 #include <mutex>
 #include <string>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".search.common.sortspec");
 
 namespace search {
@@ -70,13 +70,13 @@ int UcaConverter::utf8ToUtf16(const ConstBufferRef& src) const {
     u_strFromUTF8(&_u16Buffer[0], _u16Buffer.size(), &u16Wanted, static_cast<const char*>(src.data()), -1, &status);
     if (U_SUCCESS(status)) {
     } else if (status == U_INVALID_CHAR_FOUND) {
-        LOG(warning, "ICU was not able to convert the %ld alleged utf8 characters'%s' to utf16", src.size(),
-            src.c_str());
+        LOGF(warning, "ICU was not able to convert the {} alleged utf8 characters'{}' to utf16", src.size(),
+             src.c_str());
     } else if (status == U_BUFFER_OVERFLOW_ERROR) {
         // Ignore as this is handled on the outside.
     } else {
-        LOG(warning, "ICU made a undefined complaint(%d) about the %ld alleged utf8 characters'%s' to utf16", status,
-            src.size(), src.c_str());
+        LOGF(warning, "ICU made a undefined complaint({}) about the {} alleged utf8 characters'{}' to utf16",
+             static_cast<int>(status), src.size(), src.c_str());
     }
     return u16Wanted;
 }

@@ -6,11 +6,10 @@
 #include <vespa/fnet/frt/rpcrequest.h>
 #include <vespa/fnet/frt/supervisor.h>
 
-#include <cinttypes>
 #include <format>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".translog.client_session");
 
 using namespace std::chrono_literals;
@@ -85,7 +84,7 @@ bool Session::erase(const SerialNum& to) {
     int32_t retval(_tlc.rpc(req));
     req->internal_subref();
     if (retval == 1) {
-        LOG(warning, "Prune to %" PRIu64 " denied since there were active visitors in that area", to);
+        LOGF(warning, "Prune to {} denied since there were active visitors in that area", to);
     }
     return (retval == 0);
 }

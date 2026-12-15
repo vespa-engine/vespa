@@ -20,7 +20,7 @@
 #include <format>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.docstore.logdatastore");
 
 namespace fs = std::filesystem;
@@ -240,8 +240,8 @@ void LogDataStore::write(MonitorGuard guard, WriteableFileChunk& destination, ui
 void LogDataStore::requireSpace(MonitorGuard guard, WriteableFileChunk& active, CpuUsage::Category cpu_category) {
     CHECK(active.getFileId() == getActiveFileId(guard));
     size_t oldSz(active.getDiskFootprint());
-    LOG(spam, "Checking file %s size %ld < %ld AND #lids %u < %u", active.getName().c_str(), oldSz,
-        _config.getMaxFileSize(), active.getNumLids(), _config.getMaxNumLids());
+    LOGF(spam, "Checking file {} size {} < {} AND #lids {} < {}", active.getName(), oldSz, _config.getMaxFileSize(),
+         active.getNumLids(), _config.getMaxNumLids());
     if ((oldSz > _config.getMaxFileSize()) || (active.getNumLids() >= _config.getMaxNumLids())) {
         if (wait_for_prev_active(guard)) {
             return; // Active file chunk might have changed.
@@ -262,9 +262,9 @@ void LogDataStore::requireSpace(MonitorGuard guard, WriteableFileChunk& active, 
         active.freeze(cpu_category);
         on_freeze_prev_active();
         // TODO: Delay create of new file
-        LOG(debug, "Closed file %s of size %ld and %u lids due to maxsize of %ld or maxlids %u reached. Bloat is %ld",
-            active.getName().c_str(), active.getDiskFootprint(), active.getNumLids(), _config.getMaxFileSize(),
-            _config.getMaxNumLids(), active.getDiskBloat());
+        LOGF(debug, "Closed file {} of size {} and {} lids due to maxsize of {} or maxlids {} reached. Bloat is {}",
+             active.getName(), active.getDiskFootprint(), active.getNumLids(), _config.getMaxFileSize(),
+             _config.getMaxNumLids(), active.getDiskBloat());
     }
 }
 
@@ -350,7 +350,7 @@ void LogDataStore::flush(uint64_t syncToken) {
     }
     active->flushPendingChunks(syncToken);
     activeHolder.reset();
-    LOG(info, "Flushing. %s", bloatMsg(getDiskBloat(), getDiskFootprint()).c_str());
+    LOGF(info, "Flushing. {}", bloatMsg(getDiskBloat(), getDiskFootprint()));
 }
 
 uint64_t LogDataStore::initFlush(uint64_t syncToken) {
@@ -380,11 +380,11 @@ std::pair<bool, LogDataStore::FileId> LogDataStore::findNextToCompact(bool dueTo
     if (LOG_WOULD_LOG(debug)) {
         for (const auto& it : worst) {
             const FileChunk& fc = *_fileChunks[it.second.getId()];
-            LOG(debug,
-                "File '%s' has bloat '%2.2f' and bucket-spread '%1.4f numChunks=%d , numBuckets=%ld, "
-                "numUniqueBuckets=%ld",
-                fc.getName().c_str(), it.first * 100, fc.getBucketSpread(), fc.getNumChunks(), fc.getNumBuckets(),
-                fc.getNumUniqueBuckets());
+            LOGF(debug,
+                 "File '{}' has bloat '{:.2f}' and bucket-spread '{:.4f} numChunks={} , numBuckets={}, "
+                 "numUniqueBuckets={}",
+                 fc.getName(), it.first * 100, fc.getBucketSpread(), fc.getNumChunks(), fc.getNumBuckets(),
+                 fc.getNumUniqueBuckets());
         }
     }
     std::pair<bool, FileId> retval(false, FileId(-1));
@@ -402,10 +402,10 @@ void LogDataStore::compactWorst(uint64_t syncToken, bool compactDiskBloat) {
     uint64_t    usage = getDiskFootprint();
     uint64_t    bloat = getDiskBloat();
     const char* reason = compactDiskBloat ? "bloat" : "spread";
-    LOG(debug, "%s", bloatMsg(bloat, usage).c_str());
+    LOGF(debug, "{}", bloatMsg(bloat, usage));
     const bool doCompact = (_fileChunks.size() > 1);
     if (doCompact) {
-        LOG(debug, "Will compact due to %s: %s", reason, bloatMsg(bloat, usage).c_str());
+        LOGF(debug, "Will compact due to {}: {}", reason, bloatMsg(bloat, usage));
         auto worst = findNextToCompact(compactDiskBloat);
         if (worst.first) {
             compactFile(worst.second);
@@ -413,7 +413,7 @@ void LogDataStore::compactWorst(uint64_t syncToken, bool compactDiskBloat) {
         flushActiveAndWait(syncToken);
         usage = getDiskFootprint();
         bloat = getDiskBloat();
-        LOG(info, "Done compacting due to %s: %s", reason, bloatMsg(bloat, usage).c_str());
+        LOGF(info, "Done compacting due to {}: {}", reason, bloatMsg(bloat, usage));
     } else {
         flushActiveAndWait(syncToken);
     }
@@ -479,8 +479,8 @@ void LogDataStore::setNewFileChunk(const MonitorGuard& guard, FileChunk::UP file
 void LogDataStore::compactFile(FileId fileId) {
     FileChunk::UP& fc(_fileChunks[fileId.getId()]);
     NameId         compactedNameId = fc->getNameId();
-    LOG(info, "Compacting file '%s' which has bloat '%2.2f' and bucket-spread '%1.4f", fc->getName().c_str(),
-        100 * fc->getDiskBloat() / double(fc->getDiskFootprint()), fc->getBucketSpread());
+    LOGF(info, "Compacting file '{}' which has bloat '{:.2f}' and bucket-spread '{:.4f}", fc->getName(),
+         100 * fc->getDiskBloat() / double(fc->getDiskFootprint()), fc->getBucketSpread());
     std::unique_ptr<IWriteData> compacter;
     FileId                      destinationFileId = FileId::active();
     if (_bucketizer) {
@@ -668,8 +668,8 @@ FileChunk::UP LogDataStore::createReadOnlyFile(FileId fileId, NameId nameId) {
 FileChunk::UP LogDataStore::createWritableFile(FileId fileId, SerialNum serialNum, NameId nameId) {
     for (const auto& fc : _fileChunks) {
         if (fc && (fc->getNameId() == nameId)) {
-            LOG(error, "We already have a file registered with internal fileId=%u, and external nameId=%" PRIu64,
-                fileId.getId(), nameId.getId());
+            LOGF(error, "We already have a file registered with internal fileId={}, and external nameId={}",
+                 fileId.getId(), nameId.getId());
             return {};
         }
     }
@@ -718,10 +718,10 @@ LogDataStore::NameId LogDataStore::alloc_time_based_name_id() {
         allocated_name_id = now_name_id;
     }
     if (allocated_name_id < min_name_id) {
-        LOG(warning,
-            "LogDataStore::alloc_time_based_name_id(): Cannot use name id %" PRIu64 ", last name id was %" PRIu64
-            ", using min name id %" PRIu64 ". System clock appears to have stepped backwards",
-            now_name_id.getId(), _last_name_id.getId(), min_name_id.getId());
+        LOGF(warning,
+             "LogDataStore::alloc_time_based_name_id(): Cannot use name id {}, last name id was {}, "
+             "using min name id {}. System clock appears to have stepped backwards",
+             now_name_id.getId(), _last_name_id.getId(), min_name_id.getId());
         allocated_name_id = min_name_id;
     }
     _last_name_id = allocated_name_id;
@@ -851,7 +851,7 @@ LogDataStore::NameIdSet LogDataStore::eraseEmptyIdxFiles(NameIdSet partList) {
     for (const auto& part : partList) {
         std::string name(createFileName(part));
         if (FileChunk::isIdxFileEmpty(name)) {
-            LOG(warning, "We detected an empty idx file for part '%s'. Erasing it.", name.c_str());
+            LOGF(warning, "We detected an empty idx file for part '{}'. Erasing it.", name);
             FileChunk::eraseIdxFile(name);
         } else {
             nonEmptyIdxPartList.insert(part);
@@ -888,7 +888,7 @@ LogDataStore::NameIdSet LogDataStore::eraseIncompleteCompactedFiles(NameIdSet pa
     for (NameId toBeRemoved : toRemove) {
         partList.erase(toBeRemoved);
         std::string name(createFileName(toBeRemoved));
-        LOG(warning, "'%s' has been detected as an incompletely compacted file. Erasing it.", name.c_str());
+        LOGF(warning, "'{}' has been detected as an incompletely compacted file. Erasing it.", name);
         FileChunk::eraseIdxFile(name);
         FileChunk::eraseDatFile(name);
     }
@@ -920,7 +920,7 @@ void LogDataStore::eraseDanglingDatFiles(const NameIdSet& partList, const NameId
             throw runtime_error(std::format("Missing file '{}.dat', found '{}.idx'", name, name));
         } else if (dbase < ibase) {
             std::string fileName = createFileName(dbase);
-            LOG(warning, "Removing dangling file '%s'", FileChunk::createDatFileName(fileName).c_str());
+            LOGF(warning, "Removing dangling file '{}'", FileChunk::createDatFileName(fileName));
             FileChunk::eraseDatFile(fileName);
             ++di;
         } else {
@@ -952,7 +952,7 @@ LogDataStore::NameIdSet LogDataStore::scanDir(const std::string& dir, const std:
                         base, err, getLastErrorString()));
                 }
             } else {
-                LOG(debug, "Skipping '%s' since it does not end with '%s'", file.c_str(), suffix.c_str());
+                LOGF(debug, "Skipping '{}' since it does not end with '{}'", file, suffix);
             }
         }
     }
@@ -1000,15 +1000,15 @@ size_t LogDataStore::computeNumberOfSignificantBucketIdBits(const IBucketizer& b
     timer.after();
     if (LOG_WOULD_LOG(debug)) {
         for (size_t i(0); i < 64; i++) {
-            LOG(info, "msbCount[%ld] = %ld", i, msbHistogram[i]);
+            LOGF(info, "msbCount[{}] = {}", i, msbHistogram[i]);
         }
     }
     size_t msb(64);
     while ((msb > 0) && (msbHistogram[msb - 1] == 0)) {
         msb--;
     }
-    LOG(debug, "computeNumberOfSignificantBucketIdBits(file=%d) = %ld = %ld took %1.3f", fileId.getId(), msb,
-        msbHistogram[msb - 1], timer.min_time());
+    LOGF(debug, "computeNumberOfSignificantBucketIdBits(file={}) = {} = {} took {:.3g} s", fileId.getId(), msb,
+         msbHistogram[msb - 1], timer.min_time());
     return msb;
 }
 

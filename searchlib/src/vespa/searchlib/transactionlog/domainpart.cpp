@@ -9,11 +9,10 @@
 #include <vespa/searchlib/util/disk_space_calculator.h>
 #include <vespa/vespalib/data/fileheader.h>
 
-#include <cinttypes>
 #include <filesystem>
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".transactionlog.domainpart");
 
 using search::common::FileHeaderContext;
@@ -44,8 +43,8 @@ void addPacket(Packet& packet, const Packet::Entry& e) __attribute__((noinline))
 bool tailOfFileIsZero(FastOS_FileInterface& file, int64_t lastKnownGoodPos) __attribute__((noinline));
 
 void addPacket(Packet& packet, const Packet::Entry& e) {
-    LOG(spam, "Adding serial #%" PRIu64 ", of type %d and size %zd into packet of size %zu and %zu bytes", e.serial(),
-        e.type(), e.data().size(), packet.size(), packet.sizeBytes());
+    LOGF(spam, "Adding serial #{}, of type {} and size {} into packet of size {} and {} bytes", e.serial(), e.type(),
+         e.data().size(), packet.size(), packet.sizeBytes());
     packet.add(e);
 }
 
@@ -65,7 +64,7 @@ string handleWriteError(const char* text, FastOS_FileInterface& file, int64_t la
                          "OS says '{}'. Rewind to last known good position {}.",
                          text, file.GetFileName(), file.getPosition(), range.from(), range.to(), bufLen, last,
                          lastKnownGoodPos));
-    LOG(error, "%s", e.c_str());
+    LOGF(error, "{}", e);
     if (!file.SetPosition(lastKnownGoodPos)) {
         last = getLastErrorString();
         throw runtime_error(std::format("Failed setting position {} of file '{}' of size {} : OS says '{}'",
@@ -109,12 +108,12 @@ bool handleReadError(const char* text, FastOS_FileInterface& file, ssize_t len, 
         }
         e += getError(file);
         if (!allowTruncate) {
-            LOG(error, "%s", e.c_str());
+            LOGF(error, "{}", e);
             throw runtime_error(e);
         }
         // Short read. Log error, Truncate, continue.
         e += std::format(" Truncate to {} and continue", lastKnownGoodPos);
-        LOG(error, "%s", e.c_str());
+        LOGF(error, "{}", e);
         FastOS_File truncateFile(file.GetFileName());
         if (!file.Close()) {
             e += getError(file);
@@ -266,7 +265,7 @@ DomainPart::DomainPart(const string& name, const string& baseDir, SerialNum s,
         if (!_transLog->OpenWriteOnlyExisting()) {
             string e(std::format("Failed opening existing file '{}' for writing: {}", _transLog->GetFileName(),
                                  getLastErrorString()));
-            LOG(error, "%s", e.c_str());
+            LOGF(error, "{}", e);
             throw runtime_error(e);
         }
         if (currPos == 0) {
@@ -280,7 +279,7 @@ DomainPart::DomainPart(const string& name, const string& baseDir, SerialNum s,
             string e(std::format("Failed opening new file '{}' for writing: '{}'", _transLog->GetFileName(),
                                  getLastErrorString()));
 
-            LOG(error, "%s", e.c_str());
+            LOGF(error, "{}", e);
             throw runtime_error(e);
         }
         writeHeader(fileHeaderContext);
@@ -422,8 +421,7 @@ void DomainPart::write(FastOS_FileInterface& file, SerialNumRange range, vespali
     if (written != buf.size()) {
         throw runtime_error(handleWriteError("Failed writing the entry.", file, byteSize(), range, buf.size()));
     }
-    LOG(debug, "Wrote chunk with and %zu bytes, range[%" PRIu64 ", %" PRIu64 "]", buf.size(), range.from(),
-        range.to());
+    LOGF(debug, "Wrote chunk with and {} bytes, range[{}, {}]", buf.size(), range.from(), range.to());
     _writtenSerial = range.to();
     _byteSize.fetch_add(buf.size(), std::memory_order_release);
 }
@@ -449,7 +447,7 @@ bool DomainPart::read(FastOS_FileInterface& file, IChunk::UP& chunk, Alloc& buf,
             std::format("Version mismatch. Expected 'ccitt_crc32=1' or 'xxh64=2', got {} from '{}' at position {}",
                         encoding, file.GetFileName(), lastKnownGoodPos));
         if ((encoding == 0) && (len == 0) && tailOfFileIsZero(file, lastKnownGoodPos)) {
-            LOG(warning, "%s", msg.c_str());
+            LOGF(warning, "{}", msg);
             return handleReadError("packet version", file, sizeof(tmp), rlen, lastKnownGoodPos, allowTruncate);
         } else {
             throw runtime_error(msg);

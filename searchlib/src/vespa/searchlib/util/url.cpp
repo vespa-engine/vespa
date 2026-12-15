@@ -6,7 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.util.url");
 
 namespace search::util {
@@ -194,7 +194,7 @@ void URL::SetURL(const unsigned char* url, size_t length) {
 
     Reset();
     if (length > MAX_URL_LEN) {
-        LOG(warning, "Max link size overflow: len=%lu, max=%d", static_cast<unsigned long>(length), MAX_URL_LEN);
+        LOGF(warning, "Max link size overflow: len={}, max={}", length, MAX_URL_LEN);
         length = MAX_URL_LEN;
     }
     if (length == 0) {

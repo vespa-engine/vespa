@@ -8,7 +8,7 @@
 
 #include <vespa/config/helper/configfetcher.hpp>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".translogserverapp");
 
 using search::common::FileHeaderContext;
@@ -66,11 +66,12 @@ DomainConfig getDomainConfig(const searchlib::TranslogserverConfig& cfg) {
 }
 
 void logReconfig(const searchlib::TranslogserverConfig& cfg, const DomainConfig& dcfg) {
-    LOG(config,
-        "configure Transaction Log Server %s at port %d\n"
-        "DomainConfig {encoding={%d, %d}, compression_level=%d, part_limit=%ld, chunk_limit=%ld}",
-        cfg.servername.c_str(), cfg.listenport, dcfg.getEncoding().getCrc(), dcfg.getEncoding().getCompression(),
-        dcfg.getCompressionlevel(), dcfg.getPartSizeLimit(), dcfg.getChunkSizeLimit());
+    LOGF(config,
+         "configure Transaction Log Server {} at port {}\n"
+         "DomainConfig {{encoding={{{}, {}}}, compression_level={}, part_limit={}, chunk_limit={}}}",
+         cfg.servername, cfg.listenport, static_cast<int>(dcfg.getEncoding().getCrc()),
+         static_cast<int>(dcfg.getEncoding().getCompression()), dcfg.getCompressionlevel(), dcfg.getPartSizeLimit(),
+         dcfg.getChunkSizeLimit());
 }
 
 size_t derive_num_threads(uint32_t configured_cores, uint32_t actual_cores) {

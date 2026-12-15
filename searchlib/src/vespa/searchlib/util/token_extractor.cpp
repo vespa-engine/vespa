@@ -12,7 +12,7 @@
 #include <vespa/vespalib/text/utf8.h>
 #include <vespa/vespalib/util/exceptions.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.util.token_extractor");
 
 using document::AlternateSpanList;
@@ -105,19 +105,18 @@ std::string_view TokenExtractor::sanitize_word(std::string_view word, const docu
         len = truncated_word_len(word, len);
         word = word.substr(0, len);
         if (doc != nullptr) {
-            LOG(error,
-                "Detected NUL byte in word, length reduced from %zu to %zu, document %s field %s, truncated word "
-                "prefix is %.*s",
-                old_len, word.size(), doc->getId().toString().c_str(), _field_name.c_str(),
-                (int)truncated_word_len(word, max_fmt_len), word.data());
+            LOGF(error,
+                 "Detected NUL byte in word, length reduced from {} to {}, document {} field {}, truncated word "
+                 "prefix is {}",
+                 old_len, word.size(), doc->getId().toString(), _field_name,
+                 word.substr(0, truncated_word_len(word, max_fmt_len)));
         }
     }
     if (word.size() > _max_word_len) {
         if (doc != nullptr) {
-            LOG(warning,
-                "Dropped too long word (len %zu > max len %zu) from document %s field %s, word prefix is %.*s",
-                word.size(), _max_word_len, doc->getId().toString().c_str(), _field_name.c_str(),
-                (int)truncated_word_len(word, max_fmt_len), word.data());
+            LOGF(warning, "Dropped too long word (len {} > max len {}) from document {} field {}, word prefix is {}",
+                 word.size(), _max_word_len, doc->getId().toString(), _field_name,
+                 word.substr(0, truncated_word_len(word, max_fmt_len)));
         }
         return {};
     }
