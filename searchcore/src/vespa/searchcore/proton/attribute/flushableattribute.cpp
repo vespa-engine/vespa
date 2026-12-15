@@ -26,7 +26,7 @@
 #include <fstream>
 #include <future>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.attribute.flushableattribute");
 
 using namespace search;
@@ -134,7 +134,7 @@ bool FlushableAttribute::Flusher::saveAttribute() {
 bool FlushableAttribute::Flusher::flush() {
     _writer->createInvalidSnapshot(_syncToken);
     if (!saveAttribute()) {
-        LOG(warning, "Could not write attribute vector '%s' to disk", _flushFile.c_str());
+        LOGF(warning, "Could not write attribute vector '{}' to disk", _flushFile);
         return false;
     }
     _writer->markValidSnapshot(_syncToken);
@@ -239,8 +239,8 @@ void FlushableAttribute::internal_init_flush(SerialNum currentSerial, TaskPromis
     }
     if (syncToken <= getFlushedSerialNum()) {
         writer->setLastFlushTime(vespalib::system_clock::now());
-        LOG(debug, "No attribute vector to flush. Update flush time to current: lastFlushTime(%f)",
-            vespalib::to_s(getLastFlushTime().time_since_epoch()));
+        LOGF(debug, "No attribute vector to flush. Update flush time to current: lastFlushTime({})",
+             vespalib::to_s(getLastFlushTime().time_since_epoch()));
         task_promise.set_value({});
         return;
     }
