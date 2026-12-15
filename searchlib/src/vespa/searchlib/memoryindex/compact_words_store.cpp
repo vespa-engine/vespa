@@ -7,7 +7,7 @@
 #include <vespa/vespalib/datastore/datastore.hpp>
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".memoryindex.compact_words_store");
 
 namespace search::memoryindex {
@@ -109,7 +109,7 @@ void CompactWordsStore::insert(const Builder& builder) {
     vespalib::datastore::EntryRef wordRef = _wordsStore.insert(builder);
     auto                          insres = _docs.insert(std::make_pair(builder.docId(), wordRef));
     if (!insres.second) {
-        LOG(error, "Failed inserting remove info for docid %u", builder.docId());
+        LOGF(error, "Failed inserting remove info for docid {}", builder.docId());
         LOG_ABORT("should not be reached");
     }
 }

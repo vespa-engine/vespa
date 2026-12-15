@@ -19,7 +19,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".search.writeablefilechunk");
 
 using search::common::FileHeaderContext;
@@ -125,8 +125,8 @@ WriteableFileChunk::WriteableFileChunk(vespalib::Executor& executor, FileId file
         _dataFile.SetPosition(_dataFile.getSize());
         if (tune._write.getWantDirectIO()) {
             if (!_dataFile.GetDirectIORestrictions(_alignment, _granularity, _maxChunkSize)) {
-                LOG(debug, "Direct IO setup failed for file %s due to %s", _dataFile.GetFileName(),
-                    getLastErrorString().c_str());
+                LOGF(debug, "Direct IO setup failed for file {} due to {}", _dataFile.GetFileName(),
+                     getLastErrorString());
             }
         }
         auto idxFile = openIdx(true);
@@ -330,7 +330,7 @@ void WriteableFileChunk::internalFlush(uint32_t chunkId, uint64_t serialNum, Cpu
 }
 
 void WriteableFileChunk::enque(ProcessedChunkUP tmp, CpuUsage::Category cpu_category) {
-    LOG(debug, "enqueing %p", tmp.get());
+    LOGF(debug, "enqueing {}", static_cast<const void*>(tmp.get()));
     std::unique_lock guard(_writeMonitor);
     _writeQ.push_back(std::move(tmp));
     if (!_writeTaskIsRunning) {
@@ -525,7 +525,7 @@ void WriteableFileChunk::updateChunkInfo(const ProcessedChunkQ& chunks, const Ch
 }
 
 void WriteableFileChunk::fileWriter(const uint32_t firstChunkId) {
-    LOG(debug, "Starting the filewriter with chunkid = %d", firstChunkId);
+    LOGF(debug, "Starting the filewriter with chunkid = {}", firstChunkId);
     uint32_t         nextChunkId(firstChunkId);
     bool             done(false);
     std::unique_lock guard(_writeMonitor);
@@ -540,15 +540,15 @@ void WriteableFileChunk::fileWriter(const uint32_t firstChunkId) {
             ChunkMetaV cmetaV(computeChunkMeta(chunks, getAlignedStartPos(_dataFile), sz, done));
             writeData(chunks, sz);
             updateChunkInfo(chunks, cmetaV);
-            LOG(spam, "bucket spread = '%3.2f'", getBucketSpread());
+            LOGF(spam, "bucket spread = '{:.2f}'", getBucketSpread());
             guard = std::unique_lock(_writeMonitor);
             if (done) {
                 break;
             }
         }
     }
-    LOG(debug, "Stopping the filewriter with startchunkid = %d and ending chunkid = %d done=%d", firstChunkId,
-        nextChunkId, done);
+    LOGF(debug, "Stopping the filewriter with startchunkid = {} and ending chunkid = {} done={:d}", firstChunkId,
+         nextChunkId, done);
     CHECK(_writeQ.empty());
     _writeTaskIsRunning = false;
     if (done) {
@@ -764,7 +764,7 @@ void WriteableFileChunk::readDataHeader() {
             _dataFile.SetSize(0);
             CHECK(_dataFile.getSize() == 0);
             CHECK(_dataFile.getPosition() == 0);
-            LOG(warning, "Truncated file chunk data %s due to truncated file header", _dataFile.GetFileName());
+            LOGF(warning, "Truncated file chunk data {} due to truncated file header", _dataFile.GetFileName());
         }
     }
 }
@@ -793,7 +793,7 @@ void WriteableFileChunk::readIdxHeader(FastOS_FileInterface& idxFile) {
             idxFile.SetSize(0);
             CHECK(idxFile.getSize() == 0);
             CHECK(idxFile.getPosition() == 0);
-            LOG(warning, "Truncated file chunk index %s due to truncated file header", idxFile.GetFileName());
+            LOGF(warning, "Truncated file chunk index {} due to truncated file header", idxFile.GetFileName());
         }
     }
 }

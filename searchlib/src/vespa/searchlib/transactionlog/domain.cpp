@@ -21,7 +21,7 @@
 #include <future>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 
 LOG_SETUP(".transactionlog.domain");
 
@@ -371,8 +371,8 @@ void Domain::doCommit(const SerializedChunk& serialized) {
         dp->sync();
     }
     cleanSessions();
-    LOG(debug, "Releasing %zu acks and %zu entries and %zu bytes.", serialized.getNumCallBacks(),
-        serialized.getNumEntries(), serialized.getData().size());
+    LOGF(debug, "Releasing {} acks and {} entries and {} bytes.", serialized.getNumCallBacks(),
+         serialized.getNumEntries(), serialized.getData().size());
 }
 
 bool Domain::erase(SerialNum to) {

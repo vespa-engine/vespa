@@ -7,9 +7,7 @@
 #include <vespa/check_require.h>
 #include <vespa/fastlib/io/bufferedfile.h>
 
-#include <cinttypes>
-
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".transactionlog.session");
 
 namespace search::transactionlog {
@@ -38,15 +36,15 @@ bool Session::visit(FastOS_FileInterface& file, DomainPart& dp) {
 }
 
 void Session::visit() {
-    LOG(debug, "[%d] : Visiting %" PRIu64 " - %" PRIu64, _id, _range.from(), _range.to());
+    LOGF(debug, "[{}] : Visiting {} - {}", _id, _range.from(), _range.to());
     for (DomainPart::SP dpSafe = _domain->findPart(_range.from());
          dpSafe.get() && (_range.from() < _range.to()) && (dpSafe.get()->range().from() <= _range.to());
          dpSafe = _domain->findPart(_range.from()))
     {
         // Must use findPart and iterate until no candidate parts found.
         DomainPart* dp(dpSafe.get());
-        LOG(debug, "[%d] : Visiting the interval %" PRIu64 " - %" PRIu64 " in domain part [%" PRIu64 ", %" PRIu64 "]",
-            _id, _range.from(), _range.to(), dp->range().from(), dp->range().to());
+        LOGF(debug, "[{}] : Visiting the interval {} - {} in domain part [{}, {}]", _id, _range.from(), _range.to(),
+             dp->range().from(), dp->range().to());
         Fast_BufferedFile file;
         file.EnableDirectIO();
         for (bool more(true); ok() && more && (_range.from() < _range.to());) {
@@ -58,7 +56,7 @@ void Session::visit() {
         }
     }
 
-    LOG(debug, "[%d] : Done visiting, starting subscribe %" PRIu64 " - %" PRIu64, _id, _range.from(), _range.to());
+    LOGF(debug, "[{}] : Done visiting, starting subscribe {} - {}", _id, _range.from(), _range.to());
 }
 
 void Session::startVisit() {
@@ -78,10 +76,10 @@ bool Session::finished() const {
 
 void Session::finalize() {
     if (!ok()) {
-        LOG(error, "[%d] : Error in %s(%" PRIu64 " - %" PRIu64 "), stopping since I have no idea on what to do.", _id,
-            "visitor", _range.from(), _range.to());
+        LOGF(error, "[{}] : Error in visitor({} - {}), stopping since I have no idea on what to do.", _id,
+             _range.from(), _range.to());
     }
-    LOG(debug, "[%d] : Stopped %" PRIu64 " - %" PRIu64, _id, _range.from(), _range.to());
+    LOGF(debug, "[{}] : Stopped {} - {}", _id, _range.from(), _range.to());
     _finished = true;
 }
 

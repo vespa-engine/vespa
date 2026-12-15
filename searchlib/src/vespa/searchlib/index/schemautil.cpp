@@ -7,7 +7,7 @@
 #include <fstream>
 #include <set>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".index.schemautil");
 
 namespace search::index {
@@ -22,7 +22,7 @@ SchemaUtil::IndexSettings SchemaUtil::getIndexSettings(const Schema& schema, con
     indexDataType = iField.getDataType();
     if (indexDataType != DataType::STRING) {
         error = true;
-        LOG(error, "Field %s has bad data type", iField.getName().c_str());
+        LOGF(error, "Field {} has bad data type", iField.getName());
     }
 
     return IndexSettings(indexDataType, error);
@@ -75,7 +75,7 @@ bool SchemaUtil::IndexIterator::has_matching_use_interleaved_features(const Sche
 bool SchemaUtil::validateIndexField(const Schema::IndexField& field) {
     bool ok = true;
     if (!validateIndexFieldType(field.getDataType())) {
-        LOG(error, "Field %s has bad data type", field.getName().c_str());
+        LOGF(error, "Field {} has bad data type", field.getName());
         ok = false;
     }
     return ok;
@@ -88,7 +88,7 @@ bool SchemaUtil::addIndexField(Schema& schema, const Schema::IndexField& field) 
     }
     uint32_t fieldId = schema.getIndexFieldId(field.getName());
     if (fieldId != Schema::UNKNOWN_FIELD_ID) {
-        LOG(error, "Field %s already exists in schema", field.getName().c_str());
+        LOGF(error, "Field {} already exists in schema", field.getName());
         ok = false;
     }
     if (ok) {
@@ -106,14 +106,14 @@ bool SchemaUtil::validateSchema(const Schema& schema) {
             ok = false;
         }
         if (schema.getIndexFieldId(field.getName()) != fieldId) {
-            LOG(error, "Duplicate field %s", field.getName().c_str());
+            LOGF(error, "Duplicate field {}", field.getName());
             ok = false;
         }
     }
     for (uint32_t fsId = 0; fsId < schema.getNumFieldSets(); ++fsId) {
         const Schema::FieldSet& fs = schema.getFieldSet(fsId);
         if (schema.getFieldSetId(fs.getName()) != fsId) {
-            LOG(error, "Duplicate field set %s", fs.getName().c_str());
+            LOGF(error, "Duplicate field set {}", fs.getName());
             ok = false;
         }
     }

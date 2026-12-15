@@ -14,7 +14,7 @@
 
 #include <vespa/vespalib/stllike/cache.hpp>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 
 LOG_SETUP(".searchlib.docstore.documentstore");
 
@@ -166,8 +166,8 @@ std::unique_ptr<document::Document> DocumentStore::read(DocumentIdT lid, const D
         if (result.second) {
             return std::make_unique<document::Document>(repo, std::move(result.first));
         } else {
-            LOG(warning, "Summary cache for lid %u is corrupt. Invalidating and reading directly from backing store",
-                lid);
+            LOGF(warning, "Summary cache for lid {} is corrupt. Invalidating and reading directly from backing store",
+                 lid);
             _cache->invalidate(lid);
         }
     }

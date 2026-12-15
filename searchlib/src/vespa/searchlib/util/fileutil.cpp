@@ -18,7 +18,7 @@
 #include <format>
 #include <stdexcept>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.util.fileutil");
 
 using vespalib::FileDescriptor;
@@ -94,7 +94,7 @@ std::unique_ptr<FastOS_FileInterface> FileUtil::openFile(const std::string& file
     auto file = std::make_unique<Fast_BufferedFile>();
     file->EnableDirectIO();
     if (!file->OpenReadOnly(fileName.c_str())) {
-        LOG(error, "could not open %s: %s", file->GetFileName(), getLastErrorString().c_str());
+        LOGF(error, "could not open {}: {}", file->GetFileName(), getLastErrorString());
         throw IllegalStateException(std::format("Failed opening '{}' for direct IO reading.", file->GetFileName()));
     }
     return file;
@@ -107,7 +107,7 @@ LoadedBuffer::UP FileUtil::loadFile(const std::string& fileName) {
     auto        data = std::make_unique<LoadedMmap>(fileName);
     FastOS_File file(fileName.c_str());
     if (!file.OpenReadOnly()) {
-        LOG(error, "could not open %s: %s", file.GetFileName(), getLastErrorString().c_str());
+        LOGF(error, "could not open {}: {}", file.GetFileName(), getLastErrorString());
     }
     return data;
 }

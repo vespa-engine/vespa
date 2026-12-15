@@ -11,7 +11,7 @@
 #include <vespa/searchlib/index/schema_index_fields.h>
 #include <vespa/searchlib/index/struct_field_index.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".memoryindex.invert_context");
 
 namespace search::memoryindex {
@@ -19,19 +19,19 @@ namespace search::memoryindex {
 using document::Document;
 using document::DocumentType;
 using document::Field;
-using search::index::Schema;
 using search::index::get_struct_field_index_problem;
 using search::index::get_struct_field_path;
+using search::index::Schema;
 
 namespace {
 
 std::unique_ptr<document::Field> get_field(const DocumentType& doc_type, const std::string& name) {
     std::unique_ptr<Field> fp;
     if (!doc_type.hasField(name)) {
-        LOG(error,
-            "Mismatch between documentdefinition and schema. "
-            "No field named '%s' from schema in document type '%s'",
-            name.c_str(), doc_type.getName().c_str());
+        LOGF(error,
+             "Mismatch between documentdefinition and schema. "
+             "No field named '{}' from schema in document type '{}'",
+             name, doc_type.getName());
     } else {
         fp = std::make_unique<Field>(doc_type.getField(name));
     }
@@ -46,10 +46,10 @@ InvertContext::IndexedField make_indexed_field(const DocumentType& doc_type, con
     }
     auto problem = get_struct_field_index_problem(index_field, *struct_field_path);
     if (!problem.empty()) {
-        LOG(error,
-            "Mismatch between documentdefinition and schema. "
-            "Index '%s' from schema is not a valid struct field index in document type '%s': %s",
-            name.c_str(), doc_type.getName().c_str(), problem.c_str());
+        LOGF(error,
+             "Mismatch between documentdefinition and schema. "
+             "Index '{}' from schema is not a valid struct field index in document type '{}': {}",
+             name, doc_type.getName(), problem);
         return {};
     }
     return {{}, std::move(struct_field_path)};

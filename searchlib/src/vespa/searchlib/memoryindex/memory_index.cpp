@@ -20,7 +20,7 @@
 
 #include <vespa/vespalib/btree/btreenodeallocator.hpp>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.memoryindex.memory_index");
 
 using document::ArrayFieldValue;
@@ -83,8 +83,8 @@ MemoryIndex::~MemoryIndex() = default;
 void MemoryIndex::insertDocument(uint32_t docId, const document::Document& doc,
                                  const OnWriteDoneType& on_write_done) {
     if (_frozen) {
-        LOG(warning, "Memory index frozen: ignoring insert of document '%s'(%u): '%s'",
-            doc.getId().toString().c_str(), docId, doc.toString().c_str());
+        LOGF(warning, "Memory index frozen: ignoring insert of document '{}'({}): '{}'", doc.getId().toString(),
+             docId, doc.toString());
         return;
     }
     updateMaxDocId(docId);
@@ -97,7 +97,7 @@ void MemoryIndex::insertDocument(uint32_t docId, const document::Document& doc,
 
 void MemoryIndex::removeDocuments(LidVector lids) {
     if (_frozen) {
-        LOG(warning, "Memory index frozen: ignoring remove of %lu documents", lids.size());
+        LOGF(warning, "Memory index frozen: ignoring remove of {} documents", lids.size());
         return;
     }
     for (uint32_t lid : lids) {
@@ -146,7 +146,7 @@ public:
 
     template <class TermNode> void visitTerm(TermNode& n) {
         const std::string termStr = queryeval::termAsString(n);
-        LOG(debug, "searching for '%s' in '%s'", termStr.c_str(), _field.getName().c_str());
+        LOGF(debug, "searching for '{}' in '{}'", termStr, _field.getName());
         IFieldIndex* fieldIndex = _fieldIndexes.getFieldIndex(_fieldId);
         setResult(fieldIndex->make_term_blueprint(termStr, _field, _fieldId));
     }
