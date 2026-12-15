@@ -4,7 +4,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".queryeval.monitoring_search_iterator");
 
 namespace search::queryeval {
@@ -149,12 +149,12 @@ void MonitoringSearchIterator::doSeek(uint32_t docId) {
     } else {
         _search->seek(docId);
     }
-    LOG(debug, "%s:doSeek(%d) = %d e=%d", _name.c_str(), docId, _search->getDocId(), _search->getEndId());
+    LOGF(debug, "{}:doSeek({}) = {} e={}", _name, docId, _search->getDocId(), _search->getEndId());
     setDocId(_search->getDocId());
 }
 
 void MonitoringSearchIterator::doUnpack(uint32_t docId) {
-    LOG(debug, "%s:doUnpack(%d)", _name.c_str(), docId);
+    LOGF(debug, "{}:doUnpack({})", _name, docId);
     _stats.unpack();
     _search->unpack(docId);
 }

@@ -12,6 +12,8 @@
 #include <vespa/searchlib/query/tree/string_term_vector.h>
 #include <vespa/searchlib/query/tree/weighted_string_term_vector.h>
 
+#include <vespa/log/logf.h>
+
 using search::common::GeoLocation;
 using search::query::IntegerTermVector;
 using search::query::PredicateQueryTerm;
@@ -32,8 +34,8 @@ public:
         if (ok) {
             return _builder.build();
         } else {
-            LOG(error, "invalid serialized query tree >>>\n%s\n<<<",
-                search::common::protobuf_message_to_json(_proto).c_str());
+            LOGF(error, "invalid serialized query tree >>>\n{}\n<<<",
+                 search::common::protobuf_message_to_json(_proto));
             return {};
         }
     }
@@ -675,8 +677,7 @@ public:
             _builder.addLocationTerm(loc, d.index_view, d.uniqueId, d.weight);
             return true;
         } else {
-            LOG(error, "GeoLocation item %s missing vital data",
-                search::common::protobuf_message_to_json(item).c_str());
+            LOGF(error, "GeoLocation item {} missing vital data", search::common::protobuf_message_to_json(item));
             return false;
         }
         // not meaningful?
@@ -811,10 +812,10 @@ public:
             return handle(qti.item_sparse_tensor_dot_product());
 
         case IC::ITEM_NOT_SET:
-            LOG(error, "missing item in serialized query tree");
+            LOGF(error, "missing item in serialized query tree");
             return false;
         }
-        LOG(error, "unknown item type %d in serialized query tree", (int)qti.item_case());
+        LOGF(error, "unknown item type {} in serialized query tree", static_cast<int>(qti.item_case()));
         return false;
     }
 };

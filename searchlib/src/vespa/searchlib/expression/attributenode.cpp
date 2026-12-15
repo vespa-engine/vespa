@@ -13,7 +13,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.expression.attributenode");
 
 namespace search::expression {
@@ -372,7 +372,7 @@ void AttributeNode::onExecute() const {
             if (idx < _keepAliveForIndexLookups->size()) [[likely]] {
                 updateResult().set(_keepAliveForIndexLookups->get(idx));
             } else if (_keepAliveForIndexLookups->size() == 0) {
-                LOG(debug, "%s lookup %zd in [] -> NIL", _attributeName.c_str(), idx);
+                LOGF(debug, "{} lookup {} in [] -> NIL", _attributeName, idx);
                 updateResult().set(*_keepAliveForIndexLookups->createBaseType());
             } else {
                 // XXX accessing outside array boundary returns last element

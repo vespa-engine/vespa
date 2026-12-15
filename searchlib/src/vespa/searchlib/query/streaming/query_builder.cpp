@@ -28,7 +28,7 @@
 
 #include <charconv>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.query.streaming.query_builder");
 
 using search::queryeval::SplitFloat;
@@ -471,7 +471,7 @@ void QueryBuilder::skip_unknown(QueryStackIterator& queryRep) {
     auto type = queryRep.getType();
     for (uint32_t skipCount = queryRep.getArity(); (skipCount > 0) && queryRep.next(); skipCount--) {
         skipCount += queryRep.getArity();
-        LOG(warning, "Does not understand anything,.... skipping %d", type);
+        LOGF(warning, "Does not understand anything,.... skipping {}", static_cast<int>(type));
     }
 }
 

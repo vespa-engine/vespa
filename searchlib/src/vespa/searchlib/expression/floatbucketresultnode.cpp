@@ -5,7 +5,7 @@
 
 #include <cmath>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.expression.floatbucketresultnode");
 
 namespace search::expression {
@@ -48,13 +48,13 @@ int FloatBucketResultNode::onCmp(const Identifiable& b) const {
 
         // at least one of t1,t2 is NaN; this is bad
         if (std::isnan(t1)) {
-            LOG(warning, "Unexpected limits FloatBucketResultNode: [%g,%g>", f1, t1);
+            LOGF(warning, "Unexpected limits FloatBucketResultNode: [{},{}>", f1, t1);
             if (std::isnan(t2)) {
                 return 0;
             }
             return -1;
         } else if (std::isnan(t2)) {
-            LOG(warning, "Unexpected limits FloatBucketResultNode: [%g,%g>", f2, t2);
+            LOGF(warning, "Unexpected limits FloatBucketResultNode: [{},{}>", f2, t2);
             return 1;
         }
     }
@@ -62,11 +62,11 @@ int FloatBucketResultNode::onCmp(const Identifiable& b) const {
     else if (std::isnan(f1))
     {
         if (!std::isnan(t1)) {
-            LOG(warning, "Unexpected limits FloatBucketResultNode: [%g,%g>", f1, t1);
+            LOGF(warning, "Unexpected limits FloatBucketResultNode: [{},{}>", f1, t1);
         }
         if (std::isnan(f2)) {
             if (!std::isnan(t2)) {
-                LOG(warning, "Unexpected limits FloatBucketResultNode: [%g,%g>", f2, t2);
+                LOGF(warning, "Unexpected limits FloatBucketResultNode: [{},{}>", f2, t2);
             }
             if (std::isnan(t1) && std::isnan(t2)) [[likely]] {
                 return 0;
@@ -82,12 +82,12 @@ int FloatBucketResultNode::onCmp(const Identifiable& b) const {
         return -1;
     } else if (std::isnan(f2)) {
         if (!std::isnan(t2)) {
-            LOG(warning, "Unexpected limits FloatBucketResultNode: [%g,%g>", f2, t2);
+            LOGF(warning, "Unexpected limits FloatBucketResultNode: [{},{}>", f2, t2);
         }
         return 1;
     }
     // this should not be possible - consider assert
-    LOG(error, "BAD comparisons in FloatBucketResultNode: [%g,%g> cannot be compared with [%g,%g>", f1, t1, f2, t2);
+    LOGF(error, "BAD comparisons in FloatBucketResultNode: [{},{}> cannot be compared with [{},{}>", f1, t1, f2, t2);
     return 0;
 }
 
