@@ -22,28 +22,28 @@ class SingleValueNumericPostingAttribute
       protected PostingListAttributeSubBase<AttributePosting, typename B::LoadedVector, typename B::LoadedValueType,
                                             typename B::EnumStore> {
 public:
-    using T = typename SingleValueNumericEnumAttribute<B>::T;
+    using T = SingleValueNumericEnumAttribute<B>::T;
     using Dictionary = EnumPostingTree;
-    using EnumStore = typename SingleValueNumericEnumAttribute<B>::EnumStore;
-    using EnumStoreBatchUpdater = typename EnumStore::BatchUpdater;
+    using EnumStore = SingleValueNumericEnumAttribute<B>::EnumStore;
+    using EnumStoreBatchUpdater = EnumStore::BatchUpdater;
 
 private:
     friend class PostingListAttributeTest;
     template <typename, typename, typename> friend class attribute::PostingSearchContext; // getEnumStore()
 
-    using LoadedVector = typename B::LoadedVector;
+    using LoadedVector = B::LoadedVector;
     using PostingParent = PostingListAttributeSubBase<AttributePosting, LoadedVector, typename B::LoadedValueType,
                                                       typename B::EnumStore>;
 
-    using Change = typename B::BaseClass::Change;
-    using ComparatorType = typename EnumStore::ComparatorType;
-    using DocId = typename B::BaseClass::DocId;
-    using EnumIndex = typename SingleValueEnumAttributeBase::EnumIndex;
-    using PostingMap = typename PostingParent::PostingMap;
-    using PostingStore = typename PostingParent::PostingStore;
+    using Change = B::BaseClass::Change;
+    using ComparatorType = EnumStore::ComparatorType;
+    using DocId = B::BaseClass::DocId;
+    using EnumIndex = SingleValueEnumAttributeBase::EnumIndex;
+    using PostingMap = PostingParent::PostingMap;
+    using PostingStore = PostingParent::PostingStore;
     using QueryTermSimpleUP = AttributeVector::QueryTermSimpleUP;
     using SelfType = SingleValueNumericPostingAttribute<B>;
-    using ValueModifier = typename B::BaseClass::ValueModifier;
+    using ValueModifier = B::BaseClass::ValueModifier;
 
     using PostingParent::_posting_store;
     using PostingParent::clearAllPostings;

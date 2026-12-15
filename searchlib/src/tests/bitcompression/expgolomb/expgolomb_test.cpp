@@ -49,7 +49,7 @@ template <bool bigEndian> class DecodeExpGolombVarK : public IDecodeFunc {
 public:
     using DCB = DecodeContext64Base;
     using DC = DecodeContext<bigEndian>;
-    using EC = typename DC::EC;
+    using EC = DC::EC;
 
     DCB& _dc;
     int  _kValue;
@@ -101,7 +101,7 @@ template <bool bigEndian, int kValue> class DecodeExpGolombConstK : public IDeco
 public:
     using DCB = DecodeContext64Base;
     using DC = DecodeContext<bigEndian>;
-    using EC = typename DC::EC;
+    using EC = DC::EC;
 
     DCB& _dc;
 
@@ -331,7 +331,7 @@ template <bool bigEndian> class TestFixture : public TestFixtureBase {
 public:
     DecodeFuncFactories<bigEndian> _factories;
     using DC = DecodeContext<bigEndian>;
-    using EC = typename DC::EC;
+    using EC = DC::EC;
     using Parent = TestFixtureBase;
     using Parent::testBoundaries;
     using Parent::testRandNums;

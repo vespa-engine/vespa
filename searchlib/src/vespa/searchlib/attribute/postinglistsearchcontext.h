@@ -89,11 +89,11 @@ public:
 template <class DataT> class PostingListSearchContextT : public PostingListSearchContext {
 protected:
     using Traits = PostingListTraits<DataT>;
-    using PostingStore = typename Traits::PostingStoreType;
-    using Posting = typename Traits::Posting;
+    using PostingStore = Traits::PostingStoreType;
+    using Posting = Traits::Posting;
     using AtomicEntryRef = vespalib::datastore::AtomicEntryRef;
     using EntryRef = vespalib::datastore::EntryRef;
-    using FrozenView = typename PostingStore::BTreeType::FrozenView;
+    using FrozenView = PostingStore::BTreeType::FrozenView;
     using ExecuteInfo = queryeval::ExecuteInfo;
 
     const PostingStore& _posting_store;
@@ -131,7 +131,7 @@ protected:
 template <typename BaseSC, typename BaseSC2, typename AttrT>
 class PostingSearchContext : public BaseSC, public BaseSC2 {
 public:
-    using EnumStore = typename AttrT::EnumStore;
+    using EnumStore = AttrT::EnumStore;
 
 protected:
     const AttrT&     _toBeSearched;

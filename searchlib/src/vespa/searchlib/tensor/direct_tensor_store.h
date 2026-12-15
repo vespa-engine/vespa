@@ -32,7 +32,7 @@ private:
     private:
         using ParentType = BufferType<TensorSP>;
         using ParentType::empty_entry;
-        using CleanContext = typename ParentType::CleanContext;
+        using CleanContext = ParentType::CleanContext;
 
     public:
         TensorBufferType();

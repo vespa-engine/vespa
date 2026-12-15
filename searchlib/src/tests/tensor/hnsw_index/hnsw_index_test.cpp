@@ -952,8 +952,8 @@ TYPED_TEST(HnswIndexTest, shrink_called_heuristic) {
 namespace {
 
 template <class ResultGraph, HnswIndexType type> ResultGraph make_graph_helper(HnswIndex<type>& index) {
-    using LevelArrayRef = typename HnswGraph<type>::LevelArrayRef;
-    using LinkArrayRef = typename HnswGraph<type>::LinkArrayRef;
+    using LevelArrayRef = HnswGraph<type>::LevelArrayRef;
+    using LinkArrayRef = HnswGraph<type>::LinkArrayRef;
     auto&       graph = index.get_graph();
     ResultGraph result(graph.size());
     CHECK(!graph.get_levels_ref(0).valid());

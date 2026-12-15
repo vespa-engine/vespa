@@ -24,13 +24,13 @@ namespace search {
  */
 template <typename B, typename M> class MultiValueStringAttributeT : public MultiValueEnumAttribute<B, M> {
 protected:
-    using DocIndices = typename MultiValueAttribute<B, M>::DocumentValues;
-    using EnumIndex = typename MultiValueAttribute<B, M>::ValueType;
-    using EnumStore = typename B::EnumStore;
-    using MultiValueMapping = typename MultiValueAttribute<B, M>::MultiValueMapping;
+    using DocIndices = MultiValueAttribute<B, M>::DocumentValues;
+    using EnumIndex = MultiValueAttribute<B, M>::ValueType;
+    using EnumStore = B::EnumStore;
+    using MultiValueMapping = MultiValueAttribute<B, M>::MultiValueMapping;
     using QueryTermSimpleUP = AttributeVector::QueryTermSimpleUP;
-    using WeightedIndex = typename MultiValueAttribute<B, M>::MultiValueType;
-    using WeightedIndexArrayRef = typename MultiValueAttribute<B, M>::MultiValueArrayRef;
+    using WeightedIndex = MultiValueAttribute<B, M>::MultiValueType;
+    using WeightedIndexArrayRef = MultiValueAttribute<B, M>::MultiValueArrayRef;
 
     using Change = StringAttribute::Change;
     using ChangeVector = StringAttribute::ChangeVector;

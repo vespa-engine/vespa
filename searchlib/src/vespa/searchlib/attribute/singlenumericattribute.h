@@ -15,15 +15,15 @@ namespace search {
 
 template <typename B> class SingleValueNumericAttribute final : public B {
 private:
-    using T = typename B::BaseType;
+    using T = B::BaseType;
     using DataVector = vespalib::TypeStableVectorBase<T>;
-    using DocId = typename B::DocId;
-    using EnumHandle = typename B::EnumHandle;
-    using Weighted = typename B::Weighted;
-    using WeightedEnum = typename B::WeightedEnum;
-    using WeightedFloat = typename B::WeightedFloat;
-    using WeightedInt = typename B::WeightedInt;
-    using largeint_t = typename B::largeint_t;
+    using DocId = B::DocId;
+    using EnumHandle = B::EnumHandle;
+    using Weighted = B::Weighted;
+    using WeightedEnum = B::WeightedEnum;
+    using WeightedFloat = B::WeightedFloat;
+    using WeightedInt = B::WeightedInt;
+    using largeint_t = B::largeint_t;
 
     using B::getGenerationHolder;
 

@@ -219,7 +219,7 @@ namespace {
 template <bool interleaved_features> class MemoryTermBlueprint : public SimpleLeafBlueprint {
 private:
     using FieldIndexType = FieldIndex<interleaved_features>;
-    using PostingListIteratorType = typename FieldIndexType::PostingList::ConstIterator;
+    using PostingListIteratorType = FieldIndexType::PostingList::ConstIterator;
     GenerationGuard            _guard;
     const queryeval::FieldSpec _field;
     PostingListIteratorType    _posting_itr;

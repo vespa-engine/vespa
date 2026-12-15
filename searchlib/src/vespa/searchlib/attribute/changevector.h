@@ -113,7 +113,7 @@ private:
     using Vector = std::vector<T>;
 
 public:
-    using const_iterator = typename Vector::const_iterator;
+    using const_iterator = Vector::const_iterator;
     ChangeVectorT();
     ~ChangeVectorT();
     void push_back(const T& c);

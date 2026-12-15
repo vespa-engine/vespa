@@ -67,7 +67,7 @@ class PostingStore : public PostingListTraits<DataT>::PostingStoreBase, public P
     vespalib::datastore::BufferType<BitVectorEntry> _bvType;
 
 public:
-    using Parent = typename PostingListTraits<DataT>::PostingStoreBase;
+    using Parent = PostingListTraits<DataT>::PostingStoreBase;
     using DataType = Parent::KeyDataType::DataType;
     using AddIter = Parent::AddIter;
     using RemoveIter = Parent::RemoveIter;

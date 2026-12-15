@@ -732,7 +732,7 @@ TEST(PerDocExprTest, testDebugFunction) {
 }
 
 template <typename V> ResultNode::UP createIntRV(std::vector<int64_t> values) {
-    using T = typename V::BaseType;
+    using T = V::BaseType;
     std::unique_ptr<V> r = MU<V>();
     for (int64_t v : values) {
         r->push_back(T(v));

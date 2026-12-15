@@ -33,10 +33,10 @@ template <typename T>
 class SingleExtAttribute
     : public NumericDirectAttrVector<AttrVector::Features<false>, typename AttributeTemplate<T>::Type>,
       public IExtendAttribute {
-    using Super = typename SingleExtAttribute<T>::NumDirectAttrVec;
-    using Config = typename Super::Config;
-    using BasicType = typename Super::BasicType;
-    using QueryTermSimpleUP = typename Super::QueryTermSimpleUP;
+    using Super = NumericDirectAttrVector<AttrVector::Features<false>, typename AttributeTemplate<T>::Type>;
+    using Config = Super::Config;
+    using BasicType = Super::BasicType;
+    using QueryTermSimpleUP = Super::QueryTermSimpleUP;
 
     std::unique_ptr<attribute::SearchContext> getSearch(QueryTermSimpleUP                     term,
                                                         const attribute::SearchContextParams& params) const override;
@@ -83,9 +83,9 @@ class MultiExtAttribute
       public IExtendAttribute,
       public attribute::IMultiValueAttribute {
 protected:
-    using Super = typename MultiExtAttribute<T>::NumDirectAttrVec;
-    using Config = typename Super::Config;
-    using BasicType = typename Super::BasicType;
+    using Super = NumericDirectAttrVector<AttrVector::Features<true>, typename AttributeTemplate<T>::Type>;
+    using Config = Super::Config;
+    using BasicType = Super::BasicType;
     using QueryTermSimpleUP = AttributeVector::QueryTermSimpleUP;
 
     MultiExtAttribute(const std::string& name, const attribute::CollectionType& ctype);

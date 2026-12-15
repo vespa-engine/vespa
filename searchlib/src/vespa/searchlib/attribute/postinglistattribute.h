@@ -41,7 +41,7 @@ protected:
     using DocId = AttributeVector::DocId;
     using EntryRef = vespalib::datastore::EntryRef;
     using EnumIndex = IEnumStore::Index;
-    using PostingStore = typename AggregationTraits::PostingStoreType;
+    using PostingStore = AggregationTraits::PostingStoreType;
     using PostingMap = std::map<EnumPostingPair, PostingChange<P>>;
 
     PostingStore          _posting_store;
@@ -82,9 +82,9 @@ public:
     using EntryRef = vespalib::datastore::EntryRef;
     using EnumIndex = IEnumStore::Index;
     using EnumStore = EnumStoreType;
-    using ComparatorType = typename EnumStore::ComparatorType;
-    using PostingStore = typename Parent::PostingStore;
-    using PostingMap = typename Parent::PostingMap;
+    using ComparatorType = EnumStore::ComparatorType;
+    using PostingStore = Parent::PostingStore;
+    using PostingMap = Parent::PostingMap;
 
     using Parent::_attr;
     using Parent::_dictionary;

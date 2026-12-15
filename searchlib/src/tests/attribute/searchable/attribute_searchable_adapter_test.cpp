@@ -298,7 +298,7 @@ void add_docs(AttributeVector* attr, size_t n) {
 
 template <typename T> MyAttributeManager makeAttributeManager(T value) {
     using AT = AttributeVectorTypeFinder<T>;
-    using AttributeVectorType = typename AT::Type;
+    using AttributeVectorType = AT::Type;
     AttributeVectorType* attr = new AttributeVectorType(field);
     add_docs(attr, num_docs);
     AT::add(*attr, value);

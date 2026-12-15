@@ -26,7 +26,7 @@ namespace search::memoryindex {
 template <bool interleaved_features> class PostingIteratorBase : public queryeval::RankedSearchIteratorBase {
 protected:
     using FieldIndexType = FieldIndex<interleaved_features>;
-    using PostingListIteratorType = typename FieldIndexType::PostingList::ConstIterator;
+    using PostingListIteratorType = FieldIndexType::PostingList::ConstIterator;
     PostingListIteratorType           _itr;
     const FeatureStore&               _feature_store;
     FeatureStore::DecodeContextCooked _feature_decoder;

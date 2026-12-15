@@ -20,26 +20,26 @@ namespace search {
  */
 template <typename B, typename M> class MultiValueNumericEnumAttribute : public MultiValueEnumAttribute<B, M> {
 public:
-    using T = typename B::BaseClass::BaseType;
+    using T = B::BaseClass::BaseType;
 
 protected:
-    using DocId = typename B::BaseClass::DocId;
-    using EnumHandle = typename B::BaseClass::EnumHandle;
+    using DocId = B::BaseClass::DocId;
+    using EnumHandle = B::BaseClass::EnumHandle;
     using EnumIndex = IEnumStore::Index;
-    using EnumStore = typename MultiValueEnumAttribute<B, M>::EnumStore;
+    using EnumStore = MultiValueEnumAttribute<B, M>::EnumStore;
     using EnumVector = IEnumStore::EnumVector;
-    using LoadedNumericValueT = typename B::BaseClass::LoadedNumericValueT;
-    using LoadedVector = typename B::BaseClass::LoadedVector;
+    using LoadedNumericValueT = B::BaseClass::LoadedNumericValueT;
+    using LoadedVector = B::BaseClass::LoadedVector;
     using LoadedVectorR = SequentialReadModifyWriteVector<LoadedNumericValueT>;
-    using MultiValueMapping = typename MultiValueEnumAttribute<B, M>::MultiValueMapping;
+    using MultiValueMapping = MultiValueEnumAttribute<B, M>::MultiValueMapping;
     using QueryTermSimpleUP = AttributeVector::QueryTermSimpleUP;
-    using Weighted = typename B::BaseClass::Weighted;
-    using WeightedEnum = typename B::BaseClass::WeightedEnum;
-    using WeightedFloat = typename B::BaseClass::WeightedFloat;
-    using WeightedIndex = typename MultiValueEnumAttribute<B, M>::MultiValueType;
-    using WeightedIndexArrayRef = typename MultiValueEnumAttribute<B, M>::MultiValueArrayRef;
-    using WeightedInt = typename B::BaseClass::WeightedInt;
-    using largeint_t = typename B::BaseClass::largeint_t;
+    using Weighted = B::BaseClass::Weighted;
+    using WeightedEnum = B::BaseClass::WeightedEnum;
+    using WeightedFloat = B::BaseClass::WeightedFloat;
+    using WeightedIndex = MultiValueEnumAttribute<B, M>::MultiValueType;
+    using WeightedIndexArrayRef = MultiValueEnumAttribute<B, M>::MultiValueArrayRef;
+    using WeightedInt = B::BaseClass::WeightedInt;
+    using largeint_t = B::BaseClass::largeint_t;
 
     bool is_sortable() const noexcept override;
     std::unique_ptr<attribute::ISortBlobWriter> make_sort_blob_writer(bool                            ascending,

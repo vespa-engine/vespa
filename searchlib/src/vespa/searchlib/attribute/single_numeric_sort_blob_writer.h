@@ -12,7 +12,7 @@ namespace search::attribute {
  */
 template <typename AttrType, bool ascending> class SingleNumericSortBlobWriter : public ISortBlobWriter {
 private:
-    using T = typename AttrType::BaseType;
+    using T = AttrType::BaseType;
     const AttrType& _attr;
 
 public:
@@ -26,7 +26,7 @@ public:
  */
 template <typename AttrType, bool ascending> class SingleNumericMissingSortBlobWriter : public ISortBlobWriter {
 private:
-    using T = typename AttrType::BaseType;
+    using T = AttrType::BaseType;
     const AttrType&                     _attr;
     NumericSortBlobWriter<T, ascending> _writer;
 

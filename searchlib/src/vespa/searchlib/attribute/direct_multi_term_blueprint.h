@@ -36,7 +36,7 @@ private:
     const PostingStoreType&                        _attr;
     vespalib::datastore::EntryRef                  _dictionary_snapshot;
 
-    using IteratorType = typename PostingStoreType::IteratorType;
+    using IteratorType = PostingStoreType::IteratorType;
     using IteratorWeights = std::variant<std::reference_wrapper<const std::vector<int32_t>>, std::vector<int32_t>>;
 
     bool use_hash_filter(bool strict) const;

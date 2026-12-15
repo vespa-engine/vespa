@@ -21,23 +21,23 @@ class SingleValueStringPostingAttributeT
       protected PostingListAttributeSubBase<AttributePosting, typename B::LoadedVector, typename B::LoadedValueType,
                                             typename B::EnumStore> {
 public:
-    using EnumStore = typename SingleValueStringAttributeT<B>::EnumStore;
-    using EnumStoreBatchUpdater = typename EnumStore::BatchUpdater;
+    using EnumStore = SingleValueStringAttributeT<B>::EnumStore;
+    using EnumStoreBatchUpdater = EnumStore::BatchUpdater;
 
 private:
-    using LoadedVector = typename B::LoadedVector;
+    using LoadedVector = B::LoadedVector;
     using PostingParent = PostingListAttributeSubBase<AttributePosting, LoadedVector, typename B::LoadedValueType,
                                                       typename B::EnumStore>;
 
     using Change = StringAttribute::Change;
     using ChangeVector = StringAttribute::ChangeVector;
-    using ComparatorType = typename EnumStore::ComparatorType;
-    using DocId = typename SingleValueStringAttributeT<B>::DocId;
-    using EnumIndex = typename SingleValueStringAttributeT<B>::EnumIndex;
-    using PostingMap = typename PostingParent::PostingMap;
+    using ComparatorType = EnumStore::ComparatorType;
+    using DocId = SingleValueStringAttributeT<B>::DocId;
+    using EnumIndex = SingleValueStringAttributeT<B>::EnumIndex;
+    using PostingMap = PostingParent::PostingMap;
     using QueryTermSimpleUP = AttributeVector::QueryTermSimpleUP;
     using SelfType = SingleValueStringPostingAttributeT<B>;
-    using ValueModifier = typename SingleValueStringAttributeT<B>::ValueModifier;
+    using ValueModifier = SingleValueStringAttributeT<B>::ValueModifier;
 
     using PostingParent::_posting_store;
     using PostingParent::clearAllPostings;
@@ -46,7 +46,7 @@ private:
     using PostingParent::handle_load_posting_lists_and_update_enum_store;
 
 public:
-    using PostingStore = typename PostingParent::PostingStore;
+    using PostingStore = PostingParent::PostingStore;
     using Dictionary = EnumPostingTree;
     using PostingParent::get_posting_store;
 

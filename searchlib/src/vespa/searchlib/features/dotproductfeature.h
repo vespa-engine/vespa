@@ -145,8 +145,8 @@ template <typename BaseType>
 class DotProductByWeightedSetReadViewExecutor final : public DotProductExecutorBase<BaseType> {
 public:
     using WeightedSetReadView = attribute::IWeightedSetReadView<BaseType>;
-    using AT = typename DotProductExecutorBase<BaseType>::AT;
-    using V = typename DotProductExecutorBase<BaseType>::V;
+    using AT = DotProductExecutorBase<BaseType>::AT;
+    using V = DotProductExecutorBase<BaseType>::V;
 
 protected:
     const WeightedSetReadView* _weighted_set_read_view;
@@ -190,7 +190,7 @@ public:
  */
 template <typename BaseType> class DotProductByArrayReadViewExecutor : public DotProductExecutorBase<BaseType> {
 public:
-    using V = typename DotProductExecutorBase<BaseType>::V;
+    using V = DotProductExecutorBase<BaseType>::V;
     using ArrayReadView = attribute::IArrayReadView<BaseType>;
 
 protected:
@@ -209,7 +209,7 @@ public:
  */
 template <typename A> class DotProductExecutor : public DotProductExecutorBase<typename A::BaseType> {
 public:
-    using V = typename DotProductExecutorBase<typename A::BaseType>::V;
+    using V = DotProductExecutorBase<typename A::BaseType>::V;
 
 protected:
     const A* _attribute;
@@ -222,7 +222,7 @@ public:
 template <typename BaseType> class SparseDotProductExecutorBase : public DotProductExecutorBase<BaseType> {
 public:
     using IV = std::vector<uint32_t>;
-    using V = typename DotProductExecutorBase<BaseType>::V;
+    using V = DotProductExecutorBase<BaseType>::V;
     SparseDotProductExecutorBase(const V& queryVector, const IV& queryIndexes);
     ~SparseDotProductExecutorBase();
 
@@ -237,7 +237,7 @@ public:
     using SparseDotProductExecutorBase<BaseType>::_queryIndexes;
     using SparseDotProductExecutorBase<BaseType>::_scratch;
     using IV = std::vector<uint32_t>;
-    using V = typename SparseDotProductExecutorBase<BaseType>::V;
+    using V = SparseDotProductExecutorBase<BaseType>::V;
     using ArrayReadView = attribute::IArrayReadView<BaseType>;
     SparseDotProductByArrayReadViewExecutor(const ArrayReadView* array_read_view, const V& queryVector,
                                             const IV& queryIndexes);

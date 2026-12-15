@@ -19,9 +19,9 @@ namespace search {
  */
 template <typename B, typename M> class MultiValueAttribute : public B, public attribute::IMultiValueAttribute {
 protected:
-    using DocId = typename B::DocId;
-    using Change = typename B::Change;
-    using ChangeVector = typename B::ChangeVector;
+    using DocId = B::DocId;
+    using Change = B::Change;
+    using ChangeVector = B::ChangeVector;
 
     using MultiValueType = M;
     using MultiValueMapping = attribute::MultiValueMapping<MultiValueType>;

@@ -28,12 +28,12 @@ private:
     uint32_t         _prevDocId;
     bool             _prevAdd;
     using FieldIndexType = FieldIndex<interleaved_features>;
-    using DictionaryTree = typename FieldIndexType::DictionaryTree;
-    using PostingListStore = typename FieldIndexType::PostingListStore;
-    using KeyComp = typename FieldIndexType::KeyComp;
-    using WordKey = typename FieldIndexType::WordKey;
-    using PostingListEntryType = typename FieldIndexType::PostingListEntryType;
-    using PostingListKeyDataType = typename FieldIndexType::PostingListKeyDataType;
+    using DictionaryTree = FieldIndexType::DictionaryTree;
+    using PostingListStore = FieldIndexType::PostingListStore;
+    using KeyComp = FieldIndexType::KeyComp;
+    using WordKey = FieldIndexType::WordKey;
+    using PostingListEntryType = FieldIndexType::PostingListEntryType;
+    using PostingListKeyDataType = FieldIndexType::PostingListKeyDataType;
     FieldIndexType&                   _fieldIndex;
     typename DictionaryTree::Iterator _dItr;
     IFieldIndexInsertListener&        _listener;

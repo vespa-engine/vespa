@@ -70,7 +70,7 @@ template <typename ParentT>
 class TensorPostingAttribute : public ParentT, public ITensorPostingAttribute {
 public:
     using Config = search::attribute::Config;
-    using DocId = typename ParentT::DocId;
+    using DocId = ParentT::DocId;
     using EntryRef = vespalib::datastore::EntryRef;
     using PostingStoreAdapter =
         attribute::StringIdDirectPostingStoreAdapter<IDocidWithFloatWeightPostingStore, LabelPostingStore>;

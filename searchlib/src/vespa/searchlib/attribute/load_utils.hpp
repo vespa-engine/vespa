@@ -17,7 +17,7 @@ uint32_t loadFromEnumeratedMultiValue(
                               enumValueToValueMap,
     std::span<const uint32_t> enum_value_remapping, Saver saver) {
     mapping.prepareLoadFromMultiValue();
-    using MultiValueType = typename MvMapping::MultiValueType;
+    using MultiValueType = MvMapping::MultiValueType;
     using ValueType = multivalue::ValueType_t<MultiValueType>;
     using NonAtomicValueType = atomic_utils::NonAtomicValue_t<ValueType>;
     std::vector<MultiValueType> indices;
@@ -63,7 +63,7 @@ void loadFromEnumeratedSingleValue(
     Vector& vector, vespalib::GenerationHolder& genHolder, ReaderBase& attrReader,
     std::span<const atomic_utils::NonAtomicValue_t<typename Vector::ValueType>> enumValueToValueMap,
     std::span<const uint32_t> enum_value_remapping, Saver saver) {
-    using ValueType = typename Vector::ValueType;
+    using ValueType = Vector::ValueType;
     using NonAtomicValueType = atomic_utils::NonAtomicValue_t<ValueType>;
     uint32_t numDocs = attrReader.getEnumCount();
     genHolder.reclaim_all();

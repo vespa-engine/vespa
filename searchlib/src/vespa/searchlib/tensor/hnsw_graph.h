@@ -31,7 +31,7 @@ template <HnswIndexType type> struct HnswGraph {
     using LinkArrayEntryRefType = vespalib::datastore::EntryRefT<20>;
 
     static constexpr HnswIndexType index_type = type;
-    using NodeType = typename HnswIndexTraits<type>::NodeType;
+    using NodeType = HnswIndexTraits<type>::NodeType;
 
     // Provides mapping from document id -> node reference.
     // The reference is used to lookup the node data in LevelArrayStore.
