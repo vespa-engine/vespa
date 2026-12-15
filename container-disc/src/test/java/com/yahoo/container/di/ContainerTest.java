@@ -378,47 +378,20 @@ public class ContainerTest extends ContainerTestBase {
      */
     @Test
     void retried_bundle_install_is_not_undone_by_delayed_cleanup_of_failed_generation() throws Exception {
-        var availableBundles = Map.of("bundle-1", BundleTestUtil.BUNDLE_1,
-                                      "bundle-2", BundleTestUtil.BUNDLE_2,
-                                      "bundle-3", (Bundle) new TestBundle("bundle-3"));
-        // Install calls: gen 1 installs bundle-1, gen 2 installs one of bundle-2/bundle-3 and fails on the other
-        osgi = new TransientlyFailingOsgi(availableBundles, 3);
-        var deconstructor = new GatedDeconstructor(osgi);
-        ComponentEntry simpleComponent = new ComponentEntry("simpleComponent", SimpleComponent.class);
-
-        // Gen 1: bundle-1: success
-        writeBootstrapConfigsWithBundles(List.of("bundle-1"), List.of(simpleComponent));
-        Container container = newContainer(dirConfigSource, deconstructor);
-        ComponentGraph gen1Graph = getNewComponentGraph(container);
-        assertEquals(1, gen1Graph.generation());
-
-        // Gen 2: bundle-2 and bundle-3: one is installed, the other fails. Uninstall of the installed one is held back.
-        writeBootstrapConfigsWithBundles(List.of("bundle-2", "bundle-3"), List.of(simpleComponent));
-        container.reloadConfig(2);
-        assertNewComponentGraphFails(container, gen1Graph, RuntimeException.class);
-        assertEquals(2, osgi.getInstalledBundles().size());
-
-        // Gen 3: same config as gen 2: retry while the cleanup of gen 2 is still pending
-        container.reloadConfig(3);
-        ExecutorService exec = Executors.newFixedThreadPool(1);
-        Future<ComponentGraph> future = exec.submit(() -> getNewComponentGraph(container, gen1Graph));
-        try {
+        try (var fixture = new RetryAfterPartiallyInstalledFailedGeneration()) {
             // Release the cleanup once the retry has either completed or is waiting for the cleanup
             long deadline = System.currentTimeMillis() + 10_000;
-            while ( ! future.isDone() && deconstructor.awaitCalled.getCount() > 0 && System.currentTimeMillis() < deadline)
+            while ( ! fixture.retry.isDone() && fixture.deconstructor.awaitCalled.getCount() > 0 && System.currentTimeMillis() < deadline)
                 Thread.sleep(10);
-            deconstructor.release();
+            fixture.deconstructor.release();
 
-            ComponentGraph gen3Graph = future.get(10, TimeUnit.SECONDS);
+            ComponentGraph gen3Graph = fixture.retry.get(10, TimeUnit.SECONDS);
             assertEquals(3, gen3Graph.generation());
-            assertTrue(deconstructor.awaitPendingDeconstructions(Duration.ofSeconds(10)));
+            assertTrue(fixture.deconstructor.awaitPendingDeconstructions(Duration.ofSeconds(10)));
             assertEquals(List.of("bundle-2", "bundle-3"), installedBundleNames(),
                          "Bundles of retried generation must still be installed after cleanup of failed generation");
-            container.shutdownConfigRetriever();
-            container.shutdown(gen3Graph);
-        } finally {
-            exec.shutdownNow();
-            deconstructor.shutdown();
+            fixture.container.shutdownConfigRetriever();
+            fixture.container.shutdown(gen3Graph);
         }
     }
 
@@ -427,33 +400,56 @@ public class ContainerTest extends ContainerTestBase {
      */
     @Test
     void waiting_for_cleanup_of_failed_generation_is_cancelled_on_shutdown() throws Exception {
-        var availableBundles = Map.of("bundle-1", BundleTestUtil.BUNDLE_1,
-                                      "bundle-2", BundleTestUtil.BUNDLE_2,
-                                      "bundle-3", (Bundle) new TestBundle("bundle-3"));
-        osgi = new TransientlyFailingOsgi(availableBundles, 3);
-        var deconstructor = new GatedDeconstructor(osgi);
-        ComponentEntry simpleComponent = new ComponentEntry("simpleComponent", SimpleComponent.class);
-
-        writeBootstrapConfigsWithBundles(List.of("bundle-1"), List.of(simpleComponent));
-        Container container = newContainer(dirConfigSource, deconstructor);
-        ComponentGraph gen1Graph = getNewComponentGraph(container);
-
-        // Gen 2 fails, and the cleanup of its installed bundle is held back
-        writeBootstrapConfigsWithBundles(List.of("bundle-2", "bundle-3"), List.of(simpleComponent));
-        container.reloadConfig(2);
-        assertNewComponentGraphFails(container, gen1Graph, RuntimeException.class);
-
-        container.reloadConfig(3);
-        ExecutorService exec = Executors.newFixedThreadPool(1);
-        Future<ComponentGraph> future = exec.submit(() -> getNewComponentGraph(container, gen1Graph));
-        try {
-            assertTrue(deconstructor.awaitCalled.await(10, TimeUnit.SECONDS), "Retry did not wait for cleanup");
-            container.shutdownConfigRetriever();
-            ExecutionException e = assertThrows(ExecutionException.class, () -> future.get(10, TimeUnit.SECONDS));
+        try (var fixture = new RetryAfterPartiallyInstalledFailedGeneration()) {
+            assertTrue(fixture.deconstructor.awaitCalled.await(10, TimeUnit.SECONDS), "Retry did not wait for cleanup");
+            fixture.container.shutdownConfigRetriever();
+            ExecutionException e = assertThrows(ExecutionException.class, () -> fixture.retry.get(10, TimeUnit.SECONDS));
             assertTrue(e.getCause() instanceof UncheckedInterruptedException, e.getCause().toString());
-        } finally {
+        }
+    }
+
+    /**
+     * Sets up generation 1 with bundle-1, then a failed generation 2 with bundle-2 and bundle-3, where one bundle
+     * is installed before the other fails, and the uninstall of the installed one is held back by the deconstructor.
+     * Then publishes generation 3, with the same config as generation 2, and starts the retry in the background.
+     */
+    private class RetryAfterPartiallyInstalledFailedGeneration implements AutoCloseable {
+
+        final GatedDeconstructor deconstructor;
+        final Container container;
+        final Future<ComponentGraph> retry;
+        private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
+        RetryAfterPartiallyInstalledFailedGeneration() {
+            var availableBundles = Map.of("bundle-1", BundleTestUtil.BUNDLE_1,
+                                          "bundle-2", BundleTestUtil.BUNDLE_2,
+                                          "bundle-3", (Bundle) new TestBundle("bundle-3"));
+            // Install calls: gen 1 installs bundle-1, gen 2 installs one of bundle-2/bundle-3 and fails on the other
+            osgi = new TransientlyFailingOsgi(availableBundles, 3);
+            deconstructor = new GatedDeconstructor(osgi);
+            ComponentEntry simpleComponent = new ComponentEntry("simpleComponent", SimpleComponent.class);
+
+            // Gen 1: bundle-1: success
+            writeBootstrapConfigsWithBundles(List.of("bundle-1"), List.of(simpleComponent));
+            container = newContainer(dirConfigSource, deconstructor);
+            ComponentGraph gen1Graph = getNewComponentGraph(container);
+            assertEquals(1, gen1Graph.generation());
+
+            // Gen 2: bundle-2 and bundle-3: one is installed, the other fails. Uninstall of the installed one is held back.
+            writeBootstrapConfigsWithBundles(List.of("bundle-2", "bundle-3"), List.of(simpleComponent));
+            container.reloadConfig(2);
+            assertNewComponentGraphFails(container, gen1Graph, RuntimeException.class);
+            assertEquals(2, osgi.getInstalledBundles().size());
+
+            // Gen 3: same config as gen 2: retry while the cleanup of gen 2 is still pending
+            container.reloadConfig(3);
+            retry = executor.submit(() -> getNewComponentGraph(container, gen1Graph));
+        }
+
+        @Override
+        public void close() {
             deconstructor.release();
-            exec.shutdownNow();
+            executor.shutdownNow();
             deconstructor.shutdown();
         }
     }
