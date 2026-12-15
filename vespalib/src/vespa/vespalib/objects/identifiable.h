@@ -253,7 +253,7 @@ public:
         (void)foo;
     }
     template <typename T, typename Base> static T cast(Base& p) {
-        using Type = typename BaseType<T>::type;
+        using Type = BaseType<T>::type;
         ERROR_Type_is_not_Identifiable<Type>(); // Help diagnose errors.
         if (p.inherits(Type::classId)) {
             return static_cast<T>(p);
@@ -262,7 +262,7 @@ public:
         }
     }
     template <typename T, typename Base> static T cast(Base* p) {
-        using Type = typename BaseType<T>::type;
+        using Type = BaseType<T>::type;
         ERROR_Type_is_not_Identifiable<Type>(); // Help diagnose errors.
         if (p && p->inherits(Type::classId)) {
             return static_cast<T>(p);

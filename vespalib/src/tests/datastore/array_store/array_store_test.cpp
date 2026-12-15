@@ -43,8 +43,8 @@ template <typename TestT, typename ElemT, typename RefT = EntryRefT<19>,
 struct ArrayStoreTest : public TestT {
     using EntryRefType = RefT;
     using ArrayStoreType = ArrayStore<ElemT, RefT, TypeMapper>;
-    using LargeArray = typename ArrayStoreType::LargeArray;
-    using ConstArrayRef = typename ArrayStoreType::ConstArrayRef;
+    using LargeArray = ArrayStoreType::LargeArray;
+    using ConstArrayRef = ArrayStoreType::ConstArrayRef;
     using ElemVector = std::vector<ElemT>;
     using value_type = ElemT;
     using ReferenceStore = vespalib::hash_map<EntryRef, ElemVector>;

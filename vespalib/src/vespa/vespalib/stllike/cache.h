@@ -97,8 +97,8 @@ template <typename P> class cache {
         std::atomic<size_t> _capacity_bytes;
 
     public:
-        using KeyT = typename P::Key;
-        using ValueT = typename P::Value; // Not to be confused with P::value_type, which is a std::pair
+        using KeyT = P::Key;
+        using ValueT = P::Value; // Not to be confused with P::value_type, which is a std::pair
 
         SizeConstrainedLru(cache& owner, size_t capacity_bytes);
         ~SizeConstrainedLru() override;
@@ -170,7 +170,7 @@ template <typename P> class cache {
 
     class ProbationarySegmentLru final : public SizeConstrainedLru {
     public:
-        using KeyT = typename SizeConstrainedLru::KeyT;
+        using KeyT = SizeConstrainedLru::KeyT;
 
         ProbationarySegmentLru(cache& owner, size_t capacity_bytes);
         ~ProbationarySegmentLru() override;
@@ -190,13 +190,13 @@ template <typename P> class cache {
     };
 
 protected:
-    using BackingStore = typename P::BackingStore;
-    using Hash = typename P::Hash;
-    using K = typename P::Key;
-    using V = typename P::Value;
-    using SizeK = typename P::SizeK;
-    using SizeV = typename P::SizeV;
-    using value_type = typename P::value_type;
+    using BackingStore = P::BackingStore;
+    using Hash = P::Hash;
+    using K = P::Key;
+    using V = P::Value;
+    using SizeK = P::SizeK;
+    using SizeV = P::SizeV;
+    using value_type = P::value_type;
 
 public:
     using key_type = K;

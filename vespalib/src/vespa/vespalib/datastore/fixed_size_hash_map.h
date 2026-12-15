@@ -62,10 +62,10 @@ private:
 template <typename KeyPolicy> class FixedSizeHashMapT {
 public:
     static constexpr uint32_t no_node_idx = std::numeric_limits<uint32_t>::max();
-    using Key = typename KeyPolicy::Key;
-    using AtomicKey = typename KeyPolicy::AtomicKey;
-    using HashContext = typename KeyPolicy::HashContext;
-    using Comparator = typename KeyPolicy::Comparator;
+    using Key = KeyPolicy::Key;
+    using AtomicKey = KeyPolicy::AtomicKey;
+    using HashContext = KeyPolicy::HashContext;
+    using Comparator = KeyPolicy::Comparator;
     using KvType = std::pair<AtomicKey, AtomicEntryRef>;
 
 private:

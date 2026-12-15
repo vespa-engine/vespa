@@ -14,7 +14,7 @@ namespace vespalib::fuzzy {
 template <typename Traits> struct ImplicitDfaMatcher : public DfaSteppingBase<Traits> {
     using Base = DfaSteppingBase<Traits>;
 
-    using StateType = typename Base::StateType;
+    using StateType = Base::StateType;
     using EdgeType = uint32_t; // Just the raw u32 character value
 
     using StateParamType = const StateType&;

@@ -23,7 +23,7 @@ template <typename ElemT> class LargeArrayBufferType : public BufferType<Array<E
     using ArrayType = Array<ElemT>;
     using ParentType = BufferType<ArrayType>;
     using ParentType::empty_entry;
-    using CleanContext = typename ParentType::CleanContext;
+    using CleanContext = ParentType::CleanContext;
     std::shared_ptr<alloc::MemoryAllocator> _memory_allocator;
 
 public:

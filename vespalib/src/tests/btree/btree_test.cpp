@@ -1513,7 +1513,7 @@ TEST_F(BTreeTest, require_that_step_backward_works) {
 
 TEST_F(BTreeTest, require_that_foreach_key_works) {
     using Tree = BTree<int, int, btree::NoAggregated, MyComp, MyTraits>;
-    using Iterator = typename Tree::ConstIterator;
+    using Iterator = Tree::ConstIterator;
     Tree t;
     populateTree(t, 256, 1);
 
