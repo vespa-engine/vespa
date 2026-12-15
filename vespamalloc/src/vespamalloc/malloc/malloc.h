@@ -100,7 +100,7 @@ private:
     void freeSC(void* ptr, SizeClassT sc);
     void crash() __attribute__((noinline));
     using AllocPool = AllocPoolT<MemBlockPtrT>;
-    using ThreadPool = typename ThreadListT::ThreadPool;
+    using ThreadPool = ThreadListT::ThreadPool;
     size_t      _prAllocLimit;
     DataSegment _segment;
     AllocPool   _allocPool;
