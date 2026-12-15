@@ -50,6 +50,10 @@ public class LabeledFeature extends TypedRankFeature {
         return Optional.of(builder.build());
     }
 
+
+    @Override
+    public boolean requiresArguments() { return true; }
+
     /** The arguments of labeled: the variant, and the named arguments by name, in the order given */
     private record LabeledArguments(String variant, Map<String, String> named) {}
 

@@ -44,11 +44,6 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
     private final static Map<String, TypedRankFeature> typedRankFeatures =
             TypedRankFeature.all().stream().collect(Collectors.toMap(TypedRankFeature::name,
                                                                      feature -> feature));
-    /**
-     * Features returning a tensor which must have arguments, so that a bare identifier with that name is not the
-     * feature. Not matches_for_labels: it may have no arguments, so a bare matches_for_labels is that feature.
-     */
-    private static final Set<String> featuresRequiringArguments = Set.of("bm25_for_labels", "labeled");
 
     private final Optional<MapEvaluationTypeContext> parent;
 
@@ -230,7 +225,8 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
             // A bare identifier with the name of a feature which requires arguments, and which is not a constant,
             // an input or a function: the arguments are missing. ReferenceNode.type() prefixes the message with
             // "<name> is invalid: ", so it does not repeat the name.
-            if (reference.isIdentifier() && featuresRequiringArguments.contains(reference.name()))
+            var feature = typedRankFeatures.get(reference.name());
+            if (reference.isIdentifier() && feature != null && feature.requiresArguments())
                 throw new IllegalArgumentException("not a constant, input or function, and as a feature it must have arguments");
 
             // We do not know what this is - since we do not have complete knowledge about the match features
