@@ -10,6 +10,7 @@
 #include <vespa/vespalib/util/exceptions.h>
 
 #include <algorithm>
+#include <format>
 
 namespace document {
 
@@ -90,17 +91,16 @@ int Field::calculateIdV7() {
 
 void Field::validateId(int newId) {
     if (newId >= 100 && newId <= 127) {
-        throw vespalib::IllegalArgumentException(
-            vespalib::make_string("Attempt to set the id of %s to %d failed, values from "
-                                  "100 to 127 are reserved for internal use",
-                                  getName().data(), newId));
+        throw vespalib::IllegalArgumentException(std::format("Attempt to set the id of {} to {} failed, values from "
+                                                             "100 to 127 are reserved for internal use",
+                                                             getName(), newId));
     }
 
     if ((uint32_t(newId) & 0x80000000u) != 0) // Highest bit must not be set
     {
-        throw vespalib::IllegalArgumentException(vespalib::make_string("Attempt to set the id of %s to %d"
-                                                                       " failed, negative id values are illegal",
-                                                                       getName().data(), newId));
+        throw vespalib::IllegalArgumentException(std::format("Attempt to set the id of {} to {}"
+                                                             " failed, negative id values are illegal",
+                                                             getName(), newId));
     }
 }
 

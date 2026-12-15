@@ -10,6 +10,7 @@
 #include <vespa/vespalib/objects/nbostream.h>
 #include <vespa/vespalib/util/exceptions.h>
 
+#include <format>
 #include <ostream>
 
 using vespalib::nbostream;
@@ -17,7 +18,6 @@ using vespalib::nbostream;
 namespace document {
 
 using namespace fieldvalue;
-using vespalib::make_string;
 
 AddFieldPathUpdate::AddFieldPathUpdate(const DataType& type, string_view fieldPath, string_view whereClause,
                                        std::unique_ptr<ArrayFieldValue> values)
@@ -50,8 +50,8 @@ ModificationStatus AddIteratorHandler::doModify(FieldValue& fv) {
             cf.add(_values[i]);
         }
     } else {
-        std::string err = make_string("Unable to add a value to a \"%s\" field value.", fv.className());
-        throw vespalib::IllegalArgumentException(err, VESPA_STRLOC);
+        std::string err = std::format("Unable to add a value to a \"{}\" field value.", fv.className());
+        throw vespalib::IllegalArgumentException(err, VESPA_STRLOC_F);
     }
     return ModificationStatus::MODIFIED;
 }

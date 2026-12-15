@@ -15,12 +15,12 @@
 #include <vespa/vespalib/objects/nbostream.h>
 #include <vespa/vespalib/util/xmlstream.h>
 
+#include <format>
 #include <sstream>
 
 using std::string;
 using vespalib::IllegalArgumentException;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 using vespalib::nbostream;
 using namespace vespalib::xml;
 
@@ -36,7 +36,7 @@ const DocumentType* deserializeHeader(const DocumentTypeRepo& repo, vespalib::nb
     stream >> version;
     const DocumentType* docType = repo.getDocumentType(typestr);
     if (!docType) {
-        throw DocumentTypeNotFoundException(std::string(typestr), VESPA_STRLOC);
+        throw DocumentTypeNotFoundException(std::string(typestr), VESPA_STRLOC_F);
     }
     return docType;
 }
@@ -54,7 +54,7 @@ DocumentUpdate::DocumentUpdate(const DocumentTypeRepo& repo, const DataType& typ
       _needHardReserialize(false) {
     if (!type.isDocument()) {
         throw IllegalArgumentException("Cannot generate a document with non-document type " + type.toString() + ".",
-                                       VESPA_STRLOC);
+                                       VESPA_STRLOC_F);
     }
     serializeHeader();
 }
@@ -166,9 +166,9 @@ void DocumentUpdate::applyTo(Document& doc) const {
     ensureDeserialized();
     const DocumentType& type = doc.getType();
     if (_type->getName() != type.getName()) {
-        string err = make_string("Can not apply a \"%s\" document update to a \"%s\" document.",
-                                 _type->getName().c_str(), type.getName().c_str());
-        throw IllegalArgumentException(err, VESPA_STRLOC);
+        string err = std::format("Can not apply a \"{}\" document update to a \"{}\" document.", _type->getName(),
+                                 type.getName());
+        throw IllegalArgumentException(err, VESPA_STRLOC_F);
     }
 
     // Apply legacy updates

@@ -4,7 +4,8 @@
 #include "fieldvalue.h"
 
 #include <vespa/vespalib/stllike/asciistream.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 namespace document::fieldvalue {
 
@@ -46,7 +47,7 @@ std::string IndexValue::toString() const {
     if (key) {
         return key->toString();
     } else {
-        return vespalib::make_string("%d", index);
+        return std::format("{}", index);
     }
 }
 
