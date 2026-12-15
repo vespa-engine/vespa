@@ -50,7 +50,7 @@ void AddValueUpdate::checkCompatibility(const Field& field) const {
                                            VESPA_STRLOC_F);
         }
     } else {
-        throw IllegalArgumentException("Can not add a value to field of type" + field.getDataType().toString(),
+        throw IllegalArgumentException("Can not add a value to field of type " + field.getDataType().toString(),
                                        VESPA_STRLOC_F);
     }
 }
