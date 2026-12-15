@@ -54,7 +54,7 @@ parallel int default=1
 threads double default=0
 
 # Set the number of threads to use during batch and prompt processing (default: 0 = use runtime default).
-# - If 0>, the the number of threads as an absolute value.
+# - If >0, the number of threads as an absolute value.
 # - If 0, use runtime default.
 # - If <0, the number of threads as a ratio of the cpu cores, e.g. -1 for all cores.
 batchThreads double default=0
@@ -64,6 +64,23 @@ prependQuery string default=""
 
 # Prefix to prepend to prompt (if in document context)
 prependDocument string default=""
+
+# Templates which lay out an input, chosen by the input's modalities and destination.
+# A template holds the placeholders {text} and {image}, each at most once, and its modalities are the placeholders it holds.
+# The embedder uses the template with the input's modalities and destination, then one with destination ALL.
+# Without a matching template, the input is laid out by the prefixes and imageFirst.
+promptTemplate[].destination enum {ALL, QUERY, DOCUMENT} default=ALL
+promptTemplate[].template string
+
+# True to put each laid-out input into the model's own chat template, as the user message, followed by the start
+# of the model's reply. The model's GGUF file holds the chat template.
+chatTemplate bool default=false
+
+# The system message of the chat template for queries (default: empty = no system message).
+systemPromptQuery string default=""
+
+# The system message of the chat template for documents (default: empty = no system message).
+systemPromptDocument string default=""
 
 # Normalize output embeddings
 normalize bool default=false

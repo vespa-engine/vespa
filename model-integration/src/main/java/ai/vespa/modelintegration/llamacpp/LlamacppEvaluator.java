@@ -35,6 +35,13 @@ public interface LlamacppEvaluator extends AutoCloseable {
      */
     float[] embed(String text, Optional<Instant> deadline);
 
+    /**
+     * Returns the text of an optional system message and a user message, laid out by the model's
+     * chat template, followed by the start of the model's reply.
+     * The model's GGUF file holds the chat template; llama.cpp uses a generic template for a file without one.
+     */
+    String applyChatTemplate(Optional<String> systemMessage, String userMessage, Optional<Instant> deadline);
+
     /** Returns the model's token ids of the text, without special tokens such as start and end tokens. */
     int[] tokenize(String text, Optional<Instant> deadline);
 

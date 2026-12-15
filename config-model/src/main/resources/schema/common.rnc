@@ -120,6 +120,19 @@ GgufEmbedder =
    element normalize { xsd:boolean }? &
    EmbedderPoolingStrategy &
    PrependResources? &
+   element chat-template { empty }? &
+   # A system prompt for both destinations, or one for each
+   element system-prompt {
+       text |
+       (element query { text }? &
+        element document { text }?)
+   }? &
+   # A template for both destinations, or a template for each
+   element prompt-template {
+       text |
+       (element query { text }? &
+        element document { text }?)
+   }* &
    element parallel { xsd:positiveInteger }? &
    element context-size { xsd:nonNegativeInteger }? &
    element logical-max-batch-size { xsd:integer }? &

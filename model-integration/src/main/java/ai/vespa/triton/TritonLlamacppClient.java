@@ -86,6 +86,21 @@ class TritonLlamacppClient implements AutoCloseable {
         return result;
     }
 
+    /**
+     * Returns the text of a system message and a user message laid out by the model's chat template,
+     * followed by the start of the model's reply, as llama-server's /apply-template gives it.
+     */
+    String applyChatTemplate(String modelName, Optional<String> systemMessage, String userMessage, Optional<Instant> deadline) {
+        var messages = new ArrayList<Map<String, String>>();
+        systemMessage.ifPresent(message -> messages.add(Map.of("role", "system", "content", message)));
+        messages.add(Map.of("role", "user", "content", userMessage));
+        var response = post("/apply-template", Map.of("model", modelName, "messages", messages), deadline);
+        var prompt = response.path("prompt");
+        if ( ! prompt.isTextual())
+            throw new TritonException("No prompt in the response of model " + modelName + ": " + response);
+        return prompt.asText();
+    }
+
     /** Returns the model's token ids of the text, without special tokens. */
     int[] tokenize(String modelName, String text, Optional<Instant> deadline) {
         // Triton's frontend routes the request by the model name.
