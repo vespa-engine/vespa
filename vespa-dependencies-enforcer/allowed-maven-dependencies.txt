@@ -5,7 +5,6 @@ ai.djl:api:${huggingface.vespa.version}
 aopalliance:aopalliance:${aopalliance.vespa.version}
 at.yawk.lz4:lz4-java:${at.yawk.lz4.vespa.version}
 backport-util-concurrent:backport-util-concurrent:3.1
-ch.randelshofer:fastdoubleparser:${fastdoubleparser.vespa.version}
 classworlds:classworlds:${classworlds-classworlds.vespa.version}
 com.dev-smart:ubjson:${dev-smart-ubjson.vespa.version}
 com.ethlo.time:itu:1.14.0
