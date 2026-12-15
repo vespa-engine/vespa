@@ -22,6 +22,7 @@ public:
 
 private:
     std::vector<IteratorType> _children;
+    uint32_t                  _end_id = endDocId; // docids at or after this are reported as endDocId
 
 public:
     PostingIteratorPack() noexcept : _children() {}
@@ -31,16 +32,21 @@ public:
     explicit PostingIteratorPack(std::vector<IteratorType>&& children) noexcept;
     ~PostingIteratorPack();
 
+    // docids at or after the end of the range are reported as endDocId, so users like the
+    // WAND algorithm do not look for candidates outside the range.
     uint32_t get_docid(uint32_t ref) const noexcept {
-        return _children[ref].valid() ? _children[ref].getKey() : endDocId;
+        if (_children[ref].valid()) [[likely]] {
+            uint32_t docid = _children[ref].getKey();
+            if (docid < _end_id) [[likely]] {
+                return docid;
+            }
+        }
+        return endDocId;
     }
 
     uint32_t seek(uint32_t ref, uint32_t docid) noexcept {
         _children[ref].linearSeek(docid);
-        if (__builtin_expect(_children[ref].valid(), true)) {
-            return _children[ref].getKey();
-        }
-        return endDocId;
+        return get_docid(ref);
     }
 
     weight_type get_weight(uint32_t ref, uint32_t) noexcept
@@ -54,7 +60,7 @@ public:
 
     uint32_t size() const noexcept { return _children.size(); }
     void initRange(uint32_t begin, uint32_t end) noexcept {
-        (void)end;
+        _end_id = end;
         for (auto& child : _children) {
             child.lower_bound(begin);
         }
