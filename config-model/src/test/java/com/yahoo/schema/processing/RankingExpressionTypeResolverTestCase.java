@@ -1029,13 +1029,86 @@ public class RankingExpressionTypeResolverTestCase {
         }
     }
 
+
+    @Test
+    void tensorFromStructsHasTypeGivenByItsArguments() throws Exception {
+        ApplicationBuilder builder = buildTensorFromStructs("tensorFromStructs(attribute(items), name, price, float)",
+                                                            "tensorFromStructs(attribute(ids), id, score, double)",
+                                                            "tensorFromStructs(attribute(items), name, region, price, float)");
+        RankProfile profile = builder.getRankProfileRegistry().get(builder.getSchema(), "my_rank_profile");
+        var context = profile.typeContext(builder.getQueryProfileRegistry());
+        var features = summaryFeatures(profile);
+        assertEquals(TensorType.fromSpec("tensor<float>(name{})"),
+                     features.get("tensorFromStructs(attribute(items),name,price,float)").type(context));
+        assertEquals(TensorType.fromSpec("tensor(id{})"),
+                     features.get("tensorFromStructs(attribute(ids),id,score,double)").type(context));
+        assertEquals(TensorType.fromSpec("tensor<float>(name{},region{})"),
+                     features.get("tensorFromStructs(attribute(items),name,region,price,float)").type(context));
+    }
+
+    @Test
+    void tensorFromStructsWithInvalidArgumentsIsRejected() throws Exception {
+        assertTensorFromStructsFails("tensorFromStructs(attribute(items),name,float) should have 4-8 arguments, not 3: " +
+                                     "(attribute(myarray), mykeyfield1[, ...[, mykeyfield5]], myvaluefield, celltype)",
+                                     "tensorFromStructs(attribute(items), name, float)");
+        assertTensorFromStructsFails("Bad first argument of tensorFromStructs must be an attribute feature, not items",
+                                     "tensorFromStructs(items, name, price, float)");
+    }
+
+    private static ApplicationBuilder buildTensorFromStructs(String... features) throws Exception {
+        ApplicationBuilder builder = new ApplicationBuilder();
+        builder.addSchema(joinLines(
+                "schema test {",
+                "  document test { ",
+                "    struct item {",
+                "      field name type string {}",
+                "      field region type string {}",
+                "      field price type float {}",
+                "    }",
+                "    struct entry {",
+                "      field id type int {}",
+                "      field score type double {}",
+                "    }",
+                "    field items type array<item> {",
+                "      indexing: summary",
+                "      struct-field name { indexing: attribute }",
+                "      struct-field region { indexing: attribute }",
+                "      struct-field price { indexing: attribute }",
+                "    }",
+                "    field ids type array<entry> {",
+                "      indexing: summary",
+                "      struct-field id { indexing: attribute }",
+                "      struct-field score { indexing: attribute }",
+                "    }",
+                "  }",
+                "  rank-profile my_rank_profile {",
+                "    summary-features {",
+                "      " + String.join("\n      ", features),
+                "    }",
+                "  }",
+                "}"));
+        builder.build(true);
+        return builder;
+    }
+
+    private static void assertTensorFromStructsFails(String expectedMessageEnd, String feature) throws Exception {
+        try {
+            buildTensorFromStructs(feature);
+            fail("Expected exception for " + feature);
+        }
+        catch (IllegalArgumentException expected) {
+            String message = Exceptions.toMessageString(expected);
+            assertTrue(message.endsWith(expectedMessageEnd), "'" + message + "' should end with '" + expectedMessageEnd + "'");
+        }
+    }
+
     private Map<String, ReferenceNode> summaryFeatures(RankProfile profile) {
         return profile.getSummaryFeatures().stream().collect(Collectors.toMap(f -> f.toString(), f -> f));
     }
 
     private static class InspectableDeployLogger implements DeployLogger {
 
-        private List<String> messages = new ArrayList<>();
+        private final List<String> messages = new ArrayList<>();
 
         @Override
         public void log(Level level, String message) {
