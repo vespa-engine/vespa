@@ -43,30 +43,23 @@ public abstract class TypedRankFeature {
     }
 
     protected String resolveDimension(Reference reference) {
-        String dimension = null;
         ExpressionNode arg0 = argument(0, reference);
         ExpressionNode arg1 = argument(1, reference);
         if (arg0 instanceof ReferenceNode arg0ref && FeatureNames.isSimpleFeature(arg0ref.reference())) {
-            if (arg1 == null) {
-                dimension = arg0ref.reference().arguments().expressions().get(0).toString();
-            }
+            if (arg1 == null)
+                return arg0ref.reference().arguments().expressions().get(0).toString();
         } else {
             throw new IllegalArgumentException("The first argument of " + reference.name() +
                                                " must be a simple feature, not " + arg0);
         }
 
-        // get dimension from second argument if present:
-        if (arg1 != null) {
-            if ((arg1 instanceof NameNode) ||
-                (arg1 instanceof ReferenceNode ref1 && ref1.reference().isIdentifier()))
-            {
-                dimension = arg1.toString();
-            } else  {
-                throw new IllegalArgumentException("The second argument of " + reference.name() +
-                                                   " must be a dimension name, not " + arg1);
-            }
+        // arg1 is present, so use it
+        if ((arg1 instanceof NameNode) || (arg1 instanceof ReferenceNode ref1 && ref1.reference().isIdentifier())) {
+            return arg1.toString();
+        } else  {
+            throw new IllegalArgumentException("The second argument of " + reference.name() +
+                                               " must be a dimension name, not " + arg1);
         }
-        return dimension;
     }
 
     /** Returns an instance of each subclass of this. */
