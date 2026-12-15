@@ -617,11 +617,6 @@
                 <version>${huggingface.vespa.version}</version>
             </dependency>
             <dependency>
-                <groupId>ch.randelshofer</groupId>
-                <artifactId>fastdoubleparser</artifactId>
-                <version>${fastdoubleparser.vespa.version}</version>
-            </dependency>
-            <dependency>
                 <groupId>classworlds</groupId>
                 <artifactId>classworlds</artifactId>
                 <version>${classworlds-classworlds.vespa.version}</version>
