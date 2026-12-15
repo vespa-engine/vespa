@@ -5,7 +5,7 @@
 #include <vespa/check_require.h>
 #include <vespa/searchcommon/attribute/config.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.attribute.fixed_source_selector");
 
 namespace search {
@@ -68,8 +68,8 @@ FixedSourceSelector::UP FixedSourceSelector::load(const std::string& baseFileNam
     uint32_t defaultSource = currentId - info->header()._baseId;
     CHECK(defaultSource < SOURCE_LIMIT);
     if (defaultSource != info->header()._defaultSource) {
-        LOG(info, "Default source mismatch: header says %u, should be %u selector %s",
-            (uint32_t)info->header()._defaultSource, defaultSource, baseFileName.c_str());
+        LOGF(info, "Default source mismatch: header says {}, should be {} selector {}", info->header()._defaultSource,
+             defaultSource, baseFileName);
     }
     auto selector = std::make_unique<FixedSourceSelector>(defaultSource, info->header()._baseFileName,
                                                           std::numeric_limits<uint32_t>::max());
@@ -77,7 +77,7 @@ FixedSourceSelector::UP FixedSourceSelector::load(const std::string& baseFileNam
     selector->_source.load();
     uint32_t cappedSources = capSelector(selector->_source, selector->getDefaultSource());
     if (cappedSources > 0) {
-        LOG(warning, "%u sources capped in source selector %s", cappedSources, baseFileName.c_str());
+        LOGF(warning, "{} sources capped in source selector {}", cappedSources, baseFileName);
     }
     return selector;
 }

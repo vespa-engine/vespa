@@ -18,7 +18,7 @@
 
 #include <opentelemetry/trace/provider.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".engine.proto_rpc_adapter");
 
 using opentelemetry::trace::Span;
@@ -106,7 +106,7 @@ struct SearchRequestDecoder : SearchRequest::Source::Decoder {
         ProtoSearchRequest msg;
         stats.request_size = (*rpc.GetParams())[2]._data._len;
         if (!decode_message(*rpc.GetParams(), msg)) {
-            LOG(warning, "got bad protobuf search request over rpc (unable to decode)");
+            LOGF(warning, "got bad protobuf search request over rpc (unable to decode)");
             return {};
         }
         // Note: Decoding here is delayed
@@ -169,7 +169,7 @@ struct DocsumRequestDecoder : DocsumRequest::Source::Decoder {
         ProtoDocsumRequest msg;
         stats.request_size = (*rpc.GetParams())[2]._data._len;
         if (!decode_message(*rpc.GetParams(), msg)) {
-            LOG(warning, "got bad protobuf docsum request over rpc (unable to decode)");
+            LOGF(warning, "got bad protobuf docsum request over rpc (unable to decode)");
             return std::unique_ptr<DocsumRequest>(nullptr);
         }
         // Note: Decoding here is delayed
@@ -327,7 +327,7 @@ void ProtoRpcAdapter::rpc_ping(FRT_RPCRequest* rpc) {
             client.pingDone(std::move(reply));
         }
     } else {
-        LOG(warning, "got bad protobuf monitor request over rpc (unable to decode)");
+        LOGF(warning, "got bad protobuf monitor request over rpc (unable to decode)");
         rpc->SetError(FRTE_RPC_METHOD_FAILED, "malformed monitor request");
         rpc->Return();
     }

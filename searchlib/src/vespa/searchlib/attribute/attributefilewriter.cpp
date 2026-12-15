@@ -16,7 +16,7 @@
 #include <vespa/vespalib/util/size_literals.h>
 #include <vespa/vespalib/util/transient_memory_tracker.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.attribute.attributefilewriter");
 
 using search::common::FileHeaderContext;
@@ -91,8 +91,7 @@ bool AttributeFileWriter::open(const std::string& fileName) {
     }
     _file->OpenWriteOnlyTruncate(fileName.c_str());
     if (!_file->IsOpened()) {
-        LOG(error, "Could not open attribute vector '%s' for writing: %s", fileName.c_str(),
-            getLastErrorString().c_str());
+        LOGF(error, "Could not open attribute vector '{}' for writing: {}", fileName, getLastErrorString());
         return false;
     }
     writeHeader();

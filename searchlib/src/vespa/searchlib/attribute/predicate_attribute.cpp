@@ -23,7 +23,7 @@
 #include <algorithm>
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.attribute.predicate_attribute");
 
 using document::Predicate;
@@ -206,7 +206,7 @@ bool PredicateAttribute::onLoad(vespalib::Executor*) {
 
     setCreateSerialNum(attributeHeader.getCreateSerialNum());
 
-    LOG(info, "Loading predicate attribute version %d. getVersion() = %d", version, getVersion());
+    LOGF(info, "Loading predicate attribute version {}. getVersion() = {}", version, getVersion());
 
     DocId highest_doc_id;
     if (version == 0) {

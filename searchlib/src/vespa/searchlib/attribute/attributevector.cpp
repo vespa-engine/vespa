@@ -35,7 +35,7 @@
 #include <shared_mutex>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.attribute.attributevector");
 
 using vespalib::getLastErrorString;
@@ -181,8 +181,8 @@ void AttributeVector::commit(CommitParam::UpdateStats updateStats) {
 
 void AttributeVector::commit(const CommitParam& param) {
     if (param.firstSerialNum() < getStatus().getLastSyncToken()) {
-        LOG(error, "Expected first token to be >= %" PRIu64 ", got %" PRIu64 ".", getStatus().getLastSyncToken(),
-            param.firstSerialNum());
+        LOGF(error, "Expected first token to be >= {}, got {}.", getStatus().getLastSyncToken(),
+             param.firstSerialNum());
         LOG_ABORT("should not be reached");
     }
     commit(param.getUpdateStats());
@@ -325,7 +325,7 @@ bool AttributeVector::isEnumeratedSaveFormat() const {
     Fast_BufferedFile    datFile(16_Ki);
     vespalib::FileHeader datHeader(FileSettings::DIRECTIO_ALIGNMENT);
     if (!datFile.OpenReadOnly(datName.c_str())) {
-        LOG(error, "could not open %s: %s", datFile.GetFileName(), getLastErrorString().c_str());
+        LOGF(error, "could not open {}: {}", datFile.GetFileName(), getLastErrorString());
         throw IllegalStateException(
             std::format("Failed opening attribute data file '{}' for reading", datFile.GetFileName()));
     }
@@ -413,9 +413,9 @@ void AttributeVector::reclaim_unused_memory() {
 }
 
 void AttributeVector::divideByZeroWarning() {
-    LOG(warning, "applyArithmetic(): "
-                 "Divide by zero is an illegal operation on integer attributes "
-                 "or weighted sets. Ignoring operation.");
+    LOGF(warning, "applyArithmetic(): "
+                  "Divide by zero is an illegal operation on integer attributes "
+                  "or weighted sets. Ignoring operation.");
 }
 
 void AttributeVector::addReservedDoc() {

@@ -2,13 +2,13 @@
 
 #include "predicate_range_expander.h"
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".predicate_range_expander");
 
 namespace search::predicate {
 
-void PredicateRangeExpander::debugLog(const char* fmt, const char* msg) {
-    LOG(debug, fmt, msg);
+void PredicateRangeExpander::debugLog(std::string_view kind, std::string_view partition) {
+    LOGF(debug, "Hashing {} {}", kind, partition);
 }
 
 } // namespace search::predicate

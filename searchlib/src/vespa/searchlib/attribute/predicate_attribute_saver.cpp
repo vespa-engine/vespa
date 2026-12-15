@@ -9,7 +9,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.attribute.predicate_attribute_saver");
 
 using search::predicate::nbo_write;
@@ -34,7 +34,7 @@ PredicateAttributeSaver::~PredicateAttributeSaver() = default;
 
 bool PredicateAttributeSaver::onSave(IAttributeSaveTarget& save_target) {
     auto name = std::filesystem::path(get_file_name()).filename().native();
-    LOG(info, "Saving predicate attribute version %u name '%s'", _version, name.c_str());
+    LOGF(info, "Saving predicate attribute version {} name '{}'", _version, name);
     auto writer = save_target.datWriter().allocBufferWriter();
     _index_saver->save(*writer);
     auto     min_feature_span = _min_feature_snapshot.span();

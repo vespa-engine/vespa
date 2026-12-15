@@ -7,7 +7,7 @@
 #include <vespa/searchcommon/attribute/config.h>
 #include <vespa/vespalib/util/exceptions.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.attributefactory");
 
 namespace search {
@@ -29,10 +29,10 @@ AttributeVector::SP AttributeFactory::createAttribute(string_view name_view, con
         if (cfg.fastSearch()) {
             ret = createArrayFastSearch(name, cfg);
             if (!ret) {
-                LOG(warning,
-                    "Cannot apply fastsearch hint on attribute %s of type array<%s>. "
-                    "Falling back to normal. You should correct your .sd file.",
-                    name.c_str(), cfg.basicType().asString());
+                LOGF(warning,
+                     "Cannot apply fastsearch hint on attribute {} of type array<{}>. "
+                     "Falling back to normal. You should correct your .sd file.",
+                     name, cfg.basicType().asString());
                 ret = createArrayStd(name, cfg);
             }
         } else {
@@ -43,10 +43,10 @@ AttributeVector::SP AttributeFactory::createAttribute(string_view name_view, con
         if (cfg.fastSearch()) {
             ret = createSetFastSearch(name, cfg);
             if (!ret) {
-                LOG(warning,
-                    "Cannot apply fastsearch hint on attribute %s of type set<%s>. "
-                    "Falling back to normal. You should correct your .sd file.",
-                    name.c_str(), cfg.basicType().asString());
+                LOGF(warning,
+                     "Cannot apply fastsearch hint on attribute {} of type set<{}>. "
+                     "Falling back to normal. You should correct your .sd file.",
+                     name, cfg.basicType().asString());
                 ret = createSetStd(name, cfg);
             }
         } else {
@@ -56,10 +56,10 @@ AttributeVector::SP AttributeFactory::createAttribute(string_view name_view, con
         if (cfg.fastSearch()) {
             ret = createSingleFastSearch(name, cfg);
             if (!ret) {
-                LOG(warning,
-                    "Cannot apply fastsearch hint on attribute %s of type %s. "
-                    "Falling back to normal. You should correct your .sd file.",
-                    name.c_str(), cfg.basicType().asString());
+                LOGF(warning,
+                     "Cannot apply fastsearch hint on attribute {} of type {}. "
+                     "Falling back to normal. You should correct your .sd file.",
+                     name, cfg.basicType().asString());
                 ret = createSingleStd(name, cfg);
             }
         } else {

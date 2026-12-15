@@ -5,7 +5,7 @@
 #include <vespa/check_require.h>
 #include <vespa/searchcommon/attribute/config.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.attribute.configconverter");
 
 using namespace vespa::config::search;
@@ -123,10 +123,10 @@ DictionaryConfig check_dictionary_match(const std::string& name, const Dictionar
     }
     auto type =
         (wanted == DictionaryConfig::Match::UNCASED) ? without_hash(dictionary.getType()) : dictionary.getType();
-    LOG(error,
-        "Attribute '%s' has match '%s' but dictionary match '%s'. Using a %s dictionary matched '%s' instead. "
-        "These two settings must agree, fix them for this field in the schema.",
-        name.c_str(), match_name(wanted), match_name(dictionary.getMatch()), type_name(type), match_name(wanted));
+    LOGF(error,
+         "Attribute '{}' has match '{}' but dictionary match '{}'. Using a {} dictionary matched '{}' instead. "
+         "These two settings must agree, fix them for this field in the schema.",
+         name, match_name(wanted), match_name(dictionary.getMatch()), type_name(type), match_name(wanted));
     return {type, wanted};
 }
 

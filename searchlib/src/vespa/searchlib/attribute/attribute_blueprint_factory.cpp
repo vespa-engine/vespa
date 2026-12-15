@@ -54,7 +54,7 @@
 #include <charconv>
 #include <limits>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.attribute.attribute_blueprint_factory");
 
 using search::attribute::BasicType;
@@ -260,7 +260,7 @@ public:
             _rangeSearches.push_back(attr.createSearchContext(std::move(term), scParams));
             _estimates.push_back(_rangeSearches.back()->calc_hit_estimate());
             estHits += _estimates.back().est_hits();
-            LOG(debug, "Range [%" PRId64 ",%" PRId64 "] estHits %" PRId64, r.min(), r.max(), estHits);
+            LOGF(debug, "Range [{},{}] estHits {}", r.min(), r.max(), estHits);
         }
         if (estHits > attr.getNumDocs()) {
             estHits = attr.getNumDocs();
@@ -352,7 +352,7 @@ public:
             _location.setVec(attribute);
             estHits = _attribute.getNumDocs();
         }
-        LOG(debug, "location %s in attribute with numdocs %u", loc.getOldFormatString().c_str(), estHits);
+        LOGF(debug, "location {} in attribute with numdocs {}", loc.getOldFormatString(), estHits);
         HitEstimate estimate(estHits, estHits == 0);
         setEstimate(estimate);
     }
@@ -376,7 +376,7 @@ public:
             fef::TermFieldMatchData& tfmd = *tfmda[0];
             return common::create_location_iterator(tfmd, _attribute.getNumDocs(), strict(), _location);
         } else {
-            LOG(debug, "wrong size tfmda: %zu (fallback to old location iterator)\n", tfmda.size());
+            LOGF(debug, "wrong size tfmda: {} (fallback to old location iterator)\n", tfmda.size());
         }
         return FastS_AllocLocationIterator(_attribute.getNumDocs(), strict(), _location);
     }
@@ -396,9 +396,9 @@ public:
 
 Blueprint::UP make_location_blueprint(const FieldSpec& field, const IAttributeVector& attribute, const Location& loc,
                                       const SearchContextParams& scParams) {
-    LOG(debug, "make_location_blueprint(fieldId[%u], p[%d,%d], r[%u], aspect[%u], bb[[%d,%d],[%d,%d]])",
-        field.getFieldId(), loc.point.x, loc.point.y, loc.radius, loc.x_aspect.multiplier, loc.bounding_box.x.low,
-        loc.bounding_box.x.high, loc.bounding_box.y.low, loc.bounding_box.y.high);
+    LOGF(debug, "make_location_blueprint(fieldId[{}], p[{},{}], r[{}], aspect[{}], bb[[{},{}],[{},{}]])",
+         field.getFieldId(), loc.point.x, loc.point.y, loc.radius, loc.x_aspect.multiplier, loc.bounding_box.x.low,
+         loc.bounding_box.x.high, loc.bounding_box.y.low, loc.bounding_box.y.high);
     auto                    post_filter = std::make_unique<LocationPostFilterBlueprint>(field, attribute, loc);
     const common::Location& location = post_filter->location();
     if (location.bounding_box.x.low > location.bounding_box.x.high ||
@@ -411,7 +411,7 @@ Blueprint::UP make_location_blueprint(const FieldSpec& field, const IAttributeVe
     auto pre_filter = std::make_unique<LocationPreFilterBlueprint>(field, attribute, rangeVector, scParams);
     post_filter->set_pre_filter_estimate(pre_filter->getState().estimate());
     if (!pre_filter->should_use()) {
-        LOG(debug, "only use post filter");
+        LOGF(debug, "only use post filter");
         return post_filter;
     }
     auto root = std::make_unique<AndBlueprint>();
