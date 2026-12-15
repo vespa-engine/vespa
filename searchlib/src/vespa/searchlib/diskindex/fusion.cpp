@@ -17,7 +17,7 @@
 #include <filesystem>
 #include <system_error>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 
 LOG_SETUP(".diskindex.fusion");
 
@@ -76,9 +76,9 @@ bool Fusion::mergeFields(vespalib::Executor& shared_executor, std::shared_ptr<IF
         auto& field_merger = field_mergers_state.alloc_field_merger(iter.getIndex());
         field_mergers_state.schedule_task(field_merger);
     }
-    LOG(debug, "Waiting for %u fields", schema.getNumIndexFields());
+    LOGF(debug, "Waiting for {} fields", schema.getNumIndexFields());
     field_mergers_state.wait_field_mergers_done();
-    LOG(debug, "Done waiting for %u fields", schema.getNumIndexFields());
+    LOGF(debug, "Done waiting for {} fields", schema.getNumIndexFields());
     return (field_mergers_state.get_failed() == 0u);
 }
 
@@ -90,7 +90,7 @@ bool Fusion::checkSchemaCompat() {
 bool Fusion::readSchemaFiles() {
     bool res = checkSchemaCompat();
     if (!res) {
-        LOG(error, "Index fusion cannot continue due to incompatible indexes");
+        LOGF(error, "Index fusion cannot continue due to incompatible indexes");
     }
     return res;
 }
@@ -100,28 +100,26 @@ bool Fusion::merge(vespalib::Executor& shared_executor, std::shared_ptr<IFlushTo
     auto            status = std::filesystem::status(std::filesystem::path(_fusion_out_index.get_path()), ec);
     if (std::filesystem::status_known(status) && !std::filesystem::exists(status)) {
     } else if (ec) {
-        LOG(error, "Could not stat \"%s\": %s", _fusion_out_index.get_path().c_str(), ec.message().c_str());
+        LOGF(error, "Could not stat \"{}\": {}", _fusion_out_index.get_path(), ec.message());
         return false;
     } else if (!std::filesystem::is_directory(status)) {
-        LOG(error, "\"%s\" is not a directory", _fusion_out_index.get_path().c_str());
+        LOGF(error, "\"{}\" is not a directory", _fusion_out_index.get_path());
         return false;
     } else {
         std::filesystem::remove_all(std::filesystem::path(_fusion_out_index.get_path()), ec);
         if (ec) {
-            LOG(error, "Failed to clean directory \"%s\": %s", _fusion_out_index.get_path().c_str(),
-                ec.message().c_str());
+            LOGF(error, "Failed to clean directory \"{}\": {}", _fusion_out_index.get_path(), ec.message());
             return false;
         }
     }
 
     std::filesystem::create_directory(std::filesystem::path(_fusion_out_index.get_path()));
     if (!_fusion_out_index.get_schema().saveToFile(_fusion_out_index.get_path() + "/schema.txt")) {
-        LOG(error, "Could not save schema to '%s'", (_fusion_out_index.get_path() + "/schema.txt").c_str());
+        LOGF(error, "Could not save schema to '{}/schema.txt'", _fusion_out_index.get_path());
         return false;
     }
     if (!DocumentSummary::writeDocIdLimit(_fusion_out_index.get_path(), _fusion_out_index.get_doc_id_limit())) {
-        LOG(error, "Could not write docsum count in dir %s: %s", _fusion_out_index.get_path().c_str(),
-            getLastErrorString().c_str());
+        LOGF(error, "Could not write docsum count in dir {}: {}", _fusion_out_index.get_path(), getLastErrorString());
         return false;
     }
 
@@ -134,7 +132,7 @@ bool Fusion::merge(vespalib::Executor& shared_executor, std::shared_ptr<IFlushTo
         }
         return mergeFields(shared_executor, flush_token);
     } catch (const std::exception& e) {
-        LOG(error, "%s", e.what());
+        LOGF(error, "{}", e.what());
         return false;
     }
 }

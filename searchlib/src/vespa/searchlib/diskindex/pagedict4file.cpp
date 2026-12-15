@@ -12,7 +12,7 @@
 
 #include <cerrno>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.pagedict4file");
 
 namespace {
@@ -24,8 +24,7 @@ std::string mySSId("PageDict4SS.1");
 void assertOpenWriteOnly(bool ok, const std::string& fileName) {
     if (!ok) {
         int osError = errno;
-        LOG(error, "Could not open %s for write: %s", fileName.c_str(),
-            vespalib::getOpenErrorString(osError, fileName.c_str()).c_str());
+        LOGF(error, "Could not open {} for write: {}", fileName, vespalib::getOpenErrorString(osError, fileName));
         LOG_ABORT("should not be reached");
     }
 }
@@ -79,7 +78,7 @@ PageDict4FileSeqRead::DictFileReadContext::DictFileReadContext(std::string_view 
         _file.enableMemoryMap(0);
     }
     if (!_file.OpenReadOnly(name.c_str())) {
-        LOG(error, "could not open %s: %s", _file.GetFileName(), getLastErrorString().c_str());
+        LOGF(error, "could not open {}: {}", _file.GetFileName(), getLastErrorString());
         return;
     }
     uint64_t fileSize = _file.getSize();

@@ -6,7 +6,7 @@
 #include <vespa/vespalib/util/error.h>
 #include <vespa/vespalib/util/size_literals.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.docsummary.documentsummary");
 
 using vespalib::getLastErrorString;
@@ -42,17 +42,17 @@ bool DocumentSummary::writeDocIdLimit(const std::string& dir, uint32_t count) {
 
     qcntfile.WriteOpen(qcntname.c_str());
     if (!qcntfile.IsOpened()) {
-        LOG(error, "Could not open %s: %s", qcntname.c_str(), getLastErrorString().c_str());
+        LOGF(error, "Could not open {}: {}", qcntname, getLastErrorString());
         return false;
     }
     qcntfile.addNum(count, 0, ' ');
     qcntfile.WriteByte('\n');
     if (!qcntfile.Sync()) {
-        LOG(error, "Could not sync %s: %s", qcntname.c_str(), getLastErrorString().c_str());
+        LOGF(error, "Could not sync {}: {}", qcntname, getLastErrorString());
         return false;
     }
     if (!qcntfile.Close()) {
-        LOG(error, "Could not sync %s: %s", qcntname.c_str(), getLastErrorString().c_str());
+        LOGF(error, "Could not sync {}: {}", qcntname, getLastErrorString());
         return false;
     }
     return true;

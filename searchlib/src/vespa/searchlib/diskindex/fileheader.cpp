@@ -10,9 +10,7 @@
 
 #include <arpa/inet.h>
 
-#include <cinttypes>
-
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.fileheader");
 
 namespace search::diskindex {
@@ -47,7 +45,7 @@ bool FileHeader::taste(const std::string& name, const TuneFileSeqRead& tuneFileR
             (void)headerLen;
         } catch (vespalib::IllegalHeaderException& e) {
             if (e.getMessage() != "Failed to read header info." && e.getMessage() != "Failed to verify magic bits.") {
-                LOG(error, "FileHeader::taste(\"%s\") exception: %s", name.c_str(), e.getMessage().c_str());
+                LOGF(error, "FileHeader::taste(\"{}\") exception: {}", name, e.getMessage());
             }
             return false;
         }
@@ -63,7 +61,7 @@ bool FileHeader::taste(const std::string& name, const TuneFileSeqRead& tuneFileR
         } else if (endian == "little") {
             _bigEndian = false;
         } else {
-            LOG(error, "Bad endian: %s", endian.c_str());
+            LOGF(error, "Bad endian: {}", endian);
             return false;
         }
     }
@@ -71,23 +69,23 @@ bool FileHeader::taste(const std::string& name, const TuneFileSeqRead& tuneFileR
     if (header.hasTag("frozen")) {
         _completed = header.getTag("frozen").asInteger() != 0;
     } else {
-        LOG(error, "FileHeader::taste(\"%s\"): Missing frozen tag", name.c_str());
+        LOGF(error, "FileHeader::taste(\"{}\"): Missing frozen tag", name);
         return false;
     }
     if (header.hasTag("fileBitSize")) {
         _fileBitSize = header.getTag("fileBitSize").asInteger();
         if (_completed && _fileBitSize < 8 * _headerLen) {
-            LOG(error, "FileHeader::taste(\"%s\"): fileBitSize(%" PRIu64 ") < 8 * headerLen(%u)", name.c_str(),
-                _fileBitSize, _headerLen);
+            LOGF(error, "FileHeader::taste(\"{}\"): fileBitSize({}) < 8 * headerLen({})", name, _fileBitSize,
+                 _headerLen);
             return false;
         }
         if (_completed && _fileBitSize > 8 * fileSize) {
-            LOG(error, "FileHeader::taste(\"%s\"): fileBitSize(%" PRIu64 ") > 8 * fileSize(%" PRIu64 ")",
-                name.c_str(), _fileBitSize, fileSize);
+            LOGF(error, "FileHeader::taste(\"{}\"): fileBitSize({}) > 8 * fileSize({})", name, _fileBitSize,
+                 fileSize);
             LOG_ABORT("should not be reached");
         }
     } else {
-        LOG(error, "FileHeader::taste(\"%s\"): Missing fileBitSize tag", name.c_str());
+        LOGF(error, "FileHeader::taste(\"{}\"): Missing fileBitSize tag", name);
         return false;
     }
     for (uint32_t i = 0;; ++i) {

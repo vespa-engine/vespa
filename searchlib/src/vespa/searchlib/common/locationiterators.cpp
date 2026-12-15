@@ -5,7 +5,7 @@
 #include <vespa/searchlib/attribute/attributevector.h>
 #include <vespa/searchlib/bitcompression/compression.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.common.locationiterators");
 
 namespace search::common {
@@ -32,7 +32,7 @@ LocationIterator::LocationIterator(search::fef::TermFieldMatchData& tfmd, unsign
                                    const Location& location)
     : SearchIterator(), _tfmd(tfmd), _numDocs(numDocs), _strict(strict), _location(location), _num_values(0), _pos() {
     _pos.resize(1); // Need at least 1 entry as the singlevalue attributes does not honour given size.
-    LOG(debug, "created LocationIterator(numDocs=%u)\n", numDocs);
+    LOGF(debug, "created LocationIterator(numDocs={})\n", numDocs);
 };
 
 LocationIterator::~LocationIterator() = default;
@@ -77,8 +77,8 @@ void LocationIterator::doUnpack(uint32_t docId) {
     }
     double dist = std::sqrt(double(sqabsdist));
     double score = GeoLocation::raw_score(sqabsdist);
-    LOG(debug, "unpack LI(%u) score %f\n", docId, score);
-    LOG(debug, "distance: %f micro-degrees ~= %f km", dist, GeoLocation::microdegrees_to_km * dist);
+    LOGF(debug, "unpack LI({}) score {}\n", docId, score);
+    LOGF(debug, "distance: {} micro-degrees ~= {} km", dist, GeoLocation::microdegrees_to_km * dist);
     _tfmd.setRawScore(docId, score);
 }
 
@@ -116,7 +116,7 @@ FastS_2DZLocationIterator::FastS_2DZLocationIterator(unsigned int numDocs, bool 
 FastS_2DZLocationIterator::~FastS_2DZLocationIterator() = default;
 
 void FastS_2DZLocationIterator::doSeek(uint32_t docId) {
-    LOG(debug, "FastS_2DZLocationIterator: seek(%u) with numDocs=%u endId=%u", docId, _numDocs, getEndId());
+    LOGF(debug, "FastS_2DZLocationIterator: seek({}) with numDocs={} endId={}", docId, _numDocs, getEndId());
     if (__builtin_expect(docId >= _numDocs, false)) {
         setAtEnd();
         return;

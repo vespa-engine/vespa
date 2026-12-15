@@ -24,7 +24,7 @@
 #include <format>
 #include <system_error>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 
 LOG_SETUP(".diskindex.field_merger");
 
@@ -95,7 +95,7 @@ bool FieldMerger::clean_tmp_dirs() {
             if (!ec) {
                 break;
             }
-            LOG(error, "Failed to stat tmpdir %s: %s", tmpindexpath.c_str(), ec.message().c_str());
+            LOGF(error, "Failed to stat tmpdir {}: {}", tmpindexpath, ec.message());
             return false;
         }
         i++;
@@ -106,7 +106,7 @@ bool FieldMerger::clean_tmp_dirs() {
         std::error_code ec;
         std::filesystem::remove_all(std::filesystem::path(tmpindexpath), ec);
         if (ec) {
-            LOG(error, "Failed to clean tmpdir %s: %s", tmpindexpath.c_str(), ec.message().c_str());
+            LOGF(error, "Failed to clean tmpdir {}: {}", tmpindexpath, ec.message());
             return false;
         }
     }
@@ -130,7 +130,7 @@ bool FieldMerger::open_input_word_readers() {
         }
         bool res = reader->open(dictName, wordMapName, _fusion_out_index.get_tune_file_indexing()._read);
         if (!res) {
-            LOG(error, "Could not open dictionary %s to generate %s", dictName.c_str(), wordMapName.c_str());
+            LOGF(error, "Could not open dictionary {} to generate {}", dictName, wordMapName);
             return false;
         }
         reader->read();
@@ -170,7 +170,7 @@ bool FieldMerger::read_mapping_files() {
 }
 
 bool FieldMerger::renumber_word_ids_start() {
-    LOG(debug, "Renumber word IDs for field %s", _field_name.c_str());
+    LOGF(debug, "Renumber word IDs for field {}", _field_name);
     if (!open_input_word_readers()) {
         return false;
     }
@@ -206,7 +206,7 @@ bool FieldMerger::renumber_word_ids_finish() {
     if (!read_mapping_files()) {
         return false;
     }
-    LOG(debug, "Finished renumbering words IDs for field %s", _field_name.c_str());
+    LOGF(debug, "Finished renumbering words IDs for field {}", _field_name);
 
     return true;
 }
@@ -216,7 +216,7 @@ void FieldMerger::renumber_word_ids_failed() {
     if (_flush_token->stop_requested()) {
         return;
     }
-    LOG(error, "Could not renumber field word ids for field %s dir %s", _field_name.c_str(), _field_dir.c_str());
+    LOGF(error, "Could not renumber field word ids for field {} dir {}", _field_name, _field_dir);
 }
 
 void FieldMerger::allocate_field_length_scanner() {
@@ -344,7 +344,7 @@ bool FieldMerger::select_cooked_or_raw_features(FieldReader& reader) {
         }
     }
     if (!cookedFormatOK) {
-        LOG(error, "Cannot perform fusion, cooked feature formats don't match");
+        LOGF(error, "Cannot perform fusion, cooked feature formats don't match");
         return false;
     }
     if (rawFormatOK) {
@@ -356,10 +356,10 @@ bool FieldMerger::select_cooked_or_raw_features(FieldReader& reader) {
             rawFormatOK = false;
         }
         if (!rawFormatOK) {
-            LOG(error, "Cannot perform fusion, raw format setting failed");
+            LOGF(error, "Cannot perform fusion, raw format setting failed");
             return false;
         }
-        LOG(debug, "Using raw feature format for fusion of posting files");
+        LOGF(debug, "Using raw feature format for fusion of posting files");
     }
     return true;
 }
@@ -445,7 +445,7 @@ void FieldMerger::merge_field_start() {
 
     std::filesystem::create_directory(std::filesystem::path(_field_dir));
 
-    LOG(debug, "merge_field for field %s dir %s", _field_name.c_str(), _field_dir.c_str());
+    LOGF(debug, "merge_field for field {} dir {}", _field_name, _field_dir);
 
     make_tmp_dirs();
 
@@ -469,7 +469,7 @@ void FieldMerger::merge_field_finish() {
 
     vespalib::File::sync(_field_dir);
 
-    LOG(debug, "Finished merge_field for field %s dir %s", _field_name.c_str(), _field_dir.c_str());
+    LOGF(debug, "Finished merge_field for field {} dir {}", _field_name, _field_dir);
 
     _state = State::MERGE_DONE;
 }

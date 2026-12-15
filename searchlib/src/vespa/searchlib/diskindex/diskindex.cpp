@@ -22,7 +22,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.diskindex");
 
 using search::FileKit;
@@ -51,11 +51,11 @@ DiskIndex::~DiskIndex() = default;
 bool DiskIndex::loadSchema() {
     std::string schemaName = _indexDir + "/schema.txt";
     if (!_schema.loadFromFile(schemaName)) {
-        LOG(error, "Could not open schema '%s'", schemaName.c_str());
+        LOGF(error, "Could not open schema '{}'", schemaName);
         return false;
     }
     if (!SchemaUtil::validateSchema(_schema)) {
-        LOG(error, "Could not validate schema loaded from '%s'", schemaName.c_str());
+        LOGF(error, "Could not validate schema loaded from '{}'", schemaName);
         return false;
     }
     return true;
