@@ -171,7 +171,7 @@ void VespaDocumentDeserializer::read(MapFieldValue& value) {
 
 namespace {
 template <typename T> struct ValueType {
-    using Type = typename T::Number;
+    using Type = T::Number;
 };
 template <> struct ValueType<BoolFieldValue> {
     using Type = bool;
