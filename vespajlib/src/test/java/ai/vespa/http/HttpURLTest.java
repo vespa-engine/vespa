@@ -20,6 +20,8 @@ import static ai.vespa.http.HttpURL.Scheme.http;
 import static ai.vespa.http.HttpURL.Scheme.https;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
  * @author jonmv
@@ -104,6 +106,26 @@ class HttpURLTest {
         assertEquals("name must match '[A-Za-z][A-Za-z0-9_-]{0,63}', but got: ''",
                      assertThrows(IllegalArgumentException.class,
                                   () -> HttpURL.from(URI.create("http://foo?"), Name::of, Name::of)).getMessage());
+    }
+
+    @Test
+    void testPathParse() {
+        Consumer<String> anySegment = __ -> { };
+        assertEquals(List.of("a", "b c", "b+c", "b/c"), Path.parse("/a/b+c/b%2Bc/b%2Fc", anySegment).segments());
+        assertEquals(List.of("\u00e6", "\u00e6"), Path.parse("/%C3%A6/\u00e6", anySegment).segments());
+        assertEquals(List.of("a", "b"), Path.parse("a/b", anySegment).segments());
+        assertFalse(Path.parse("/a", anySegment).hasTrailingSlash());
+        assertTrue(Path.parse("/a/", anySegment).hasTrailingSlash());
+        assertTrue(Path.parse("/", anySegment).hasTrailingSlash());
+        assertEquals(List.of(), Path.parse("/", anySegment).segments());
+
+        for (String raw : List.of("///", "/a//b", "/a/./b", "/a/%zz", "/a/%"))
+            assertThrows(IllegalArgumentException.class, () -> Path.parse(raw), raw);
+
+        // The validator gets the decoded segment, and is kept for segments appended later
+        assertEquals("name must match '[A-Za-z][A-Za-z0-9_-]{0,63}', but got: 'b c'",
+                     assertThrows(IllegalArgumentException.class, () -> Path.parse("/b+c", Name::of)).getMessage());
+        assertThrows(IllegalArgumentException.class, () -> Path.parse("/a", Name::of).append("b c"));
     }
 
     @Test

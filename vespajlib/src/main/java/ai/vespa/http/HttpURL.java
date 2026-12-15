@@ -5,6 +5,7 @@ import ai.vespa.validation.StringWrapper;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URLDecoder;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -244,9 +245,20 @@ public class HttpURL {
             Path path = new Path(null, 0, raw.endsWith("/"), segmentValidator(validator));
             if (raw.startsWith("/")) raw = raw.substring(1);
             if (raw.isEmpty()) return path;
-            for (String segment : raw.split("/")) path = path.append(decode(segment, UTF_8));
-            if (path.length == 0) requireNonNormalizable(""); // Raw path was only slashes.
-            return path;
+            // Link the segments here, rather than with append, which makes a new Path for each segment
+            Node head = null;
+            int length = 0;
+            for (String segment : raw.split("/")) {
+                head = new Node(head, path.validator.apply(decodeSegment(segment)));
+                length++;
+            }
+            if (length == 0) requireNonNormalizable(""); // Raw path was only slashes.
+            return new Path(head, length, path.trailingSlash, path.validator);
+        }
+
+        /** URLDecoder changes only '%' and '+', and it allocates a buffer even when there is nothing to change. */
+        private static String decodeSegment(String segment) {
+            return segment.indexOf('%') < 0 && segment.indexOf('+') < 0 ? segment : URLDecoder.decode(segment, UTF_8);
         }
 
         private static UnaryOperator<String> segmentValidator(Consumer<String> validator) {

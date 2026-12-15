@@ -348,17 +348,20 @@ public class DocumentV1ApiTest {
     }
 
     @Test
-    public void testSingleResponseWhenMethodDoesNotMatch() {
+    public void testOneResponseToOptionsAndDisallowedMethod() {
         var driver = new RequestHandlerTestDriver(handler);
-        for (HttpRequest.Method method : List.of(OPTIONS, PATCH)) {
-            Request request = driver.createRequest("http://localhost/document/v1/space/music/docid/one", method);
-            List<Integer> statuses = new ArrayList<>();
-            handler.handleRequest(request, response -> {
-                statuses.add(response.getStatus());
-                return new BufferedContentChannel();
-            });
-            request.release();
-            assertEquals(List.of(method == OPTIONS ? 204 : 405), statuses);
+        // The collection path matches both the docid/ and the docid/{*} route
+        for (String path : List.of("/document/v1/", "/document/v1/space/music/docid/", "/document/v1/space/music/docid/one")) {
+            for (HttpRequest.Method method : List.of(OPTIONS, PATCH)) {
+                Request request = driver.createRequest("http://localhost" + path, method);
+                List<Integer> statuses = new ArrayList<>();
+                handler.handleRequest(request, response -> {
+                    statuses.add(response.getStatus());
+                    return new BufferedContentChannel();
+                });
+                request.release();
+                assertEquals(List.of(method == OPTIONS ? 204 : 405), statuses, method + " " + path);
+            }
         }
         driver.close();
     }

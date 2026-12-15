@@ -29,11 +29,18 @@ import static com.yahoo.jdisc.http.HttpRequest.Method;
 import static com.yahoo.restapi.RestApi.handlerConfig;
 import static com.yahoo.restapi.RestApi.route;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * @author bjorncs
  */
 class RestApiImplTest {
+
+    @Test
+    void invalid_route_path_fails_when_api_is_built() {
+        assertThrows(IllegalArgumentException.class,
+                     () -> RestApi.builder().addRoute(route("/a/../b").get(ctx -> new MessageResponse("unused"))).build());
+    }
 
     @Test
     void routes_requests_to_correct_handler() {

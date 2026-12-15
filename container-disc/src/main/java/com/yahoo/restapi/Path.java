@@ -21,9 +21,13 @@ import java.util.function.Consumer;
  * 
  * If the path spec ends with /{*}, it will match urls with any rest path.
  * The rest path (not including the trailing slash) will be available as getRest().
+ * A spec which is only /{*} is not a prefix: it matches paths with exactly one element, which is then available as get("*").
  * 
  * Note that for convenience in common use this has state which changes as a side effect of each
  * {@link Path#matches(String)} invocation. It is therefore for single thread use.
+ *
+ * To match many paths against the same spec, parse it once with {@link Spec#of}, and use {@link Path#matches(Spec)}.
+ * A Spec never changes, so one instance can be shared by all threads.
  *
  * @author bratseth
  */
@@ -31,7 +35,7 @@ public class Path {
 
     // This path
     private final HttpURL.Path path;
-    private List<String> segments;
+    private List<String> segments; // Use segments() instead
 
     // Info about the last match
     private final Map<String, String> values = new HashMap<>();
@@ -52,50 +56,43 @@ public class Path {
         return new Path(uri, __ -> { });
     }
 
-    private boolean matchesInner(Spec spec) {
-        values.clear();
-        List<String> specElements = spec.elements;
-        boolean matchPrefix = spec.matchPrefix;
+    /**
+     * Returns whether this path matches the given spec, such as "/a/{foo}/bar/{*}".
+     * This first forgets the values and rest path of the last match, also when it then returns false
+     * or throws. Empty path elements never match.
+     *
+     * @throws IllegalArgumentException if the spec is not a valid path
+     */
+    public boolean matches(String pathSpec) {
+        forgetLastMatch(); // Before parsing, so an invalid spec leaves nothing from the last match behind
+        return matches(Spec.of(pathSpec));
+    }
 
-        if (matchPrefix) {
-            if (path.length() < specElements.size()) return false;
-        }
-        else { // match exact
-            if (path.length() != specElements.size()) return false;
-        }
+    /** As {@link #matches(String)}, with a spec parsed in advance. */
+    public boolean matches(Spec spec) {
+        forgetLastMatch();
+        int size = spec.elements.size();
+        if (spec.matchPrefix ? path.length() < size : path.length() != size) return false;
 
-        if (segments == null) segments = path.segments();
-        for (int i = 0; i < specElements.size(); i++) {
-            if (specElements.get(i).startsWith("{") && specElements.get(i).endsWith("}")) // placeholder
-                values.put(specElements.get(i).substring(1, specElements.get(i).length() - 1), segments.get(i));
-            else if ( ! specElements.get(i).equals(segments.get(i)))
-                return false;
-        }
+        // Check the literal elements first, so a spec which does not match is rejected without saving any values
+        for (int i = 0; i < size; i++)
+            if (spec.placeholders[i] == null && ! spec.elements.get(i).equals(segments().get(i))) return false;
+        for (int i = 0; i < size; i++)
+            if (spec.placeholders[i] != null) values.put(spec.placeholders[i], segments().get(i));
 
-        rest = matchPrefix ? path.skip(specElements.size()) : null;
-
+        if (spec.matchPrefix) rest = path.skip(size);
         return true;
     }
 
-    /**
-     * Parses the path according to pathSpec - must be called prior to {@link #get}
-     *
-     * Returns whether this path matches the given template string.
-     * If the given template has placeholders, their values (accessible by get) are reset by calling this,
-     * whether the path matches the given template.
-     *
-     * This will NOT match empty path elements.
-     *
-     * @param pathSpec the literal path string to match to this
-     * @return true if the string matches, false otherwise
-     */
-    public boolean matches(String pathSpec) {
-        return matchesInner(Spec.of(pathSpec));
+    private void forgetLastMatch() {
+        values.clear();
+        rest = null;
     }
 
-    /** As {@link #matches(String)}, with a path spec parsed in advance. */
-    public boolean matches(Spec pathSpec) {
-        return matchesInner(pathSpec);
+    /** The segments of this path. HttpURL.Path builds a new list on each call, so build it once, when first needed. */
+    private List<String> segments() {
+        if (segments == null) segments = path.segments();
+        return segments;
     }
 
     /**
@@ -107,7 +104,8 @@ public class Path {
     }
 
     /**
-     * Returns the rest of the last matched path, or {@code null} if the path spec didn't end with {*}.
+     * Returns the rest of the last matched path, or {@code null} if the path spec didn't end with {*},
+     * or if the last match failed.
      */
     public HttpURL.Path getRest() {
         return rest;
@@ -129,14 +127,21 @@ public class Path {
     public static final class Spec {
 
         private final String spec;
-        private final List<String> elements;
+        private final List<String> elements; // Without the final {*}, if any
+        private final String[] placeholders; // The placeholder name of each element, or null where the element is literal
         private final boolean matchPrefix;
 
         private Spec(String spec) {
-            List<String> elements = HttpURL.Path.parse(spec).segments();
+            List<String> elements = HttpURL.Path.parse(spec).segments(); // A new list, which no one else holds
             this.spec = spec;
             this.matchPrefix = elements.size() > 1 && elements.get(elements.size() - 1).equals("{*}");
-            this.elements = List.copyOf(matchPrefix ? elements.subList(0, elements.size() - 1) : elements);
+            this.elements = matchPrefix ? elements.subList(0, elements.size() - 1) : elements;
+            this.placeholders = new String[this.elements.size()];
+            for (int i = 0; i < placeholders.length; i++) {
+                String element = this.elements.get(i);
+                if (element.startsWith("{") && element.endsWith("}"))
+                    placeholders[i] = element.substring(1, element.length() - 1);
+            }
         }
 
         public static Spec of(String spec) {

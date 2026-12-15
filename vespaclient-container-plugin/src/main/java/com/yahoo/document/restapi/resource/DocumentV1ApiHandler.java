@@ -81,9 +81,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Deque;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -202,8 +200,7 @@ public final class DocumentV1ApiHandler extends AbstractRequestHandler {
     private final Map<VisitorControlHandler, VisitorSession> visits = new ConcurrentHashMap<>();
     private final ScheduledExecutorService dispatcher = Executors.newSingleThreadScheduledExecutor(new DaemonThreadFactory("document-api-handler-"));
     private final ScheduledExecutorService visitDispatcher = Executors.newSingleThreadScheduledExecutor(new DaemonThreadFactory("document-api-handler-visit-"));
-    private final Map<String, Map<Method, Handler>> handlers = defineApi();
-    private final List<Path.Spec> paths = handlers.keySet().stream().map(Path.Spec::of).toList();
+    private final List<Route> routes = defineApi();
     private final HandlerMetricContextUtil metricUtil;
 
     @Inject
@@ -276,20 +273,21 @@ public final class DocumentV1ApiHandler extends AbstractRequestHandler {
             request.setTimeout(doomMillis(request) - clock.millis(), MILLISECONDS);
 
             Path requestPath = Path.withoutValidation(request.getUri()); // No segment validation here, as document IDs can be anything.
-            for (Path.Spec path : paths) {
-                if (requestPath.matches(path)) {
-                    Map<Method, Handler> methods = handlers.get(path.toString());
-                    if (methods.containsKey(request.getMethod())) {
-                        return methods.get(request.getMethod()).handle(request, new DocumentPath(requestPath, request.getUri().getRawPath()), responseHandler);
+            for (Route route : routes) {
+                if (requestPath.matches(route.spec())) {
+                    Handler handler = route.handlers().get(request.getMethod());
+                    if (handler != null) {
+                        return handler.handle(request, new DocumentPath(requestPath, request.getUri().getRawPath()), responseHandler);
                     }
-                    if (request.getMethod() == OPTIONS)
-                        options(methods.keySet(), responseHandler);
-                    else
-                        methodNotAllowed(request, methods.keySet(), responseHandler);
+                    if (request.getMethod() == OPTIONS) {
+                        options(route.handlers().keySet(), responseHandler);
+                    } else {
+                        methodNotAllowed(request, route.handlers().keySet(), responseHandler);
+                    }
                     return ignoredContent;
                 }
             }
-            notFound(request, handlers.keySet(), responseHandler);
+            notFound(request, routes.stream().map(route -> route.spec().toString()).toList(), responseHandler);
         } catch (IllegalArgumentException e) {
             badRequest(request, e, responseHandler);
         } catch (RuntimeException e) {
@@ -357,52 +355,57 @@ public final class DocumentV1ApiHandler extends AbstractRequestHandler {
         ContentChannel handle(HttpRequest request, DocumentPath path, ResponseHandler handler);
     }
 
-    /** Defines all paths/methods handled by this handler. */
-    private Map<String, Map<Method, Handler>> defineApi() {
-        Map<String, Map<Method, Handler>> handlers = new LinkedHashMap<>();
+    /** A path spec, and the handlers for the methods allowed at matching paths. */
+    private record Route(Path.Spec spec, Map<Method, Handler> handlers) { }
 
-        handlers.put("/document/v1/",
-                     Map.of(GET, this::getDocuments,
-                            POST, this::postDocuments,
-                            DELETE, this::deleteDocuments));
+    /**
+     * Defines all paths and methods handled by this handler. The first route which matches a request path is used.
+     * A path such as /document/v1/ns/type/docid matches both the docid/ and the docid/{*} route, since a {*} rest
+     * may be empty. Routes which overlap like this must allow the same methods, or a request may get a 405 even
+     * though a later route allows its method.
+     */
+    private List<Route> defineApi() {
+        return List.of(
+                new Route(Path.Spec.of("/document/v1/"),
+                          Map.of(GET, this::getDocuments,
+                                 POST, this::postDocuments,
+                                 DELETE, this::deleteDocuments)),
 
-        handlers.put("/document/v1/{namespace}/{documentType}/docid/",
-                     Map.of(GET, this::getDocuments,
-                            POST, this::postDocuments,
-                            PUT, this::putDocuments,
-                            DELETE, this::deleteDocuments));
+                new Route(Path.Spec.of("/document/v1/{namespace}/{documentType}/docid/"),
+                          Map.of(GET, this::getDocuments,
+                                 POST, this::postDocuments,
+                                 PUT, this::putDocuments,
+                                 DELETE, this::deleteDocuments)),
 
-        handlers.put("/document/v1/{namespace}/{documentType}/group/{group}/",
-                     Map.of(GET, this::getDocuments,
-                            POST, this::postDocuments,
-                            PUT, this::putDocuments,
-                            DELETE, this::deleteDocuments));
+                new Route(Path.Spec.of("/document/v1/{namespace}/{documentType}/group/{group}/"),
+                          Map.of(GET, this::getDocuments,
+                                 POST, this::postDocuments,
+                                 PUT, this::putDocuments,
+                                 DELETE, this::deleteDocuments)),
 
-        handlers.put("/document/v1/{namespace}/{documentType}/number/{number}/",
-                     Map.of(GET, this::getDocuments,
-                            POST, this::postDocuments,
-                            PUT, this::putDocuments,
-                            DELETE, this::deleteDocuments));
+                new Route(Path.Spec.of("/document/v1/{namespace}/{documentType}/number/{number}/"),
+                          Map.of(GET, this::getDocuments,
+                                 POST, this::postDocuments,
+                                 PUT, this::putDocuments,
+                                 DELETE, this::deleteDocuments)),
 
-        handlers.put("/document/v1/{namespace}/{documentType}/docid/{*}",
-                     Map.of(GET, this::getDocument,
-                            POST, this::postDocument,
-                            PUT, this::putDocument,
-                            DELETE, this::deleteDocument));
+                new Route(Path.Spec.of("/document/v1/{namespace}/{documentType}/docid/{*}"),
+                          Map.of(GET, this::getDocument,
+                                 POST, this::postDocument,
+                                 PUT, this::putDocument,
+                                 DELETE, this::deleteDocument)),
 
-        handlers.put("/document/v1/{namespace}/{documentType}/group/{group}/{*}",
-                     Map.of(GET, this::getDocument,
-                            POST, this::postDocument,
-                            PUT, this::putDocument,
-                            DELETE, this::deleteDocument));
+                new Route(Path.Spec.of("/document/v1/{namespace}/{documentType}/group/{group}/{*}"),
+                          Map.of(GET, this::getDocument,
+                                 POST, this::postDocument,
+                                 PUT, this::putDocument,
+                                 DELETE, this::deleteDocument)),
 
-        handlers.put("/document/v1/{namespace}/{documentType}/number/{number}/{*}",
-                     Map.of(GET, this::getDocument,
-                            POST, this::postDocument,
-                            PUT, this::putDocument,
-                            DELETE, this::deleteDocument));
-
-        return Collections.unmodifiableMap(handlers);
+                new Route(Path.Spec.of("/document/v1/{namespace}/{documentType}/number/{number}/{*}"),
+                          Map.of(GET, this::getDocument,
+                                 POST, this::postDocument,
+                                 PUT, this::putDocument,
+                                 DELETE, this::deleteDocument)));
     }
 
     private ContentChannel getDocuments(HttpRequest request, DocumentPath path, ResponseHandler handler) {

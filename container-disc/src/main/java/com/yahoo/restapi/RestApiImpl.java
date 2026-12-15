@@ -560,7 +560,7 @@ class RestApiImpl implements RestApi {
         }
 
         @Override public RestApi.RequestContext requestContext() { return requestContext; }
-        @Override public String route() { return route.name != null ? route.name : route.pathPattern; }
+        @Override public String route() { return route.name != null ? route.name : route.pathSpec.toString(); }
         @Override public void setPrincipal(Principal p) { requestContext.request.getJDiscRequest().setUserPrincipal(p); }
 
         HttpResponse executeFirst() { return filter.filterRequest(this); }
@@ -607,7 +607,6 @@ class RestApiImpl implements RestApi {
     }
 
     static class Route {
-        private final String pathPattern;
         private final Path.Spec pathSpec;
         private final String name;
         private final Map<Method, HandlerHolder<?>> handlerPerMethod;
@@ -617,8 +616,7 @@ class RestApiImpl implements RestApi {
 
         private Route(RestApi.RouteBuilder builder) {
             RouteBuilderImpl builderImpl = (RouteBuilderImpl)builder;
-            this.pathPattern = builderImpl.pathPattern;
-            this.pathSpec = Path.Spec.of(pathPattern);
+            this.pathSpec = Path.Spec.of(builderImpl.pathPattern);
             this.name = builderImpl.name;
             this.handlerPerMethod = Map.copyOf(builderImpl.handlerPerMethod);
             this.defaultHandler = builderImpl.defaultHandler != null ? builderImpl.defaultHandler : createDefaultMethodHandler();
