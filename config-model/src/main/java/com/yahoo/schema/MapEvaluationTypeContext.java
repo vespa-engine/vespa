@@ -303,7 +303,7 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
         return Optional.of(TokenTransformer.createTensorType(reference.name(), size));
     }
 
-    /** Returns the type if the given reference is t a rank feature which returns a tensor, or empty otherwise. */
+    /** Returns the type if the given reference if it's a rank feature which returns a tensor, or empty otherwise. */
     private Optional<TensorType> tensorFeatureType(Reference reference) {
         var feature = typedRankFeatures.get(reference.name());
         if (feature == null) return Optional.empty();
