@@ -16,7 +16,7 @@ namespace vespalib::datastore {
 template <typename EntryT, typename RefT> class FreeListRawAllocator : public RawAllocator<EntryT, RefT> {
 public:
     using ParentType = RawAllocator<EntryT, RefT>;
-    using HandleType = typename ParentType::HandleType;
+    using HandleType = ParentType::HandleType;
 
 private:
     using ParentType::_store;

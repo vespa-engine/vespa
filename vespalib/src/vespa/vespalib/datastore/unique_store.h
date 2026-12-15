@@ -42,7 +42,7 @@ public:
     using Enumerator = UniqueStoreEnumerator<RefT>;
     using Builder = UniqueStoreBuilder<Allocator>;
     using Remapper = UniqueStoreRemapper<RefT>;
-    using EntryConstRefType = typename Allocator::EntryConstRefType;
+    using EntryConstRefType = Allocator::EntryConstRefType;
 
 private:
     Allocator                               _allocator;

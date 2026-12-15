@@ -44,8 +44,8 @@ template <typename KeyPolicy> class FixedSizeHashMapT;
 template <typename KeyPolicy> class ShardedHashMapT {
 public:
     using FixedMap = FixedSizeHashMapT<KeyPolicy>;
-    using Key = typename KeyPolicy::Key;
-    using HashContext = typename KeyPolicy::HashContext;
+    using Key = KeyPolicy::Key;
+    using HashContext = KeyPolicy::HashContext;
     using KvType = std::pair<typename KeyPolicy::AtomicKey, AtomicEntryRef>;
     static constexpr bool key_refs_data_store = KeyPolicy::key_refs_data_store;
 

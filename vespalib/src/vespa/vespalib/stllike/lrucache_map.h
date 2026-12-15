@@ -39,20 +39,20 @@ template <typename K, typename V, typename H = vespalib::hash<K>, typename EQ = 
 };
 
 template <typename P> class lrucache_map : private P::HashTable {
-    using HashTable = typename P::HashTable;
-    using V = typename P::Value;
-    using K = typename P::Key;
-    using LV = typename P::LV;
-    using internal_iterator = typename HashTable::iterator;
-    using next_t = typename HashTable::next_t;
-    using NodeStore = typename HashTable::NodeStore;
+    using HashTable = P::HashTable;
+    using V = P::Value;
+    using K = P::Key;
+    using LV = P::LV;
+    using internal_iterator = HashTable::iterator;
+    using next_t = HashTable::next_t;
+    using NodeStore = HashTable::NodeStore;
 
 protected:
     static constexpr size_t UNLIMITED = std::numeric_limits<size_t>::max();
 
 public:
-    using insert_result = typename HashTable::insert_result;
-    using value_type = typename P::value_type;
+    using insert_result = HashTable::insert_result;
+    using value_type = P::value_type;
 
     class iterator {
     public:

@@ -14,11 +14,11 @@ namespace {
 
 template <typename T>
 std::vector<typename T::aggregator_type> mergeFromSamples(const StableStore<typename T::sample_type>& source) {
-    using Aggregator = typename T::aggregator_type;
-    using Sample = typename T::sample_type;
+    using Aggregator = T::aggregator_type;
+    using Sample = T::sample_type;
     using Key = std::pair<MetricId, Point>;
     using Map = std::map<Key, Aggregator>;
-    using MapValue = typename Map::value_type;
+    using MapValue = Map::value_type;
 
     Map map;
     source.for_each([&map](const Sample& sample) {

@@ -19,7 +19,7 @@ class IUniqueStoreDictionary;
  * in sorted order.
  */
 template <typename Allocator> class UniqueStoreBuilder {
-    using EntryType = typename Allocator::EntryType;
+    using EntryType = Allocator::EntryType;
 
     Allocator&                                       _allocator;
     IUniqueStoreDictionary&                          _dict;
