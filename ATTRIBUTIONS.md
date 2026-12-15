@@ -6,7 +6,7 @@ dependencies of Vespa detected by scanning package manifests.
 For the hand-maintained list of vendored C/C++ libraries (Boost, OpenSSL,
 ICU, etc.), see [`NOTICES`](NOTICES).
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 ---
 
@@ -150,13 +150,7 @@ Last updated: 2026-12-14
 
 ---
 
-## bigdecimal 4.1.3 — BSD 2
-
-- Homepage: <https://github.com/ruby/bigdecimal>
-
----
-
-## bigdecimal 4.1.3 — Ruby
+## bigdecimal 4.1.4 — BSD 2
 
 - Homepage: <https://github.com/ruby/bigdecimal>
 
@@ -205,7 +199,7 @@ Last updated: 2026-12-14
 
 ---
 
-## com.fasterxml.jackson.core 2.23.0 — Apache 2.0
+## com.fasterxml.jackson.core 2.23.1 — Apache 2.0
 
 - Homepage: <http://fasterxml.com/>
 - Copyright 2007 Tatu Saloranta tatu.saloranta@iki.fi
