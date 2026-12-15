@@ -19,7 +19,7 @@ namespace proton {
  */
 template <typename T> class HandlerMap {
 private:
-    using HandlerSP = typename std::shared_ptr<T>;
+    using HandlerSP = std::shared_ptr<T>;
     using StdMap = std::map<DocTypeName, HandlerSP>;
 
     StdMap _handlers;
@@ -87,8 +87,8 @@ public:
     /**
      * Convenience typedefs.
      */
-    using iterator = typename StdMap::iterator;
-    using const_iterator = typename StdMap::const_iterator;
+    using iterator = StdMap::iterator;
+    using const_iterator = StdMap::const_iterator;
 
     /**
      * Constructs a new instance of this class.
