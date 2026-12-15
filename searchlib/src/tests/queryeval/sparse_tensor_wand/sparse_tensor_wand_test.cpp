@@ -262,6 +262,23 @@ TEST_P(SparseTensorWandTest, strict_iterator_with_postings_skips_documents_witho
     EXPECT_TRUE(itr->isAtEnd());
 }
 
+TEST_P(SparseTensorWandTest, strict_iterator_stops_at_end_of_range) {
+    auto bp = make_blueprint(100, 0.0);
+    bp->basic_plan(true, docid_limit);
+    bp->fetchPostings(ExecuteInfo::FULL);
+    auto md = MatchData::makeTestInstance(1, 1);
+    auto itr = bp->createSearch(*md);
+    itr->initRange(2, 5); // doc 5 (score 13) is just past the end
+    EXPECT_TRUE(itr->seek(2));
+    EXPECT_FALSE(itr->seek(3)); // doc 3 has label d only
+    EXPECT_EQ(4u, itr->getDocId());
+    EXPECT_FALSE(itr->seek(5));
+    EXPECT_TRUE(itr->isAtEnd());
+    itr->initRange(6, docid_limit);
+    EXPECT_FALSE(itr->seek(6)); // doc 6 has no tensor, doc 7 has a negative score
+    EXPECT_EQ(8u, itr->getDocId());
+}
+
 TEST_P(SparseTensorWandTest, unstrict_iterator_only_checks_sought_documents) {
     auto bp = make_blueprint(100, 0.0);
     EXPECT_EQ(label_postings(), bp->uses_postings());
