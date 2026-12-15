@@ -431,8 +431,8 @@ uint32_t GenericBTreeBucketDatabase<DataStoreTraitsT>::child_subtree_count(const
 
 template <typename DataStoreTraitsT> struct BTreeBuilderMerger final : Merger<typename DataStoreTraitsT::ValueType> {
     using DBType = GenericBTreeBucketDatabase<DataStoreTraitsT>;
-    using ValueType = typename DataStoreTraitsT::ValueType;
-    using BTreeBuilderType = typename DBType::BTree::Builder;
+    using ValueType = DataStoreTraitsT::ValueType;
+    using BTreeBuilderType = DBType::BTree::Builder;
 
     DBType&           _db;
     BTreeBuilderType& _builder;
@@ -476,8 +476,8 @@ template <typename DataStoreTraitsT> struct BTreeBuilderMerger final : Merger<ty
 template <typename DataStoreTraitsT>
 struct BTreeTrailingInserter final : TrailingInserter<typename DataStoreTraitsT::ValueType> {
     using DBType = GenericBTreeBucketDatabase<DataStoreTraitsT>;
-    using ValueType = typename DataStoreTraitsT::ValueType;
-    using BTreeBuilderType = typename DBType::BTree::Builder;
+    using ValueType = DataStoreTraitsT::ValueType;
+    using BTreeBuilderType = DBType::BTree::Builder;
 
     DBType&           _db;
     BTreeBuilderType& _builder;
@@ -567,7 +567,7 @@ class GenericBTreeBucketDatabase<DataStoreTraitsT>::ReadSnapshot::ConstIteratorI
     typename BTree::ConstIterator                                              _iter;
 
 public:
-    using ConstValueRef = typename DataStoreTraitsT::ConstValueRef;
+    using ConstValueRef = DataStoreTraitsT::ConstValueRef;
 
     explicit ConstIteratorImpl(const GenericBTreeBucketDatabase<DataStoreTraitsT>::ReadSnapshot& snapshot)
         : _snapshot(snapshot), _iter(_snapshot._frozen_view.begin()) {}
