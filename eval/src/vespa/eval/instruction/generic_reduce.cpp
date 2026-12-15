@@ -195,7 +195,7 @@ struct SelectGenericReduceOp {
     template <typename ICM, typename OIS, typename AGGR> static auto invoke(const ReduceParam& param) {
         using ICT = CellValueType<ICM::value.cell_type>;
         using OCT = CellValueType<ICM::value.reduce(OIS::value).cell_type>;
-        using AggrType = typename AGGR::template templ<OCT>;
+        using AggrType = AGGR::template templ<OCT>;
         if constexpr (OIS::value) {
             if constexpr (AggrType::enum_value() == Aggr::COUNT) {
                 return my_count_cells_op<ICT>;

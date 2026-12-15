@@ -61,7 +61,7 @@ Aggregator::~Aggregator() = default;
 
 Aggregator& Aggregator::create(Aggr aggr, Stash& stash) {
     return TypifyAggr::resolve(aggr, [&stash](auto t) -> Aggregator& {
-        using T = typename decltype(t)::template templ<double>;
+        using T = decltype(t)::template templ<double>;
         return stash.create<Wrapper<T>>();
     });
 }

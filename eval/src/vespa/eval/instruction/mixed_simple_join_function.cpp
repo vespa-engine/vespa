@@ -65,9 +65,9 @@ std::span<OCT> make_dst_cells(std::span<const PCT> pri_cells, Stash& stash) {
 
 template <typename LCT, typename RCT, typename OCT, typename Fun, bool swap, Overlap overlap, bool pri_mut>
 void my_simple_join_op(State& state, uint64_t param) {
-    using PCT = typename std::conditional<swap, RCT, LCT>::type;
-    using SCT = typename std::conditional<swap, LCT, RCT>::type;
-    using OP = typename std::conditional<swap, SwapArgs2<Fun>, Fun>::type;
+    using PCT = std::conditional_t<swap, RCT, LCT>;
+    using SCT = std::conditional_t<swap, LCT, RCT>;
+    using OP = std::conditional_t<swap, SwapArgs2<Fun>, Fun>;
     const JoinParams& params = unwrap_param<JoinParams>(param);
     OP                my_op(params.function);
     auto              pri_cells = state.peek(swap ? 0 : 1).cells().typify<PCT>();
