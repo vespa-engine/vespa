@@ -11,7 +11,7 @@
 #include <set>
 #include <vector>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchcorespi.index.indexreadutilities");
 
 using search::SerialNum;
@@ -35,7 +35,7 @@ void scanForIndexes(const std::string& baseDir, std::vector<std::string>& flushD
             if (name.find(IndexDiskLayout::FusionDirPrefix) == 0) {
                 if (!fusionDir.empty()) {
                     // Should never happen, since we run cleanup before load.
-                    LOG(warning, "Base directory '%s' contains multiple fusion indexes", baseDir.c_str());
+                    LOGF(warning, "Base directory '{}' contains multiple fusion indexes", baseDir);
                 }
                 fusionDir = name;
             }

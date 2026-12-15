@@ -13,7 +13,7 @@
 #include <sstream>
 #include <vector>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchcorespi.index.diskindexcleaner");
 
 using std::istringstream;
@@ -64,7 +64,7 @@ uint32_t findLastFusionId(const string& base_dir, const vector<string>& indexes)
 }
 
 void removeDir(const string& dir) {
-    LOG(debug, "Removing index dir '%s'", dir.c_str());
+    LOGF(debug, "Removing index dir '{}'", dir);
     invalidateIndex(dir);
     std::filesystem::remove_all(std::filesystem::path(dir));
 }
@@ -101,7 +101,7 @@ void removeInvalid(const string& base_dir, const vector<string>& indexes) {
     for (size_t i = 0; i < indexes.size(); ++i) {
         const string index_dir = base_dir + "/" + indexes[i];
         if (!isValidIndex(index_dir)) {
-            LOG(debug, "Found invalid index dir '%s'", index_dir.c_str());
+            LOGF(debug, "Found invalid index dir '{}'", index_dir);
             removeDir(index_dir);
         }
     }

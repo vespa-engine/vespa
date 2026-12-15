@@ -8,7 +8,7 @@
 
 #include <algorithm>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.flushengine.flush_history");
 
 namespace proton::flushengine {
@@ -85,9 +85,8 @@ void FlushHistory::prune_draining_strategies(time_point now) {
         }
         strategy.set_finish_time(now);
         if (strategy.priority_strategy()) {
-            LOG(info, "Priority flush strategy %s id %u drained, %u flushes, %u inherited flushes",
-                strategy.name().c_str(), strategy.id(), strategy.finished_flushes(),
-                strategy.inherited_finished_flushes());
+            LOGF(info, "Priority flush strategy {} id {} drained, {} flushes, {} inherited flushes", strategy.name(),
+                 strategy.id(), strategy.finished_flushes(), strategy.inherited_finished_flushes());
         }
         _finished_strategies.push_back(std::move(strategy));
         _draining_strategies.erase(_draining_strategies.begin());
