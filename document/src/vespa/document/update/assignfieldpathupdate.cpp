@@ -9,6 +9,7 @@
 #include <vespa/vespalib/objects/nbostream.h>
 #include <vespa/vespalib/util/exceptions.h>
 
+#include <format>
 #include <ostream>
 
 #include <vespa/log/log.h>
@@ -43,7 +44,7 @@ AssignFieldPathUpdate::AssignFieldPathUpdate(string_view fieldPath, string_view 
     if (_expression.empty()) {
         throw vespalib::IllegalArgumentException("Cannot create an arithmetic "
                                                  "assignment update with an empty expression",
-                                                 VESPA_STRLOC);
+                                                 VESPA_STRLOC_F);
     }
 }
 
@@ -86,9 +87,9 @@ private:
 ModificationStatus AssignValueIteratorHandler::doModify(FieldValue& fv) {
     LOG(spam, "fv = %s", fv.toString().c_str());
     if (!(*fv.getDataType() == *_newValue.getDataType())) {
-        std::string err = vespalib::make_string("Trying to assign \"%s\" of type %s to an instance of type %s",
-                                                _newValue.toString().c_str(), _newValue.className(), fv.className());
-        throw vespalib::IllegalArgumentException(err, VESPA_STRLOC);
+        std::string err = std::format("Trying to assign \"{}\" of type {} to an instance of type {}",
+                                      _newValue.toString(), _newValue.className(), fv.className());
+        throw vespalib::IllegalArgumentException(err, VESPA_STRLOC_F);
     }
     if (_removeIfZero && _newValue.isNumeric() &&
         static_cast<const NumericFieldValueBase&>(_newValue).getAsLong() == 0)
@@ -128,9 +129,8 @@ ModificationStatus AssignExpressionIteratorHandler::doModify(FieldValue& fv) {
         }
     } else {
         throw vespalib::IllegalArgumentException(
-            vespalib::make_string("Trying to perform arithmetic on %s of type %s", fv.toString().c_str(),
-                                  fv.getDataType()->toString().c_str()),
-            VESPA_STRLOC);
+            std::format("Trying to perform arithmetic on {} of type {}", fv.toString(), fv.getDataType()->toString()),
+            VESPA_STRLOC_F);
     }
     return ModificationStatus::MODIFIED;
 }

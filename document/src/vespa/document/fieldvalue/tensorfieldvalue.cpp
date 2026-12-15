@@ -10,6 +10,7 @@
 #include <vespa/eval/eval/value_codec.h>
 #include <vespa/vespalib/util/xmlstream.h>
 
+#include <format>
 #include <ostream>
 
 using vespalib::eval::FastValueBuilderFactory;
@@ -24,8 +25,8 @@ namespace {
 TensorDataType emptyTensorDataType(ValueType::error_type());
 
 std::string makeWrongTensorTypeMsg(const ValueType& fieldTensorType, const ValueType& tensorType) {
-    return vespalib::make_string("Field tensor type is '%s' but other tensor type is '%s'",
-                                 fieldTensorType.to_spec().c_str(), tensorType.to_spec().c_str());
+    return std::format("Field tensor type is '{}' but other tensor type is '{}'", fieldTensorType.to_spec(),
+                       tensorType.to_spec());
 }
 
 } // namespace
@@ -61,7 +62,7 @@ TensorFieldValue& TensorFieldValue::operator=(const TensorFieldValue& rhs) {
             }
         } else {
             throw WrongTensorTypeException(makeWrongTensorTypeMsg(_dataType.getTensorType(), rhs._tensor->type()),
-                                           VESPA_STRLOC);
+                                           VESPA_STRLOC_F);
         }
     }
     return *this;
@@ -71,7 +72,8 @@ TensorFieldValue& TensorFieldValue::operator=(std::unique_ptr<vespalib::eval::Va
     if (!rhs || _dataType.isAssignableType(rhs->type())) {
         _tensor = std::move(rhs);
     } else {
-        throw WrongTensorTypeException(makeWrongTensorTypeMsg(_dataType.getTensorType(), rhs->type()), VESPA_STRLOC);
+        throw WrongTensorTypeException(makeWrongTensorTypeMsg(_dataType.getTensorType(), rhs->type()),
+                                       VESPA_STRLOC_F);
     }
     return *this;
 }
@@ -128,7 +130,8 @@ void TensorFieldValue::assignDeserialized(std::unique_ptr<vespalib::eval::Value>
     if (!rhs || _dataType.isAssignableType(rhs->type())) {
         _tensor = std::move(rhs);
     } else {
-        throw WrongTensorTypeException(makeWrongTensorTypeMsg(_dataType.getTensorType(), rhs->type()), VESPA_STRLOC);
+        throw WrongTensorTypeException(makeWrongTensorTypeMsg(_dataType.getTensorType(), rhs->type()),
+                                       VESPA_STRLOC_F);
     }
 }
 

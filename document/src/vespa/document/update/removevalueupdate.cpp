@@ -9,6 +9,7 @@
 #include <vespa/vespalib/objects/nbostream.h>
 #include <vespa/vespalib/util/xmlstream.h>
 
+#include <format>
 #include <ostream>
 
 using vespalib::IllegalArgumentException;
@@ -42,11 +43,11 @@ void RemoveValueUpdate::checkCompatibility(const Field& field) const {
             throw IllegalArgumentException("Cannot remove value of type " + _key->getDataType()->toString() +
                                                " from field " + field.getName() + " of container type " +
                                                field.getDataType().toString(),
-                                           VESPA_STRLOC);
+                                           VESPA_STRLOC_F);
         }
     } else {
         throw IllegalArgumentException("Can not remove a value from field of type " + field.getDataType().toString(),
-                                       VESPA_STRLOC);
+                                       VESPA_STRLOC_F);
     }
 }
 
@@ -59,9 +60,8 @@ bool RemoveValueUpdate::applyTo(FieldValue& value) const {
         WeightedSetFieldValue& doc(static_cast<WeightedSetFieldValue&>(value));
         doc.remove(*_key);
     } else {
-        std::string err =
-            vespalib::make_string("Unable to remove a value from a \"%s\" field value.", value.className());
-        throw IllegalStateException(err, VESPA_STRLOC);
+        std::string err = std::format("Unable to remove a value from a \"{}\" field value.", value.className());
+        throw IllegalStateException(err, VESPA_STRLOC_F);
     }
     return true;
 }
@@ -84,7 +84,8 @@ void RemoveValueUpdate::deserialize(const DocumentTypeRepo& repo, const DataType
         VespaDocumentDeserializer deserializer(repo, stream, Document::getNewestSerializationVersion());
         deserializer.read(*_key);
     } else {
-        throw DeserializeException("Can not perform remove operation on type " + type.toString() + ".", VESPA_STRLOC);
+        throw DeserializeException("Can not perform remove operation on type " + type.toString() + ".",
+                                   VESPA_STRLOC_F);
     }
 }
 

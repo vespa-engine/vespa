@@ -15,12 +15,12 @@
 #include <vespa/vespalib/util/exceptions.h>
 
 #include <algorithm>
+#include <format>
 #include <iomanip>
 #include <sstream>
 #include <vector>
 
 using vespalib::IllegalArgumentException;
-using namespace vespalib::make_string_short;
 
 namespace document {
 
@@ -135,7 +135,7 @@ std::string StringUtil::unescape(std::string_view source) {
         }
         // Here we know we have an escape
         if (i + 1 == source.size()) {
-            throw IllegalArgumentException("Found backslash at end of input", VESPA_STRLOC);
+            throw IllegalArgumentException("Found backslash at end of input", VESPA_STRLOC_F);
         }
         if (source[i + 1] != 'x') {
             switch (source[i + 1]) {
@@ -158,22 +158,22 @@ std::string StringUtil::unescape(std::string_view source) {
                 ost << '\f';
                 break;
             default:
-                throw IllegalArgumentException(fmt("Illegal escape sequence \\%c found", source[i + 1]),
-                                               VESPA_STRLOC);
+                throw IllegalArgumentException(std::format("Illegal escape sequence \\{} found", source[i + 1]),
+                                               VESPA_STRLOC_F);
             }
             ++i;
             continue;
         }
         // Only \x## sequences left..
         if (i + 3 >= source.size()) {
-            throw IllegalArgumentException("Found \\x at end of input", VESPA_STRLOC);
+            throw IllegalArgumentException("Found \\x at end of input", VESPA_STRLOC_F);
         }
         std::string hexdigits(source.substr(i + 2, 2));
         char*       endp = nullptr;
         ost << static_cast<char>(strtol(hexdigits.c_str(), &endp, 16));
         if (*endp) {
             throw IllegalArgumentException("Value " + hexdigits + " is not a two digit hexadecimal number",
-                                           VESPA_STRLOC);
+                                           VESPA_STRLOC_F);
         }
         i += 3;
     }
