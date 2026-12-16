@@ -32,12 +32,14 @@ public class VespaReindexAction extends VespaConfigChangeAction implements Confi
     }
 
     public static VespaReindexAction of(ClusterSpec.Id id, ValidationId validationId, String message) {
-        return new VespaReindexAction(id, validationId, message, List.of(), /*documentType*/null);
+        return new VespaReindexAction(id, validationId, message, List.of(), null);
     }
 
-    public static VespaReindexAction of(
-            ClusterSpec.Id id, ValidationId validationId, String message,
-            List<ServiceInfo> services, String documentType) {
+    public static VespaReindexAction of(ClusterSpec.Id id,
+                                        ValidationId validationId,
+                                        String message,
+                                        List<ServiceInfo> services,
+                                        String documentType) {
         return new VespaReindexAction(id, validationId, message, services, documentType);
     }
 

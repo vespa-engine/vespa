@@ -45,24 +45,29 @@ public class IndexingScriptChangeValidator {
     }
 
     public List<VespaConfigChangeAction> validate() {
-        List<VespaConfigChangeAction> result = new ArrayList<>();
+        List<VespaConfigChangeAction> actions = new ArrayList<>();
+        validateFieldChanges(actions);
+        return actions;
+    }
+
+    private void validateFieldChanges(List<VespaConfigChangeAction> actions) {
         for (ImmutableSDField nextField : new LinkedHashSet<>(nextSchema.allConcreteFields())) {
-            String fieldName = nextField.getName();
-            ImmutableSDField currentField = currentSchema.getConcreteField(fieldName);
-            if (currentField != null) {
-                validateScripts(currentField, nextField).ifPresent(result::add);
-            }
-            else if (nextField.isExtraField()) {
-                result.add(VespaReindexAction.of(id,
+            ImmutableSDField currentField = currentSchema.getConcreteField(nextField.getName());
+            var action = currentField == null ? validateAdditionOf(nextField)
+                                              : validateChangeOf(currentField, nextField);
+            action.ifPresent(actions::add);
+        }
+    }
+
+    private Optional<VespaConfigChangeAction> validateAdditionOf(ImmutableSDField nextField) {
+        if (!nextField.isExtraField()) return Optional.empty(); // New document fields can't be populated by indexing
+        return Optional.of(VespaReindexAction.of(id,
                                                  null,
                                                  "Non-document field '" + nextField.getName() +
                                                  "' added; this may be populated by reindexing"));
-            }
-        }
-        return result;
     }
 
-    private Optional<VespaConfigChangeAction> validateScripts(ImmutableSDField currentField, ImmutableSDField nextField) {
+    private Optional<VespaConfigChangeAction> validateChangeOf(ImmutableSDField currentField, ImmutableSDField nextField) {
         boolean changed = false;
         ChangeMessageBuilder messageBuilder = new ChangeMessageBuilder(nextField.getName());
         var changeMessageBuilder = new IndexingScriptChangeMessageBuilder(currentSchema, currentField, nextSchema, nextField);
@@ -122,6 +127,7 @@ public class IndexingScriptChangeValidator {
             }
             return exp;
         }
+
     }
 
 }
