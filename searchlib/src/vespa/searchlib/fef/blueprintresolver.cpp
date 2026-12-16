@@ -10,11 +10,9 @@
 #include <vespa/config.h>
 #include <vespa/vespalib/stllike/string.h>
 #include <vespa/vespalib/util/size_literals.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <set>
-
-using vespalib::make_string_short::fmt;
 
 namespace search::fef {
 
@@ -124,9 +122,9 @@ struct Compiler : public Blueprint::DependencyHandler {
             should_trace |= (i < TRACE_SKIP_POS);
             should_trace |= ((end - pos) < (MAX_TRACE_SIZE - TRACE_SKIP_POS));
             if (should_trace) {
-                trace += fmt("  ... needed by %s\n", describe(pos->parser.featureName()).c_str());
+                trace += std::format("  ... needed by {}\n", describe(pos->parser.featureName()));
             } else if (i == TRACE_SKIP_POS) {
-                trace += fmt("  (skipped %zu entries)\n", (n - MAX_TRACE_SIZE) + 1);
+                trace += std::format("  (skipped {} entries)\n", (n - MAX_TRACE_SIZE) + 1);
             }
         }
         return trace;
@@ -135,9 +133,8 @@ struct Compiler : public Blueprint::DependencyHandler {
     FeatureRef fail(const std::string& feature_name, const std::string& reason, bool skip_self = false) {
         if (failed_set.count(feature_name) == 0) {
             failed_set.insert(feature_name);
-            auto        trace = make_trace(skip_self);
-            std::string msg;
-            msg = fmt("invalid %s: %s\n%s", describe(feature_name).c_str(), reason.c_str(), trace.c_str());
+            auto trace = make_trace(skip_self);
+            auto msg = std::format("invalid {}: {}\n{}", describe(feature_name), reason, trace);
             vespalib::chomp(msg);
             errors.emplace_back(msg);
         }
@@ -152,8 +149,8 @@ struct Compiler : public Blueprint::DependencyHandler {
         bool        is_object = spec.output_types[ref.output].is_object();
         if (!is_compatible(is_object, accept_type)) {
             return fail(parser.featureName(),
-                        fmt("output '%s' has wrong type: was %s, expected %s", parser.output().c_str(),
-                            type_str(is_object), accept_type_str(accept_type)));
+                        std::format("output '{}' has wrong type: was {}, expected {}", parser.output(),
+                                    type_str(is_object), accept_type_str(accept_type)));
         }
         probe_stack();
         return ref;
@@ -175,7 +172,7 @@ struct Compiler : public Blueprint::DependencyHandler {
                 }
                 spec_list.push_back(self().spec); // keep all feature_map refs valid
             } else {
-                fail(parser.featureName(), fmt("unknown basename: '%s'", parser.baseName().c_str()));
+                fail(parser.featureName(), std::format("unknown basename: '{}'", parser.baseName()));
             }
         }
     }
@@ -205,7 +202,7 @@ struct Compiler : public Blueprint::DependencyHandler {
         if (new_feature != feature_map.end()) {
             return verify_type(*parser, new_feature->second, accept_type);
         }
-        return fail(parser->featureName(), fmt("unknown output: '%s'", parser->output().c_str()));
+        return fail(parser->featureName(), std::format("unknown output: '{}'", parser->output()));
     }
 
     std::optional<FeatureType> resolve_input(const std::string& feature_name, Accept accept_type) override {
@@ -261,9 +258,9 @@ std::string BlueprintResolver::describe_feature(const std::string& name) {
     {
         auto param = parser->parameters()[0];
         param = param.substr(0, param.find("@"));
-        return fmt("function %s", param.c_str());
+        return std::format("function {}", param);
     }
-    return fmt("rank feature %s", name.c_str());
+    return std::format("rank feature {}", name);
 }
 
 void BlueprintResolver::addSeed(std::string_view feature) {
@@ -294,7 +291,7 @@ bool BlueprintResolver::compile() {
 
     size_t stack_usage = compiler.stack_usage();
     if (stack_usage > (STACK_MULTIPLIER * 128_Ki)) {
-        _warnings.emplace_back(fmt("high stack usage: %zu bytes", stack_usage));
+        _warnings.emplace_back(std::format("high stack usage: {} bytes", stack_usage));
     }
     return !compiler.failed();
 }

@@ -11,7 +11,7 @@
 #include <charconv>
 
 using vespalib::IllegalArgumentException;
-using vespalib::make_string_short::fmt;
+
 namespace search::query {
 
 StringTerm::StringTerm(const Type& term, std::string view, int32_t id, Weight weight)
