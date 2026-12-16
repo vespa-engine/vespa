@@ -5,7 +5,8 @@
 #include <vespa/storage/common/distributorcomponent.h>
 #include <vespa/storageapi/messageapi/storagecommand.h>
 #include <vespa/storageapi/messageapi/storagereply.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".distributor.operations.operation");
@@ -18,7 +19,7 @@ Operation::Operation() : _startTime(), _cancel_scope() {
 Operation::~Operation() = default;
 
 std::string Operation::getStatus() const {
-    return vespalib::make_string("%s (started %s)", getName(), vespalib::to_string(_startTime).c_str());
+    return std::format("{} (started {})", getName(), _startTime);
 }
 
 void Operation::start(DistributorStripeMessageSender& sender, vespalib::system_time startTime) {

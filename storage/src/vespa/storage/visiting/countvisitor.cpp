@@ -5,7 +5,8 @@
 #include <vespa/document/fieldvalue/document.h>
 #include <vespa/documentapi/messagebus/messages/visitor.h>
 #include <vespa/persistence/spi/docentry.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".visitor.instance.countvisitor");
@@ -54,19 +55,19 @@ void CountVisitor::completedVisiting(HitCounter&) {
     auto cmd = std::make_unique<documentapi::MapVisitorMessage>();
 
     for (const auto& count : _schemeCount) {
-        cmd->getData().set(vespalib::make_string("scheme.%s", count.first.c_str()), count.second);
+        cmd->getData().set(std::format("scheme.{}", count.first), count.second);
     }
 
     for (const auto& count : _namespaceCount) {
-        cmd->getData().set(vespalib::make_string("namespace.%s", count.first.c_str()), count.second);
+        cmd->getData().set(std::format("namespace.{}", count.first), count.second);
     }
 
     for (const auto& count : _groupCount) {
-        cmd->getData().set(vespalib::make_string("group.%s", count.first.c_str()), count.second);
+        cmd->getData().set(std::format("group.{}", count.first), count.second);
     }
 
     for (const auto& count : _userCount) {
-        cmd->getData().set(vespalib::make_string("user.%" PRIu64, count.first), count.second);
+        cmd->getData().set(std::format("user.{}", count.first), count.second);
     }
 
     sendMessage(std::move(cmd));

@@ -2,7 +2,7 @@
 
 #include "memory_bounded_trace.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
+#include <format>
 
 namespace storage {
 
@@ -46,9 +46,9 @@ void MemoryBoundedTrace::moveTraceTo(mbus::Trace& out) {
     }
     if (_omittedNodes > 0) {
         _trace.trace(0,
-                     vespalib::make_string("Trace too large; omitted %zu subsequent trace trees "
-                                           "containing a total of %zu bytes",
-                                           _omittedNodes, _omittedBytes),
+                     std::format("Trace too large; omitted {} subsequent trace trees "
+                                 "containing a total of {} bytes",
+                                 _omittedNodes, _omittedBytes),
                      false);
     }
     out.addChild(std::move(_trace));

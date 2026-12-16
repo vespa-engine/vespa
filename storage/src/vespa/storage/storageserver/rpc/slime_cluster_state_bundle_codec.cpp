@@ -16,6 +16,8 @@
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/util/size_literals.h>
 
+#include <format>
+
 using document::FixedBucketSpaces;
 using vespalib::ConstBufferRef;
 using vespalib::DataBuffer;
@@ -209,9 +211,9 @@ SlimeClusterStateBundleCodec::decode(const EncodedClusterStateBundle& encoded_bu
     DataBuffer     uncompressed;
     decompress(encoded_bundle._compression_type, encoded_bundle._uncompressed_length, blob, uncompressed, false);
     if (encoded_bundle._uncompressed_length != uncompressed.getDataLen()) {
-        throw std::range_error(vespalib::make_string("ClusterStateBundle indicated uncompressed size (%u) is "
-                                                     "not equal to actual uncompressed size (%zu)",
-                                                     encoded_bundle._uncompressed_length, uncompressed.getDataLen()));
+        throw std::range_error(std::format("ClusterStateBundle indicated uncompressed size ({}) is "
+                                           "not equal to actual uncompressed size ({})",
+                                           encoded_bundle._uncompressed_length, uncompressed.getDataLen()));
     }
 
     vespalib::Slime slime;

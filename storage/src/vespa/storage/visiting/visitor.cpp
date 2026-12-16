@@ -17,8 +17,8 @@
 #include <vespa/storageframework/generic/clock/timer.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/util/string_escape.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <cinttypes>
 #include <format>
 #include <sstream>
 #include <unordered_map>
@@ -210,8 +210,8 @@ void Visitor::sendDocumentApiMessage(VisitorTarget::MessageMeta& msgMeta) {
         cmd.getType() != documentapi::DocumentProtocol::MESSAGE_VISITORINFO)
     {
         MBUS_TRACE(cmd.getTrace(), 5,
-                   vespalib::make_string("Enqueueing message because the visitor already had %d pending messages",
-                                         _visitorOptions._maxPending));
+                   std::format("Enqueueing message because the visitor already had {} pending messages",
+                               _visitorOptions._maxPending));
 
         LOG(spam, "Visitor '%s' enqueueing message with id %" PRIu64, _id.c_str(), msgMeta.messageId);
         _visitorTarget._queuedMessages.insert(std::make_pair(vespalib::steady_time::min(), msgMeta.messageId));
@@ -671,8 +671,7 @@ void Visitor::onGetIterReply(const std::shared_ptr<GetIterReply>& reply, Visitor
         // that visitor may process several things at once.
         if (isRunning()) {
             MBUS_TRACE(reply->getTrace(), 5,
-                       vespalib::make_string("Visitor %s handling block of %zu documents.", _id.c_str(),
-                                             reply->getEntries().size()));
+                       std::format("Visitor {} handling block of {} documents.", _id, reply->getEntries().size()));
             LOG(debug, "Visitor %s handling block of %zu documents.", _id.c_str(), reply->getEntries().size());
             try {
                 framework::MilliSecTimer processingTimer(_component.getClock());
