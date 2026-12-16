@@ -6,7 +6,6 @@ import com.yahoo.config.model.deploy.TestDeployState;
 import com.yahoo.config.model.deploy.TestProperties;
 import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.documentmodel.NewDocumentType;
-import com.yahoo.vespa.model.VespaModel;
 import com.yahoo.vespa.model.application.validation.Validation;
 import com.yahoo.vespa.model.application.validation.change.VespaConfigChangeAction;
 import com.yahoo.vespa.model.content.cluster.ContentCluster;
@@ -79,13 +78,13 @@ public abstract class ContentClusterFixture {
         return nextCluster.getDocumentDefinitions().get("test");
     }
 
-    protected IndexingScriptChangeValidator validatorOf(String cluster) {
+    protected IndexingChangeValidator validatorOf(String cluster) {
         var current = currentDb().getDerivedConfiguration();
         var next = nextDb().getDerivedConfiguration();
-        return new IndexingScriptChangeValidator(ClusterSpec.Id.from(cluster),
-                                                 current.getSchema(), current.isStreaming(),
-                                                 next.getSchema(), next.isStreaming(),
-                                                 context());
+        return new IndexingChangeValidator(ClusterSpec.Id.from(cluster),
+                                           current.getSchema(), current.isStreaming(),
+                                           next.getSchema(), next.isStreaming(),
+                                           context());
     }
 
     protected Validation.ChangeContext context() {

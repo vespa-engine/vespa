@@ -42,7 +42,7 @@ public class DocumentDatabaseChangeValidator {
         List<VespaConfigChangeAction> result = new ArrayList<>();
         result.addAll(validateAttributeChanges());
         result.addAll(validateStructFieldAttributeChanges());
-        result.addAll(validateIndexingScriptChanges());
+        result.addAll(validateIndexingChanges());
         result.addAll(validateDocumentTypeChanges());
         return result;
     }
@@ -66,13 +66,13 @@ public class DocumentDatabaseChangeValidator {
                        .validate();
     }
 
-    private List<VespaConfigChangeAction> validateIndexingScriptChanges() {
-        return new IndexingScriptChangeValidator(id,
-                                                 currentDatabase.getDerivedConfiguration().getSchema(),
-                                                 currentDatabase.getDerivedConfiguration().isStreaming(),
-                                                 nextDatabase.getDerivedConfiguration().getSchema(),
-                                                 nextDatabase.getDerivedConfiguration().isStreaming(),
-                                                 context)
+    private List<VespaConfigChangeAction> validateIndexingChanges() {
+        return new IndexingChangeValidator(id,
+                                           currentDatabase.getDerivedConfiguration().getSchema(),
+                                           currentDatabase.getDerivedConfiguration().isStreaming(),
+                                           nextDatabase.getDerivedConfiguration().getSchema(),
+                                           nextDatabase.getDerivedConfiguration().isStreaming(),
+                                           context)
                        .validate();
     }
 

@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
  *
  * @author geirst
  */
-public class IndexingScriptChangeValidator {
+public class IndexingChangeValidator {
 
     private final ClusterSpec.Id id;
     private final Schema currentSchema;
@@ -46,10 +46,10 @@ public class IndexingScriptChangeValidator {
     private final boolean nextIsStreaming;
     private final Validation.ChangeContext context;
 
-    public IndexingScriptChangeValidator(ClusterSpec.Id id,
-                                         Schema currentSchema, boolean currentIsStreaming,
-                                         Schema nextSchema, boolean nextIsStreaming,
-                                         Validation.ChangeContext context) {
+    public IndexingChangeValidator(ClusterSpec.Id id,
+                                   Schema currentSchema, boolean currentIsStreaming,
+                                   Schema nextSchema, boolean nextIsStreaming,
+                                   Validation.ChangeContext context) {
         this.id = id;
         this.currentSchema = currentSchema;
         this.nextSchema = nextSchema;
@@ -67,7 +67,7 @@ public class IndexingScriptChangeValidator {
 
     private void addActionsFromLinguisticsChanges(List<VespaConfigChangeAction> actions) {
         if (context.deployState().getPreviousModel().isEmpty()) return;
-        if (nextSchema.allConcreteFieldsWithSubFields().stream().noneMatch(IndexingScriptChangeValidator::isTextIndex)) return;
+        if (nextSchema.allConcreteFieldsWithSubFields().stream().noneMatch(IndexingChangeValidator::isTextIndex)) return;
         var currentLinguistics = linguisticsIn(context.previousModel());
         var nextLinguistics = linguisticsIn(context.model());
         var removed = difference(currentLinguistics, nextLinguistics);

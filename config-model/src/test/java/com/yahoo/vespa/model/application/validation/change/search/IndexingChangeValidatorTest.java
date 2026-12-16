@@ -12,15 +12,14 @@ import com.yahoo.vespa.model.content.utils.DocType;
 import static com.yahoo.config.model.test.TestUtil.joinLines;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.yahoo.vespa.model.search.DocumentDatabase;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-public class IndexingScriptChangeValidatorTest {
+public class IndexingChangeValidatorTest {
 
     private static class Fixture extends ContentClusterFixture {
-        IndexingScriptChangeValidator validator;
+        IndexingChangeValidator validator;
 
         public Fixture(String currentSd, String nextSd) throws Exception {
             super(currentSd, nextSd);
@@ -39,7 +38,7 @@ public class IndexingScriptChangeValidatorTest {
     }
 
     private static class ComplexFixture extends ContentClusterFixture {
-        IndexingScriptChangeValidator validator;
+        IndexingChangeValidator validator;
         public ComplexFixture(String currentSd, String nextSd) throws Exception {
             super(createClusterFromEntireSd(currentSd), createClusterFromEntireSd(nextSd));
             validator = validatorOf("test");
@@ -62,7 +61,7 @@ public class IndexingScriptChangeValidatorTest {
         }
 
         public boolean validate() {
-            return IndexingScriptChangeValidator.equalScripts(currentScript, nextScript);
+            return IndexingChangeValidator.equalScripts(currentScript, nextScript);
         }
     }
 
@@ -108,7 +107,7 @@ public class IndexingScriptChangeValidatorTest {
     /** Sets up clusters with struct field indexes enabled by the given values of the feature flag 'allow-struct-field-index'. */
     private static class StructFieldFixture extends ContentClusterFixture {
 
-        IndexingScriptChangeValidator validator;
+        IndexingChangeValidator validator;
 
         public StructFieldFixture(String currentSd, String nextSd) {
             this(currentSd, "allow_alone", nextSd, "allow_alone", DocType.index("test"));
