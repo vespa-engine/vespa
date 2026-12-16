@@ -10,9 +10,7 @@
 #include <vespa/searchlib/common/locationiterators.h>
 #include <vespa/vespalib/gtest/gtest.h>
 
-#include <cinttypes>
-
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("location_iterator_test");
 
 using namespace search;
@@ -53,7 +51,7 @@ private:
     void set_doc(IntegerAttribute* ia, uint32_t docid, const Position& p) {
         ia->clearDoc(docid);
         int64_t value = vespalib::geo::ZCurve::encode(p.first, p.second);
-        LOG(debug, "single: value for docid %u is %" PRId64, docid, value);
+        LOGF(debug, "single: value for docid {} is {}", docid, value);
         ia->update(docid, value);
         ia->commit();
         if (docid >= _positions.size()) {
@@ -100,8 +98,7 @@ public:
             double  sq_distance = dx * dx + dy * dy;
             double  dist = std::sqrt(sq_distance);
             double  score = 1.0 / (1.0 + (udeg_to_km * dist));
-            LOG(info, "distance[%u] = %.2f, rawscore = %.6f / expected %.6f", d, dist, _tfmd.getRawScore().value(),
-                score);
+            LOGF(info, "distance[{}] = {}, rawscore = {} / expected {}", d, dist, _tfmd.getRawScore().value(), score);
             EXPECT_DOUBLE_EQ(_tfmd.getRawScore().value(), score);
         }
         EXPECT_EQ(hits, hit_vector.cend());
