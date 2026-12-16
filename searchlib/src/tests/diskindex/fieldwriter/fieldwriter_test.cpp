@@ -336,7 +336,7 @@ void writeField(FakeWordSet& wordSet, uint32_t docIdLimit, const std::string& na
     }
     ostate.close();
 
-    LOGF(info, "leave writeField, namepref={}, dynamicK={}, encode_interleaved_features={} elapsed={}", namepref,
+    LOGF(info, "leave writeField, namepref={}, dynamicK={}, encode_interleaved_features={}, elapsed={:.6f}", namepref,
          dynamicK, encode_interleaved_features, vespalib::to_s(tv.elapsed()));
 }
 
@@ -370,7 +370,7 @@ void readField(FakeWordSet& wordSet, uint32_t docIdLimit, const std::string& nam
     }
 
     istate.close();
-    LOGF(info, "leave readField, namepref={}, dynamicK={}, decode_interleaved_features={} elapsed={}", namepref,
+    LOGF(info, "leave readField, namepref={}, dynamicK={}, decode_interleaved_features={}, elapsed={:.6f}", namepref,
          dynamicK, decode_interleaved_features, vespalib::to_s(tv.elapsed()));
 }
 
@@ -436,7 +436,6 @@ uint32_t randReadField(FakeWordSet& wordSet, const std::string& namepref, bool d
                     ++rare_word_iterators;
                 }
 
-                // LOGF(info, "loop={}, wordNum={}", loop, wordNum);
                 word->validate(sb.get(), tfmda, true, decode_interleaved_features, verbose);
                 word->validate(sb.get(), tfmda, 19, true, decode_interleaved_features, verbose);
                 word->validate(sb.get(), tfmda, 99, true, decode_interleaved_features, verbose);
@@ -452,17 +451,15 @@ uint32_t randReadField(FakeWordSet& wordSet, const std::string& namepref, bool d
     dictFile->close();
     delete postingFile;
     dictFile.reset();
-    LOGF(info, "leave randReadField, namepref={}, dynamicK={}, decode_interleaved_features={}, elapsed={}", namepref,
-         dynamicK, decode_interleaved_features, vespalib::to_s(tv.elapsed()));
+    LOGF(info, "leave randReadField, namepref={}, dynamicK={}, decode_interleaved_features={}, elapsed={:.6f}",
+         namepref, dynamicK, decode_interleaved_features, vespalib::to_s(tv.elapsed()));
     return rare_word_iterators;
 }
 
 void fusionField(uint32_t numWordIds, uint32_t docIdLimit, const std::string& ipref, const std::string& opref,
                  bool doRaw, bool dynamicK, bool encode_interleaved_features) {
-    LOGF(info,
-         "enter fusionField, ipref={}, opref={}, "
-         "raw={}, dynamicK={}, encode_interleaved_features={}",
-         ipref, opref, doRaw, dynamicK, encode_interleaved_features);
+    LOGF(info, "enter fusionField, ipref={}, opref={}, raw={}, dynamicK={}, encode_interleaved_features={}", ipref,
+         opref, doRaw, dynamicK, encode_interleaved_features);
 
     WrappedFieldWriter ostate(opref, dynamicK, encode_interleaved_features, numWordIds, docIdLimit);
     WrappedFieldReader istate(ipref, docIdLimit);
@@ -490,8 +487,7 @@ void fusionField(uint32_t numWordIds, uint32_t docIdLimit, const std::string& ip
     ostate.close();
 
     LOGF(info,
-         "leave fusionField, ipref={}, opref={}, "
-         "raw={} dynamicK={}, encode_interleaved_features={}, elapsed={}",
+         "leave fusionField, ipref={}, opref={}, raw={}, dynamicK={}, encode_interleaved_features={}, elapsed={:.6f}",
          ipref, opref, doRaw, dynamicK, encode_interleaved_features, vespalib::to_s(tv.elapsed()));
 }
 

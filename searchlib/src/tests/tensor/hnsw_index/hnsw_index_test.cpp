@@ -334,7 +334,7 @@ public:
         EXPECT_EQ(got_by_docid.size(), 1);
         EXPECT_EQ(got_by_docid[0].docid, index->get_docid(rv[0].nodeid));
         for (const auto& hit : got_by_docid) {
-            LOGF(debug, "from docid={} found docid={} dist={} (threshold {})\n", docid, hit.docid, hit.distance, thr);
+            LOGF(debug, "from docid={} found docid={} dist={} (threshold {})", docid, hit.docid, hit.distance, thr);
         }
     }
 
