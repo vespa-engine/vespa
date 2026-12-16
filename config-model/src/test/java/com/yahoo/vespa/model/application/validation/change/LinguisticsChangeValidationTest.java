@@ -85,6 +85,43 @@ public class LinguisticsChangeValidationTest {
     }
 
     @Test
+    void unchanged_container_open_nlp_config_does_not_cause_reindexing() {
+        var tester = new Tester();
+        assertEquals(List.of(), tester.reindexActions(services(openNlpConfig(true)), services(openNlpConfig(true))));
+    }
+
+    @Test
+    void adding_container_open_nlp_config_causes_reindexing() {
+        var tester = new Tester();
+        assertEquals(List.of("Document type 'music': Linguistics changed: ai.vespa.opennlp.open-nlp in container " +
+                             "cluster 'indexing' changed from nothing to {\"cjk\":\"true\"}"),
+                     tester.reindexActions(services(""), services(openNlpConfig(true))));
+    }
+
+    @Test
+    void changing_container_open_nlp_config_causes_reindexing() {
+        var tester = new Tester();
+        assertEquals(List.of("Document type 'music': Linguistics changed: ai.vespa.opennlp.open-nlp in container " +
+                             "cluster 'indexing' changed from {\"cjk\":\"true\"} to {\"cjk\":\"false\"}"),
+                     tester.reindexActions(services(openNlpConfig(true)), services(openNlpConfig(false))));
+    }
+
+    @Test
+    void changing_container_open_nlp_config_and_linguistics_is_reported_together() {
+        var tester = new Tester();
+        assertEquals(List.of("Document type 'music': Linguistics changed: Removed nothing, " +
+                             "added component com.yahoo.language.lucene.LuceneLinguistics: lucene; " +
+                             "ai.vespa.opennlp.open-nlp in container cluster 'indexing' changed from nothing to {\"cjk\":\"true\"}"),
+                     tester.reindexActions(services(""), services(lucene + openNlpConfig(true))));
+    }
+
+    @Test
+    void changing_open_nlp_config_in_a_non_indexing_cluster_does_not_cause_reindexing() {
+        var tester = new Tester();
+        assertEquals(List.of(), tester.reindexActions(twoClusterServices(""), twoClusterServices(openNlpConfig(true))));
+    }
+
+    @Test
     void changing_linguistics_does_not_cause_reindexing_without_index_fields() {
         var tester = new Tester();
         tester.tester.setSchema("""
@@ -210,6 +247,10 @@ public class LinguisticsChangeValidationTest {
 
     private static String component(String id, String className, String config) {
         return "<component id='" + id + "' class='" + className + "' bundle='my-bundle'>" + config + "</component>";
+    }
+
+    private static String openNlpConfig(boolean cjk) {
+        return "<config name='ai.vespa.opennlp.open-nlp'><cjk>" + cjk + "</cjk></config>";
     }
 
     private static String luceneConfig(String configDir) {

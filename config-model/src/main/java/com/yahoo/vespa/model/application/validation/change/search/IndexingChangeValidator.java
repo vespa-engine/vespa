@@ -39,6 +39,8 @@ import java.util.stream.Collectors;
  */
 public class IndexingChangeValidator {
 
+    private static final ConfigDefinitionKey openNlpConfig = new ConfigDefinitionKey("open-nlp", "ai.vespa.opennlp");
+
     private final ClusterSpec.Id id;
     private final Schema currentSchema;
     private final Schema nextSchema;
@@ -68,15 +70,27 @@ public class IndexingChangeValidator {
     private void addActionsFromLinguisticsChanges(List<VespaConfigChangeAction> actions) {
         if (context.deployState().getPreviousModel().isEmpty()) return;
         if (nextSchema.allConcreteFieldsWithSubFields().stream().noneMatch(IndexingChangeValidator::isTextIndex)) return;
-        var currentLinguistics = linguisticsIn(context.previousModel());
-        var nextLinguistics = linguisticsIn(context.model());
+        var currentCluster = indexingClusterIn(context.previousModel());
+        var nextCluster = indexingClusterIn(context.model());
+        List<String> changes = new ArrayList<>();
+
+        var currentLinguistics = linguisticsIn(currentCluster);
+        var nextLinguistics = linguisticsIn(nextCluster);
         var removed = difference(currentLinguistics, nextLinguistics);
         var added = difference(nextLinguistics, currentLinguistics);
-        if (removed.isEmpty() && added.isEmpty()) return;
-        actions.add(VespaReindexAction.of(id,
-                                          ValidationId.indexingChange,
-                                          "Linguistics changed: Removed " + describe(removed) +
-                                          ", added " + describe(added)));
+        if ( ! removed.isEmpty() || ! added.isEmpty())
+            changes.add("Removed " + describe(removed) + ", added " + describe(added));
+
+        // Special-case this config because it is typically set on the container, not the component,
+        // since the component here is the default provider.
+        var currentOpenNlpConfig = openNlpConfigIn(currentCluster);
+        var nextOpenNlpConfig = openNlpConfigIn(nextCluster);
+        if ( ! currentOpenNlpConfig.equals(nextOpenNlpConfig))
+            changes.add(openNlpConfig + " in container cluster '" + nextCluster.getName() + "' changed from " +
+                        currentOpenNlpConfig.orElse("nothing") + " to " + nextOpenNlpConfig.orElse("nothing"));
+
+        if (changes.isEmpty()) return;
+        actions.add(VespaReindexAction.of(id, ValidationId.indexingChange, "Linguistics changed: " + String.join("; ", changes)));
     }
 
     /** Returns whether this field is indexed using linguistics, i.e. is a string (or collection of strings) index. */
@@ -85,19 +99,13 @@ public class IndexingChangeValidator {
     }
 
     /**
-     * Returns the linguistics components and providers in the cluster indexing for this content cluster
-     * in the given model. These are identified by their class name ending in 'Linguistics' or
+     * Returns the linguistics components and providers in the given cluster. These are identified by their class name ending in 'Linguistics' or
      * 'LinguisticsProvider', as implementations may be in bundles not available to the config model.
      * This includes all components, whether declared in the application package or added by the config model.
      */
     // TODO: We should add component types representing linguistics and linguistics-providers to
     //       avoid relying on name suffixes.
-    private Set<LinguisticsComponent> linguisticsIn(VespaModel model) {
-        String indexingClusterName = model.getContentClusters().get(id.value()).getSearch()
-                                          .getIndexingDocproc().getClusterName(id.value());
-        ApplicationContainerCluster indexingCluster = model.getContainerClusters().values().stream()
-                                                           .filter(cluster -> cluster.getName().equals(indexingClusterName))
-                                                           .findFirst().orElseThrow();
+    private Set<LinguisticsComponent> linguisticsIn(ApplicationContainerCluster indexingCluster) {
         Set<LinguisticsComponent> linguistics = new LinkedHashSet<>();
         for (Component<?, ?> component : indexingCluster.getAllComponents()) {
             String className = component.getClassId().getName();
@@ -105,6 +113,25 @@ public class IndexingChangeValidator {
             linguistics.add(LinguisticsComponent.of(component));
         }
         return linguistics;
+    }
+
+    /** Returns the container cluster indexing for this content cluster in the given model. */
+    private ApplicationContainerCluster indexingClusterIn(VespaModel model) {
+        String indexingClusterName = model.getContentClusters().get(id.value()).getSearch()
+                                          .getIndexingDocproc().getClusterName(id.value());
+        return model.getContainerClusters().values().stream()
+                    .filter(cluster -> cluster.getName().equals(indexingClusterName))
+                    .findFirst().orElseThrow();
+    }
+
+    /**
+     * Returns the open-nlp config set on the given cluster itself, if any.
+     * This is checked specially as it is used by the implicit default linguistics provider, and is therefore
+     * naturally set on the container cluster rather than on a component.
+     */
+    private static Optional<String> openNlpConfigIn(ApplicationContainerCluster cluster) {
+        return Optional.ofNullable(cluster.getUserConfigs().get(openNlpConfig))
+                       .map(config -> ConfigPayload.fromBuilder(config).toString(true));
     }
 
     /** Returns the components in a which are not in b. */
