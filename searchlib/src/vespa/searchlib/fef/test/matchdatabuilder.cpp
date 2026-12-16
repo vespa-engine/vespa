@@ -7,7 +7,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".fef.matchdatabuilder");
 
 namespace search::fef::test {
@@ -37,7 +37,7 @@ TermFieldMatchData* MatchDataBuilder::getTermFieldMatchData(uint32_t termId, uin
 bool MatchDataBuilder::setFieldLength(const std::string& fieldName, uint32_t length) {
     const FieldInfo* info = _queryEnv.getIndexEnv()->getFieldByName(fieldName);
     if (info == nullptr) {
-        LOG(error, "Field '%s' does not exist.", fieldName.c_str());
+        LOGF(error, "Field '{}' does not exist.", fieldName);
         return false;
     }
     _index[info->id()].fieldLength = length;
@@ -47,7 +47,7 @@ bool MatchDataBuilder::setFieldLength(const std::string& fieldName, uint32_t len
 bool MatchDataBuilder::addElement(const std::string& fieldName, int32_t weight, uint32_t length) {
     const FieldInfo* info = _queryEnv.getIndexEnv()->getFieldByName(fieldName);
     if (info == nullptr) {
-        LOG(error, "Field '%s' does not exist.", fieldName.c_str());
+        LOGF(error, "Field '{}' does not exist.", fieldName);
         return false;
     }
     _index[info->id()].elements.emplace_back(weight, length);
@@ -57,16 +57,16 @@ bool MatchDataBuilder::addElement(const std::string& fieldName, int32_t weight, 
 bool MatchDataBuilder::addOccurence(const std::string& fieldName, uint32_t termId, uint32_t pos, uint32_t element) {
     const FieldInfo* info = _queryEnv.getIndexEnv()->getFieldByName(fieldName);
     if (info == nullptr) {
-        LOG(error, "Field '%s' does not exist.", fieldName.c_str());
+        LOGF(error, "Field '{}' does not exist.", fieldName);
         return false;
     }
     if (termId >= _queryEnv.getNumTerms()) {
-        LOG(error, "Term id '%u' is invalid.", termId);
+        LOGF(error, "Term id '{}' is invalid.", termId);
         return false;
     }
     const ITermFieldData* tfd = _queryEnv.getTerm(termId)->lookupField(info->id());
     if (tfd == nullptr) {
-        LOG(error, "Field '%s' is not searched by the given term.", fieldName.c_str());
+        LOGF(error, "Field '{}' is not searched by the given term.", fieldName);
         return false;
     }
     _match[termId][info->id()].insert(Position(pos, element));
@@ -76,16 +76,16 @@ bool MatchDataBuilder::addOccurence(const std::string& fieldName, uint32_t termI
 bool MatchDataBuilder::setWeight(const std::string& fieldName, uint32_t termId, int32_t weight) {
     const FieldInfo* info = _queryEnv.getIndexEnv()->getFieldByName(fieldName);
     if (info == nullptr) {
-        LOG(error, "Field '%s' does not exist.", fieldName.c_str());
+        LOGF(error, "Field '{}' does not exist.", fieldName);
         return false;
     }
     if (termId >= _queryEnv.getNumTerms()) {
-        LOG(error, "Term id '%u' is invalid.", termId);
+        LOGF(error, "Term id '{}' is invalid.", termId);
         return false;
     }
     const ITermFieldData* tfd = _queryEnv.getTerm(termId)->lookupField(info->id());
     if (tfd == nullptr) {
-        LOG(error, "Field '%s' is not searched by the given term.", fieldName.c_str());
+        LOGF(error, "Field '{}' is not searched by the given term.", fieldName);
         return false;
     }
     uint32_t eid = _index[info->id()].elements.size();
@@ -106,7 +106,7 @@ bool MatchDataBuilder::apply(uint32_t docId) {
 
             // Make sure there is a corresponding term field match data object.
             if (match == nullptr) {
-                LOG(error, "Term id '%u' is invalid.", termId);
+                LOGF(error, "Term id '{}' is invalid.", termId);
                 return false;
             }
             match->reset(docId);
@@ -127,11 +127,10 @@ bool MatchDataBuilder::apply(uint32_t docId) {
                 // Append a term match position to the term match data.
                 match->appendPosition(
                     TermFieldMatchDataPosition(occ.eid, occ.pos, field.getWeight(occ.eid), field.getLength(occ.eid)));
-                LOG(debug, "Added occurence of term '%u' in field '%s' at position '%u'.", termId, name.c_str(),
-                    occ.pos);
+                LOGF(debug, "Added occurence of term '{}' in field '{}' at position '{}'.", termId, name, occ.pos);
                 if (occ.pos >= field.getLength(occ.eid)) {
-                    LOG(warning, "Added occurence of term '%u' in field '%s' at position '%u' >= fieldLen '%u'.",
-                        termId, name.c_str(), occ.pos, field.getLength(occ.eid));
+                    LOGF(warning, "Added occurence of term '{}' in field '{}' at position '{}' >= fieldLen '{}'.",
+                         termId, name, occ.pos, field.getLength(occ.eid));
                 }
             }
         }
