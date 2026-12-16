@@ -2,10 +2,11 @@
 package com.yahoo.schema;
 
 import com.yahoo.io.IOUtils;
+import com.yahoo.schema.derived.ConfigFileNormalizer;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static helpers.CompareConfigTestHelper.assertSerializedConfigEquals;
 import static helpers.CompareConfigTestHelper.assertSerializedConfigFileEquals;
@@ -20,65 +21,29 @@ public abstract class AbstractSchemaTestCase {
         assertSerializedConfigFileEquals(filename, cfg);
     }
 
+    /**
+     * Asserts that the given config files are equal after normalizing both with {@link ConfigFileNormalizer},
+     * which removes array indexes and boolean values equal to their defaults.
+     * The normalized actual file is written next to cfgFile, with ".normalized" appended to its name.
+     * If updateOnAssert is true, a differing expected file is overwritten by the normalized actual file instead.
+     */
     protected static void assertConfigFiles(String expectedFile,
                                             String cfgFile,
                                             boolean orderMatters,
                                             boolean updateOnAssert) throws IOException {
+        String expected = ConfigFileNormalizer.normalize(Path.of(expectedFile));
+        String actual = ConfigFileNormalizer.normalize(Path.of(cfgFile));
+        Files.writeString(Path.of(cfgFile + ".normalized"), actual);
         try {
-            assertSerializedConfigEquals(readAndCensorIndexes(expectedFile), readAndCensorIndexes(cfgFile), orderMatters);
+            assertSerializedConfigEquals(expected, actual, orderMatters);
         } catch (AssertionError e) {
             if (updateOnAssert) {
-                BufferedWriter writer = IOUtils.createWriter(expectedFile, false);
-                writer.write(readAndCensorIndexes(cfgFile));
-                writer.newLine();
-                writer.flush();
-                writer.close();
+                Files.writeString(Path.of(expectedFile), actual);
                 System.err.println(e.getMessage() + " [not equal files: >>>"+expectedFile+"<<< and >>>"+cfgFile+"<<< in assertConfigFiles]");
                 return;
             }
             throw new AssertionError(e.getMessage() + " [not equal files: >>>"+expectedFile+"<<< and >>>"+cfgFile+"<<< in assertConfigFiles]", e);
         }
-    }
-    /**
-     * This is to avoid having to keep those pesky array index numbers in the config format up to date
-     * as new entries are added and removed.
-     */
-    private static String readAndCensorIndexes(String file) throws IOException {
-        StringBuilder b = new StringBuilder();
-        try (BufferedReader r = IOUtils.createReader(file)) {
-            int character;
-            int lastChar = -1;
-            boolean lastWasNewline = false;
-            boolean inBrackets = false;
-            while (-1 != (character = r.read())) {
-                // skip empty lines
-                if (character == '\n') {
-                    if (lastWasNewline) continue;
-                    lastWasNewline = true;
-                }
-                else {
-                    lastWasNewline = false;
-                }
-
-                // skip quoted strings
-                if (character == '"') {
-                    b.appendCodePoint(character);
-                    while (-1 != (character = r.read()) && character != '"') {
-                        b.appendCodePoint(character);
-                    }
-                }
-
-                // skip bracket content
-                if (character == ']')
-                    inBrackets = false;
-                if (! inBrackets)
-                    b.appendCodePoint(character);
-                if (character == '[' && lastChar != '{')
-                    inBrackets = true;
-                lastChar = character;
-            }
-        }
-        return b.toString();
     }
 
 }
