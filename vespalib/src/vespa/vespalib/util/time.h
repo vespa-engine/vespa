@@ -6,6 +6,7 @@
 #include <time.h>
 
 #include <chrono>
+#include <format>
 #include <string>
 
 // Guidelines:
@@ -106,4 +107,20 @@ duration adjustTimeoutByHz(duration timeout, long hz);
 
 void toGmtDateAndTime(time_t seconds_since_epoch, struct tm& target);
 
+/**
+ * Formatter for system time. Formats to UTC. Compatible with std::format.
+ */
+struct utc_time_fmt {
+    system_time time;
+};
+
 } // namespace vespalib
+
+template <>
+struct std::formatter<vespalib::utc_time_fmt> {
+    constexpr auto parse(std::format_parse_context& ctx) { return ctx.begin(); }
+
+    auto format(vespalib::utc_time_fmt value, std::format_context& ctx) const {
+        return std::format_to(ctx.out(), "{:%F %T} UTC", std::chrono::floor<std::chrono::milliseconds>(value.time));
+    }
+};
