@@ -5,7 +5,7 @@
 #include <vespa/searchlib/queryeval/andsearchstrict.h>
 #include <vespa/vespalib/data/slime/cursor.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.matching.match_phase_limiter");
 
 using search::queryeval::IRequestContext;
@@ -117,9 +117,8 @@ SearchIterator::UP MatchPhaseLimiter::maybe_limit(SearchIterator::UP search, dou
                 trace->setString("action", "Will not limit due to match_freq < MIN_HIT_RATE_LIMIT(1%)");
             }
         }
-        LOG(debug,
-            "Will not limit ! maybe_limit(hit_rate=%g, num_docs=%ld, max_filter_docs=%ld) = wanted_num_docs=%ld",
-            match_freq, num_docs, max_filter_docs, wanted_num_docs);
+        LOGF(debug, "Will not limit ! maybe_limit(hit_rate={}, num_docs={}, max_filter_docs={}) = wanted_num_docs={}",
+             match_freq, num_docs, max_filter_docs, wanted_num_docs);
         return search;
     }
     uint32_t current_id = search->getDocId();
@@ -135,11 +134,11 @@ SearchIterator::UP MatchPhaseLimiter::maybe_limit(SearchIterator::UP search, dou
         trace->setLong("end_docid", end_id);
         trace->setLong("estimated_total_hits", total_query_hits);
     }
-    LOG(debug,
-        "Will do %s filter :  maybe_limit(hit_rate=%g, num_docs=%zu, max_filter_docs=%ld) = wanted_num_docs=%zu,"
-        " max_group_size=%zu, current_docid=%u, end_docid=%u, total_query_hits=%ld",
-        use_pre_filter ? "pre" : "post", match_freq, num_docs, max_filter_docs, wanted_num_docs, max_group_size,
-        current_id, end_id, total_query_hits);
+    LOGF(debug,
+         "Will do {} filter :  maybe_limit(hit_rate={}, num_docs={}, max_filter_docs={}) = wanted_num_docs={},"
+         " max_group_size={}, current_docid={}, end_docid={}, total_query_hits={}",
+         use_pre_filter ? "pre" : "post", match_freq, num_docs, max_filter_docs, wanted_num_docs, max_group_size,
+         current_id, end_id, total_query_hits);
     return (use_pre_filter) ? do_limit<true>(_limiter_factory, std::move(search), match_freq, wanted_num_docs,
                                              max_group_size, current_id, end_id)
                             : do_limit<false>(_limiter_factory, std::move(search), match_freq, wanted_num_docs,

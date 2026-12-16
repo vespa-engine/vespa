@@ -29,10 +29,9 @@
 #include <vespa/vespalib/util/limited_thread_bundle_wrapper.h>
 
 #include <algorithm>
-#include <cinttypes>
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.matching.matcher");
 
 using search::fef::Properties;
@@ -230,16 +229,16 @@ std::unique_ptr<MatchToolsFactory> Matcher::create_match_tools_factory(
     vespalib::steady_time now(_now_ref.load(std::memory_order_relaxed));
     vespalib::steady_time safeDoom(now + safeLeft);
     if (softTimeoutEnabled) {
-        LOG(debug, "Soft-timeout computed factor=%1.3f, used factor=%1.3f, userSupplied=%d, softTimeout=%" PRId64,
-            _stats.softDoomFactor(), factor, hasFactorOverride, vespalib::count_ns(safeLeft));
+        LOGF(debug, "Soft-timeout computed factor={}, used factor={}, userSupplied={}, softTimeout={}",
+             _stats.softDoomFactor(), factor, hasFactorOverride, vespalib::count_ns(safeLeft));
     }
     bool                  ann_timeout_enabled = softTimeoutEnabled && anntimeout::Enabled::lookup(rankProperties);
     double                ann_timeout_factor = ann_timeout_enabled ? anntimeout::Factor::lookup(rankProperties) : 1.0;
     vespalib::duration    ann_left = std::chrono::duration_cast<vespalib::duration>(safeLeft * ann_timeout_factor);
     vespalib::steady_time ann_timeout(now + ann_left);
     if (ann_timeout_enabled) {
-        LOG(debug, "ANN timeout: enabled=%d, factor=%1.3f, left=%" PRId64, ann_timeout_enabled, ann_timeout_factor,
-            vespalib::count_ns(ann_left));
+        LOGF(debug, "ANN timeout: enabled={}, factor={}, left={}", ann_timeout_enabled, ann_timeout_factor,
+             vespalib::count_ns(ann_left));
     }
     bool               ann_timebudget_specified = AnnTimeBudget::is_present(rankProperties);
     vespalib::duration ann_timebudget =
@@ -247,7 +246,7 @@ std::unique_ptr<MatchToolsFactory> Matcher::create_match_tools_factory(
             ? std::chrono::duration_cast<vespalib::duration>(1ms * AnnTimeBudget::lookup(rankProperties))
             : vespalib::duration::max();
     if (ann_timebudget_specified) {
-        LOG(debug, "ANN timebudget=%" PRId64, vespalib::count_ns(ann_timebudget));
+        LOGF(debug, "ANN timebudget={}", vespalib::count_ns(ann_timebudget));
     }
     vespalib::Doom           doom(_now_ref, safeDoom, request.getTimeOfDoom(), hasFactorOverride);
     AnnDeadlineConfiguration ann_deadline_config(ann_timebudget, ann_timeout_enabled, ann_timeout);
@@ -311,20 +310,20 @@ void updateCoverage(Coverage& coverage, const MaybeMatchPhaseLimiter& limiter, c
     coverage.setCovered((spaceEstimate * coverage.getActive()) / totalSpace);
     if (limiter.was_limited()) {
         coverage.degradeMatchPhase();
-        LOG(debug, "was limited, degraded from match phase");
+        LOGF(debug, "was limited, degraded from match phase");
     }
     if (my_stats.approximate_nns_timed_out_queries() > 0) {
         coverage.degrade_ann_timeout();
-        LOG(debug, "ann timeout, degraded from timed-out ann search");
+        LOGF(debug, "ann timeout, degraded from timed-out ann search");
     }
     if (my_stats.softDoomed()) {
         coverage.degradeTimeout();
-        LOG(debug, "soft doomed, degraded from timeout covered = %" PRIu64, coverage.getCovered());
+        LOGF(debug, "soft doomed, degraded from timeout covered = {}", coverage.getCovered());
     }
-    LOG(debug, "docid limit = %d", totalSpace);
-    LOG(debug, "num active lids = %" PRIu64, coverage.getActive());
-    LOG(debug, "space Estimate = %zd", spaceEstimate);
-    LOG(debug, "covered = %" PRIu64, coverage.getCovered());
+    LOGF(debug, "docid limit = {}", totalSpace);
+    LOGF(debug, "num active lids = {}", coverage.getActive());
+    LOGF(debug, "space Estimate = {}", spaceEstimate);
+    LOGF(debug, "covered = {}", coverage.getCovered());
 }
 
 void initCoverage(Coverage& coverage, const search::IDocumentMetaStore& metaStore,
@@ -355,7 +354,7 @@ SearchReply::UP Matcher::match(const SearchRequest& request, vespalib::ThreadBun
             groupingContext.deserialize(request.groupSpec.data(), request.groupSpec.size());
         } catch (const vespalib::IllegalArgumentException& e) {
             vespalib::Issue::report("Matcher::match failed to deserialize grouping context: %s", e.message());
-            LOG(error, "Failed to deserialize grouping context: %s", e.message());
+            LOGF(error, "Failed to deserialize grouping context: {}", e.message());
             return reply;
         }
         groupingContext.set_enum_optimization_enabled(
@@ -480,10 +479,9 @@ SearchReply::UP Matcher::match(const SearchRequest& request, vespalib::ThreadBun
             updateCoverage(reply->coverage, mtf->match_limiter(), my_stats, metaStore, bucketdb);
         }
 
-        LOG(debug,
-            "numThreadsPerSearch = %zu. Configured = %d, estimated hits=%d, totalHits=%" PRIu64 ", rankprofile=%s",
-            numThreadsPerSearch, _rankSetup->getNumThreadsPerSearch(), mtf->estimate().estHits, reply->totalHitCount,
-            request.ranking.c_str());
+        LOGF(debug, "numThreadsPerSearch = {}. Configured = {}, estimated hits={}, totalHits={}, rankprofile={}",
+             numThreadsPerSearch, _rankSetup->getNumThreadsPerSearch(), mtf->estimate().estHits, reply->totalHitCount,
+             request.ranking);
 
         if (!sort_feature_failed && shouldCacheSearchSession &&
             ((result->_numFs4Hits != 0) || shouldCacheGroupingSession))
@@ -524,15 +522,14 @@ void Matcher::updateStats(const MatchingStats& my_stats, const search::engine::R
             _stats.updatesoftDoomFactor(request.getTimeout(), overtimeLimit, adjustedDuration);
         }
         if ((_stats.softDoomed() < 10) || (_stats.softDoomed() % 100 == 0)) {
-            LOG(info,
-                "Triggered softtimeout %s count: %zu. Coverage = %" PRIu64 " of %" PRIu64 " documents. request=%1.3f,"
-                " doomOvertime=%1.3f, overtime_limit=%1.3f and duration=%1.3f, rankprofile=%s"
-                ", factor %s adjusted from %1.3f to %1.3f",
-                isDoomExplicit ? "with query override" : "factor adjustment", _stats.softDoomed(),
-                coverage.getCovered(), coverage.getActive(), vespalib::to_s(request.getTimeout()),
-                vespalib::to_s(my_stats.doomOvertime()), vespalib::to_s(overtimeLimit), vespalib::to_s(duration),
-                request.ranking.c_str(), (allowedSoftTimeoutFactorAdjustment ? "" : "NOT "), old,
-                _stats.softDoomFactor());
+            LOGF(info,
+                 "Triggered softtimeout {} count: {}. Coverage = {} of {} documents. request={},"
+                 " doomOvertime={}, overtime_limit={} and duration={}, rankprofile={}"
+                 ", factor {} adjusted from {} to {}",
+                 isDoomExplicit ? "with query override" : "factor adjustment", _stats.softDoomed(),
+                 coverage.getCovered(), coverage.getActive(), vespalib::to_s(request.getTimeout()),
+                 vespalib::to_s(my_stats.doomOvertime()), vespalib::to_s(overtimeLimit), vespalib::to_s(duration),
+                 request.ranking, (allowedSoftTimeoutFactorAdjustment ? "" : "NOT "), old, _stats.softDoomFactor());
         }
     }
 }
@@ -589,8 +586,8 @@ DocsumMatcher::UP Matcher::create_docsum_matcher(const DocsumRequest& req, ISear
         create_match_tools_factory(req, search_ctx, attr_ctx, meta, req.propertiesMap.featureOverrides(),
                                    vespalib::ThreadBundle::trivial(), nullptr, setup_stats, docs.size(), false);
     if (!mtf->valid()) {
-        LOG(warning, "could not initialize docsum matching: %s",
-            (expectedSessionCached) ? "session has expired" : "invalid query");
+        LOGF(warning, "could not initialize docsum matching: {}",
+             expectedSessionCached ? "session has expired" : "invalid query");
         return std::make_unique<DocsumMatcher>();
     }
     return std::make_unique<DocsumMatcher>(std::move(mtf), std::move(docs));

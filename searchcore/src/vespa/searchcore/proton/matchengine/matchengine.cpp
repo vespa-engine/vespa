@@ -11,7 +11,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 
 LOG_SETUP(".proton.matchengine.matchengine");
 
@@ -66,13 +66,13 @@ MatchEngine::~MatchEngine() {
 }
 
 void MatchEngine::close() {
-    LOG(debug, "Closing search interface.");
+    LOGF(debug, "Closing search interface.");
     {
         std::lock_guard<std::mutex> guard(_lock);
         _closed.store(true, std::memory_order_relaxed);
     }
 
-    LOG(debug, "Handshaking with task manager.");
+    LOGF(debug, "Handshaking with task manager.");
     _executor.sync();
 }
 
@@ -162,7 +162,7 @@ std::unique_ptr<SearchReply> MatchEngine::performSearch(SearchRequest::Source re
     if (_forward_issues) {
         ret->my_issues = std::move(my_issues);
     } else {
-        my_issues->for_each_message([](const auto& msg) { LOG(warning, "unhandled issue: %s", msg.c_str()); });
+        my_issues->for_each_message([](const auto& msg) { LOGF(warning, "unhandled issue: {}", msg); });
     }
     ret->setDistributionKey(_distributionKey);
     if ((ret->request->trace().getLevel() > 0) && ret->request->trace().hasTrace()) {

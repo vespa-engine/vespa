@@ -9,7 +9,7 @@
 #include <cmath>
 #include <numeric>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.matching.sort_feature_store");
 
 namespace proton::matching {
@@ -82,7 +82,7 @@ void SortFeatureStore::ensure_sorted_for_read() {
         if (_phase != Phase::reading) {
             // Re-preparing while already reading is idempotent; any other
             // phase means the caller has the lifecycle wrong.
-            LOG(warning, "ensure_sorted_for_read() called, but _phase=%s", current_phase());
+            LOGF(warning, "ensure_sorted_for_read() called, but _phase={}", current_phase());
         }
         return;
     }
@@ -149,7 +149,7 @@ void SortFeatureStore::fail(const char* reason, uint32_t docid) {
     }
     _phase = Phase::failed;
     _seek_row = ~0u;
-    LOG(warning, "error [%s] in sort feature store (docid=%u)", reason, docid);
+    LOGF(warning, "error [{}] in sort feature store (docid={})", reason, docid);
     vespalib::Issue::report("sort feature store: %s (docid %u); failing the query", reason, docid);
 }
 
@@ -228,7 +228,7 @@ void SortFeatureStore::consumed() {
         return;
     }
     if (_phase != Phase::reading) {
-        LOG(warning, "consumed() called, but _phase=%s", current_phase());
+        LOGF(warning, "consumed() called, but _phase={}", current_phase());
     }
     _phase = Phase::consumed;
     clear_storage();

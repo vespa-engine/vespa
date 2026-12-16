@@ -9,7 +9,7 @@
 
 #include <set>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.matching.indexenvironment");
 
 using namespace search::fef;
@@ -104,7 +104,7 @@ void IndexEnvironment::extractFields(const search::index::Schema& schema) {
             // A real field wins over a virtual field with the same name, as queries and rank features refer to it.
             // This is a guard only: a schema from the config model never has such a collision, as a field with
             // struct field attributes or indexes can not itself be an attribute or index.
-            LOG(error, "Virtual field '%s' not added, as there is already a field with that name", field.c_str());
+            LOGF(error, "Virtual field '{}' not added, as there is already a field with that name", field);
             continue;
         }
         FieldInfo info(FieldType::VIRTUAL, FieldInfo::CollectionType::ARRAY, field, _fields.size());

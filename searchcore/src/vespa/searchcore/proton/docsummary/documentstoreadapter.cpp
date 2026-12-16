@@ -9,7 +9,7 @@
 #include <vespa/searchsummary/docsummary/docsum_store_document.h>
 #include <vespa/vespalib/objects/nbostream.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.docsummary.documentstoreadapter");
 
 using namespace document;
@@ -26,10 +26,10 @@ DocumentStoreAdapter::~DocumentStoreAdapter() = default;
 std::unique_ptr<const IDocsumStoreDocument> DocumentStoreAdapter::get_document(uint32_t docId) {
     auto document = _docStore.read(docId, _repo);
     if (!document) {
-        LOG(debug, "Did not find summary document for docId %u. Returning empty docsum", docId);
+        LOGF(debug, "Did not find summary document for docId {}. Returning empty docsum", docId);
         return {};
     }
-    LOG(spam, "getMappedDocSum(%u): document={\n%s\n}", docId, document->toString(true).c_str());
+    LOGF(spam, "getMappedDocSum({}): document={{\n{}\n}}", docId, document->toString(true));
     return std::make_unique<DocsumStoreDocument>(std::move(document));
 }
 

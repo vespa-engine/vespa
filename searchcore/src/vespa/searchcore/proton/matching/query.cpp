@@ -28,7 +28,7 @@
 
 #include <queue>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.matching.query");
 
 #include <vespa/searchlib/query/proto_tree_converter.hpp>
@@ -242,7 +242,7 @@ void Query::reserve_handles(MatchDataLayout& mdl) {
 
 void Query::make_blueprint(const IRequestContext& requestContext, ISearchContext& context, MatchDataLayout& mdl) {
     _blueprint = BlueprintBuilder::build(requestContext, *_query_tree, std::move(_whiteListBlueprint), context, mdl);
-    LOG(debug, "original blueprint:\n%s\n", _blueprint->asString().c_str());
+    LOGF(debug, "original blueprint:\n{}\n", _blueprint->asString());
 }
 
 void Query::tag_needed_handles(HandleRecorder& handle_recorder, const search::fef::IIndexEnvironment& index_env) {
@@ -255,7 +255,7 @@ void Query::optimize(InFlow in_flow, bool sort_by_cost, bool keep_order) {
     auto opts =
         Blueprint::Options().sort_by_cost(sort_by_cost).allow_force_strict(allow_force_strict).keep_order(keep_order);
     _blueprint = Blueprint::optimize_and_sort(std::move(_blueprint), in_flow, opts);
-    LOG(debug, "optimized blueprint:\n%s\n", _blueprint->asString().c_str());
+    LOGF(debug, "optimized blueprint:\n{}\n", _blueprint->asString());
 }
 
 void Query::fetchPostings(const ExecuteInfo& executeInfo) {
@@ -280,7 +280,7 @@ void Query::handle_global_filter(const IRequestContext&          requestContext,
     auto opts =
         Blueprint::Options().sort_by_cost(sort_by_cost).allow_force_strict(sort_by_cost).keep_order(keep_order);
     _blueprint = Blueprint::optimize_and_sort(std::move(_blueprint), _in_flow, opts);
-    LOG(debug, "blueprint after handle_global_filter:\n%s\n", _blueprint->asString().c_str());
+    LOGF(debug, "blueprint after handle_global_filter:\n{}\n", _blueprint->asString());
     // strictness may change if optimized order changed:
     search::queryeval::FetchPostingsProfilerGuard guard(*_blueprint);
     fetchPostings(ExecuteInfo::create(_in_flow.rate(), requestContext.getDoom(), requestContext.thread_bundle()));
