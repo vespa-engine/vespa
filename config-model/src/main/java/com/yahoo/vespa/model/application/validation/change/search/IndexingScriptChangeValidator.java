@@ -9,6 +9,7 @@ import com.yahoo.vespa.indexinglanguage.ExpressionConverter;
 import com.yahoo.vespa.indexinglanguage.expressions.Expression;
 import com.yahoo.vespa.indexinglanguage.expressions.OutputExpression;
 import com.yahoo.vespa.indexinglanguage.expressions.ScriptExpression;
+import com.yahoo.vespa.model.application.validation.Validation;
 import com.yahoo.vespa.model.application.validation.change.VespaConfigChangeAction;
 import com.yahoo.vespa.model.application.validation.change.VespaReindexAction;
 
@@ -27,30 +28,34 @@ public class IndexingScriptChangeValidator {
     private final ClusterSpec.Id id;
     private final Schema currentSchema;
     private final Schema nextSchema;
-    private final boolean currentStreaming;
-    private final boolean nextStreaming;
-
-    public IndexingScriptChangeValidator(ClusterSpec.Id id, Schema currentSchema, Schema nextSchema) {
-        this(id, currentSchema, false, nextSchema, false);
-    }
+    private final boolean currentIsStreaming;
+    private final boolean nextIsStreaming;
+    private final Validation.ChangeContext context;
 
     public IndexingScriptChangeValidator(ClusterSpec.Id id,
-                                         Schema currentSchema, boolean currentStreaming,
-                                         Schema nextSchema, boolean nextStreaming) {
+                                         Schema currentSchema, boolean currentIsStreaming,
+                                         Schema nextSchema, boolean nextIsStreaming,
+                                         Validation.ChangeContext context) {
         this.id = id;
         this.currentSchema = currentSchema;
         this.nextSchema = nextSchema;
-        this.currentStreaming = currentStreaming;
-        this.nextStreaming = nextStreaming;
+        this.currentIsStreaming = currentIsStreaming;
+        this.nextIsStreaming = nextIsStreaming;
+        this.context = context;
     }
 
     public List<VespaConfigChangeAction> validate() {
         List<VespaConfigChangeAction> actions = new ArrayList<>();
-        actionsFromFieldChanges(actions);
+        addActionsFromLinguisticsChanges(actions);
+        addActionsFromFieldChanges(actions);
         return actions;
     }
 
-    private void actionsFromFieldChanges(List<VespaConfigChangeAction> actions) {
+    private void addActionsFromLinguisticsChanges(List<VespaConfigChangeAction> actions) {
+
+    }
+
+    private void addActionsFromFieldChanges(List<VespaConfigChangeAction> actions) {
         for (ImmutableSDField nextField : new LinkedHashSet<>(nextSchema.allConcreteFields())) {
             ImmutableSDField currentField = currentSchema.getConcreteField(nextField.getName());
             var action = currentField == null ? actionFromAdditionOf(nextField)
@@ -79,8 +84,8 @@ public class IndexingScriptChangeValidator {
             changed = true;
         }
         // Struct fields with 'indexing: index' are indexed by a script derived for the complex field as a whole
-        ScriptExpression currentStructFieldScript = structFieldIndexingScript(currentField, currentStreaming);
-        ScriptExpression nextStructFieldScript = structFieldIndexingScript(nextField, nextStreaming);
+        ScriptExpression currentStructFieldScript = structFieldIndexingScript(currentField, currentIsStreaming);
+        ScriptExpression nextStructFieldScript = structFieldIndexingScript(nextField, nextIsStreaming);
         if ( ! currentStructFieldScript.equals(nextStructFieldScript)) {
             ChangeMessageBuilder structFieldMessageBuilder = new ChangeMessageBuilder(nextField.getName());
             changeMessageBuilder.populateStructFieldIndexes(structFieldMessageBuilder);

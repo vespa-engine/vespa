@@ -12,6 +12,7 @@ import com.yahoo.vespa.model.content.utils.DocType;
 import static com.yahoo.config.model.test.TestUtil.joinLines;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.yahoo.vespa.model.search.DocumentDatabase;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -23,16 +24,12 @@ public class IndexingScriptChangeValidatorTest {
 
         public Fixture(String currentSd, String nextSd) throws Exception {
             super(currentSd, nextSd);
-            validator = new IndexingScriptChangeValidator(ClusterSpec.Id.from("test"),
-                                                          currentDb().getDerivedConfiguration().getSchema(),
-                                                          nextDb().getDerivedConfiguration().getSchema());
+            validator = validatorOf("test");
         }
 
         public Fixture(String entireSd) throws Exception {
             super(entireSd);
-            validator = new IndexingScriptChangeValidator(ClusterSpec.Id.from("test"),
-                                                          currentDb().getDerivedConfiguration().getSchema(),
-                                                          nextDb().getDerivedConfiguration().getSchema());
+            validator = validatorOf("test");
         }
 
         @Override
@@ -45,9 +42,7 @@ public class IndexingScriptChangeValidatorTest {
         IndexingScriptChangeValidator validator;
         public ComplexFixture(String currentSd, String nextSd) throws Exception {
             super(createClusterFromEntireSd(currentSd), createClusterFromEntireSd(nextSd));
-            validator = new IndexingScriptChangeValidator(ClusterSpec.Id.from("test"),
-                    currentDb().getDerivedConfiguration().getSchema(),
-                    nextDb().getDerivedConfiguration().getSchema());
+            validator = validatorOf("test");
         }
 
         @Override
@@ -112,6 +107,7 @@ public class IndexingScriptChangeValidatorTest {
 
     /** Sets up clusters with struct field indexes enabled by the given values of the feature flag 'allow-struct-field-index'. */
     private static class StructFieldFixture extends ContentClusterFixture {
+
         IndexingScriptChangeValidator validator;
 
         public StructFieldFixture(String currentSd, String nextSd) {
@@ -121,11 +117,7 @@ public class IndexingScriptChangeValidatorTest {
         public StructFieldFixture(String currentSd, String currentFlag, String nextSd, String nextFlag, DocType docType) {
             super(createCluster(currentSd, docType, new TestProperties().allowStructFieldIndex(currentFlag)),
                   createCluster(nextSd, docType, new TestProperties().allowStructFieldIndex(nextFlag)));
-            validator = new IndexingScriptChangeValidator(ClusterSpec.Id.from("test"),
-                                                          currentDb().getDerivedConfiguration().getSchema(),
-                                                          currentDb().getDerivedConfiguration().isStreaming(),
-                                                          nextDb().getDerivedConfiguration().getSchema(),
-                                                          nextDb().getDerivedConfiguration().isStreaming());
+            validator = validatorOf("test");
         }
 
         @Override

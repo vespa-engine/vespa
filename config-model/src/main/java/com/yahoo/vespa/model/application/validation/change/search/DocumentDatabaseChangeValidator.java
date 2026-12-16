@@ -71,13 +71,13 @@ public class DocumentDatabaseChangeValidator {
                                                  currentDatabase.getDerivedConfiguration().getSchema(),
                                                  currentDatabase.getDerivedConfiguration().isStreaming(),
                                                  nextDatabase.getDerivedConfiguration().getSchema(),
-                                                 nextDatabase.getDerivedConfiguration().isStreaming())
+                                                 nextDatabase.getDerivedConfiguration().isStreaming(),
+                                                 context)
                        .validate();
     }
 
     private List<VespaConfigChangeAction> validateDocumentTypeChanges() {
-        return new DocumentTypeChangeValidator(id, currentDocType, nextDocType)
-                       .validate();
+        return new DocumentTypeChangeValidator(id, currentDocType, nextDocType).validate();
     }
 
 }
