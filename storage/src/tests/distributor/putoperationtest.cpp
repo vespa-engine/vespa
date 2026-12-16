@@ -18,6 +18,8 @@
 #include <gtest/gtest.h>
 #include <tests/distributor/distributor_stripe_test_util.h>
 
+#include <format>
+
 using config::ConfigGetter;
 using config::FileSpec;
 using std::string;
@@ -77,7 +79,7 @@ public:
 
     Document::SP createDummyDocument(const char* ns, const char* id) const {
         return std::make_shared<Document>(type_repo(), doc_type(),
-                                          DocumentId(vespalib::make_string("id:%s:testdoctype1::%s", ns, id)));
+                                          DocumentId(std::format("id:{}:testdoctype1::{}", ns, id)));
     }
 
     static std::shared_ptr<api::PutCommand> createPut(Document::SP doc) {
