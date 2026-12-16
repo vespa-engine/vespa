@@ -229,7 +229,7 @@ std::unique_ptr<MatchToolsFactory> Matcher::create_match_tools_factory(
     vespalib::steady_time now(_now_ref.load(std::memory_order_relaxed));
     vespalib::steady_time safeDoom(now + safeLeft);
     if (softTimeoutEnabled) {
-        LOGF(debug, "Soft-timeout computed factor={}, used factor={}, userSupplied={}, softTimeout={}",
+        LOGF(debug, "Soft-timeout computed factor={:.3f}, used factor={:.3f}, userSupplied={}, softTimeout={}",
              _stats.softDoomFactor(), factor, hasFactorOverride, vespalib::count_ns(safeLeft));
     }
     bool                  ann_timeout_enabled = softTimeoutEnabled && anntimeout::Enabled::lookup(rankProperties);
