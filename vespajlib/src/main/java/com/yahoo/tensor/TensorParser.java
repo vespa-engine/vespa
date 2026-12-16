@@ -198,10 +198,10 @@ class TensorParser {
             skipSpace();
 
             if (position >= string.length())
-                throw new IllegalArgumentException("At value position " + (position - start) + ": Expected a '" + character +
+                throw new IllegalArgumentException("At value position " + position + ": Expected a '" + character +
                                                    "' but got the end of the string");
             if ( string.charAt(position) != character)
-                throw new IllegalArgumentException("At value position " + (position - start) + ": Expected a '" + character +
+                throw new IllegalArgumentException("At value position " + position + ": Expected a '" + character +
                                                    "' but got '" + string.charAt(position) + "'");
             position++;
         }
@@ -217,7 +217,7 @@ class TensorParser {
             if (consumeOptional('\'')) {
                 int endQuote = string.indexOf('\'', position);
                 if (endQuote < 0)
-                    throw new IllegalArgumentException("At value position " + (position - start) +
+                    throw new IllegalArgumentException("At value position " + position +
                                                        ": A label quoted by a tick (') must end by another tick");
                 String label = string.substring(position, endQuote);
                 position = endQuote + 1;
@@ -226,7 +226,7 @@ class TensorParser {
             else if (consumeOptional('"')) {
                 int endQuote = string.indexOf('"', position);
                 if (endQuote < 0)
-                    throw new IllegalArgumentException("At value position " + (position - start) +
+                    throw new IllegalArgumentException("At value position " + position +
                                                        ": A label quoted by a double quote (\") must end by another double quote");
                 String label = string.substring(position, endQuote);
                 position = endQuote + 1;
@@ -250,7 +250,7 @@ class TensorParser {
                     default -> throw new IllegalArgumentException(cellValueType + " is not supported");
                 };
             } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("At value position " + (position - start) + ": '" +
+                throw new IllegalArgumentException("At value position " + position + ": '" +
                                                    cellValueString + "' is not a valid " + cellValueType);
             }
             finally {

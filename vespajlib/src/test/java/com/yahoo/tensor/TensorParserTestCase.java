@@ -417,9 +417,9 @@ public class TensorParserTestCase {
                                  "{a:01020304, b:[5,6,7,8], c: [ [9,10], [11,12] ], d:0D0E0F10}").toString());
 
         // Positions in messages are relative to the start of the subspace
-        assertIllegal("At value position 3: '4-' is not a valid double",
+        assertIllegal("At value position 15: '4-' is not a valid double",
                       "tensor(key{},x[2]):{a:[1,2], b:[3,4-]}");
-        assertIllegal("At value position 4: Expected a ']' but got ','",
+        assertIllegal("At value position 16: Expected a ']' but got ','",
                       "tensor(key{},x[2]):{a:[1,2], b:[3,4,5]}");
         assertIllegal("Malformed tensor string '[3,4': Expected a ',', ']' or '}', ':' after position 4",
                       "tensor(key{},x[2]):{a:[1,2], b:[3,4");
