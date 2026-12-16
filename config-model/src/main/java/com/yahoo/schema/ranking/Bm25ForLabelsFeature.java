@@ -20,10 +20,9 @@ public class Bm25ForLabelsFeature extends TypedRankFeature {
 
     @Override
     public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields) {
-        if (reference.isIdentifier()) return Optional.empty();
         if (reference.arguments().size() != 1)
             throw new IllegalArgumentException(reference.name() + " must have one argument");
-        TypedRankFeature.requireOnlyOutput(reference, "score");
+        requireOnlyOutput(reference, "score");
         return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("label").build());
     }
 

@@ -30,8 +30,6 @@ public class LabeledFeature extends TypedRankFeature {
      */
     @Override
     public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields) {
-        if (reference.isIdentifier()) return Optional.empty();
-
         LabeledArguments arguments = labeledArguments(reference);
         validateLabeledArguments(reference, arguments);
         var builder = new TensorType.Builder(TensorType.Value.fromId(arguments.named().getOrDefault("celltype", "float")));

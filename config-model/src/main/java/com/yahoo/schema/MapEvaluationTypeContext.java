@@ -225,8 +225,7 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
             // A bare identifier with the name of a feature which requires arguments, and which is not a constant,
             // an input or a function: the arguments are missing. ReferenceNode.type() prefixes the message with
             // "<name> is invalid: ", so it does not repeat the name.
-            var feature = typedRankFeatures.get(reference.name());
-            if (reference.isIdentifier() && feature != null && feature.requiresArguments())
+            if (isFeatureMissingArguments(reference))
                 throw new IllegalArgumentException("not a constant, input or function, and as a feature it must have arguments");
 
             // We do not know what this is - since we do not have complete knowledge about the match features
@@ -303,11 +302,16 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
         return Optional.of(TokenTransformer.createTensorType(reference.name(), size));
     }
 
-    /** Returns the type if the given reference if it's a rank feature which returns a tensor, or empty otherwise. */
+    /** Returns the type if the given reference is a rank feature which returns a tensor, or empty otherwise. */
     private Optional<TensorType> tensorFeatureType(Reference reference) {
         var feature = typedRankFeatures.get(reference.name());
-        if (feature == null) return Optional.empty();
+        if (feature == null || isFeatureMissingArguments(reference)) return Optional.empty();
         return feature.type(reference, featureTypes, elementwiseMatchesFields);
+    }
+
+    private boolean isFeatureMissingArguments(Reference reference) {
+        var feature = typedRankFeatures.get(reference.name());
+        return reference.isIdentifier() && feature != null && feature.requiresArguments();
     }
 
     /** Binds the given list of formal arguments to their actual values */
