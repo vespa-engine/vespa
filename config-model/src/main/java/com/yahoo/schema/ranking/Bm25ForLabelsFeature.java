@@ -6,7 +6,6 @@ import com.yahoo.tensor.TensorType;
 
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * The bm25_for_labels rank feature.
@@ -19,15 +18,11 @@ public class Bm25ForLabelsFeature extends TypedRankFeature {
     public String name() { return "bm25_for_labels"; }
 
     @Override
-    public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields) {
-        if (reference.isIdentifier()) return Optional.empty();
+    protected Optional<TensorType> resolveType(Reference reference, Map<Reference, TensorType> featureTypes) {
         if (reference.arguments().size() != 1)
             throw new IllegalArgumentException(reference.name() + " must have one argument");
-        TypedRankFeature.requireOnlyOutput(reference, "score");
+        requireOnlyOutput(reference, "score");
         return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("label").build());
     }
-
-    @Override
-    public boolean requiresArguments() { return true; }
 
 }

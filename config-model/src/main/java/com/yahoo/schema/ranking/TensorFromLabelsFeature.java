@@ -6,7 +6,6 @@ import com.yahoo.tensor.TensorType;
 
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * The tensorFromLabels rank feature.
@@ -19,7 +18,7 @@ public class TensorFromLabelsFeature extends TypedRankFeature {
     public String name() { return "tensorFromLabels"; }
 
     @Override
-    public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields) {
+    protected Optional<TensorType> resolveType(Reference reference, Map<Reference, TensorType> featureTypes) {
         // TODO: allow different cell types in more cases
         return Optional.of(new TensorType.Builder(TensorType.Value.DOUBLE).mapped(resolveDimension(reference)).build());
     }

@@ -8,7 +8,6 @@ import com.yahoo.tensor.TensorType;
 
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * The tensorFromStructs rank feature.
@@ -21,7 +20,7 @@ public class TensorFromStructsFeature extends TypedRankFeature {
     public String name() { return "tensorFromStructs"; }
 
     @Override
-    public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields) {
+    protected Optional<TensorType> resolveType(Reference reference, Map<Reference, TensorType> featureTypes) {
         int numArgs = reference.arguments().size();
         if (numArgs < 4 || numArgs > 8) {
             throw new IllegalArgumentException(reference + " should have 4-8 arguments, not " + numArgs + ": (attribute(myarray), mykeyfield1[, ...[, mykeyfield5]], myvaluefield, celltype)");

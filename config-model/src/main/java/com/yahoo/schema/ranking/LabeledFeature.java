@@ -1,7 +1,6 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package com.yahoo.schema.ranking;
 
-import com.yahoo.schema.MapEvaluationTypeContext;
 import com.yahoo.schema.parser.LabeledFeatureArguments;
 import com.yahoo.searchlib.rankingexpression.Reference;
 import com.yahoo.searchlib.rankingexpression.evaluation.NamedStringValue;
@@ -13,7 +12,6 @@ import com.yahoo.tensor.TensorType;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * The labeled rank feature.
@@ -30,9 +28,7 @@ public class LabeledFeature extends TypedRankFeature {
      * fields, elements, label and label.N, with the cell type given by the celltype argument (default float).
      */
     @Override
-    public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields) {
-        if (reference.isIdentifier()) return Optional.empty();
-
+    protected Optional<TensorType> resolveType(Reference reference, Map<Reference, TensorType> featureTypes) {
         LabeledArguments arguments = labeledArguments(reference);
         validateLabeledArguments(reference, arguments);
         var builder = new TensorType.Builder(TensorType.Value.fromId(arguments.named().getOrDefault("celltype", "float")));
@@ -50,10 +46,6 @@ public class LabeledFeature extends TypedRankFeature {
         return Optional.of(builder.build());
     }
 
-
-    @Override
-    public boolean requiresArguments() { return true; }
-
     /** The arguments of labeled: the variant, and the named arguments by name, in the order given */
     private record LabeledArguments(String variant, Map<String, String> named) {}
 
@@ -63,7 +55,7 @@ public class LabeledFeature extends TypedRankFeature {
      * that the other arguments are distinct name: value pairs.
      */
     private static LabeledArguments labeledArguments(Reference reference) {
-        TypedRankFeature.requireOnlyOutput(reference, "out");
+        requireOnlyOutput(reference, "out");
         var args = reference.arguments().expressions();
         if (args.isEmpty())
             throw new IllegalArgumentException(reference.name() + " must have the variant ('bm25' or 'item') as its first argument");

@@ -27,6 +27,7 @@ import static com.yahoo.config.model.test.TestUtil.joinLines;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -759,6 +760,21 @@ public class RankingExpressionTypeResolverTestCase {
                      summaryFeatures(profile).get("bm25_for_labels").type(profile.typeContext(builder.getQueryProfileRegistry())));
     }
 
+    @Test
+    void constantNamedClosestIsResolvedAsConstant() throws Exception {
+        // A bare identifier with the name of the closest feature is not that feature
+        ApplicationBuilder builder = buildWithFirstPhase("reduce(closest, sum)",
+                                                         "summary-features {",
+                                                         "  closest",
+                                                         "}",
+                                                         "constants {",
+                                                         "  closest tensor(y{}):{{y:bar}:2}",
+                                                         "}");
+        RankProfile profile = builder.getRankProfileRegistry().get(builder.getSchema(), "my_rank_profile");
+        assertEquals(TensorType.fromSpec("tensor(y{})"),
+                     summaryFeatures(profile).get("closest").type(profile.typeContext(builder.getQueryProfileRegistry())));
+    }
+
     private static ApplicationBuilder buildWithFirstPhase(String expression, String... profileLines) throws Exception {
         ApplicationBuilder builder = new ApplicationBuilder();
         builder.addSchema(joinLines(
@@ -780,8 +796,10 @@ public class RankingExpressionTypeResolverTestCase {
     }
 
     @Test
-    void bareLabelFeaturesWithoutArgumentsAreRejected() throws Exception {
-        for (String name : List.of("bm25_for_labels", "labeled")) {
+    void bareFeaturesRequiringArgumentsAreRejected() throws Exception {
+        for (String name : List.of("bm25_for_labels", "closest", "elementwise", "labeled", "queryTermDocumentFrequency",
+                                   "tensorFromLabels", "tensorFromLabelsWithOffset", "tensorFromStructs",
+                                   "tensorFromWeightedSet")) {
             try {
                 buildWithFirstPhase("reduce(" + name + ", sum)");
                 fail("Expected exception for a bare " + name);
@@ -1029,7 +1047,6 @@ public class RankingExpressionTypeResolverTestCase {
         }
     }
 
-
     @Test
     void tensorFromStructsHasTypeGivenByItsArguments() throws Exception {
         ApplicationBuilder builder = buildTensorFromStructs("tensorFromStructs(attribute(items), name, price, float)",
@@ -1047,7 +1064,7 @@ public class RankingExpressionTypeResolverTestCase {
     }
 
     @Test
-    void tensorFromStructsWithInvalidArgumentsIsRejected() throws Exception {
+    void tensorFromStructsWithInvalidArgumentsIsRejected() {
         assertTensorFromStructsFails("tensorFromStructs(attribute(items),name,float) should have 4-8 arguments, not 3: " +
                                      "(attribute(myarray), mykeyfield1[, ...[, mykeyfield5]], myvaluefield, celltype)",
                                      "tensorFromStructs(attribute(items), name, float)");
@@ -1091,15 +1108,138 @@ public class RankingExpressionTypeResolverTestCase {
         return builder;
     }
 
-    private static void assertTensorFromStructsFails(String expectedMessageEnd, String feature) throws Exception {
-        try {
-            buildTensorFromStructs(feature);
-            fail("Expected exception for " + feature);
-        }
-        catch (IllegalArgumentException expected) {
-            String message = Exceptions.toMessageString(expected);
-            assertTrue(message.endsWith(expectedMessageEnd), "'" + message + "' should end with '" + expectedMessageEnd + "'");
-        }
+    private static void assertTensorFromStructsFails(String expectedMessageEnd, String feature) {
+        var e = assertThrows(IllegalArgumentException.class, () -> buildTensorFromStructs(feature), feature);
+        String message = Exceptions.toMessageString(e);
+        assertTrue(message.endsWith(expectedMessageEnd), "'" + message + "' should end with '" + expectedMessageEnd + "'");
+    }
+
+    @Test
+    void tensorFromLabelsAndWeightedSetHaveTypeGivenByTheirArguments() throws Exception {
+        var features = resolveTensorFeatureTypes("tensorFromLabels(attribute(tags))",
+                                                 "tensorFromLabels(attribute(tags), tag)",
+                                                 "tensorFromWeightedSet(attribute(weights))",
+                                                 "tensorFromWeightedSet(attribute(weights), key)");
+        assertEquals(TensorType.fromSpec("tensor(tags{})"), features.get("tensorFromLabels(attribute(tags))"));
+        assertEquals(TensorType.fromSpec("tensor(tag{})"), features.get("tensorFromLabels(attribute(tags),tag)"));
+        assertEquals(TensorType.fromSpec("tensor(weights{})"), features.get("tensorFromWeightedSet(attribute(weights))"));
+        assertEquals(TensorType.fromSpec("tensor(key{})"), features.get("tensorFromWeightedSet(attribute(weights),key)"));
+    }
+
+    @Test
+    void tensorFromLabelsAndWeightedSetWithInvalidArgumentsAreRejected() {
+        assertTensorFeatureFails("The first argument of tensorFromLabels must be a simple feature, not tags",
+                                 "tensorFromLabels(tags)");
+        assertTensorFeatureFails("The second argument of tensorFromLabels must be a dimension name, not 1",
+                                 "tensorFromLabels(attribute(tags), 1)");
+        assertTensorFeatureFails("The first argument of tensorFromWeightedSet must be a simple feature, not weights",
+                                 "tensorFromWeightedSet(weights)");
+        assertTensorFeatureFails("The second argument of tensorFromWeightedSet must be a dimension name, not 1",
+                                 "tensorFromWeightedSet(attribute(weights), 1)");
+    }
+
+    @Test
+    void tensorFromLabelsWithOffsetHasTypeGivenByItsArguments() throws Exception {
+        var features = resolveTensorFeatureTypes("tensorFromLabelsWithOffset(attribute(tags), label, offset)");
+        assertEquals(TensorType.fromSpec("tensor<float>(label{},offset{})"),
+                     features.get("tensorFromLabelsWithOffset(attribute(tags),label,offset)"));
+    }
+
+    @Test
+    void tensorFromLabelsWithOffsetWithInvalidArgumentsIsRejected() {
+        assertTensorFeatureFails("tensorFromLabelsWithOffset(attribute(tags),label) must have 3 arguments, not 2: " +
+                                 "(attribute(myarray), label-dimension, offset-dimension)",
+                                 "tensorFromLabelsWithOffset(attribute(tags), label)");
+        assertTensorFeatureFails("The first argument of tensorFromLabelsWithOffset must be a simple feature, not tags",
+                                 "tensorFromLabelsWithOffset(tags, label, offset)");
+        assertTensorFeatureFails("The second argument of tensorFromLabelsWithOffset must be a dimension name, not 1",
+                                 "tensorFromLabelsWithOffset(attribute(tags), 1, offset)");
+        assertTensorFeatureFails("The third argument of tensorFromLabelsWithOffset must be a dimension name, not 1",
+                                 "tensorFromLabelsWithOffset(attribute(tags), label, 1)");
+    }
+
+    @Test
+    void closestHasTheMappedSubtypeOfItsAttribute() throws Exception {
+        var features = resolveTensorFeatureTypes("closest(embeddings)", "closest(embeddings, my_nn)");
+        assertEquals(TensorType.fromSpec("tensor<float>(doc{})"), features.get("closest(embeddings)"));
+        assertEquals(TensorType.fromSpec("tensor<float>(doc{})"), features.get("closest(embeddings,my_nn)"));
+    }
+
+    @Test
+    void closestWithInvalidArgumentsIsRejected() {
+        assertTensorFeatureFails("closest must have one or two arguments",
+                                 "closest(embeddings, my_nn, extra)");
+        assertTensorFeatureFails("The first argument of closest must be the name of a tensor attribute, not attribute(embeddings)",
+                                 "closest(attribute(embeddings))");
+        assertTensorFeatureFails("The first argument of closest must be the name of a tensor attribute, not tags",
+                                 "closest(tags)");
+        assertTensorFeatureFails("Unexpected tensor type tensor<float>(x[4]) for attribute(vector) used by closest(vector)",
+                                 "closest(vector)");
+    }
+
+    @Test
+    void elementwiseHasTypeGivenByItsArguments() throws Exception {
+        var features = resolveTensorFeatureTypes("elementwise(bm25(chunks), x, int8)");
+        assertEquals(TensorType.fromSpec("tensor<int8>(x{})"), features.get("elementwise(bm25(chunks),x,int8)"));
+    }
+
+    @Test
+    void elementwiseWithInvalidArgumentsIsRejected() {
+        assertTensorFeatureFails("elementwise(bm25(chunks)) must have two or three arguments",
+                                 "elementwise(bm25(chunks))");
+        assertTensorFeatureFails("The second argument of elementwise must be a dimension name, not 1",
+                                 "elementwise(bm25(chunks), 1)");
+    }
+
+    @Test
+    void bareMatchesForLabelsIsTheFeature() throws Exception {
+        // matches_for_labels may have no arguments, so unlike bm25_for_labels and labeled, a bare identifier is the feature
+        var features = resolveTensorFeatureTypes("matches_for_labels");
+        assertEquals(TensorType.fromSpec("tensor<float>(label{})"), features.get("matches_for_labels"));
+    }
+
+    private static Map<String, TensorType> resolveTensorFeatureTypes(String... features) throws Exception {
+        ApplicationBuilder builder = buildTensorFeatures(features);
+        RankProfile profile = builder.getRankProfileRegistry().get(builder.getSchema(), "my_rank_profile");
+        var context = profile.typeContext(builder.getQueryProfileRegistry());
+        return profile.getSummaryFeatures().stream().collect(Collectors.toMap(f -> f.toString(), f -> f.type(context)));
+    }
+
+    private static ApplicationBuilder buildTensorFeatures(String... features) throws Exception {
+        ApplicationBuilder builder = new ApplicationBuilder();
+        builder.addSchema(joinLines(
+                "schema test {",
+                "  document test { ",
+                "    field tags type array<string> {",
+                "      indexing: attribute",
+                "    }",
+                "    field weights type weightedset<string> {",
+                "      indexing: attribute",
+                "    }",
+                "    field embeddings type tensor<float>(doc{},x[4]) {",
+                "      indexing: attribute",
+                "    }",
+                "    field vector type tensor<float>(x[4]) {",
+                "      indexing: attribute",
+                "    }",
+                "    field chunks type array<string> {",
+                "      indexing: index",
+                "    }",
+                "  }",
+                "  rank-profile my_rank_profile {",
+                "    summary-features {",
+                "      " + String.join("\n      ", features),
+                "    }",
+                "  }",
+                "}"));
+        builder.build(true);
+        return builder;
+    }
+
+    private static void assertTensorFeatureFails(String expectedMessageEnd, String feature) {
+        var e = assertThrows(IllegalArgumentException.class, () -> buildTensorFeatures(feature), feature);
+        String message = Exceptions.toMessageString(e);
+        assertTrue(message.endsWith(expectedMessageEnd), "'" + message + "' should end with '" + expectedMessageEnd + "'");
     }
 
     private Map<String, ReferenceNode> summaryFeatures(RankProfile profile) {

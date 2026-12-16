@@ -3,7 +3,6 @@ package com.yahoo.schema.ranking;
 
 import com.yahoo.searchlib.rankingexpression.Reference;
 import com.yahoo.searchlib.rankingexpression.rule.ExpressionNode;
-import com.yahoo.searchlib.rankingexpression.rule.NameNode;
 import com.yahoo.searchlib.rankingexpression.rule.ReferenceNode;
 import com.yahoo.tensor.TensorType;
 
@@ -21,17 +20,25 @@ public class ElementwiseFeature extends TypedRankFeature {
     @Override
     public String name() { return "elementwise"; }
 
+    /** Not used: this feature overrides the type method which takes the array of struct fields. */
     @Override
-    public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields) {
-        var cellType = TensorType.Value.DOUBLE;
-        if (argument(1, reference) == null || reference.arguments().size() > 3) // required to name the dimension
+    protected Optional<TensorType> resolveType(Reference reference, Map<Reference, TensorType> featureTypes) {
+        throw new UnsupportedOperationException("elementwise must be resolved with a list of usable fields");
+    }
+
+    @Override
+    public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> arrayOfStructFields) {
+        // (feature, dimension[, celltype])
+        if (reference.arguments().size() < 2 || reference.arguments().size() > 3)
             throw new IllegalArgumentException(reference + " must have two or three arguments");
+        ExpressionNode feature = argument(0, reference);
+        var cellType = TensorType.Value.DOUBLE;
         if (argument(2, reference) != null)
             cellType = TensorType.Value.fromId(argument(2, reference).toString());
-        else if (isElementwiseMatches(argument(0, reference)))
+        else if (isElementwiseMatches(feature))
             cellType = TensorType.Value.FLOAT;
-        validateElementwiseMatches(argument(0, reference), elementwiseMatchesFields);
-        return Optional.of(new TensorType.Builder(cellType).mapped(dimensionFromArg1(reference)).build());
+        validateElementwiseMatches(feature, arrayOfStructFields);
+        return Optional.of(new TensorType.Builder(cellType).mapped(dimensionArgument(1, reference)).build());
     }
 
     private static boolean isElementwiseMatches(ExpressionNode arg0) {
@@ -39,31 +46,16 @@ public class ElementwiseFeature extends TypedRankFeature {
     }
 
     /** Validates that elementwise(matches(field),...) refers to an array of struct or map field */
-    private void validateElementwiseMatches(ExpressionNode arg0, Optional<Set<String>> elementwiseMatchesFields) {
+    private static void validateElementwiseMatches(ExpressionNode arg0, Optional<Set<String>> arrayOfStructFields) {
         if ( ! isElementwiseMatches(arg0)) return;
         var matches = ((ReferenceNode)arg0).reference();
         if (matches.arguments().size() != 1 || matches.output() != null)
             throw new IllegalArgumentException("matches must have exactly one argument, naming " +
                                                "an array of struct or map field");
-        if (elementwiseMatchesFields.isEmpty()) return;
+        if (arrayOfStructFields.isEmpty()) return;
         String fieldName = matches.arguments().expressions().get(0).toString();
-        if ( ! elementwiseMatchesFields.get().contains(fieldName))
+        if ( ! arrayOfStructFields.get().contains(fieldName))
             throw new IllegalArgumentException("field '" + fieldName + "' is not an array of struct or map field");
-    }
-
-    protected String dimensionFromArg1(Reference reference) {
-        // fill dimension from second argument if present:
-        var arg1 = argument(1, reference);
-        if (arg1 != null) {
-            if ((arg1 instanceof NameNode) ||
-                (arg1 instanceof ReferenceNode ref1 && ref1.reference().isIdentifier())) {
-                return arg1.toString();
-            } else  {
-                throw new IllegalArgumentException("The second argument of " + reference.name() +
-                                                   " must be a dimension name, not " + arg1);
-            }
-        }
-        throw new IllegalArgumentException("Missing dimension name for " + reference.name());
     }
 
 }

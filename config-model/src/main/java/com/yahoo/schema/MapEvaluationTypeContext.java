@@ -60,8 +60,9 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
     private final SortedSet<Reference> queryFeaturesNotDeclared;
     private boolean tensorsAreUsed;
 
-    /** Names of the fields which can be used with elementwise(matches(field),...), or empty if unknown */
-    private Optional<Set<String>> elementwiseMatchesFields = Optional.empty();
+    /** Names of the fields with type "array of struct" or "map" which the backend implements as
+        "parallel arrays"; these can be used with e.g. elementwise(matches(field),...) */
+    private Optional<Set<String>> arrayOfStructFields = Optional.empty();
 
     MapEvaluationTypeContext(ImmutableMap<String, ExpressionFunction> functions, Map<Reference, TensorType> featureTypes) {
         this(functions, null, Optional.empty(), featureTypes, new ArrayDeque<>(), new TreeSet<>(), false, new HashMap<>());
@@ -85,8 +86,8 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
     }
 
     /** Sets the names of the (array of struct or map) fields which can be used with elementwise(matches(field),...) */
-    public void setElementwiseMatchesFields(Set<String> fields) {
-        this.elementwiseMatchesFields = Optional.of(Set.copyOf(fields));
+    public void setArrayOfStructFields(Set<String> fields) {
+        this.arrayOfStructFields = Optional.of(Set.copyOf(fields));
     }
 
     public void setType(Reference reference, TensorType type) {
@@ -225,8 +226,7 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
             // A bare identifier with the name of a feature which requires arguments, and which is not a constant,
             // an input or a function: the arguments are missing. ReferenceNode.type() prefixes the message with
             // "<name> is invalid: ", so it does not repeat the name.
-            var feature = typedRankFeatures.get(reference.name());
-            if (reference.isIdentifier() && feature != null && feature.requiresArguments())
+            if (isFeatureMissingArguments(reference))
                 throw new IllegalArgumentException("not a constant, input or function, and as a feature it must have arguments");
 
             // We do not know what this is - since we do not have complete knowledge about the match features
@@ -303,11 +303,16 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
         return Optional.of(TokenTransformer.createTensorType(reference.name(), size));
     }
 
-    /** Returns the type if the given reference if it's a rank feature which returns a tensor, or empty otherwise. */
+    /** Returns the type if the given reference is a rank feature which returns a tensor, or empty otherwise. */
     private Optional<TensorType> tensorFeatureType(Reference reference) {
         var feature = typedRankFeatures.get(reference.name());
-        if (feature == null) return Optional.empty();
-        return feature.type(reference, featureTypes, elementwiseMatchesFields);
+        if (feature == null || isFeatureMissingArguments(reference)) return Optional.empty();
+        return feature.type(reference, featureTypes, arrayOfStructFields);
+    }
+
+    private boolean isFeatureMissingArguments(Reference reference) {
+        var feature = typedRankFeatures.get(reference.name());
+        return reference.isIdentifier() && feature != null && feature.requiresArguments();
     }
 
     /** Binds the given list of formal arguments to their actual values */
@@ -343,7 +348,7 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
                                                    queryFeaturesNotDeclared,
                                                    tensorsAreUsed,
                                                    globallyResolvedTypes);
-        context.elementwiseMatchesFields = elementwiseMatchesFields;
+        context.arrayOfStructFields = arrayOfStructFields;
         return context;
     }
 
