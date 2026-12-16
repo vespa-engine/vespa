@@ -24,6 +24,7 @@ public abstract class AbstractSchemaTestCase {
     /**
      * Asserts that the given config files are equal after normalizing both with {@link ConfigFileNormalizer},
      * which removes array indexes and boolean values equal to their defaults.
+     * The normalized actual file is written next to cfgFile, with ".normalized" appended to its name.
      * If updateOnAssert is true, a differing expected file is overwritten by the normalized actual file instead.
      */
     protected static void assertConfigFiles(String expectedFile,
@@ -32,6 +33,7 @@ public abstract class AbstractSchemaTestCase {
                                             boolean updateOnAssert) throws IOException {
         String expected = ConfigFileNormalizer.normalize(Path.of(expectedFile));
         String actual = ConfigFileNormalizer.normalize(Path.of(cfgFile));
+        Files.writeString(Path.of(cfgFile + ".normalized"), actual);
         try {
             assertSerializedConfigEquals(expected, actual, orderMatters);
         } catch (AssertionError e) {
