@@ -12,13 +12,12 @@
 
 #include <unistd.h>
 
-#include <cinttypes>
 #include <format>
 #include <iostream>
 #include <sstream>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 
 LOG_SETUP("translogstress");
 
@@ -228,7 +227,7 @@ void FeederThread::commitPacket() {
     if (!_session->commit(ConstBufferRef(stream.data(), stream.size()))) {
         throw std::runtime_error(std::format("FeederThread: Failed commiting {}", PacketPrinter::toStr(_packet)));
     } else {
-        LOG(info, "FeederThread: commited %s", PacketPrinter::toStr(_packet).c_str());
+        LOGF(info, "FeederThread: committed {}", PacketPrinter::toStr(_packet));
     }
     _packet.clear();
     _lastCommited = _current - 1;
@@ -264,10 +263,10 @@ void FeederThread::doRun() {
             commitPacket();
 
             if (_timer.elapsed() < 1s) {
-                // LOG(info, "FeederThread: sleep %u ms", 1000 - milliSecsUsed);
+                // LOGF(info, "FeederThread: sleep {} ms", 1000 - milliSecsUsed);
                 std::this_thread::sleep_for(1s - _timer.elapsed());
             } else {
-                LOG(info, "FeederThread: max throughput");
+                LOGF(info, "FeederThread: max throughput");
             }
         } else {
             Packet::Entry entry = _generator.getRandomEntry(_current++);
@@ -327,7 +326,7 @@ private:
 
     void setState(State newState) {
         std::lock_guard guard(_monitor);
-        // LOG(info, "VisitorAgent[%u]: setState(%s)", _id, newState == IDLE ? "idle" :
+        // LOGF(info, "VisitorAgent[{}]: setState({})", _id, newState == IDLE ? "idle" :
         //     (newState == RUNNING ? "running" : "finished"));
         _state = newState;
     }
@@ -370,7 +369,7 @@ public:
     SerialNum getFrom() { return _from; }
     RPC::Result receive(const Packet& packet) override;
     void eof() override {
-        LOG(info, "VisitorAgent[%u]: eof", _id);
+        LOGF(info, "VisitorAgent[{}]: eof", _id);
         setState(FINISHED);
     }
 };
@@ -387,7 +386,7 @@ SerialNum VisitorAgent::getNext() {
 
 void VisitorAgent::start(SerialNum from, SerialNum to) {
     CHECK(idle());
-    LOG(info, "VisitorAgent[%u]: start<%" PRIu64 ", %" PRIu64 "]", _id, from, to);
+    LOGF(info, "VisitorAgent[{}]: start<{}, {}]", _id, from, to);
     _from = from;
     _to = to;
     _next = from + 1;
@@ -540,9 +539,8 @@ void ControllerThread::doRun() {
                     safePrune = _visitors[i]->getFrom();
                 }
             }
-            LOG(info, "ControllerThread: status: begin(%" PRIu64 "), end(%" PRIu64 "), count(%zu)", _begin, _end,
-                _count);
-            LOG(info, "ControllerThread: prune [%" PRIu64 ", %" PRIu64 ">", _begin, safePrune);
+            LOGF(info, "ControllerThread: status: begin({}), end({}), count({})", _begin, _end, _count);
+            LOGF(info, "ControllerThread: prune [{}, {}>", _begin, safePrune);
             if (!_session->erase(safePrune)) {
                 throw std::runtime_error(std::format("ControllerThread: Could not erase up to {}", safePrune));
             }
@@ -723,7 +721,7 @@ int TransLogStress::main(int argc, char** argv) {
     // stop feeder and controller
     std::this_thread::sleep_for(_cfg.stressTime);
     printConfig();
-    LOG(info, "Stop feeder...");
+    LOGF(info, "Stop feeder...");
     feeder.stop();
     feeder.join();
     std::cout << "<feeder>" << std::endl;
@@ -735,7 +733,7 @@ int TransLogStress::main(int argc, char** argv) {
               << "</rate>" << std::endl;
     std::cout << "</feeder>" << std::endl;
 
-    LOG(info, "Stop controller...");
+    LOGF(info, "Stop controller...");
     controller.stop();
     controller.join();
 

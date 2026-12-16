@@ -17,7 +17,7 @@
 #include <iomanip>
 #include <sstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("nativerank_test");
 
 using namespace search::fef;
@@ -275,7 +275,7 @@ TEST_F(NativeRankTest, test_native_field_match) {
 
 bool NativeRankTest::assertNativeFieldMatch(feature_t score, const std::string& query, const std::string& field,
                                             const Properties& props, uint32_t docId) {
-    LOG(info, "assertNativeFieldMatch(%f, '%s', '%s')", score, query.c_str(), field.c_str());
+    LOGF(info, "assertNativeFieldMatch({}, '{}', '{}')", score, query, field);
 
     // Setup feature test.
     std::string   feature = "nativeFieldMatch";
@@ -402,7 +402,7 @@ TEST_F(NativeRankTest, test_native_attribute_match) {
 
 bool NativeRankTest::assertNativeAttributeMatch(feature_t score, const ANAM& t1, const ANAM& t2,
                                                 const Properties& props) {
-    LOG(info, "assertNativeAttributeMatch(%f, '%s', '%s')", score, t1.toString().c_str(), t2.toString().c_str());
+    LOGF(info, "assertNativeAttributeMatch({}, '{}', '{}')", score, t1.toString(), t2.toString());
     std::string   feature = "nativeAttributeMatch";
     FtFeatureTest ft(_factory, feature);
     ft.getIndexEnv().getBuilder().addField(FieldType::ATTRIBUTE, CollectionType::WEIGHTEDSET, "foo");
@@ -724,7 +724,7 @@ bool NativeRankTest::assertNativeProximity(feature_t score, const std::string& q
         os << ", legacy_element_gap=" << property.get();
     }
     SCOPED_TRACE(os.str());
-    LOG(info, "%s", os.str().c_str());
+    LOGF(info, "{}", os.str());
 
     // Setup feature test.
     std::string   feature = "nativeProximity";
@@ -844,7 +844,7 @@ TEST_F(NativeRankTest, test_native_rank) {
 
 bool NativeRankTest::assertNativeRank(feature_t score, feature_t fieldMatchWeight, feature_t attributeMatchWeight,
                                       feature_t proximityWeight) {
-    LOG(info, "assertNativeRank(%f, %f, %f, %f)", score, fieldMatchWeight, attributeMatchWeight, proximityWeight);
+    LOGF(info, "assertNativeRank({}, {}, {}, {})", score, fieldMatchWeight, attributeMatchWeight, proximityWeight);
 
     // Setup feature test.
     std::string   feature = "nativeRank";

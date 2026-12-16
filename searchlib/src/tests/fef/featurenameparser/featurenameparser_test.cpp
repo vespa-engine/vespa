@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("featurenameparser_test");
 
 using namespace search::fef;
@@ -37,7 +37,7 @@ bool testParse(const std::string& input, bool valid, const std::string& base, Pa
     bool              ok = true;
     FeatureNameParser parser(input);
     if (!parser.valid()) {
-        LOG(warning, "parse error: input:'%s', rest:'%s'", input.c_str(), input.substr(parser.parsedBytes()).c_str());
+        LOGF(warning, "parse error: input:'{}', rest:'{}'", input, input.substr(parser.parsedBytes()));
     }
     EXPECT_EQ(parser.valid(), valid) << (ok = false, "");
     EXPECT_EQ(parser.baseName(), base) << (ok = false, "");
@@ -64,13 +64,13 @@ void testFile(const std::string& name) {
         bool     failed = false;
         EXPECT_TRUE(idx < line.size()) << (failed = true, "");
         if (failed) {
-            LOG(error, "(%s:%u): malformed line: '%s'", name.c_str(), lineN, line.c_str());
+            LOGF(error, "({}:{}): malformed line: '{}'", name, lineN, line);
         } else {
             std::string input = line.substr(0, idx);
             std::string expect = line.substr(idx + strlen("<=>"));
             EXPECT_EQ(FeatureNameParser(input).featureName(), expect) << (failed = true, "");
             if (failed) {
-                LOG(error, "(%s:%u): test failed: '%s'", name.c_str(), lineN, line.c_str());
+                LOGF(error, "({}:{}): test failed: '{}'", name, lineN, line);
             }
         }
     }
