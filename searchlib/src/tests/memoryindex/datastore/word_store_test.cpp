@@ -4,7 +4,7 @@
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/size_literals.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("word_store_test");
 
 using namespace vespalib::datastore;
@@ -49,7 +49,7 @@ TEST(WordStoreTest, add_word_triggers_change_of_buffer) {
         EXPECT_EQ(std::string(wordStr), ws.getWord(r));
         uint32_t bufferId = WordStore::RefType(r).bufferId();
         if (bufferId > lastId) {
-            LOG(info, "Changed to bufferId %u after %zu words", bufferId, word);
+            LOGF(info, "Changed to bufferId {} after {} words", bufferId, word);
             lastId = bufferId;
         }
         if (bufferId == 4) {
@@ -57,7 +57,7 @@ TEST(WordStoreTest, add_word_triggers_change_of_buffer) {
             break;
         }
     }
-    LOG(info, "Added %zu words in 4 buffers", word);
+    LOGF(info, "Added {} words in 4 buffers", word);
     EXPECT_EQ(2047u, word);
     EXPECT_EQ(4u, lastId);
 }

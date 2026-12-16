@@ -6,11 +6,10 @@
 #include <vespa/vespalib/util/size_literals.h>
 
 #include <algorithm>
-#include <cinttypes>
 #include <type_traits>
 #include <vector>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("expglomb_test");
 
 using search::bitcompression::DecodeContext64;
@@ -247,7 +246,7 @@ void addBoundary(uint64_t boundary, uint64_t maxVal, std::vector<uint64_t>& v) {
     uint64_t low = boundary > 2u ? boundary - 2 : 0;
     uint64_t high = maxVal - 2u < boundary ? maxVal : boundary + 2;
     CHECK(low <= high);
-    LOG(info, "low=0x%" PRIx64 ", high=0x%" PRIx64, low, high);
+    LOGF(info, "low={:#x}, high={:#x}", low, high);
     for (uint64_t i = low; i != high; ++i) {
         v.push_back(i);
     }
@@ -262,11 +261,11 @@ void TestFixtureBase::calcBoundaries(int kValue, bool small, std::vector<uint64_
     if (small) {
         maxVal = EC::maxExpGolombVal(kValue, 64);
     }
-    LOG(debug, "kValue=%u, %s, maxVal is 0x%" PRIx64, kValue, smallStr, maxVal);
+    LOGF(debug, "kValue={}, {}, maxVal is {:#x}", kValue, smallStr, maxVal);
     for (int bits = kValue + 1; bits + kValue <= 128 && (bits <= 64 || !small); ++bits) {
         uint64_t boundary = EC::maxExpGolombVal(kValue, bits);
         if (bits + kValue == 128) {
-            LOG(debug, "boundary for kValue=%d, %s, bits=%d: 0x%" PRIx64, kValue, smallStr, bits, boundary);
+            LOGF(debug, "boundary for kValue={}, {}, bits={}: {:#x}", kValue, smallStr, bits, boundary);
         }
         addBoundary(boundary, maxVal, v);
     }
@@ -275,8 +274,8 @@ void TestFixtureBase::calcBoundaries(int kValue, bool small, std::vector<uint64_
     uint32_t oldSize = v.size();
     v.resize(ve - v.begin());
     uint32_t newSize = v.size();
-    LOG(debug, "kValues=%u, %s, boundaries %u -> %u, maxVal=0x%" PRIx64 ", highest=0x%" PRIx64, kValue, smallStr,
-        oldSize, newSize, maxVal, v.back());
+    LOGF(debug, "kValues={}, {}, boundaries {} -> {}, maxVal={:#x}, highest={:#x}", kValue, smallStr, oldSize,
+         newSize, maxVal, v.back());
 }
 
 void TestFixtureBase::testBoundaries(int kValue, bool small, std::vector<uint64_t>& v, DecodeContext64Base& dc,

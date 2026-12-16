@@ -44,7 +44,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("tensorattribute_test");
 
 using document::WrongTensorTypeException;
@@ -869,8 +869,7 @@ void Fixture::testCompaction() {
         oldStatus = newStatus;
     }
     EXPECT_GT(iterLimit, iter);
-    LOG(info, "iter = %" PRIu64 ", memory usage %" PRIu64 " -> %" PRIu64, iter, oldStatus.getUsed(),
-        newStatus.getUsed());
+    LOGF(info, "iter = {}, memory usage {} -> {}", iter, oldStatus.getUsed(), newStatus.getUsed());
     EXPECT_EQ(WrapValue(), get_tensor(1));
     EXPECT_THAT(get_tensor(2), TensorApproxEquals(fill_tensor, max_nrmse()));
     EXPECT_THAT(get_tensor(3), TensorApproxEquals(simple_tensor, max_nrmse()));

@@ -24,7 +24,7 @@
 #include <iostream>
 #include <string>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("postinglistattribute_test");
 
 namespace {
@@ -478,7 +478,7 @@ AttributePtr create_as(const AttributeVector& attr, const std::string& name_suff
 template <typename VectorType, typename BufferType>
 void PostingListAttributeTest::testPostingList(const AttributePtr& ptr1, uint32_t numDocs,
                                                const std::vector<BufferType>& values) {
-    LOG(info, "testPostingList: vector '%s'", ptr1->getName().c_str());
+    LOGF(info, "testPostingList: vector '{}'", ptr1->getName());
 
     auto& vec1 = dynamic_cast<VectorType&>(*ptr1);
     addDocs(ptr1, numDocs);
@@ -650,7 +650,7 @@ void PostingListAttributeTest::checkNonExistantPostingList(AttributeType& vec, V
 
 template <typename AttributeType, typename ValueType>
 void PostingListAttributeTest::testArithmeticValueUpdate(const AttributePtr& ptr) {
-    LOG(info, "testArithmeticValueUpdate: vector '%s'", ptr->getName().c_str());
+    LOGF(info, "testArithmeticValueUpdate: vector '{}'", ptr->getName());
 
     using Arith = document::ArithmeticValueUpdate;
     AttributeType& vec = static_cast<AttributeType&>(*ptr.get());
@@ -752,7 +752,7 @@ void PostingListAttributeTest::testArithmeticValueUpdate() {
 template <typename VectorType, typename ValueType>
 void PostingListAttributeTest::testReload(const AttributePtr& ptr1, const AttributePtr& ptr2,
                                           const ValueType& value) {
-    LOG(info, "testReload: vector '%s'", ptr1->getName().c_str());
+    LOGF(info, "testReload: vector '{}'", ptr1->getName());
 
     VectorType& vec1 = static_cast<VectorType&>(*ptr1.get());
 

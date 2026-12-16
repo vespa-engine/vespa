@@ -4,9 +4,7 @@
 #include <vespa/searchlib/memoryindex/feature_store.h>
 #include <vespa/vespalib/gtest/gtest.h>
 
-#include <cinttypes>
-
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("feature_store_test");
 
 using namespace vespalib::datastore;
@@ -76,8 +74,8 @@ TEST_F(FeatureStoreTest, features_can_be_added_and_retrieved) {
         EXPECT_TRUE(r.second > 0);
         EXPECT_EQ(1u, FeatureStore::RefType(r1).offset());
         EXPECT_EQ(0u, FeatureStore::RefType(r1).bufferId());
-        LOG(info, "bits(%" PRIu64 "), ref.offset(%zu), ref.bufferId(%u)", r.second,
-            FeatureStore::RefType(r1).offset(), FeatureStore::RefType(r1).bufferId());
+        LOGF(info, "bits({}), ref.offset({}), ref.bufferId({})", r.second, FeatureStore::RefType(r1).offset(),
+             FeatureStore::RefType(r1).bufferId());
         fs.getFeatures(0, r1, act);
         // weight not encoded for single value
         ASSERT_NO_FATAL_FAILURE(assertFeatures(getFeatures(2, 1, 8), act));
@@ -89,8 +87,8 @@ TEST_F(FeatureStoreTest, features_can_be_added_and_retrieved) {
         EXPECT_TRUE(r.second > 0);
         EXPECT_TRUE(FeatureStore::RefType(r2).offset() > FeatureStore::RefType(r1).offset());
         EXPECT_EQ(0u, FeatureStore::RefType(r1).bufferId());
-        LOG(info, "bits(%" PRIu64 "), ref.offset(%zu), ref.bufferId(%u)", r.second,
-            FeatureStore::RefType(r2).offset(), FeatureStore::RefType(r2).bufferId());
+        LOGF(info, "bits({}), ref.offset({}), ref.bufferId({})", r.second, FeatureStore::RefType(r2).offset(),
+             FeatureStore::RefType(r2).bufferId());
         fs.getFeatures(1, r2, act);
         ASSERT_NO_FATAL_FAILURE(assertFeatures(f, act));
     }
@@ -108,8 +106,8 @@ TEST_F(FeatureStoreTest, next_words_are_working) {
         EXPECT_TRUE(r.second > 0);
         EXPECT_EQ(1u, FeatureStore::RefType(r1).offset());
         EXPECT_EQ(0u, FeatureStore::RefType(r1).bufferId());
-        LOG(info, "bits(%" PRIu64 "), ref.offset(%zu), ref.bufferId(%u)", r.second,
-            FeatureStore::RefType(r1).offset(), FeatureStore::RefType(r1).bufferId());
+        LOGF(info, "bits({}), ref.offset({}), ref.bufferId({})", r.second, FeatureStore::RefType(r1).offset(),
+             FeatureStore::RefType(r1).bufferId());
         fs.getFeatures(0, r1, act);
         // weight not encoded for single value
         ASSERT_NO_FATAL_FAILURE(assertFeatures(getFeatures(2, 1, 8), act));
@@ -121,8 +119,8 @@ TEST_F(FeatureStoreTest, next_words_are_working) {
         EXPECT_TRUE(r.second > 0);
         EXPECT_TRUE(FeatureStore::RefType(r2).offset() > FeatureStore::RefType(r1).offset());
         EXPECT_EQ(0u, FeatureStore::RefType(r1).bufferId());
-        LOG(info, "bits(%" PRIu64 "), ref.offset(%zu), ref.bufferId(%u)", r.second,
-            FeatureStore::RefType(r2).offset(), FeatureStore::RefType(r2).bufferId());
+        LOGF(info, "bits({}), ref.offset({}), ref.bufferId({})", r.second, FeatureStore::RefType(r2).offset(),
+             FeatureStore::RefType(r2).bufferId());
         fs.getFeatures(1, r2, act);
         ASSERT_NO_FATAL_FAILURE(assertFeatures(f, act));
     }
@@ -140,7 +138,7 @@ TEST_F(FeatureStoreTest, add_features_triggers_change_of_buffer) {
         ASSERT_NO_FATAL_FAILURE(assertFeatures(f, act));
         uint32_t bufferId = FeatureStore::RefType(r.first).bufferId();
         if (bufferId > lastId) {
-            LOG(info, "Changed to bufferId %u after %zu feature sets", bufferId, cnt);
+            LOGF(info, "Changed to bufferId {} after {} feature sets", bufferId, cnt);
             lastId = bufferId;
         }
         if (bufferId == 1) {
@@ -148,7 +146,7 @@ TEST_F(FeatureStoreTest, add_features_triggers_change_of_buffer) {
         }
     }
     EXPECT_EQ(1u, lastId);
-    LOG(info, "Added %zu feature sets in 1 buffer", cnt);
+    LOGF(info, "Added {} feature sets in 1 buffer", cnt);
 }
 
 } // namespace search::memoryindex
