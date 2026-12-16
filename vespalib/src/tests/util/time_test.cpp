@@ -62,8 +62,8 @@ TEST(TimeTest, to_string_print_iso_time) {
 }
 
 TEST(TimeTest, utc_time_print_iso_time) {
-    EXPECT_EQ("1970-01-01 00:00:00.000 UTC", std::format("{}", utc_time{system_time()}));
-    EXPECT_EQ("2019-12-20 02:47:35.768 UTC", std::format("{}", utc_time{system_time(1576810055768543us)}));
+    EXPECT_EQ("1970-01-01 00:00:00.000 UTC", std::format("{}", utc_time_fmt{system_time()}));
+    EXPECT_EQ("2019-12-20 02:47:35.768 UTC", std::format("{}", utc_time_fmt{system_time(1576810055768543us)}));
 }
 
 TEST(TimeTest, conversion_of_max) {
