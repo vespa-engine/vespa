@@ -1,7 +1,6 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package com.yahoo.schema.ranking;
 
-import com.yahoo.schema.MapEvaluationTypeContext;
 import com.yahoo.schema.parser.LabeledFeatureArguments;
 import com.yahoo.searchlib.rankingexpression.Reference;
 import com.yahoo.searchlib.rankingexpression.evaluation.NamedStringValue;
@@ -50,7 +49,6 @@ public class LabeledFeature extends TypedRankFeature {
         return Optional.of(builder.build());
     }
 
-
     @Override
     public boolean requiresArguments() { return true; }
 
@@ -63,7 +61,7 @@ public class LabeledFeature extends TypedRankFeature {
      * that the other arguments are distinct name: value pairs.
      */
     private static LabeledArguments labeledArguments(Reference reference) {
-        TypedRankFeature.requireOnlyOutput(reference, "out");
+        requireOnlyOutput(reference, "out");
         var args = reference.arguments().expressions();
         if (args.isEmpty())
             throw new IllegalArgumentException(reference.name() + " must have the variant ('bm25' or 'item') as its first argument");
