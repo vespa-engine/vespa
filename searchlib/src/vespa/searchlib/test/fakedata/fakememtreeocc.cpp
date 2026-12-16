@@ -18,7 +18,7 @@
 #include <vespa/vespalib/btree/btreeroot.hpp>
 #include <vespa/vespalib/datastore/buffer_type.hpp>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".fakememtreeocc");
 
 using search::fef::TermFieldMatchData;
@@ -311,9 +311,9 @@ FakePosting::SP FakeMemTreeOcc2Factory::make(const FakeWord& fw) {
 
 void FakeMemTreeOcc2Factory::setup(const std::vector<const FakeWord*>& fws) {
     FakeMemTreeOccFactory::setup(fws);
-    LOG(info, "start compacting trees");
+    LOGF(info, "start compacting trees");
     _mgr.compactTrees();
-    LOG(info, "done compacting trees");
+    LOGF(info, "done compacting trees");
 }
 
 } // namespace search::fakedata

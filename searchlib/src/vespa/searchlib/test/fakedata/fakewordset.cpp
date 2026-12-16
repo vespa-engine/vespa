@@ -10,7 +10,7 @@
 
 #include <sstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".fakewordset");
 
 namespace search::fakedata {
@@ -76,7 +76,7 @@ void FakeWordSet::setupWords(vespalib::Rand48& rnd, uint32_t numDocs, uint32_t c
     std::string rare = "rare";
     _numDocs = numDocs;
 
-    LOG(info, "enter setupWords");
+    LOGF(info, "enter setupWords");
     vespalib::Timer tv;
 
     uint32_t packedIndex = _fieldsParams.size() - 1;
@@ -96,7 +96,7 @@ void FakeWordSet::setupWords(vespalib::Rand48& rnd, uint32_t numDocs, uint32_t c
                                                                rnd, _fieldsParams[packedIndex], packedIndex));
     }
 
-    LOG(info, "leave setupWords, elapsed %10.6f s", vespalib::to_s(tv.elapsed()));
+    LOGF(info, "leave setupWords, elapsed {} s", vespalib::to_s(tv.elapsed()));
 }
 
 int FakeWordSet::getNumWords() const {

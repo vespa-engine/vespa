@@ -65,7 +65,7 @@ FieldMatchExecutor::FieldMatchExecutor(const FieldMatchExecutorSharedState& shar
 }
 
 void FieldMatchExecutor::execute(uint32_t docId) {
-    // LOG(info, "execute for field '%s' and docId(%u)", _field.name().c_str(), docId);
+    // LOGF(info, "execute for field '{}' and docId({})", _field.name(), docId);
 
     _splitter.update();
     _cmp.reset(docId);
@@ -77,7 +77,7 @@ void FieldMatchExecutor::execute(uint32_t docId) {
     bool runCmp =
         (simple.getMatches() > 0 && simple.getMatchesWithPosOcc() > 0 && !simple.getMatchWithInvalidFieldLength());
 
-    // LOG(info, "runCmp(%s), simpleMetrics(%s)", runCmp ? "true" : "false", simple.toString().c_str());
+    // LOGF(info, "runCmp({}), simpleMetrics({})", runCmp, simple.toString());
 
     if (runCmp) {
         _cmp.run();
