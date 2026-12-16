@@ -2,8 +2,7 @@
 
 #pragma once
 
-#include <vespa/vespalib/util/vespa_dll_local.h>
-
+#include <cstdint>
 #include <memory>
 #include <span>
 
@@ -24,4 +23,4 @@ public:
     static SkipMinFeature::UP create(const uint8_t* min_feature, FeatureCounts feature_counts);
 };
 
-}
+} // namespace search::predicate
