@@ -14,7 +14,7 @@
 
 #include <vespa/searchlib/attribute/multi_value_mapping.hpp>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("multivaluemapping_test");
 
 using search::CommitParam;
@@ -333,7 +333,7 @@ TEST_F(CompactionIntMappingTest, test_that_compaction_works) {
     } while (bufferCountBefore < 10);
     uint32_t docIdLimit = size();
     uint32_t clearLimit = docIdLimit / 2;
-    LOG(info, "Have %u buffers, %u docs, clearing to %u", bufferCountBefore, docIdLimit, clearLimit);
+    LOGF(info, "Have {} buffers, {} docs, clearing to {}", bufferCountBefore, docIdLimit, clearLimit);
     for (uint32_t docId = 0; docId < clearLimit; ++docId) {
         clearDoc(docId);
     }
@@ -342,7 +342,7 @@ TEST_F(CompactionIntMappingTest, test_that_compaction_works) {
         compactWorst();
         bufferCountAfter = countBuffers();
         checkRefMapping();
-        LOG(info, "Have %u buffers after compacting", bufferCountAfter);
+        LOGF(info, "Have {} buffers after compacting", bufferCountAfter);
     }
     EXPECT_LT(bufferCountAfter, bufferCountBefore);
 }

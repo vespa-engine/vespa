@@ -33,7 +33,7 @@
 #include <format>
 #include <iostream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("attribute_test");
 
 using namespace document;
@@ -484,7 +484,7 @@ void AttributeTest::testReloadString(const AttributePtr& a, size_t numDocs) {
 }
 
 template <typename VectorType, typename BufferType> void AttributeTest::testReload(const AttributePtr& a) {
-    LOG(info, "testReload: vector '%s'", a->getName().c_str());
+    LOGF(info, "testReload: vector '{}'", a->getName());
 
     auto b = createAttribute(replace_suffix(*a, "2"), a->getConfig());
     auto c = createAttribute(replace_suffix(*a, "3"), a->getConfig());
@@ -696,7 +696,7 @@ void AttributeTest::testMemorySaverString(const AttributePtr& a, size_t numDocs)
 }
 
 template <typename VectorType, typename BufferType> void AttributeTest::testMemorySaver(const AttributePtr& a) {
-    LOG(info, "testMemorySaver: vector '%s'", a->getName().c_str());
+    LOGF(info, "testMemorySaver: vector '{}'", a->getName());
 
     auto                      b = createAttribute(replace_suffix(*a, "2ms"), a->getConfig());
     AttributeMemorySaveTarget saveTarget;
@@ -809,8 +809,8 @@ bool AttributeTest::checkContent(const AttributePtr& ptr, uint32_t doc, uint32_t
 
 template <typename VectorType, typename BufferType, typename BaseType>
 void AttributeTest::testSingle(const AttributePtr& ptr, const std::vector<BufferType>& values) {
-    LOG(info, "testSingle: vector '%s' with %u documents and %lu values", ptr->getName().c_str(), ptr->getNumDocs(),
-        values.size());
+    LOGF(info, "testSingle: vector '{}' with {} documents and {} values", ptr->getName(), ptr->getNumDocs(),
+         values.size());
 
     VectorType&             v = *(static_cast<VectorType*>(ptr.get()));
     uint32_t                numUniques = values.size();
@@ -954,8 +954,8 @@ void AttributeTest::testSingle() {
 
 template <typename VectorType, typename BufferType>
 void AttributeTest::testArray(const AttributePtr& ptr, const std::vector<BufferType>& values) {
-    LOG(info, "testArray: vector '%s' with %i documents and %lu values", ptr->getName().c_str(), ptr->getNumDocs(),
-        values.size());
+    LOGF(info, "testArray: vector '{}' with {} documents and {} values", ptr->getName(), ptr->getNumDocs(),
+         values.size());
 
     VectorType& v = *(static_cast<VectorType*>(ptr.get()));
     uint32_t    numUniques = values.size();
@@ -1218,8 +1218,8 @@ void AttributeTest::testArray() {
 // the templated values themselvecs.
 template <typename VectorType, typename BufferType>
 void AttributeTest::testWeightedSet(const AttributePtr& ptr, const std::vector<BufferType>& values) {
-    LOG(info, "testWeightedSet: vector '%s' with %u documents and %lu values", ptr->getName().c_str(),
-        ptr->getNumDocs(), values.size());
+    LOGF(info, "testWeightedSet: vector '{}' with {} documents and {} values", ptr->getName(), ptr->getNumDocs(),
+         values.size());
 
     VectorType& v = *(static_cast<VectorType*>(ptr.get()));
     uint32_t    numDocs = v.getNumDocs();
@@ -1382,7 +1382,7 @@ void AttributeTest::testWeightedSet() {
 
 template <typename VectorType, typename BufferType>
 void AttributeTest::testArithmeticValueUpdate(const AttributePtr& ptr) {
-    LOG(info, "testArithmeticValueUpdate: vector '%s'", ptr->getName().c_str());
+    LOGF(info, "testArithmeticValueUpdate: vector '{}'", ptr->getName());
 
     using Arith = document::ArithmeticValueUpdate;
     auto& vec = static_cast<VectorType&>(*ptr.get());
@@ -1542,7 +1542,7 @@ void AttributeTest::testArithmeticValueUpdate() {
 
 template <typename VectorType, typename BaseType, typename BufferType>
 void AttributeTest::testArithmeticWithUndefinedValue(const AttributePtr& ptr, BaseType before, BaseType after) {
-    LOG(info, "testArithmeticWithUndefinedValue: vector '%s'", ptr->getName().c_str());
+    LOGF(info, "testArithmeticWithUndefinedValue: vector '{}'", ptr->getName());
 
     using Arith = document::ArithmeticValueUpdate;
     auto& vec = static_cast<VectorType&>(*ptr.get());
@@ -1585,7 +1585,7 @@ template <typename VectorType, typename BufferType>
 void AttributeTest::testMapValueUpdate(const AttributePtr& ptr, BufferType initValue,
                                        const FieldValue& initFieldValue, const FieldValue& nonExistant,
                                        bool removeIfZero, bool createIfNonExistant) {
-    LOG(info, "testMapValueUpdate: vector '%s'", ptr->getName().c_str());
+    LOGF(info, "testMapValueUpdate: vector '{}'", ptr->getName());
     using MapVU = MapValueUpdate;
     using ArithVU = ArithmeticValueUpdate;
     auto& vec = static_cast<VectorType&>(*ptr.get());
@@ -1869,7 +1869,7 @@ void AttributeTest::testNullProtection() {
 }
 
 void AttributeTest::testGeneration(const AttributePtr& attr, bool exactStatus) {
-    LOG(info, "testGeneration(%s)", attr->getName().c_str());
+    LOGF(info, "testGeneration({})", attr->getName());
     auto& ia = static_cast<IntegerAttribute&>(*attr.get());
     // add docs to trigger inc generation when data vector is full
     AttributeVector::DocId docId;
@@ -2016,7 +2016,7 @@ void AttributeTest::testCompactLidSpace(const Config& config, bool fast_search) 
     cfg.setFastSearch(fast_search);
 
     std::string name = clsDir + "/" + bts + "-" + cts + fas;
-    LOG(info, "testCompactLidSpace(%s)", name.c_str());
+    LOGF(info, "testCompactLidSpace({})", name);
     AttributePtr attr = AttributeFactory::createAttribute(name, cfg);
     auto&        v = static_cast<VectorType&>(*attr.get());
     attr->addDocs(highDocs);
@@ -2058,7 +2058,7 @@ template <typename VectorType, typename BufferType> void AttributeTest::testComp
 
 void AttributeTest::testCompactLidSpaceForPredicateAttribute(const Config& config) {
     std::string name = clsDir + "/predicate-single";
-    LOG(info, "testCompactLidSpace(%s)", name.c_str());
+    LOGF(info, "testCompactLidSpace({})", name);
     AttributePtr attr = AttributeFactory::createAttribute(name, config);
     attr->addDocs(10);
     attr->compactLidSpace(10);
@@ -2176,21 +2176,21 @@ void AttributeTest::requireThatAddressSpaceUsageIsReported(const Config& config,
     populate(static_cast<AttributeType&>(*attrPtr.get()), 5);
     AddressSpaceUsage after = attrPtr->getAddressSpaceUsage();
     if (attrPtr->hasEnum()) {
-        LOG(info, "requireThatAddressSpaceUsageIsReported(%s): Has enum", attrName.c_str());
+        LOGF(info, "requireThatAddressSpaceUsageIsReported({}): Has enum", attrName);
         EXPECT_EQ(before.enum_store_usage().used(), 2u);
         EXPECT_EQ(before.enum_store_usage().dead(), 1u);
         EXPECT_GT(after.enum_store_usage().used(), before.enum_store_usage().used());
         EXPECT_GE(after.enum_store_usage().limit(), before.enum_store_usage().limit());
         EXPECT_GT(after.enum_store_usage().limit(), 4200000000u);
     } else {
-        LOG(info, "requireThatAddressSpaceUsageIsReported(%s): NOT enum", attrName.c_str());
+        LOGF(info, "requireThatAddressSpaceUsageIsReported({}): NOT enum", attrName);
         EXPECT_EQ(before.enum_store_usage().used(), 0u);
         EXPECT_EQ(before.enum_store_usage().dead(), 0u);
         EXPECT_EQ(after.enum_store_usage(), before.enum_store_usage());
         EXPECT_EQ(AddressSpaceComponents::default_enum_store_usage(), after.enum_store_usage());
     }
     if (attrPtr->hasMultiValue()) {
-        LOG(info, "requireThatAddressSpaceUsageIsReported(%s): Has multi-value", attrName.c_str());
+        LOGF(info, "requireThatAddressSpaceUsageIsReported({}): Has multi-value", attrName);
         // 1 reserved array accounted as dead. Scaling applied when reporting usage (due to capped buffer sizes)
         EXPECT_LE(1, before.multi_value_usage().dead());
         EXPECT_EQ(before.multi_value_usage().dead(), before.multi_value_usage().used());
@@ -2198,7 +2198,7 @@ void AttributeTest::requireThatAddressSpaceUsageIsReported(const Config& config,
         EXPECT_GT(after.multi_value_usage().limit(), before.multi_value_usage().limit());
         EXPECT_GT((1ull << 32), after.multi_value_usage().limit());
     } else {
-        LOG(info, "requireThatAddressSpaceUsageIsReported(%s): NOT multi-value", attrName.c_str());
+        LOGF(info, "requireThatAddressSpaceUsageIsReported({}): NOT multi-value", attrName);
         EXPECT_EQ(before.multi_value_usage().used(), 0u);
         EXPECT_EQ(after.multi_value_usage(), before.multi_value_usage());
         EXPECT_EQ(AddressSpaceComponents::default_multi_value_usage(), after.multi_value_usage());
@@ -2230,7 +2230,7 @@ void AttributeTest::testReaderDuringLastUpdate(const Config& config, bool fs, bo
     cfg.setFastSearch(fs);
     cfg.setGrowStrategy(GrowStrategy::make(100, 0.5, 0));
 
-    LOG(info, "testReaderDuringLastUpdate(%s)", name.c_str());
+    LOGF(info, "testReaderDuringLastUpdate({})", name);
     AttributePtr       attr = AttributeFactory::createAttribute(name, cfg);
     auto&              v = static_cast<AttributeType&>(*attr.get());
     constexpr uint32_t numDocs = 200;
@@ -2336,7 +2336,7 @@ int AttributeTest::test_paged_attribute(const std::string& name, const std::stri
     if (cfg.basicType() == search::attribute::BasicType::Type::BOOL) {
         lid_mapping_size = rounded_size * 8 + 100;
     }
-    LOG(info, "test_paged_attribute '%s'", name.c_str());
+    LOGF(info, "test_paged_attribute '{}'", name);
     auto av = createAttribute(name, cfg);
     auto v = std::dynamic_pointer_cast<IntegerAttribute>(av);
     bool failed = false;

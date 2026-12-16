@@ -30,7 +30,7 @@
 #include <memory>
 #include <set>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("searchcontext_test");
 
 using namespace std::literals;
@@ -556,8 +556,8 @@ void SearchContextTest::testFind(const PostingList<V, T>& pl, bool verify_hit_es
 
 template <typename V, typename T>
 void SearchContextTest::testSearch(V& attribute, uint32_t numDocs, const std::vector<T>& values) {
-    LOG(info, "testSearch: vector '%s' with %u documents and %lu unique values", attribute.getName().c_str(), numDocs,
-        values.size());
+    LOGF(info, "testSearch: vector '{}' with {} documents and {} unique values", attribute.getName(), numDocs,
+         values.size());
 
     // fill attribute vectors
     addDocs(attribute, numDocs);
@@ -604,8 +604,8 @@ AttributePtr SearchContextTest::create_as(const AttributeVector& attr, const std
 template <typename V, typename T>
 void SearchContextTest::testMultiValueSearch(V& attr, uint32_t num_docs, const std::vector<T>& values) {
     addDocs(attr, num_docs);
-    LOG(info, "testMultiValueSearch: vector '%s' with %u documents and %lu unique values", attr.getName().c_str(),
-        attr.getNumDocs(), values.size());
+    LOGF(info, "testMultiValueSearch: vector '{}' with {} documents and {} unique values", attr.getName(),
+         attr.getNumDocs(), values.size());
 
     fillAttribute(attr, values);
 
@@ -917,7 +917,7 @@ void SearchContextTest::fillForSearchIteratorUnpackingTest(IntegerAttribute* ia,
 
 void SearchContextTest::testSearchIteratorUnpacking(const AttributePtr& attr, SearchContext& sc, bool extra,
                                                     bool strict, bool withElementId) {
-    LOG(info, "testSearchIteratorUnpacking: vector '%s'", attr->getName().c_str());
+    LOGF(info, "testSearchIteratorUnpacking: vector '{}'", attr->getName());
 
     TermFieldMatchData md;
     md.reset(100);
@@ -1056,7 +1056,7 @@ void SearchContextTest::performRangeSearch(const VectorType& vec, const std::str
 
 template <typename VectorType, typename ValueType>
 void SearchContextTest::testRangeSearch(const AttributePtr& ptr, uint32_t numDocs, std::vector<ValueType> values) {
-    LOG(info, "testRangeSearch: vector '%s'", ptr->getName().c_str());
+    LOGF(info, "testRangeSearch: vector '{}'", ptr->getName());
 
     auto& vec = dynamic_cast<VectorType&>(*ptr.get());
 
@@ -1295,7 +1295,7 @@ DocSet make_range_doc_set(uint32_t n, std::optional<uint32_t> left, bool left_cl
 } // namespace
 
 void SearchContextTest::test_lexical_range_search(const std::string& name, const Config& cfg) {
-    LOG(info, "test_lexical_range_search: vector '%s'", name.c_str());
+    LOGF(info, "test_lexical_range_search: vector '{}'", name);
     constexpr uint32_t n = 15;
 
     // docid i gets hexadecimal string representation of i
@@ -1424,7 +1424,7 @@ TEST_F(SearchContextTest, test_lexical_range_search) {
  * exercise that stepping, and they never exercise a cased dictionary order either.
  */
 void SearchContextTest::test_mixed_case_lexical_range_search(const std::string& name, const Config& cfg) {
-    LOG(info, "test_mixed_case_lexical_range_search: vector '%s'", name.c_str());
+    LOGF(info, "test_mixed_case_lexical_range_search: vector '{}'", name);
     const bool                     cased = (cfg.get_match() == Config::Match::CASED);
     const std::vector<std::string> values{"BAR", "bar", "Bar", "baz", "FOO", "foo", "zzz"};
     //                              docid:    1      2      3      4      5      6      7
@@ -1508,7 +1508,7 @@ void SearchContextTest::performCaseInsensitiveSearch(const StringAttribute& vec,
 }
 
 void SearchContextTest::testCaseInsensitiveSearch(const AttributePtr& ptr) {
-    LOG(info, "testCaseInsensitiveSearch: vector '%s'", ptr->getName().c_str());
+    LOGF(info, "testCaseInsensitiveSearch: vector '{}'", ptr->getName());
 
     auto& vec = dynamic_cast<StringAttribute&>(*ptr.get());
 
@@ -1567,7 +1567,7 @@ void SearchContextTest::testCaseInsensitiveSearch(const AttributePtr& ptr) {
 }
 
 void SearchContextTest::testRegexSearch(const std::string& name, const Config& cfg) {
-    LOG(info, "testRegexSearch: vector '%s'", name.c_str());
+    LOGF(info, "testRegexSearch: vector '{}'", name);
     auto attr = AttributeBuilder(name, cfg)
                     .fill({"abc1def"s, "abc2Def"s, "abc2def"s, "abc4def"s, "abc5def"s, "abc6def"s})
                     .get();
@@ -1602,7 +1602,7 @@ TEST_F(SearchContextTest, test_regex_search) {
 //-----------------------------------------------------------------------------
 
 void SearchContextTest::testPrefixSearch(const std::string& name, const Config& cfg) {
-    LOG(info, "testPrefixSearch: vector '%s'", name.c_str());
+    LOGF(info, "testPrefixSearch: vector '{}'", name);
     auto attr =
         AttributeBuilder(name, cfg)
             .fill({"prefixsearch"s, "PREFIXSEARCH"s, "PrefixSearch"s, "precommit"s, "PRECOMMIT"s, "PreCommit"s})
@@ -1720,7 +1720,7 @@ TEST_F(SearchContextTest, test_weighted_prefix_search) {
 //-----------------------------------------------------------------------------
 
 void SearchContextTest::testFuzzySearch(const std::string& name, const Config& cfg) {
-    LOG(info, "testFuzzySearch: vector '%s'", name.c_str());
+    LOGF(info, "testFuzzySearch: vector '{}'", name);
     auto attr = AttributeBuilder(name, cfg).fill({"fuzzysearch"s, "notthis"s, "FUZZYSEARCH"s}).get();
 
     const char* terms[][2] = {
@@ -1748,7 +1748,7 @@ template <typename VectorType, typename ValueType>
 void SearchContextTest::requireThatSearchIsWorkingAfterClearDoc(const std::string& name, const Config& cfg,
                                                                 ValueType startValue, const std::string& term) {
     AttributePtr a = AttributeFactory::createAttribute(name, cfg);
-    LOG(info, "requireThatSearchIsWorkingAfterClearDoc: vector '%s', term '%s'", a->getName().c_str(), term.c_str());
+    LOGF(info, "requireThatSearchIsWorkingAfterClearDoc: vector '{}', term '{}'", a->getName(), term);
     addReservedDoc(*a);
     a->addDocs(4);
     auto& v = dynamic_cast<VectorType&>(*a);
@@ -1796,8 +1796,7 @@ void SearchContextTest::requireThatSearchIsWorkingAfterLoadAndClearDoc(const std
                                                                        ValueType startValue, ValueType defaultValue,
                                                                        const std::string& term) {
     AttributePtr a = AttributeFactory::createAttribute(name, cfg);
-    LOG(info, "requireThatSearchIsWorkingAfterLoadAndClearDoc: vector '%s', term '%s'", a->getName().c_str(),
-        term.c_str());
+    LOGF(info, "requireThatSearchIsWorkingAfterLoadAndClearDoc: vector '{}', term '{}'", a->getName(), term);
     addReservedDoc(*a);
     a->addDocs(15);
     auto& va = dynamic_cast<VectorType&>(*a);
@@ -1852,7 +1851,7 @@ void SearchContextTest::requireThatSearchIsWorkingAfterUpdates(const std::string
                                                                ValueType value1, ValueType value2) {
     AttributePtr a = AttributeFactory::createAttribute(name, cfg);
     auto&        va = dynamic_cast<VectorType&>(*a);
-    LOG(info, "requireThatSearchIsWorkingAfterUpdates: vector '%s'", a->getName().c_str());
+    LOGF(info, "requireThatSearchIsWorkingAfterUpdates: vector '{}'", a->getName());
     addReservedDoc(*a);
     a->addDocs(2);
     va.update(1, value1);
@@ -1881,7 +1880,7 @@ TEST_F(SearchContextTest, require_that_search_is_working_after_updates) {
 }
 
 TEST_F(SearchContextTest, require_that_flag_attribute_is_working_when_new_docs_are_added) {
-    LOG(info, "requireThatFlagAttributeIsWorkingWhenNewDocsAreAdded()");
+    LOGF(info, "requireThatFlagAttributeIsWorkingWhenNewDocsAreAdded()");
     Config cfg(BasicType::INT8, CollectionType::ARRAY);
     cfg.setFastSearch(true);
     {
@@ -1945,7 +1944,7 @@ template <typename VectorType, typename ValueType>
 void SearchContextTest::requireThatInvalidSearchTermGivesZeroHits(const std::string& name, const Config& cfg,
                                                                   ValueType value) {
     auto a = AttributeBuilder(name, cfg).fill({value}).get();
-    LOG(info, "requireThatInvalidSearchTermGivesZeroHits: vector '%s'", a->getName().c_str());
+    LOGF(info, "requireThatInvalidSearchTermGivesZeroHits: vector '{}'", a->getName());
     ResultSetPtr rs = performSearch(*a, "foo");
     EXPECT_EQ(0u, rs->getNumHits());
 }
@@ -1960,7 +1959,7 @@ TEST_F(SearchContextTest, require_that_invalid_search_term_gives_zero_hits) {
 }
 
 TEST_F(SearchContextTest, require_that_flag_attribute_handles_the_byte_range) {
-    LOG(info, "requireThatFlagAttributeHandlesTheByteRange()");
+    LOGF(info, "requireThatFlagAttributeHandlesTheByteRange()");
     Config cfg(BasicType::INT8, CollectionType::ARRAY);
     cfg.setFastSearch(true);
     using IL = AttributeBuilder::IntList;
@@ -1981,8 +1980,7 @@ void SearchContextTest::requireThatOutOfBoundsSearchTermGivesZeroHits(const std:
                                                                       int32_t maxValue) {
     auto a = AttributeBuilder(name, cfg).fill({maxValue}).get();
     auto term = std::format("{}", static_cast<int64_t>(maxValue) + 1);
-    LOG(info, "requireThatOutOfBoundsSearchTermGivesZeroHits: vector '%s', term '%s'", a->getName().c_str(),
-        term.c_str());
+    LOGF(info, "requireThatOutOfBoundsSearchTermGivesZeroHits: vector '{}', term '{}'", a->getName(), term);
     ResultSetPtr rs = performSearch(*a, term);
     EXPECT_EQ(0u, rs->getNumHits());
 }
