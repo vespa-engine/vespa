@@ -112,32 +112,82 @@ std::unique_ptr<document::Document> make_test_doc(const document::DocumentTypeRe
 
 } // namespace
 
-TEST(DocumentStoreTest, require_that_move_does_not_populate_cache_under_new_lid) {
+TEST(DocumentStoreTest, require_that_move_keeps_cached_document_cached_under_new_lid) {
     auto                  test_repo = make_test_repo();
     DocumentStore::Config config(CompressionConfig::NONE, 100000);
     MemoryDataStore       backing_store;
     DocumentStore         store(config, backing_store);
     store.write(1, 2, *make_test_doc(*test_repo));
-    // Lid space compaction reads the document from the old lid before moving it,
-    // so it is always cached under the old lid at this point.
+    // A client read makes the document hot under the old lid.
     EXPECT_TRUE(store.read(2, *test_repo));
     EXPECT_EQ(1u, backing_store._reads);
     EXPECT_EQ(1u, store.getCacheStats().elements);
 
+    // Lid space compaction reads the document without populating the cache (served from cache here).
+    EXPECT_TRUE(store.read(2, *test_repo, false));
+    EXPECT_EQ(1u, backing_store._reads);
+
     // Move document from lid 2 to lid 1, as done by lid space compaction
     store.move(2, 2, 1, *make_test_doc(*test_repo));
     EXPECT_EQ(1u, backing_store._docs.count(1)); // Written to backing store
-    EXPECT_EQ(1u, backing_store._reads);         // Not read back into cache under new lid
+    EXPECT_EQ(2u, backing_store._reads);         // Read back into cache under new lid
     store.remove(3, 2);
-    EXPECT_EQ(0u, store.getCacheStats().elements);
+    EXPECT_EQ(1u, store.getCacheStats().elements);
 
     auto doc = store.read(1, *test_repo);
     ASSERT_TRUE(doc);
     EXPECT_EQ("id:ns:test::1", doc->getId().toString());
-    EXPECT_EQ(2u, backing_store._reads); // Read from backing store
-    EXPECT_EQ(0u, store.getCacheStats().hits);
+    EXPECT_EQ(2u, backing_store._reads);       // Served from cache
+    EXPECT_EQ(1u, store.getCacheStats().hits); // Reads without populating are not counted
     EXPECT_FALSE(store.read(2, *test_repo));
     EXPECT_EQ(3u, backing_store._reads);
+}
+
+TEST(DocumentStoreTest, require_that_move_does_not_populate_cache_when_only_read_without_cache) {
+    auto                  test_repo = make_test_repo();
+    DocumentStore::Config config(CompressionConfig::NONE, 100000);
+    MemoryDataStore       backing_store;
+    DocumentStore         store(config, backing_store);
+    store.write(1, 2, *make_test_doc(*test_repo));
+    // Lid space compaction reads the document from the old lid before moving it.
+    EXPECT_TRUE(store.read(2, *test_repo, false));
+    EXPECT_EQ(1u, backing_store._reads);
+    EXPECT_EQ(0u, store.getCacheStats().elements);
+
+    store.move(2, 2, 1, *make_test_doc(*test_repo));
+    EXPECT_EQ(1u, backing_store._docs.count(1));
+    EXPECT_EQ(1u, backing_store._reads); // Not read into cache under new lid
+    store.remove(3, 2);
+    EXPECT_EQ(0u, store.getCacheStats().elements);
+
+    EXPECT_TRUE(store.read(1, *test_repo));
+    EXPECT_EQ(2u, backing_store._reads);
+    EXPECT_EQ(0u, store.getCacheStats().hits);
+}
+
+TEST(DocumentStoreTest, require_that_read_without_cache_uses_but_does_not_populate_cache) {
+    auto                  test_repo = make_test_repo();
+    DocumentStore::Config config(CompressionConfig::NONE, 100000);
+    MemoryDataStore       backing_store;
+    DocumentStore         store(config, backing_store);
+    store.write(1, 1, *make_test_doc(*test_repo));
+    store.write(2, 2, *make_test_doc(*test_repo));
+
+    EXPECT_TRUE(store.read(1, *test_repo, false)); // Miss: read from backing store, not cached
+    EXPECT_EQ(1u, backing_store._reads);
+    EXPECT_EQ(0u, store.getCacheStats().elements);
+
+    EXPECT_TRUE(store.read(2, *test_repo)); // Populates the cache
+    EXPECT_EQ(2u, backing_store._reads);
+    EXPECT_EQ(1u, store.getCacheStats().elements);
+
+    EXPECT_TRUE(store.read(2, *test_repo, false)); // Hit: served from cache
+    EXPECT_EQ(2u, backing_store._reads);
+    EXPECT_EQ(1u, store.getCacheStats().elements);
+
+    EXPECT_FALSE(store.read(3, *test_repo, false)); // Non-existing
+    EXPECT_EQ(3u, backing_store._reads);
+    EXPECT_EQ(1u, store.getCacheStats().elements);
 }
 
 TEST(DocumentStoreTest, require_that_move_of_uncached_lid_is_plain_write) {
