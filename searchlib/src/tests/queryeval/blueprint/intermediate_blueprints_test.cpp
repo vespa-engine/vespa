@@ -27,6 +27,7 @@
 #include <gmock/gmock.h>
 
 #include <filesystem>
+#include <format>
 #include <map>
 
 #include <vespa/log/log.h>
@@ -41,7 +42,6 @@ using search::queryeval::test::MockElementGapInspector;
 using BlueprintVector = std::vector<std::unique_ptr<Blueprint>>;
 using vespalib::normalize_class_name;
 using vespalib::Slime;
-using vespalib::make_string_short::fmt;
 using vespalib::slime::Inspector;
 using vespalib::slime::SlimeInserter;
 using Path = std::vector<std::variant<size_t, std::string_view>>;
@@ -617,7 +617,7 @@ std::string path_to_str(const Path& path) {
         if (cnt++ > 0) {
             str.append(",");
         }
-        std::visit(vespalib::overload{[&str](size_t value) noexcept { str.append(fmt("%zu", value)); },
+        std::visit(vespalib::overload{[&str](size_t value) noexcept { str.append(std::format("{}", value)); },
                                       [&str](std::string_view value) noexcept { str.append(value); }},
                    item);
     }
