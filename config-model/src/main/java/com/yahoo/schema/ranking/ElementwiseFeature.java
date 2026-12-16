@@ -3,7 +3,6 @@ package com.yahoo.schema.ranking;
 
 import com.yahoo.searchlib.rankingexpression.Reference;
 import com.yahoo.searchlib.rankingexpression.rule.ExpressionNode;
-import com.yahoo.searchlib.rankingexpression.rule.NameNode;
 import com.yahoo.searchlib.rankingexpression.rule.ReferenceNode;
 import com.yahoo.tensor.TensorType;
 
@@ -53,16 +52,8 @@ public class ElementwiseFeature extends TypedRankFeature {
 
     protected String dimensionFromArg1(Reference reference) {
         // fill dimension from second argument if present:
-        var arg1 = argument(1, reference);
-        if (arg1 != null) {
-            if ((arg1 instanceof NameNode) ||
-                (arg1 instanceof ReferenceNode ref1 && ref1.reference().isIdentifier())) {
-                return arg1.toString();
-            } else  {
-                throw new IllegalArgumentException("The second argument of " + reference.name() +
-                                                   " must be a dimension name, not " + arg1);
-            }
-        }
+        if (argument(1, reference) != null)
+            return dimensionArgument(1, reference);
         throw new IllegalArgumentException("Missing dimension name for " + reference.name());
     }
 

@@ -42,24 +42,41 @@ public abstract class TypedRankFeature {
         return reference.arguments().expressions().get(index);
     }
 
-    protected String resolveDimension(Reference reference) {
+    /**
+     * Returns the argument at this index as a dimension name.
+     *
+     * @throws IllegalArgumentException if the argument is missing or is not a name
+     */
+    protected static String dimensionArgument(int index, Reference reference) {
+        ExpressionNode argument = argument(index, reference);
+        if (argument instanceof NameNode || argument instanceof ReferenceNode ref && ref.reference().isIdentifier())
+            return argument.toString();
+        throw new IllegalArgumentException("The " + ordinal(index) + " argument of " + reference.name() +
+                                           " must be a dimension name, not " + argument);
+    }
+
+    private static String ordinal(int index) {
+        return switch (index) {
+            case 0 -> "first";
+            case 1 -> "second";
+            case 2 -> "third";
+            default -> "#" + (index + 1);
+        };
+    }
+
+    /**
+     * Returns the dimension of a feature whose first argument is a simple feature, such as attribute(name),
+     * and whose optional second argument is the dimension name. Without it, the dimension is the argument
+     * of the simple feature.
+     */
+    protected static String resolveDimension(Reference reference) {
         ExpressionNode arg0 = argument(0, reference);
-        ExpressionNode arg1 = argument(1, reference);
-        if (arg0 instanceof ReferenceNode arg0ref && FeatureNames.isSimpleFeature(arg0ref.reference())) {
-            if (arg1 == null)
-                return arg0ref.reference().arguments().expressions().get(0).toString();
-        } else {
+        if ( ! (arg0 instanceof ReferenceNode arg0ref && FeatureNames.isSimpleFeature(arg0ref.reference())))
             throw new IllegalArgumentException("The first argument of " + reference.name() +
                                                " must be a simple feature, not " + arg0);
-        }
-
-        // arg1 is present, so use it
-        if ((arg1 instanceof NameNode) || (arg1 instanceof ReferenceNode ref1 && ref1.reference().isIdentifier())) {
-            return arg1.toString();
-        } else  {
-            throw new IllegalArgumentException("The second argument of " + reference.name() +
-                                               " must be a dimension name, not " + arg1);
-        }
+        if (argument(1, reference) == null)
+            return arg0ref.reference().arguments().expressions().get(0).toString();
+        return dimensionArgument(1, reference);
     }
 
     /** Returns an instance of each subclass of this. */
@@ -75,7 +92,5 @@ public abstract class TypedRankFeature {
                        new TensorFromStructsFeature(),
                        new TensorFromWeightedSetFeature());
     }
-
-
 
 }
