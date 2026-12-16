@@ -32,6 +32,18 @@ func TestCreateKeyPair(t *testing.T) {
 	assert.Equal(t, x509.ECDSAWithSHA384, cert.SignatureAlgorithm)
 }
 
+func TestCreateAPIKey(t *testing.T) {
+	key, err := CreateAPIKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateKey, err := ECPrivateKeyFrom(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assert.Equal(t, elliptic.P384(), privateKey.Curve)
+}
+
 func TestSignRequest(t *testing.T) {
 	fixedTime := time.Unix(0, 0)
 	rnd := rand.New(rand.NewSource(0)) // Fixed seed for testing purposes
