@@ -1,22 +1,35 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package com.yahoo.vespa.model.application.validation.change.search;
 
+import com.yahoo.component.ComponentId;
+import com.yahoo.component.ComponentSpecification;
 import com.yahoo.config.application.api.ValidationId;
+import com.yahoo.config.model.producer.UserConfigRepo;
 import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.schema.Schema;
 import com.yahoo.schema.document.ImmutableSDField;
+import com.yahoo.vespa.config.ConfigDefinitionKey;
+import com.yahoo.vespa.config.ConfigPayload;
 import com.yahoo.vespa.indexinglanguage.ExpressionConverter;
 import com.yahoo.vespa.indexinglanguage.expressions.Expression;
 import com.yahoo.vespa.indexinglanguage.expressions.OutputExpression;
 import com.yahoo.vespa.indexinglanguage.expressions.ScriptExpression;
+import com.yahoo.vespa.model.VespaModel;
 import com.yahoo.vespa.model.application.validation.Validation;
 import com.yahoo.vespa.model.application.validation.change.VespaConfigChangeAction;
 import com.yahoo.vespa.model.application.validation.change.VespaReindexAction;
+import com.yahoo.vespa.model.container.ApplicationContainerCluster;
+import com.yahoo.vespa.model.container.component.Component;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Collections actions from indexing changes given a schema.
@@ -52,7 +65,51 @@ public class IndexingScriptChangeValidator {
     }
 
     private void addActionsFromLinguisticsChanges(List<VespaConfigChangeAction> actions) {
+        if (context.deployState().getPreviousModel().isEmpty()) return;
+        var currentLinguistics = linguisticsIn(context.previousModel());
+        var nextLinguistics = linguisticsIn(context.model());
+        var removed = difference(currentLinguistics, nextLinguistics);
+        var added = difference(nextLinguistics, currentLinguistics);
+        if (removed.isEmpty() && added.isEmpty()) return;
+        actions.add(VespaReindexAction.of(id,
+                                          ValidationId.indexingChange,
+                                          "Linguistics changed: Removed " + describe(removed) +
+                                          ", added " + describe(added)));
+    }
 
+    /**
+     * Returns the linguistics components and providers in the cluster indexing for this content cluster
+     * in the given model. These are identified by their class name ending in 'Linguistics' or
+     * 'LinguisticsProvider', as implementations may be in bundles not available to the config model.
+     * This includes all components, whether declared in the application package or added by the config model.
+     */
+    // TODO: We should add component types representing linguistics and linguistics-providers to
+    //       avoid relying on name suffixes.
+    private Set<LinguisticsComponent> linguisticsIn(VespaModel model) {
+        String indexingClusterName = model.getContentClusters().get(id.value()).getSearch()
+                                          .getIndexingDocproc().getClusterName(id.value());
+        ApplicationContainerCluster indexingCluster = model.getContainerClusters().values().stream()
+                                                           .filter(cluster -> cluster.getName().equals(indexingClusterName))
+                                                           .findFirst().orElseThrow();
+        Set<LinguisticsComponent> linguistics = new LinkedHashSet<>();
+        for (Component<?, ?> component : indexingCluster.getAllComponents()) {
+            String className = component.getClassId().getName();
+            if ( ! className.endsWith("Linguistics") && ! className.endsWith("LinguisticsProvider")) continue;
+            linguistics.add(LinguisticsComponent.of(component));
+        }
+        return linguistics;
+    }
+
+    /** Returns the components in a which are not in b. */
+    private static Set<LinguisticsComponent> difference(Set<LinguisticsComponent> a, Set<LinguisticsComponent> b) {
+        Set<LinguisticsComponent> difference = new LinkedHashSet<>(a);
+        difference.removeAll(b);
+        return difference;
+    }
+
+    private static String describe(Set<LinguisticsComponent> components) {
+        if (components.isEmpty()) return "nothing";
+        return components.stream().map(LinguisticsComponent::describe).collect(Collectors.joining(", "));
     }
 
     private void addActionsFromFieldChanges(List<VespaConfigChangeAction> actions) {
@@ -131,6 +188,34 @@ public class IndexingScriptChangeValidator {
                 return null;
             }
             return exp;
+        }
+
+    }
+
+    /** The aspects of a linguistics component which determine how it processes text, with value equality. */
+    private record LinguisticsComponent(ComponentId id,
+                                        ComponentSpecification classId,
+                                        ComponentSpecification bundle,
+                                        Map<ConfigDefinitionKey, String> config) {
+
+        static LinguisticsComponent of(Component<?, ?> component) {
+            UserConfigRepo configs = component.getUserConfigs();
+            Map<ConfigDefinitionKey, String> config = new LinkedHashMap<>();
+            configs.configsProduced().stream()
+                   .sorted(Comparator.comparing(ConfigDefinitionKey::toString))
+                   .forEach(key -> config.put(key, ConfigPayload.fromBuilder(configs.get(key)).toString(true)));
+            return new LinguisticsComponent(component.getComponentId(),
+                                            component.getClassId(),
+                                            component.model.bundleInstantiationSpec.bundle,
+                                            config);
+        }
+
+        String describe() {
+            StringBuilder b = new StringBuilder("component " + classId);
+            if ( ! classId.stringValue().equals(id.stringValue()))
+                b.append(": ").append(id);
+            config.forEach((key, payload) -> b.append(", ").append(key).append(": ").append(payload));
+            return b.toString();
         }
 
     }
