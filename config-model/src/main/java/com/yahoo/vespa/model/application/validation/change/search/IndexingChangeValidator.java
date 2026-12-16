@@ -33,7 +33,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Collections actions from indexing changes given a schema.
+ * Collects actions from indexing changes given a schema.
  *
  * @author geirst
  */
