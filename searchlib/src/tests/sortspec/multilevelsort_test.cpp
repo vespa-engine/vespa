@@ -19,12 +19,11 @@
 #include <vespa/vespalib/util/exceptions.h>
 
 #include <chrono>
-#include <cinttypes>
 #include <future>
 #include <map>
 #include <type_traits>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("multilevelsort_test");
 
 using namespace search;
@@ -105,7 +104,7 @@ template <typename T> void MultilevelSortTest::fill(FloatingPointAttribute* attr
             attr->update(i, getRandomValue<T>());
         } else {
             uint32_t idx = rand() % values.size();
-            // LOG(info, "fill vector<%s>::doc<%d> = %f (idx=%d)", attr->getName().c_str(), i, values[idx], idx);
+            // LOGF(info, "fill vector<{}>::doc<{}> = {} (idx={})", attr->getName(), i, values[idx], idx);
             attr->update(i, values[idx]);
         }
     }
@@ -124,8 +123,7 @@ void MultilevelSortTest::fill(StringAttribute* attr, uint32_t size, const std::v
             attr->update(i, value.c_str());
         } else {
             uint32_t idx = rand() % values.size();
-            // LOG(info, "fill vector<%s>::doc<%d> = %s (idx=%d)", attr->getName().c_str(),
-            //     i, values[idx].c_str(), idx);
+            // LOGF(info, "fill vector<{}>::doc<{}> = {} (idx={})", attr->getName(), i, values[idx], idx);
             attr->update(i, values[idx].c_str());
         }
     }
@@ -252,7 +250,7 @@ void MultilevelSortTest::sortAndCheck(const std::vector<Spec>& specs, uint32_t n
 
     vespalib::Timer timer;
     sorter.sortResults(&hits[0], num, num);
-    LOG(info, "sort time = %" PRId64 " ms", vespalib::count_ms(timer.elapsed()));
+    LOGF(info, "sort time = {} ms", vespalib::count_ms(timer.elapsed()));
 
     std::vector<uint32_t> offsets(num + 1, 0);
     auto                  buf = std::make_unique<char[]>(sorter.getSortDataSize(0, num));

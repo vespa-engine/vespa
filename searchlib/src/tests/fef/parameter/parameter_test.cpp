@@ -5,7 +5,7 @@
 #include <vespa/searchlib/fef/test/indexenvironmentbuilder.h>
 #include <vespa/vespalib/gtest/gtest.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("parameter_test");
 
 using namespace search::fef::test;
@@ -56,7 +56,7 @@ bool ParameterTest::validate(const IIndexEnvironment& env, const std::vector<std
                              const ParameterDescriptions& descs) {
     ParameterValidator         pv(env, params, descs);
     ParameterValidator::Result result = pv.validate();
-    LOG(info, "validate(%s)", result.getError().c_str());
+    LOGF(info, "validate({})", result.getError());
     return result.valid();
 }
 
@@ -86,23 +86,23 @@ bool ParameterTest::validate(const IIndexEnvironment& env, const std::vector<std
 }
 
 TEST_F(ParameterTest, test_descriptions) {
-    PDS descs = PDS()
-                    .desc()
-                    .indexField(ParameterCollection::SINGLE)
-                    .indexField(ParameterCollection::ARRAY)
-                    .indexField(ParameterCollection::WEIGHTEDSET)
-                    .attribute(ParameterCollection::ANY)
-                    .attributeField(ParameterCollection::ANY)
-                    .field()
-                    .desc(5)
-                    .feature()
-                    .number()
-                    .string()
-                    .attribute(ParameterCollection::ANY)
-                    .desc()
-                    .string()
-                    .number()
-                    .repeat(2);
+    PDS                           descs = PDS()
+                                              .desc()
+                                              .indexField(ParameterCollection::SINGLE)
+                                              .indexField(ParameterCollection::ARRAY)
+                                              .indexField(ParameterCollection::WEIGHTEDSET)
+                                              .attribute(ParameterCollection::ANY)
+                                              .attributeField(ParameterCollection::ANY)
+                                              .field()
+                                              .desc(5)
+                                              .feature()
+                                              .number()
+                                              .string()
+                                              .attribute(ParameterCollection::ANY)
+                                              .desc()
+                                              .string()
+                                              .number()
+                                              .repeat(2);
     const PDS::DescriptionVector& v = descs.getDescriptions();
     EXPECT_EQ(v.size(), 3u);
     EXPECT_EQ(v[0].getTag(), 0u);
