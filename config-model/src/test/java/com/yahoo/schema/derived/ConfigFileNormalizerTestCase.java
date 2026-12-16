@@ -40,6 +40,9 @@ public class ConfigFileNormalizerTestCase {
                          m{"k[0]"}.flag false
                          m{[document]}.flag true
                          m{plain}.flag false
+                         m{"a b"}.flag true
+                         m{"a \\" }"}.flag false
+                         a[3].m{"c d"}.v[2] 2
                          a[2].m{[x]}.v[3] 1
                          top false
                          """;
@@ -53,6 +56,8 @@ public class ConfigFileNormalizerTestCase {
                      a[].b[].flag true
                      m{"k[0]"}.flag false
                      m{plain}.flag false
+                     m{"a \\" }"}.flag false
+                     a[].m{"c d"}.v[] 2
                      a[].m{[x]}.v[] 1
                      """,
                      normalizer.normalize(content));

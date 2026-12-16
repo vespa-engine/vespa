@@ -100,7 +100,7 @@ public class ConfigFileNormalizer {
 
     /** Returns the normalized line, or null if it should be dropped */
     private String normalizeLine(String line) {
-        int space = line.indexOf(' ');
+        int space = keyEnd(line);
         String key = removeArrayIndexes(space < 0 ? line : line.substring(0, space));
         if (space < 0) return key;
 
@@ -108,6 +108,26 @@ public class ConfigFileNormalizer {
         Boolean defaultValue = booleanDefaults.get(mapKey.matcher(key).replaceAll("{}"));
         if (defaultValue != null && value.equals(defaultValue.toString())) return null;
         return key + " " + value;
+    }
+
+    /** Returns the position of the space ending the key, skipping spaces in quoted map keys, or -1 if none */
+    private static int keyEnd(String line) {
+        boolean inQuotes = false;
+        boolean inMapKey = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (inQuotes) {
+                if (c == '\\') i++;
+                else if (c == '"') inQuotes = false;
+            } else if (inMapKey) {
+                if (c == '"') inQuotes = true;
+                if (c == '}') inMapKey = false;
+            } else {
+                if (c == ' ') return i;
+                if (c == '{') inMapKey = true;
+            }
+        }
+        return -1;
     }
 
     /** Returns the given key with array indexes removed, leaving map keys (quoted or not) untouched */
