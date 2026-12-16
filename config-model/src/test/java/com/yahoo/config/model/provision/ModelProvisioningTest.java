@@ -2517,7 +2517,7 @@ public class ModelProvisioningTest {
         assertMaxHeapSizeForClusterController(multipleContentClusters(60, 2), hosted, 165);
         assertMaxHeapSizeForClusterController(multipleContentClusters(300, 2), hosted, 353);
         assertMaxHeapSizeForClusterController(multipleContentClusters(348, 2), hosted, 390);
-        assertMaxHeapSizeForClusterController(multipleContentClusters(600, 2), hosted, 500);
+        assertMaxHeapSizeForClusterController(multipleContentClusters(900, 2), hosted, 750);
 
         // Threshold and adjustment factor for many nodes set by feature flags
         var properties = new TestProperties()
@@ -2539,7 +2539,7 @@ public class ModelProvisioningTest {
         tester.setHosted(hostedVespa);
         tester.setModelProperties(properties);
         tester.addHosts(new NodeResources(1, 3, 10, 1), 4);
-        tester.addHosts(new NodeResources(1, 128, 100, 0.3), 605);
+        tester.addHosts(new NodeResources(1, 128, 100, 0.3), 905);
         var deployStatebuilder = deployStateWithClusterEndpoints("foo.indexing", "bar.indexing");
         var model = tester.createModel(Zone.defaultZone(), services, true, false, false,
                                        NodeResources.unspecified(), 0, Optional.empty(),

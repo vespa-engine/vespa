@@ -63,7 +63,7 @@ public class ClusterControllerContainerCluster extends ContainerCluster<ClusterC
         int baseValue = 128;
         if (!isHostedVespa) return baseValue;
 
-        var maxHeapSize = 500; // Don't go above 500 MiB no matter how many content nodes we have
+        var maxHeapSize = 750; // Don't go above 750 MiB no matter how many content nodes we have
         return Math.min(baseValue + calculateJvmHeapAdjustment(), maxHeapSize);
     }
 
