@@ -132,7 +132,7 @@ ProtonTermWithFields<Base>::inner_field_spec(const search::queryeval::FieldSpec&
     for (size_t i = 0; i < numFields(); i++) {
         const auto& f = field(i);
         if (f._field_spec.getFieldId() == parentSpec.getFieldId()) {
-            LOGF(debug, "found my field with handle {}\n", f._field_spec.getHandle());
+            LOGF(debug, "found my field with handle {}", f._field_spec.getHandle());
             return f._field_spec;
         }
     }
