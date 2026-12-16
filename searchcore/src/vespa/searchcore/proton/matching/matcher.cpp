@@ -523,9 +523,9 @@ void Matcher::updateStats(const MatchingStats& my_stats, const search::engine::R
         }
         if ((_stats.softDoomed() < 10) || (_stats.softDoomed() % 100 == 0)) {
             LOGF(info,
-                 "Triggered softtimeout {} count: {}. Coverage = {} of {} documents. request={:1.3f},"
-                 " doomOvertime={:1.3f}, overtime_limit={:1.3f} and duration={:1.3f}, rankprofile={}"
-                 ", factor {} adjusted from {:1.3f} to {:1.3f}",
+                 "Triggered softtimeout {} count: {}. Coverage = {} of {} documents. request={:.3f},"
+                 " doomOvertime={:.3f}, overtime_limit={:.3f} and duration={:.3f}, rankprofile={}"
+                 ", factor {} adjusted from {:.3f} to {:.3f}",
                  isDoomExplicit ? "with query override" : "factor adjustment", _stats.softDoomed(),
                  coverage.getCovered(), coverage.getActive(), vespalib::to_s(request.getTimeout()),
                  vespalib::to_s(my_stats.doomOvertime()), vespalib::to_s(overtimeLimit), vespalib::to_s(duration),
