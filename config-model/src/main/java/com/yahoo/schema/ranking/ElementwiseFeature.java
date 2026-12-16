@@ -22,15 +22,17 @@ public class ElementwiseFeature extends TypedRankFeature {
 
     @Override
     public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields) {
-        var cellType = TensorType.Value.DOUBLE;
-        if (argument(1, reference) == null || reference.arguments().size() > 3) // required to name the dimension
+        // (feature, dimension[, celltype])
+        if (reference.arguments().size() < 2 || reference.arguments().size() > 3)
             throw new IllegalArgumentException(reference + " must have two or three arguments");
+        ExpressionNode feature = argument(0, reference);
+        var cellType = TensorType.Value.DOUBLE;
         if (argument(2, reference) != null)
             cellType = TensorType.Value.fromId(argument(2, reference).toString());
-        else if (isElementwiseMatches(argument(0, reference)))
+        else if (isElementwiseMatches(feature))
             cellType = TensorType.Value.FLOAT;
-        validateElementwiseMatches(argument(0, reference), elementwiseMatchesFields);
-        return Optional.of(new TensorType.Builder(cellType).mapped(dimensionFromArg1(reference)).build());
+        validateElementwiseMatches(feature, elementwiseMatchesFields);
+        return Optional.of(new TensorType.Builder(cellType).mapped(dimensionArgument(1, reference)).build());
     }
 
     private static boolean isElementwiseMatches(ExpressionNode arg0) {
@@ -38,7 +40,7 @@ public class ElementwiseFeature extends TypedRankFeature {
     }
 
     /** Validates that elementwise(matches(field),...) refers to an array of struct or map field */
-    private void validateElementwiseMatches(ExpressionNode arg0, Optional<Set<String>> elementwiseMatchesFields) {
+    private static void validateElementwiseMatches(ExpressionNode arg0, Optional<Set<String>> elementwiseMatchesFields) {
         if ( ! isElementwiseMatches(arg0)) return;
         var matches = ((ReferenceNode)arg0).reference();
         if (matches.arguments().size() != 1 || matches.output() != null)
@@ -48,13 +50,6 @@ public class ElementwiseFeature extends TypedRankFeature {
         String fieldName = matches.arguments().expressions().get(0).toString();
         if ( ! elementwiseMatchesFields.get().contains(fieldName))
             throw new IllegalArgumentException("field '" + fieldName + "' is not an array of struct or map field");
-    }
-
-    protected String dimensionFromArg1(Reference reference) {
-        // fill dimension from second argument if present:
-        if (argument(1, reference) != null)
-            return dimensionArgument(1, reference);
-        throw new IllegalArgumentException("Missing dimension name for " + reference.name());
     }
 
 }
