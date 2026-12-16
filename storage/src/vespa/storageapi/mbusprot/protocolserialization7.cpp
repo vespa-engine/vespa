@@ -15,6 +15,7 @@
 #include <vespa/storageapi/message/visitor.h>
 #include <vespa/vdslib/state/clusterstate.h>
 
+#include <format>
 #include <string_view>
 
 namespace storage::mbusprot {
@@ -250,7 +251,7 @@ public:
         if (!ok) {
             std::string full_name_copy(ProtobufType::descriptor()->full_name());
             throw vespalib::IllegalArgumentException(
-                vespalib::make_string("Malformed protobuf request payload for %s", full_name_copy.c_str()));
+                std::format("Malformed protobuf request payload for {}", full_name_copy));
         }
     }
 
@@ -278,7 +279,7 @@ public:
         if (!ok) {
             std::string full_name_copy(ProtobufType::descriptor()->full_name());
             throw vespalib::IllegalArgumentException(
-                vespalib::make_string("Malformed protobuf response payload for %s", full_name_copy.c_str()));
+                std::format("Malformed protobuf response payload for {}", full_name_copy));
         }
     }
 
@@ -345,7 +346,7 @@ std::unique_ptr<api::StorageCommand> ProtocolSerialization7::decode_bucket_reque
         if (!req.has_bucket()) {
             std::string full_name_copy(ProtobufType::descriptor()->full_name());
             throw vespalib::IllegalArgumentException(
-                vespalib::make_string("Malformed protocol buffer request for %s; no bucket", full_name_copy.c_str()));
+                std::format("Malformed protocol buffer request for {}; no bucket", full_name_copy));
         }
         const auto bucket = get_bucket(req.bucket());
         return f(req, bucket);

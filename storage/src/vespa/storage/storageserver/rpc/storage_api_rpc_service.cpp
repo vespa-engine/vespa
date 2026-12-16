@@ -24,7 +24,8 @@
 #include <vespa/vespalib/data/databuffer.h>
 #include <vespa/vespalib/trace/tracelevel.h>
 #include <vespa/vespalib/util/compressor.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".storage.storage_api_rpc_service");
@@ -214,11 +215,10 @@ void StorageApiRpcService::RPC_rpc_v1_send(FRT_RPCRequest* req) {
         }
         req->DiscardBlobs();
         if (scmd->getTrace().shouldTrace(TraceLevel::SEND_RECEIVE)) {
-            scmd->getTrace().trace(
-                TraceLevel::SEND_RECEIVE,
-                vespalib::make_string("Request received at '%s' (tcp/%s:%d) with %u bytes of payload",
-                                      _rpc_resources.handle().c_str(), _rpc_resources.hostname().c_str(),
-                                      _rpc_resources.listen_port(), uncompressed_size));
+            scmd->getTrace().trace(TraceLevel::SEND_RECEIVE,
+                                   std::format("Request received at '{}' (tcp/{}:{}) with {} bytes of payload",
+                                               _rpc_resources.handle(), _rpc_resources.hostname(),
+                                               _rpc_resources.listen_port(), uncompressed_size));
         }
         detach_and_forward_to_enqueuer(std::move(scmd), req);
     } else {
@@ -232,7 +232,7 @@ void StorageApiRpcService::encode_rpc_v1_response(FRT_RPCRequest& request, api::
 
     if (reply.getTrace().shouldTrace(TraceLevel::SEND_RECEIVE)) {
         reply.getTrace().trace(TraceLevel::SEND_RECEIVE,
-                               vespalib::make_string("Sending response from '%s'", _rpc_resources.handle().c_str()));
+                               std::format("Sending response from '{}'", _rpc_resources.handle()));
     }
     // TODO skip encoding header altogether if no relevant fields set?
     protobuf::ResponseHeader hdr;
@@ -262,12 +262,11 @@ void StorageApiRpcService::send_rpc_v1_request(std::shared_ptr<api::StorageComma
         return;
     }
     if (cmd->getTrace().shouldTrace(TraceLevel::SEND_RECEIVE)) {
-        cmd->getTrace().trace(
-            TraceLevel::SEND_RECEIVE,
-            vespalib::make_string("Sending request from '%s' to '%s' (%s) with timeout of %g seconds",
-                                  _rpc_resources.handle().c_str(),
-                                  CachingRpcTargetResolver::address_to_slobrok_id(*cmd->getAddress()).c_str(),
-                                  target->spec().c_str(), vespalib::to_s(cmd->getTimeout())));
+        cmd->getTrace().trace(TraceLevel::SEND_RECEIVE,
+                              std::format("Sending request from '{}' to '{}' ({}) with timeout of {:g} seconds",
+                                          _rpc_resources.handle(),
+                                          CachingRpcTargetResolver::address_to_slobrok_id(*cmd->getAddress()),
+                                          target->spec(), vespalib::to_s(cmd->getTimeout())));
     }
     std::unique_ptr<FRT_RPCRequest, SubRefDeleter> req(_rpc_resources.supervisor().AllocRPCRequest());
     req->SetMethodName(rpc_v1_method_name());
@@ -328,8 +327,8 @@ void StorageApiRpcService::RequestDone(FRT_RPCRequest* raw_req) {
     }
     if (cmd.getTrace().shouldTrace(TraceLevel::SEND_RECEIVE)) {
         cmd.getTrace().trace(TraceLevel::SEND_RECEIVE,
-                             vespalib::make_string("Response received at '%s' with %u bytes of payload",
-                                                   _rpc_resources.handle().c_str(), uncompressed_size));
+                             std::format("Response received at '{}' with {} bytes of payload",
+                                         _rpc_resources.handle(), uncompressed_size));
     }
     reply->getTrace().swap(cmd.getTrace());
     reply->setApproxByteSize(uncompressed_size);
@@ -379,30 +378,28 @@ api::ReturnCode StorageApiRpcService::map_frt_error_to_storage_api_error(FRT_RPC
     auto        target_service = CachingRpcTargetResolver::address_to_slobrok_id(*cmd.getAddress());
     switch (req.GetErrorCode()) {
     case FRTE_RPC_TIMEOUT:
-        return api::ReturnCode(
-            static_cast<api::ReturnCode::Result>(mbus::ErrorCode::TIMEOUT),
-            vespalib::make_string("A timeout occurred while waiting for '%s' (%g seconds expired); %s",
-                                  target_service.c_str(), vespalib::to_s(cmd.getTimeout()), req.GetErrorMessage()));
+        return api::ReturnCode(static_cast<api::ReturnCode::Result>(mbus::ErrorCode::TIMEOUT),
+                               std::format("A timeout occurred while waiting for '{}' ({:g} seconds expired); {}",
+                                           target_service, vespalib::to_s(cmd.getTimeout()), req.GetErrorMessage()));
     case FRTE_RPC_CONNECTION:
-        return api::ReturnCode(static_cast<api::ReturnCode::Result>(mbus::ErrorCode::CONNECTION_ERROR),
-                               vespalib::make_string("A connection error occurred for '%s'; %s",
-                                                     target_service.c_str(), req.GetErrorMessage()));
+        return api::ReturnCode(
+            static_cast<api::ReturnCode::Result>(mbus::ErrorCode::CONNECTION_ERROR),
+            std::format("A connection error occurred for '{}'; {}", target_service, req.GetErrorMessage()));
     default:
-        return api::ReturnCode(static_cast<api::ReturnCode::Result>(mbus::ErrorCode::NETWORK_ERROR),
-                               vespalib::make_string("A network error occurred for '%s'; %s", target_service.c_str(),
-                                                     req.GetErrorMessage()));
+        return api::ReturnCode(
+            static_cast<api::ReturnCode::Result>(mbus::ErrorCode::NETWORK_ERROR),
+            std::format("A network error occurred for '{}'; {}", target_service, req.GetErrorMessage()));
     }
 }
 
 api::ReturnCode
 StorageApiRpcService::make_no_address_for_service_error(const api::StorageMessageAddress& addr) const {
     auto error_code = static_cast<api::ReturnCode::Result>(mbus::ErrorCode::NO_ADDRESS_FOR_SERVICE);
-    auto error_msg = vespalib::make_string(
-        "The address of service '%s' could not be resolved. It is not currently "
-        "registered with the Vespa name server. "
-        "The service must be having problems, or the routing configuration is wrong. "
-        "Address resolution attempted from host '%s'",
-        CachingRpcTargetResolver::address_to_slobrok_id(addr).c_str(), _rpc_resources.hostname().c_str());
+    auto error_msg = std::format("The address of service '{}' could not be resolved. It is not currently "
+                                 "registered with the Vespa name server. "
+                                 "The service must be having problems, or the routing configuration is wrong. "
+                                 "Address resolution attempted from host '{}'",
+                                 CachingRpcTargetResolver::address_to_slobrok_id(addr), _rpc_resources.hostname());
     return api::ReturnCode(error_code, std::move(error_msg));
 }
 
