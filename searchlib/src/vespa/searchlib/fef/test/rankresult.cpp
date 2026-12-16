@@ -4,7 +4,7 @@
 #include <cmath>
 #include <ostream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".fef.rankresult");
 
 namespace search::fef::test {
@@ -36,15 +36,15 @@ bool RankResult::includes(const RankResult& rhs) const {
     for (const auto& score : rhs._rankScores) {
         auto findItr = _rankScores.find(score.first);
         if (findItr == _rankScores.end()) {
-            LOG(info, "Did not find expected feature '%s' in this rank result", score.first.c_str());
+            LOGF(info, "Did not find expected feature '{}' in this rank result", score.first);
             return false;
         }
         if (score.second < findItr->second - epsilon || score.second > findItr->second + epsilon ||
             (std::isnan(findItr->second) && !std::isnan(score.second)))
         {
-            LOG(info, "Feature '%s' did not have expected score.", score.first.c_str());
-            LOG(info, "Expected: %f ~ %f", score.second, epsilon);
-            LOG(info, "Actual  : %f", findItr->second);
+            LOGF(info, "Feature '{}' did not have expected score.", score.first);
+            LOGF(info, "Expected: {} ~ {}", score.second, epsilon);
+            LOGF(info, "Actual  : {}", findItr->second);
             return false;
         }
     }

@@ -6,7 +6,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".ft_test_app_base");
 
 namespace fieldmatch = search::features::fieldmatch;
@@ -68,7 +68,7 @@ void FtTestAppBase::FT_DUMP(search::fef::BlueprintFactory& factory, const std::s
     FtDumpFeatureVisitor       dfv;
     search::fef::Blueprint::SP bp = factory.createBlueprint(baseName);
     if (!bp) {
-        LOG(error, "Blueprint '%s' does not exist in factory, did you forget to add it?", baseName.c_str());
+        LOGF(error, "Blueprint '{}' does not exist in factory, did you forget to add it?", baseName);
         ASSERT_TRUE(bp);
     }
     bp->visitDumpFeatures(env, dfv);
@@ -89,7 +89,7 @@ void FtTestAppBase::FT_EQUAL(const std::vector<string>& expected, const std::vec
 
 void FtTestAppBase::FT_LOG(const search::fef::Blueprint& prototype, const search::fef::test::IndexEnvironment& env,
                            const StringList& params) {
-    LOG(info, "Testing blueprint '%s'.", prototype.getBaseName().c_str());
+    LOGF(info, "Testing blueprint '{}'.", prototype.getBaseName());
     std::vector<std::string> arr;
     for (const auto& it : env.getFields()) {
         if (!it.is_no_field()) {
@@ -109,11 +109,11 @@ void FtTestAppBase::FT_LOG(const std::string& prefix, const std::vector<std::str
         }
     }
     str.append(" ]");
-    LOG(info, "%s", str.c_str());
+    LOGF(info, "{}", str);
 }
 
 void FtTestAppBase::FT_SETUP(FtFeatureTest& test, const std::string& query, const StringMap& index, uint32_t docId) {
-    LOG(info, "Setup test for query '%s'.", query.c_str());
+    LOGF(info, "Setup test for query '{}'.", query);
 
     // Add all query terms.
     FtQueryEnvironment& queryEnv = test.getQueryEnv();
@@ -129,7 +129,7 @@ void FtTestAppBase::FT_SETUP(FtFeatureTest& test, const std::string& query, cons
         for (uint32_t i = 0; i < it->second.size(); ++i) {
             size_t pos = query.find_first_of(it->second[i]);
             if (pos != std::string::npos) {
-                LOG(debug, "Occurence of '%c' added to field '%s' at position %d.", query[pos], it->first.c_str(), i);
+                LOGF(debug, "Occurence of '{}' added to field '{}' at position {}.", query[pos], it->first, i);
                 ASSERT_TRUE(mdb->addOccurence(it->first, pos, i));
             }
         }
@@ -153,8 +153,7 @@ void FtTestAppBase::FT_SETUP(FtFeatureTest& test, const std::vector<FtQueryTerm>
                 fitr = std::find(fitr, query.end(), FtQueryTerm(itr->second[i]));
                 if (fitr != query.end()) {
                     uint32_t termId = fitr - query.begin();
-                    LOG(debug, "Occurence of '%s' added to field '%s' at position %u.", fitr->term.c_str(),
-                        itr->first.c_str(), i);
+                    LOGF(debug, "Occurence of '{}' added to field '{}' at position {}.", fitr->term, itr->first, i);
                     ASSERT_TRUE(mdb->addOccurence(itr->first, termId, i));
                     ++fitr;
                 } else {
@@ -207,7 +206,7 @@ void FtTestAppBase::setupQueryEnv(FtQueryEnvironment& queryEnv, const FtQuery& q
         auto term = std::format("vespa.term.{}.significance", i);
         auto significance = std::format("{}", query[i].significance);
         queryEnv.getProperties().add(term, significance);
-        LOG(debug, "Add term node: '%s'", query[i].term.c_str());
+        LOGF(debug, "Add term node: '{}'", query[i].term);
     }
 }
 

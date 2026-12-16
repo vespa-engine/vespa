@@ -6,7 +6,7 @@
 #include <vespa/vespalib/io/mapped_file_input.h>
 #include <vespa/vespalib/util/size_literals.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".fef.ranking_expressions");
 
 namespace search::fef {
@@ -36,13 +36,13 @@ RankingExpressions& RankingExpressions::add(const std::string& name, const std::
 std::string RankingExpressions::loadExpression(const std::string& name) const {
     auto pos = _expressions.find(name);
     if (pos == _expressions.end()) {
-        LOG(warning, "no such ranking expression: '%s'", name.c_str());
+        LOGF(warning, "no such ranking expression: '{}'", name);
         return {};
     }
     auto                      path = pos->second;
     vespalib::MappedFileInput file(path);
     if (!file.valid()) {
-        LOG(warning, "rankexpression: %s -> could not read file: %s", name.c_str(), path.c_str());
+        LOGF(warning, "rankexpression: {} -> could not read file: {}", name, path);
         return {};
     }
     if (path.ends_with(".lz4")) {
@@ -50,7 +50,7 @@ std::string RankingExpressions::loadExpression(const std::string& name) const {
         vespalib::Lz4InputDecoder lz4_decoder(file, buffer_size);
         auto                      result = extract_data(lz4_decoder);
         if (lz4_decoder.failed()) {
-            LOG(warning, "file contains lz4 errors (%s): %s", lz4_decoder.reason().c_str(), path.c_str());
+            LOGF(warning, "file contains lz4 errors ({}): {}", lz4_decoder.reason(), path);
             return {};
         }
         return result;
