@@ -1,9 +1,12 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package com.yahoo.vespa.model.application.validation.change.search;
 
+import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.config.model.deploy.TestDeployState;
 import com.yahoo.config.model.deploy.TestProperties;
+import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.documentmodel.NewDocumentType;
+import com.yahoo.vespa.model.application.validation.Validation;
 import com.yahoo.vespa.model.application.validation.change.VespaConfigChangeAction;
 import com.yahoo.vespa.model.content.cluster.ContentCluster;
 import com.yahoo.vespa.model.content.utils.ContentClusterBuilder;
@@ -73,6 +76,20 @@ public abstract class ContentClusterFixture {
 
     protected NewDocumentType nextDocType() {
         return nextCluster.getDocumentDefinitions().get("test");
+    }
+
+    protected IndexingChangeValidator validatorOf(String cluster) {
+        var current = currentDb().getDerivedConfiguration();
+        var next = nextDb().getDerivedConfiguration();
+        return new IndexingChangeValidator(ClusterSpec.Id.from(cluster),
+                                           current.getSchema(), current.isStreaming(),
+                                           next.getSchema(), next.isStreaming(),
+                                           context());
+    }
+
+    protected Validation.ChangeContext context() {
+        var deployState = new DeployState.Builder().build();
+        return new Validation.Execution(null, deployState);
     }
 
     public void assertValidation() {

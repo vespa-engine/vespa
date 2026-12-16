@@ -27,9 +27,9 @@ public class ReindexActions {
             if (action.getType().equals(ConfigChangeAction.Type.REINDEX)) {
                 ConfigChangeReindexAction reindexChange = (ConfigChangeReindexAction) action;
                 for (ServiceInfo service : reindexChange.getServices()) {
-                    addEntry(reindexChange.name(), reindexChange.getDocumentType(), service).
-                            addService(service).
-                            addMessage(action.getMessage());
+                    addEntry(reindexChange.name(), reindexChange.getDocumentType(), service)
+                            .addService(service)
+                            .addMessage(action.getMessage());
                 }
             }
         }

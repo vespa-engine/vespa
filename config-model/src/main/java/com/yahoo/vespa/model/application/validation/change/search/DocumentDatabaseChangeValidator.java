@@ -1,7 +1,6 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package com.yahoo.vespa.model.application.validation.change.search;
 
-import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.documentmodel.NewDocumentType;
 import com.yahoo.vespa.model.application.validation.Validation;
@@ -43,7 +42,7 @@ public class DocumentDatabaseChangeValidator {
         List<VespaConfigChangeAction> result = new ArrayList<>();
         result.addAll(validateAttributeChanges());
         result.addAll(validateStructFieldAttributeChanges());
-        result.addAll(validateIndexingScriptChanges());
+        result.addAll(validateIndexingChanges());
         result.addAll(validateDocumentTypeChanges());
         return result;
     }
@@ -67,18 +66,18 @@ public class DocumentDatabaseChangeValidator {
                        .validate();
     }
 
-    private List<VespaConfigChangeAction> validateIndexingScriptChanges() {
-        return new IndexingScriptChangeValidator(id,
-                                                 currentDatabase.getDerivedConfiguration().getSchema(),
-                                                 currentDatabase.getDerivedConfiguration().isStreaming(),
-                                                 nextDatabase.getDerivedConfiguration().getSchema(),
-                                                 nextDatabase.getDerivedConfiguration().isStreaming())
+    private List<VespaConfigChangeAction> validateIndexingChanges() {
+        return new IndexingChangeValidator(id,
+                                           currentDatabase.getDerivedConfiguration().getSchema(),
+                                           currentDatabase.getDerivedConfiguration().isStreaming(),
+                                           nextDatabase.getDerivedConfiguration().getSchema(),
+                                           nextDatabase.getDerivedConfiguration().isStreaming(),
+                                           context)
                        .validate();
     }
 
     private List<VespaConfigChangeAction> validateDocumentTypeChanges() {
-        return new DocumentTypeChangeValidator(id, currentDocType, nextDocType)
-                       .validate();
+        return new DocumentTypeChangeValidator(id, currentDocType, nextDocType).validate();
     }
 
 }
