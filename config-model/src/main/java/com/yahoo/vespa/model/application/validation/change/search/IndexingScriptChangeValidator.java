@@ -4,6 +4,7 @@ package com.yahoo.vespa.model.application.validation.change.search;
 import com.yahoo.component.ComponentId;
 import com.yahoo.component.ComponentSpecification;
 import com.yahoo.config.application.api.ValidationId;
+import com.yahoo.document.DataType;
 import com.yahoo.config.model.producer.UserConfigRepo;
 import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.schema.Schema;
@@ -66,6 +67,7 @@ public class IndexingScriptChangeValidator {
 
     private void addActionsFromLinguisticsChanges(List<VespaConfigChangeAction> actions) {
         if (context.deployState().getPreviousModel().isEmpty()) return;
+        if (nextSchema.allConcreteFieldsWithSubFields().stream().noneMatch(IndexingScriptChangeValidator::isTextIndex)) return;
         var currentLinguistics = linguisticsIn(context.previousModel());
         var nextLinguistics = linguisticsIn(context.model());
         var removed = difference(currentLinguistics, nextLinguistics);
@@ -75,6 +77,11 @@ public class IndexingScriptChangeValidator {
                                           ValidationId.indexingChange,
                                           "Linguistics changed: Removed " + describe(removed) +
                                           ", added " + describe(added)));
+    }
+
+    /** Returns whether this field is indexed using linguistics, i.e. is a string (or collection of strings) index. */
+    private static boolean isTextIndex(ImmutableSDField field) {
+        return field.doesIndexing() && field.isOfTypeOrNested(DataType.STRING);
     }
 
     /**
