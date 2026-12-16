@@ -1,6 +1,8 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package com.yahoo.vespa.model.application.validation.change;
 
+import com.yahoo.component.Version;
+import com.yahoo.config.application.api.ValidationId;
 import com.yahoo.config.model.api.ConfigChangeAction;
 import com.yahoo.config.model.api.ConfigChangeReindexAction;
 import com.yahoo.config.provision.Environment;
@@ -12,6 +14,7 @@ import com.yahoo.vespa.model.application.validation.ValidationTester;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -215,6 +218,20 @@ public class LinguisticsChangeValidationTest {
                      tester.reindexActions(twoClusterServices("", ""), twoClusterServices("", lucene)));
     }
 
+    @Test
+    void linguistics_change_without_version_change_requires_validation_override() {
+        var tester = new Tester();
+        assertEquals(List.of(Optional.of(ValidationId.indexingChange)),
+                     tester.reindexValidationIds(services(""), new Version(8, 1, 0), services(lucene), new Version(8, 1, 0)));
+    }
+
+    @Test
+    void linguistics_change_with_version_change_does_not_require_validation_override() {
+        var tester = new Tester();
+        assertEquals(List.of(Optional.empty()),
+                     tester.reindexValidationIds(services(""), new Version(8, 1, 0), services(lucene), new Version(8, 2, 0)));
+    }
+
     private static class Tester {
 
         private final ValidationTester tester = new ValidationTester();
@@ -233,13 +250,32 @@ public class LinguisticsChangeValidationTest {
 
         /** Returns the messages of the reindex actions resulting from deploying next after previous. */
         List<String> reindexActions(String previousServices, String nextServices) {
+            return reindexActions(previousServices, null, nextServices, null).stream()
+                                                                            .map(ConfigChangeAction::getMessage)
+                                                                            .toList();
+        }
+
+        /**
+         * Returns the validation ids of the reindex actions resulting from deploying next after previous,
+         * on the given Vespa versions.
+         */
+        List<Optional<ValidationId>> reindexValidationIds(String previousServices, Version previousVersion,
+                                                          String nextServices, Version nextVersion) {
+            return reindexActions(previousServices, previousVersion, nextServices, nextVersion).stream()
+                                                                                               .map(ConfigChangeAction::validationId)
+                                                                                               .toList();
+        }
+
+        private List<ConfigChangeAction> reindexActions(String previousServices, Version previousVersion,
+                                                        String nextServices, Version nextVersion) {
+            tester.setVespaVersion(previousVersion);
             VespaModel previous = tester.deploy(null, previousServices, devZone, "<validation-overrides />",
                                                 "query", "indexing").getFirst();
+            tester.setVespaVersion(nextVersion);
             List<ConfigChangeAction> actions = tester.deploy(previous, nextServices, devZone, "<validation-overrides />",
                                                              "query", "indexing").getSecond();
             return actions.stream()
                           .filter(action -> action instanceof ConfigChangeReindexAction)
-                          .map(ConfigChangeAction::getMessage)
                           .toList();
         }
 

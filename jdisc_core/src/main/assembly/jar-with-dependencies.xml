@@ -1,0 +1,38 @@
+<!-- Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root. -->
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.1.1"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.1.1 http://maven.apache.org/xsd/assembly-2.1.1.xsd">
+    <!-- As the predefined jar-with-dependencies descriptor, except for fastdoubleparser below. -->
+    <id>jar-with-dependencies</id>
+    <formats>
+        <format>jar</format>
+    </formats>
+    <includeBaseDirectory>false</includeBaseDirectory>
+    <dependencySets>
+        <dependencySet>
+            <outputDirectory>/</outputDirectory>
+            <useProjectArtifact>true</useProjectArtifact>
+            <unpack>true</unpack>
+            <scope>runtime</scope>
+            <excludes>
+                <exclude>ch.randelshofer:fastdoubleparser</exclude>
+            </excludes>
+        </dependencySet>
+        <!-- fastdoubleparser is a multi-release jar, but this jar is not, so its META-INF/versions are never used.
+             They include a module-info.class for Java 23, which the jar tool of older JDKs fails to read. -->
+        <dependencySet>
+            <outputDirectory>/</outputDirectory>
+            <useProjectArtifact>false</useProjectArtifact>
+            <unpack>true</unpack>
+            <scope>runtime</scope>
+            <includes>
+                <include>ch.randelshofer:fastdoubleparser</include>
+            </includes>
+            <unpackOptions>
+                <excludes>
+                    <exclude>META-INF/versions/**</exclude>
+                </excludes>
+            </unpackOptions>
+        </dependencySet>
+    </dependencySets>
+</assembly>

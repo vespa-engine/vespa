@@ -90,7 +90,10 @@ public class IndexingChangeValidator {
                         currentOpenNlpConfig.orElse("nothing") + " to " + nextOpenNlpConfig.orElse("nothing"));
 
         if (changes.isEmpty()) return;
-        actions.add(VespaReindexAction.of(id, ValidationId.indexingChange, "Linguistics changed: " + String.join("; ", changes)));
+        // Changes coming with a new Vespa version are caused by the platform, not the application, so they
+        // should not require a validation override: Reindex without a validation id in that case.
+        var validationId = context.previousModel().version().equals(context.model().version()) ? ValidationId.indexingChange : null;
+        actions.add(VespaReindexAction.of(id, validationId, "Linguistics changed: " + String.join("; ", changes)));
     }
 
     /** Returns whether this field is indexed using linguistics, i.e. is a string (or collection of strings) index. */

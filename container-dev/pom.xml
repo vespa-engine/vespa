@@ -208,6 +208,10 @@
       <version>${project.version}</version>
       <exclusions>
         <exclusion>
+          <groupId>ch.randelshofer</groupId>
+          <artifactId>fastdoubleparser</artifactId>
+        </exclusion>
+        <exclusion>
           <groupId>net.openhft</groupId>
           <artifactId>zero-allocation-hashing</artifactId>
         </exclusion>
