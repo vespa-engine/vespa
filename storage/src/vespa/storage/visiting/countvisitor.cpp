@@ -59,7 +59,7 @@ void CountVisitor::completedVisiting(HitCounter&) {
     }
 
     for (const auto& count : _namespaceCount) {
-        cmd->getData().set(std::format("namespace.{}", count.first, count.second);
+        cmd->getData().set(std::format("namespace.{}", count.first), count.second);
     }
 
     for (const auto& count : _groupCount) {
