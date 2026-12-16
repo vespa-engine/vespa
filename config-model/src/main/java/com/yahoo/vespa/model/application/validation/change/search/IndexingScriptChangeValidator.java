@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Validates the indexing script changes in all fields in the current and next search model.
+ * Collections actions from indexing changes given a schema.
  *
  * @author geirst
  */
@@ -46,20 +46,20 @@ public class IndexingScriptChangeValidator {
 
     public List<VespaConfigChangeAction> validate() {
         List<VespaConfigChangeAction> actions = new ArrayList<>();
-        validateFieldChanges(actions);
+        actionsFromFieldChanges(actions);
         return actions;
     }
 
-    private void validateFieldChanges(List<VespaConfigChangeAction> actions) {
+    private void actionsFromFieldChanges(List<VespaConfigChangeAction> actions) {
         for (ImmutableSDField nextField : new LinkedHashSet<>(nextSchema.allConcreteFields())) {
             ImmutableSDField currentField = currentSchema.getConcreteField(nextField.getName());
-            var action = currentField == null ? validateAdditionOf(nextField)
-                                              : validateChangeOf(currentField, nextField);
+            var action = currentField == null ? actionFromAdditionOf(nextField)
+                                              : actionFromChangeOf(currentField, nextField);
             action.ifPresent(actions::add);
         }
     }
 
-    private Optional<VespaConfigChangeAction> validateAdditionOf(ImmutableSDField nextField) {
+    private Optional<VespaConfigChangeAction> actionFromAdditionOf(ImmutableSDField nextField) {
         if (!nextField.isExtraField()) return Optional.empty(); // New document fields can't be populated by indexing
         return Optional.of(VespaReindexAction.of(id,
                                                  null,
@@ -67,7 +67,7 @@ public class IndexingScriptChangeValidator {
                                                  "' added; this may be populated by reindexing"));
     }
 
-    private Optional<VespaConfigChangeAction> validateChangeOf(ImmutableSDField currentField, ImmutableSDField nextField) {
+    private Optional<VespaConfigChangeAction> actionFromChangeOf(ImmutableSDField currentField, ImmutableSDField nextField) {
         boolean changed = false;
         ChangeMessageBuilder messageBuilder = new ChangeMessageBuilder(nextField.getName());
         var changeMessageBuilder = new IndexingScriptChangeMessageBuilder(currentSchema, currentField, nextSchema, nextField);
