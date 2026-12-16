@@ -6,7 +6,6 @@ import com.yahoo.tensor.TensorType;
 
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * The matches_for_labels rank feature.
@@ -19,7 +18,7 @@ public class MatchesForLabelsFeature extends TypedRankFeature {
     public String name() { return "matches_for_labels"; }
 
     @Override
-    public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields) {
+    protected Optional<TensorType> resolveType(Reference reference, Map<Reference, TensorType> featureTypes) {
         if (reference.arguments().size() > 1)
             throw new IllegalArgumentException(reference.name() + " must have zero or one argument");
         requireOnlyOutput(reference, "out");

@@ -23,8 +23,18 @@ public abstract class TypedRankFeature {
     /** Returns the name of this feature. */
     public abstract String name();
 
+    /**
+     * Returns the type of the given reference to this feature, or empty if it cannot be resolved.
+     * Override this too if the feature needs the names of the array of struct or map fields.
+     *
+     * @param arrayOfStructFields the names of the array of struct or map fields, or empty if unknown
+     */
+    public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> arrayOfStructFields) {
+        return resolveType(reference, featureTypes);
+    }
+
     /** Returns the type of the given reference to this feature, or empty if it cannot be resolved. */
-    public abstract Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields);
+    protected abstract Optional<TensorType> resolveType(Reference reference, Map<Reference, TensorType> featureTypes);
 
     /** Returns whether this feature requires arguments, such that a bare identifier is not the feature. */
     public boolean requiresArguments() { return true; }

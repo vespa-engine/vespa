@@ -20,8 +20,14 @@ public class ElementwiseFeature extends TypedRankFeature {
     @Override
     public String name() { return "elementwise"; }
 
+    /** Not used: this feature overrides the type method which takes the array of struct fields. */
     @Override
-    public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields) {
+    protected Optional<TensorType> resolveType(Reference reference, Map<Reference, TensorType> featureTypes) {
+        throw new UnsupportedOperationException("elementwise must be resolved with a list of usable fields");
+    }
+
+    @Override
+    public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> arrayOfStructFields) {
         // (feature, dimension[, celltype])
         if (reference.arguments().size() < 2 || reference.arguments().size() > 3)
             throw new IllegalArgumentException(reference + " must have two or three arguments");
@@ -31,7 +37,7 @@ public class ElementwiseFeature extends TypedRankFeature {
             cellType = TensorType.Value.fromId(argument(2, reference).toString());
         else if (isElementwiseMatches(feature))
             cellType = TensorType.Value.FLOAT;
-        validateElementwiseMatches(feature, elementwiseMatchesFields);
+        validateElementwiseMatches(feature, arrayOfStructFields);
         return Optional.of(new TensorType.Builder(cellType).mapped(dimensionArgument(1, reference)).build());
     }
 
@@ -40,15 +46,15 @@ public class ElementwiseFeature extends TypedRankFeature {
     }
 
     /** Validates that elementwise(matches(field),...) refers to an array of struct or map field */
-    private static void validateElementwiseMatches(ExpressionNode arg0, Optional<Set<String>> elementwiseMatchesFields) {
+    private static void validateElementwiseMatches(ExpressionNode arg0, Optional<Set<String>> arrayOfStructFields) {
         if ( ! isElementwiseMatches(arg0)) return;
         var matches = ((ReferenceNode)arg0).reference();
         if (matches.arguments().size() != 1 || matches.output() != null)
             throw new IllegalArgumentException("matches must have exactly one argument, naming " +
                                                "an array of struct or map field");
-        if (elementwiseMatchesFields.isEmpty()) return;
+        if (arrayOfStructFields.isEmpty()) return;
         String fieldName = matches.arguments().expressions().get(0).toString();
-        if ( ! elementwiseMatchesFields.get().contains(fieldName))
+        if ( ! arrayOfStructFields.get().contains(fieldName))
             throw new IllegalArgumentException("field '" + fieldName + "' is not an array of struct or map field");
     }
 

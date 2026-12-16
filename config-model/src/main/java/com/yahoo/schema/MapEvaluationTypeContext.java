@@ -60,8 +60,9 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
     private final SortedSet<Reference> queryFeaturesNotDeclared;
     private boolean tensorsAreUsed;
 
-    /** Names of the fields which can be used with elementwise(matches(field),...), or empty if unknown */
-    private Optional<Set<String>> elementwiseMatchesFields = Optional.empty();
+    /** Names of the fields with type "array of struct" or "map" which the backend implements as
+        "parallel arrays"; these can be used with e.g. elementwise(matches(field),...) */
+    private Optional<Set<String>> arrayOfStructFields = Optional.empty();
 
     MapEvaluationTypeContext(ImmutableMap<String, ExpressionFunction> functions, Map<Reference, TensorType> featureTypes) {
         this(functions, null, Optional.empty(), featureTypes, new ArrayDeque<>(), new TreeSet<>(), false, new HashMap<>());
@@ -85,8 +86,8 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
     }
 
     /** Sets the names of the (array of struct or map) fields which can be used with elementwise(matches(field),...) */
-    public void setElementwiseMatchesFields(Set<String> fields) {
-        this.elementwiseMatchesFields = Optional.of(Set.copyOf(fields));
+    public void setArrayOfStructFields(Set<String> fields) {
+        this.arrayOfStructFields = Optional.of(Set.copyOf(fields));
     }
 
     public void setType(Reference reference, TensorType type) {
@@ -306,7 +307,7 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
     private Optional<TensorType> tensorFeatureType(Reference reference) {
         var feature = typedRankFeatures.get(reference.name());
         if (feature == null || isFeatureMissingArguments(reference)) return Optional.empty();
-        return feature.type(reference, featureTypes, elementwiseMatchesFields);
+        return feature.type(reference, featureTypes, arrayOfStructFields);
     }
 
     private boolean isFeatureMissingArguments(Reference reference) {
@@ -347,7 +348,7 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
                                                    queryFeaturesNotDeclared,
                                                    tensorsAreUsed,
                                                    globallyResolvedTypes);
-        context.elementwiseMatchesFields = elementwiseMatchesFields;
+        context.arrayOfStructFields = arrayOfStructFields;
         return context;
     }
 

@@ -6,7 +6,6 @@ import com.yahoo.tensor.TensorType;
 
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * The tensorFromLabelsWithOffset rank feature.
@@ -19,7 +18,7 @@ public class TensorFromLabelsWithOffsetFeature extends TypedRankFeature {
     public String name() { return "tensorFromLabelsWithOffset"; }
 
     @Override
-    public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields) {
+    protected Optional<TensorType> resolveType(Reference reference, Map<Reference, TensorType> featureTypes) {
         if (reference.arguments().size() != 3)
             throw new IllegalArgumentException(reference + " must have 3 arguments, not " + reference.arguments().size() +
                                                ": (attribute(myarray), label-dimension, offset-dimension)");

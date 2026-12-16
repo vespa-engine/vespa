@@ -12,7 +12,6 @@ import com.yahoo.tensor.TensorType;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * The labeled rank feature.
@@ -29,7 +28,7 @@ public class LabeledFeature extends TypedRankFeature {
      * fields, elements, label and label.N, with the cell type given by the celltype argument (default float).
      */
     @Override
-    public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields) {
+    protected Optional<TensorType> resolveType(Reference reference, Map<Reference, TensorType> featureTypes) {
         LabeledArguments arguments = labeledArguments(reference);
         validateLabeledArguments(reference, arguments);
         var builder = new TensorType.Builder(TensorType.Value.fromId(arguments.named().getOrDefault("celltype", "float")));

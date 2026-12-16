@@ -9,7 +9,6 @@ import com.yahoo.tensor.TensorType;
 
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * The closest rank feature.
@@ -22,7 +21,7 @@ public class ClosestFeature extends TypedRankFeature {
     public String name() { return "closest"; }
 
     @Override
-    public Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields) {
+    protected Optional<TensorType> resolveType(Reference reference, Map<Reference, TensorType> featureTypes) {
         ExpressionNode argument = argument(0, reference);
         if (argument == null || reference.arguments().size() > 2)
             throw new IllegalArgumentException(reference.name() + " must have one or two arguments");
