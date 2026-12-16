@@ -13,7 +13,7 @@
 #include <format>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".fef.ranking_assets_builder");
 
 using vespa::config::search::core::OnnxModelsConfig;
@@ -36,15 +36,14 @@ RankingAssetsBuilder::~RankingAssetsBuilder() = default;
 
 std::string RankingAssetsBuilder::resolve_file(const std::string& desc, const std::string& fileref) {
     std::string file_path;
-    LOG(debug, "Waiting for file acquirer (%s, ref='%s')", desc.c_str(), fileref.c_str());
+    LOGF(debug, "Waiting for file acquirer ({}, ref='{}')", desc, fileref);
     while (_time_box.hasTimeLeft() && (file_path == "")) {
         file_path = _file_acquirer->wait_for(fileref, _time_box.timeLeft());
         if (file_path == "") {
             std::this_thread::sleep_for(100ms);
         }
     }
-    LOG(debug, "Got file path from file acquirer: '%s' (%s, ref='%s')", file_path.c_str(), desc.c_str(),
-        fileref.c_str());
+    LOGF(debug, "Got file path from file acquirer: '{}' ({}, ref='{}')", file_path, desc, fileref);
     if (file_path == "") {
         throw config::ConfigTimeoutException(
             std::format("could not get file path from file acquirer for {} (ref={})", desc, fileref));

@@ -8,14 +8,14 @@
 #include <cmath>
 #include <cstdlib>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".fef.functiontablefactory");
 
 namespace {
 
 void logArgumentWarning(const std::string& name, size_t exp, size_t act) {
-    LOG(warning, "Cannot create table for function '%s'. Wrong number of arguments: expected %zu to %zu, but got %zu",
-        name.c_str(), exp, exp + 1, act);
+    LOGF(warning, "Cannot create table for function '{}'. Wrong number of arguments: expected {} to {}, but got {}",
+         name, exp, exp + 1, act);
 }
 
 } // namespace
@@ -91,11 +91,10 @@ Table::SP FunctionTableFactory::createTable(const std::string& name) const {
                 logArgumentWarning(name, 2, p.args.size());
             }
         } else {
-            LOG(warning, "Cannot create table for function '%s'. Function type '%s' is not supported", name.c_str(),
-                p.type.c_str());
+            LOGF(warning, "Cannot create table for function '{}'. Function type '{}' is not supported", name, p.type);
         }
     } else {
-        LOG(warning, "Cannot create table for function '%s'. Could not be parsed.", name.c_str());
+        LOGF(warning, "Cannot create table for function '{}'. Could not be parsed.", name);
     }
     return {};
 }
@@ -104,11 +103,11 @@ bool FunctionTableFactory::parseFunctionName(const std::string& name, ParsedName
     size_t ps = name.find('(');
     size_t pe = name.find(')');
     if (ps == std::string::npos || pe == std::string::npos) {
-        LOG(warning, "Parse error: Did not find '(' and ')' in function name '%s'", name.c_str());
+        LOGF(warning, "Parse error: Did not find '(' and ')' in function name '{}'", name);
         return false;
     }
     if (ps >= pe) {
-        LOG(warning, "Parse error: Found ')' before '(' in function name '%s'", name.c_str());
+        LOGF(warning, "Parse error: Found ')' before '(' in function name '{}'", name);
         return false;
     }
     parsed.type = name.substr(0, ps);
