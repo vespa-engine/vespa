@@ -27,7 +27,7 @@ public abstract class TypedRankFeature {
     public abstract Optional<TensorType> type(Reference reference, Map<Reference, TensorType> featureTypes, Optional<Set<String>> elementwiseMatchesFields);
 
     /** Returns whether this feature requires arguments, such that a bare identifier is not the feature. */
-    public boolean requiresArguments() { return false; }
+    public boolean requiresArguments() { return true; }
 
     /** Throws if the given feature reference has an output other than the given one, the only output of the feature */
     protected static void requireOnlyOutput(Reference reference, String output) {

@@ -26,7 +26,4 @@ public class Bm25ForLabelsFeature extends TypedRankFeature {
         return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("label").build());
     }
 
-    @Override
-    public boolean requiresArguments() { return true; }
-
 }

@@ -760,6 +760,21 @@ public class RankingExpressionTypeResolverTestCase {
                      summaryFeatures(profile).get("bm25_for_labels").type(profile.typeContext(builder.getQueryProfileRegistry())));
     }
 
+    @Test
+    void constantNamedClosestIsResolvedAsConstant() throws Exception {
+        // A bare identifier with the name of the closest feature is not that feature
+        ApplicationBuilder builder = buildWithFirstPhase("reduce(closest, sum)",
+                                                         "summary-features {",
+                                                         "  closest",
+                                                         "}",
+                                                         "constants {",
+                                                         "  closest tensor(y{}):{{y:bar}:2}",
+                                                         "}");
+        RankProfile profile = builder.getRankProfileRegistry().get(builder.getSchema(), "my_rank_profile");
+        assertEquals(TensorType.fromSpec("tensor(y{})"),
+                     summaryFeatures(profile).get("closest").type(profile.typeContext(builder.getQueryProfileRegistry())));
+    }
+
     private static ApplicationBuilder buildWithFirstPhase(String expression, String... profileLines) throws Exception {
         ApplicationBuilder builder = new ApplicationBuilder();
         builder.addSchema(joinLines(
@@ -781,8 +796,10 @@ public class RankingExpressionTypeResolverTestCase {
     }
 
     @Test
-    void bareLabelFeaturesWithoutArgumentsAreRejected() throws Exception {
-        for (String name : List.of("bm25_for_labels", "labeled")) {
+    void bareFeaturesRequiringArgumentsAreRejected() throws Exception {
+        for (String name : List.of("bm25_for_labels", "closest", "elementwise", "labeled", "queryTermDocumentFrequency",
+                                   "tensorFromLabels", "tensorFromLabelsWithOffset", "tensorFromStructs",
+                                   "tensorFromWeightedSet")) {
             try {
                 buildWithFirstPhase("reduce(" + name + ", sum)");
                 fail("Expected exception for a bare " + name);

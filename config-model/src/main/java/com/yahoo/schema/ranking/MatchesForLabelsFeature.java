@@ -26,4 +26,8 @@ public class MatchesForLabelsFeature extends TypedRankFeature {
         return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("label").build());
     }
 
+    /** May have no arguments, so a bare identifier is the feature. */
+    @Override
+    public boolean requiresArguments() { return false; }
+
 }
