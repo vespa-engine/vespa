@@ -271,7 +271,8 @@ public final class SchemaInfo extends Derived {
                 fieldsBuilder.name(field.getName())
                              .type(field.getType().getName())
                              .dynamic(SummaryClass.commandRequiringQuery(field.getCommand()) ||
-                                      SummaryClass.elementsSelectorRequiringQuery(field.getElementsSelector()));
+                                      SummaryClass.elementsSelectorRequiringQuery(field.getElementsSelector()))
+                             .highlight(field.isHighlight());
                 summaryBuilder.fields(fieldsBuilder);
             }
             schemaBuilder.summaryclass(summaryBuilder);

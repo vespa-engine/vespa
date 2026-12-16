@@ -3,23 +3,14 @@ package com.yahoo.search.rendering;
 
 import com.yahoo.component.ComponentId;
 import com.yahoo.component.chain.Chain;
-import com.yahoo.container.QrSearchersConfig;
-import com.yahoo.prelude.Index;
-import com.yahoo.prelude.IndexFacts;
-import com.yahoo.prelude.IndexModel;
-import com.yahoo.prelude.SearchDefinition;
 import com.yahoo.prelude.fastsearch.FastHit;
-import com.yahoo.prelude.searcher.JuniperSearcher;
 import com.yahoo.search.Query;
 import com.yahoo.search.Result;
 import com.yahoo.search.Searcher;
 import com.yahoo.search.result.Coverage;
 import com.yahoo.search.result.ErrorMessage;
-import com.yahoo.search.result.Hit;
 import com.yahoo.search.result.HitGroup;
-import com.yahoo.search.result.Relevance;
 import com.yahoo.search.searchchain.Execution;
-import com.yahoo.search.searchchain.testutil.DocumentSourceSearcher;
 import com.yahoo.search.statistics.ElapsedTimeTestCase;
 import com.yahoo.search.statistics.ElapsedTimeTestCase.CreativeTimeSource;
 import com.yahoo.search.statistics.TimeTracker;
@@ -29,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayOutputStream;
 import java.util.concurrent.CompletableFuture;
 
+import static com.yahoo.prelude.searcher.test.JuniperSearcherTester.createResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -162,67 +154,6 @@ public class XMLRendererTestCase {
         CompletableFuture<Boolean> f = renderer.renderResponse(bs, result, null, null);
         assertTrue(f.get());
         return Utf8.toString(bs.toByteArray());
-    }
-
-    private Result createResult(String sdName, String content, boolean bolding) {
-        Chain<Searcher> chain = createSearchChain(sdName, content);
-        Query query = new Query("?query=12");
-        if ( ! bolding)
-            query = new Query("?query=12&bolding=false");
-        Execution execution = createExecution(chain);
-        Result result = execution.search(query);
-        execution.fill(result);
-        return result;
-    }
-
-    /**
-     * Creates a search chain which always returns a result with one hit containing information given in this
-     *
-     * @param sdName the search definition type of the returned hit
-     * @param content the content of the "dynteaser" field of the returned hit
-     */
-    private Chain<Searcher> createSearchChain(String sdName, String content) {
-        JuniperSearcher searcher = new JuniperSearcher(new ComponentId("test"),
-                                                       new QrSearchersConfig(new QrSearchersConfig.Builder()));
-
-        DocumentSourceSearcher docsource = new DocumentSourceSearcher();
-        addResult(new Query("?query=12"), sdName, content, docsource);
-        addResult(new Query("?query=12&bolding=false"), sdName, content, docsource);
-        return new Chain<>(searcher, docsource);
-    }
-
-    private void addResult(Query query, String sdName, String content, DocumentSourceSearcher docsource) {
-        Result r = new Result(query);
-        FastHit hit = new FastHit();
-        hit.setId("http://abc.html");
-        hit.setRelevance(new Relevance(1));
-        hit.setField(Hit.SDDOCNAME_FIELD, sdName);
-        hit.setField("dynteaser", content);
-        r.hits().add(hit);
-        docsource.addResult(query, r);
-    }
-
-    private Execution createExecution(Chain<Searcher> chain) {
-        IndexModel indexModel = new IndexModel(createSearchDefinitionOne());
-        return new Execution(chain, Execution.Context.createContextStub(new IndexFacts(indexModel)));
-    }
-
-    private SearchDefinition createSearchDefinitionOne() {
-        SearchDefinition one = new SearchDefinition("one");
-
-        Index dynteaser = new Index("dynteaser");
-        dynteaser.setDynamicSummary(true);
-        one.addIndex(dynteaser);
-
-        Index bigteaser = new Index("bigteaser");
-        dynteaser.setHighlightSummary(true);
-        one.addIndex(bigteaser);
-
-        Index otherteaser = new Index("otherteaser");
-        otherteaser.setDynamicSummary(true);
-        one.addIndex(otherteaser);
-
-        return one;
     }
 
     public static class NoopSearcher extends Searcher {

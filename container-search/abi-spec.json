@@ -9349,8 +9349,10 @@
     "methods" : [
       "public void <init>(java.lang.String, java.lang.String)",
       "public void <init>(java.lang.String, com.yahoo.search.schema.DocumentSummary$Field$Type)",
+      "public void <init>(java.lang.String, java.lang.String, boolean)",
       "public java.lang.String name()",
       "public com.yahoo.search.schema.DocumentSummary$Field$Type type()",
+      "public boolean isHighlight()",
       "public boolean equals(java.lang.Object)",
       "public int hashCode()",
       "public java.lang.String toString()"

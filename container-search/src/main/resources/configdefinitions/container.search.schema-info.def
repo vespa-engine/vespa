@@ -52,6 +52,9 @@ schema[].summaryclass[].fields[].name string
 schema[].summaryclass[].fields[].type string
 ## Whether this field is a dynamic snippet
 schema[].summaryclass[].fields[].dynamic bool default=false
+## Whether the backend inserts highlight or separator markers into this field,
+## which must be converted (a bolded or dynamic teaser field)
+schema[].summaryclass[].fields[].highlight bool default=false
 
 ## Information about rank profiles
 schema[].rankprofile[].name string
