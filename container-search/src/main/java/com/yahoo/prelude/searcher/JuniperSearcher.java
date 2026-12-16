@@ -2,9 +2,11 @@
 package com.yahoo.prelude.searcher;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Map;
 
 import com.yahoo.component.annotation.Inject;
 import com.yahoo.component.ComponentId;
@@ -72,38 +74,52 @@ public class JuniperSearcher extends Searcher {
     @Override
     public Result search(Query query, Execution execution) {
         Result result = execution.search(query);
-        highlight(query.getPresentation().getBolding(), result.hits().unorderedDeepIterator(),
-                  execution.context().getIndexFacts().newSession(query));
+        highlight(query, result, execution);
         return result;
     }
 
     @Override
     public void fill(Result result, String summaryClass, Execution execution) {
         execution.fill(result, summaryClass);
-        highlight(result.getQuery().getPresentation().getBolding(), result.hits().unorderedDeepIterator(),
-                  execution.context().getIndexFacts().newSession(result.getQuery()));
+        highlight(result.getQuery(), result, execution);
     }
 
-    private void highlight(boolean bolding, Iterator<Hit> hitsToHighlight, IndexFacts.Session indexFacts) {
+    private void highlight(Query query, Result result, Execution execution) {
+        boolean bolding = query.getPresentation().getBolding();
+        var highlightIndexes = new HighlightIndexes(execution.context().getIndexFacts().newSession(query));
+        Iterator<Hit> hitsToHighlight = result.hits().unorderedDeepIterator();
         while (hitsToHighlight.hasNext()) {
             Hit hit = hitsToHighlight.next();
             if ( ! (hit instanceof FastHit fastHit)) continue;
             Object searchDefinitionField = fastHit.getField(Hit.SDDOCNAME_FIELD);
             if (searchDefinitionField == null) continue;
-
-            for (Index index : indexFacts.getIndexes(searchDefinitionField.toString())) {
-                if (index.getDynamicSummary() || index.getHighlightSummary()) {
-                    var field = fastHit.getField(index.getName());
-                    if (StringArrayConverter.shouldHandleField(field)) {
-                        new StringArrayConverter(fastHit, index, field, bolding);
-                    } else {
-                        HitField fieldValue = fastHit.buildHitField(index.getName(), true);
-                        if (fieldValue != null) {
-                            insertTags(fieldValue, bolding, index.getDynamicSummary());
-                        }
+            for (Index index : highlightIndexes.forDocType(searchDefinitionField.toString())) {
+                var field = fastHit.getField(index.getName());
+                if (StringArrayConverter.shouldHandleField(field)) {
+                    new StringArrayConverter(fastHit, index, field, bolding);
+                } else {
+                    HitField fieldValue = fastHit.buildHitField(index.getName(), true);
+                    if (fieldValue != null) {
+                        insertTags(fieldValue, bolding, index.getDynamicSummary());
                     }
                 }
             }
+        }
+    }
+
+    /** Caches, per document type, the indexes which need highlighting. */
+    private static class HighlightIndexes {
+        private final IndexFacts.Session indexFacts;
+        private final Map<String, List<Index>> perDocType = new HashMap<>();
+        HighlightIndexes(IndexFacts.Session indexFacts) { this.indexFacts = indexFacts; }
+        List<Index> forDocType(String docType) {
+            return perDocType.computeIfAbsent(docType, this::computeList);
+        }
+        private List<Index> computeList(String docType) {
+            return indexFacts.getIndexes(docType).stream()
+                             .filter(index -> index.getDynamicSummary() || index.getHighlightSummary())
+                             .distinct() // aliases map to the same Index instance
+                             .toList();
         }
     }
 
