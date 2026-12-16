@@ -8,8 +8,9 @@
 #include <tests/persistence/common/filestortestfixture.h>
 #include <tests/persistence/filestorage/forwardingmessagesender.h>
 
-#include <vespa/log/log.h>
+#include <format>
 
+#include <vespa/log/log.h>
 LOG_SETUP(".persistencequeuetest");
 
 using document::test::makeDocumentBucket;
@@ -66,8 +67,8 @@ void PersistenceQueueTest::SetUp() {
 }
 
 std::shared_ptr<api::StorageMessage> PersistenceQueueTest::createPut(uint64_t bucket, uint64_t docIdx) {
-    std::shared_ptr<document::Document> doc = _node->getTestDocMan().createDocument(
-        "foobar", vespalib::make_string("id:foo:testdoctype1:n=%" PRIu64 ":%" PRIu64, bucket, docIdx));
+    std::shared_ptr<document::Document> doc =
+        _node->getTestDocMan().createDocument("foobar", std::format("id:foo:testdoctype1:n={}:{}", bucket, docIdx));
     auto cmd = std::make_shared<api::PutCommand>(makeDocumentBucket(document::BucketId(16, bucket)), doc, 1234);
     cmd->setAddress(makeSelfAddress());
     return cmd;
@@ -76,8 +77,7 @@ std::shared_ptr<api::StorageMessage> PersistenceQueueTest::createPut(uint64_t bu
 std::shared_ptr<api::StorageMessage> PersistenceQueueTest::createGet(uint64_t bucket) const {
     auto cmd = std::make_shared<api::GetCommand>(
         makeDocumentBucket(document::BucketId(16, bucket)),
-        document::DocumentId(vespalib::make_string("id:foo:testdoctype1:n=%" PRIu64 ":0", bucket)),
-        document::AllFields::NAME);
+        document::DocumentId(std::format("id:foo:testdoctype1:n={}:0", bucket)), document::AllFields::NAME);
     cmd->setAddress(makeSelfAddress());
     return cmd;
 }

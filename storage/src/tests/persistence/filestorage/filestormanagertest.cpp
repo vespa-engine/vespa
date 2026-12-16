@@ -40,6 +40,7 @@
 #include <tests/persistence/filestorage/forwardingmessagesender.h>
 
 #include <atomic>
+#include <format>
 #include <memory>
 #include <thread>
 
@@ -362,7 +363,7 @@ TEST_F(FileStorManagerTest, feed_op_batch_updates_bucket_db_and_reply_bucket_inf
     constexpr uint32_t n = 10;
     // No persistence thread started yet, so no chance of racing
     for (uint32_t i = 0; i < n; ++i) {
-        auto put = make_put_command(120, vespalib::make_string("id:foo:testdoctype1:n=1:%u", i), Timestamp(1000) + i);
+        auto put = make_put_command(120, std::format("id:foo:testdoctype1:n=1:{}", i), Timestamp(1000) + i);
         put->setAddress(_storage3);
         c.filestorHandler->schedule(put);
     }
@@ -1003,8 +1004,8 @@ TEST_F(FileStorManagerTest, split_single_group) {
 void FileStorTestBase::putDoc(DummyStorageLink& top, FileStorHandler& filestorHandler,
                               const document::BucketId& target, uint32_t docNum) {
     document::BucketIdFactory factory;
-    document::DocumentId docId(vespalib::make_string("id:ns:testdoctype1:n=%" PRIu64 ":%d", target.getId(), docNum));
-    document::BucketId   bucket(16, factory.getBucketId(docId).getRawId());
+    document::DocumentId      docId(std::format("id:ns:testdoctype1:n={}:{}", target.getId(), docNum));
+    document::BucketId        bucket(16, factory.getBucketId(docId).getRawId());
     // std::cerr << "doc bucket is " << bucket << " vs source " << source << "\n";
     _node->getPersistenceProvider().createBucket(makeSpiBucket(target));
     auto doc = std::make_shared<Document>(*_node->getTypeRepo(), *_testdoctype1, docId);
@@ -1046,7 +1047,7 @@ TEST_F(FileStorManagerTest, split_empty_target_with_remapped_ops) {
     splitCmd->setPriority(120);
     splitCmd->setSourceIndex(0);
 
-    document::DocumentId docId(vespalib::make_string("id:ns:testdoctype1:n=%d:1234", 0x100001));
+    document::DocumentId docId(std::format("id:ns:testdoctype1:n={}:1234", 0x100001));
     auto                 doc = std::make_shared<Document>(*_node->getTypeRepo(), *_testdoctype1, docId);
     auto                 putCmd = std::make_shared<api::PutCommand>(makeDocumentBucket(source), doc, 1001);
     putCmd->setAddress(_storage3);

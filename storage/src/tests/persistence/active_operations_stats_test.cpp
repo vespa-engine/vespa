@@ -9,6 +9,8 @@
 #include <tests/persistence/common/filestortestfixture.h>
 #include <tests/persistence/filestorage/forwardingmessagesender.h>
 
+#include <format>
+
 using document::test::makeDocumentBucket;
 
 namespace storage {
@@ -66,8 +68,8 @@ void ActiveOperationsStatsTest::TearDown() {
 ActiveOperationsStatsTest::~ActiveOperationsStatsTest() = default;
 
 std::shared_ptr<api::StorageMessage> ActiveOperationsStatsTest::createPut(uint64_t bucket, uint64_t docIdx) {
-    auto doc = _node->getTestDocMan().createDocument(
-        "foobar", vespalib::make_string("id:foo:testdoctype1:n=%" PRIu64 ":%" PRIu64, bucket, docIdx));
+    auto doc =
+        _node->getTestDocMan().createDocument("foobar", std::format("id:foo:testdoctype1:n={}:{}", bucket, docIdx));
     auto cmd =
         std::make_shared<api::PutCommand>(makeDocumentBucket(document::BucketId(16, bucket)), std::move(doc), 1234);
     cmd->setAddress(makeSelfAddress());
@@ -77,8 +79,7 @@ std::shared_ptr<api::StorageMessage> ActiveOperationsStatsTest::createPut(uint64
 std::shared_ptr<api::StorageMessage> ActiveOperationsStatsTest::createGet(uint64_t bucket) const {
     auto cmd = std::make_shared<api::GetCommand>(
         makeDocumentBucket(document::BucketId(16, bucket)),
-        document::DocumentId(vespalib::make_string("id:foo:testdoctype1:n=%" PRIu64 ":0", bucket)),
-        document::AllFields::NAME);
+        document::DocumentId(std::format("id:foo:testdoctype1:n={}:0", bucket)), document::AllFields::NAME);
     cmd->setAddress(makeSelfAddress());
     return cmd;
 }
