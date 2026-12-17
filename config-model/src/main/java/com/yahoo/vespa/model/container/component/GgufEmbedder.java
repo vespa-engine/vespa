@@ -160,12 +160,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         return modalities;
     }
 
-    /**
-     * Parses the prompt templates.
-     * An element without query and document children is a template for both destinations.
-     * The query and document templates of one element must have the same placeholders.
-     * The config holds them in separate lists, so only this method can check that rule.
-     */
+    /** Returns the prompt templates. An element with neither query nor document is for both destinations. */
     private static List<PromptTemplate> parsePromptTemplates(Element xml, String embedderName) {
         var templates = new ArrayList<PromptTemplate>();
         for (var element : XML.getChildren(xml, "prompt-template")) {
@@ -178,6 +173,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
             }
 
             if (query != null && document != null) {
+                // The config holds query and document templates in separate lists, so only the parser can compare them
                 var queryModalities = modalitiesOf(query.getTextContent());
                 var documentModalities = modalitiesOf(document.getTextContent());
                 if ( ! queryModalities.equals(documentModalities))

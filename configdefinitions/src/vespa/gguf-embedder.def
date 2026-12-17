@@ -69,10 +69,11 @@ promptTemplateDocument[] string
 # of the model's reply. The model's GGUF file holds the chat template.
 applyChatTemplate bool default=false
 
-# The system message of the chat template for queries (default: empty = no system message).
+# The system message of the chat template for queries.
+# An empty value sends no system message, and the chat template may then add a default system message of its own.
 systemPromptQuery string default=""
 
-# The system message of the chat template for documents (default: empty = no system message).
+# The system message of the chat template for documents, as systemPromptQuery is for queries.
 systemPromptDocument string default=""
 
 # Normalize output embeddings

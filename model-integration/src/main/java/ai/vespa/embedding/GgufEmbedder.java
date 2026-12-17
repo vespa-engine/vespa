@@ -254,13 +254,7 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         return layouts.get(new LayoutKey(context.getDestinationType(), modalities));
     }
 
-    /**
-     * Resolves the layout of each destination and supported modalities, see {@link #promptTemplateOf}.
-     * This method counts the fixed tokens of each layout of a prompt template or the chat template,
-     * to check that maxPromptTokens leaves room for the text.
-     * A default layout counts them at the first input with an image instead.
-     * So an embedder with only default layouts makes no calls to the runtime when it is constructed.
-     */
+    /** Returns the layout of each destination and supported modalities. */
     private Map<LayoutKey, Layout> resolveLayouts() {
         var layouts = new HashMap<LayoutKey, Layout>();
         for (var destination : Context.DestinationType.values()) {
@@ -272,6 +266,8 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
                 if (chat.isPresent()) template = template.wrap(chat.get().textBefore(), chat.get().textAfter());
 
                 var layout = new Layout(template, promptTemplate.isEmpty() && chat.isEmpty());
+                // Counting the fixed tokens fails here if maxPromptTokens leaves no room for the text.
+                // A default layout has at most a space of fixed text, so the embedder counts it only when needed.
                 if ( ! layout.isDefault()) layout.fixedTokens(Optional.empty());
                 layouts.put(key, layout);
             }
@@ -295,11 +291,7 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         return PromptTemplate.parse("{text} {image}");
     }
 
-    /**
-     * Returns the text before and after the user message in the model's chat template, after the system prompt of
-     * the destination. The embedder finds them by applying the chat template to a marker, so the chat template must
-     * put the user message into its text unchanged.
-     */
+    /** Returns the text before and after the user message in the model's chat template, for the destination. */
     private PromptTemplate.Split chatTemplateAround(Context.DestinationType destination) {
         var systemPrompt = destination == Context.DestinationType.QUERY ? systemPromptQuery : systemPromptDocument;
         var applied = wrapRuntimeException(() -> evaluator.applyChatTemplate(Optional.of(systemPrompt).filter(p -> ! p.isEmpty()),
@@ -313,10 +305,7 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         return new PromptTemplate.Split(applied.substring(0, start), applied.substring(start + USER_MESSAGE_MARKER.length()));
     }
 
-    /**
-     * Returns the number of tokens of the fixed text of the template, and fails if maxPromptTokens leaves no room for text.
-     * Returns 0 when there is no maxPromptTokens or no text, since the count is then not used.
-     */
+    /** Returns the number of tokens of the fixed text of the template, or 0 without maxPromptTokens or {text}. */
     private int countFixedTokens(PromptTemplate template, Optional<Instant> deadline) {
         if (maxPromptTokens <= 0 || ! template.modalities().contains(Modality.TEXT)) return 0;
 
