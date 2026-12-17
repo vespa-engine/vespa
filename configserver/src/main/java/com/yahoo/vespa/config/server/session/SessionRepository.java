@@ -86,6 +86,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -130,6 +131,7 @@ public class SessionRepository {
     private final TenantFileSystemDirs tenantFileSystemDirs;
     private final Metrics metrics;
     private final MetricUpdater metricUpdater;
+    private final AtomicBoolean sessionStatusMetricsUpdatePending = new AtomicBoolean(false);
     private final Curator.DirectoryCache directoryCache;
     private final TenantApplications tenantApplications;
     private final SessionPreparer sessionPreparer;
@@ -612,8 +614,12 @@ public class SessionRepository {
                                             builder.provisioned());
     }
 
-    private void nodeChanged() {
+    /** Updates session status metrics. Calls made while an update is pending are collapsed into that update. */
+    private void updateSessionStatusMetrics() {
+        if ( ! sessionStatusMetricsUpdatePending.compareAndSet(false, true)) return;
+
         zkWatcherExecutor.execute(() -> {
+            sessionStatusMetricsUpdatePending.set(false);
             Multiset<Session.Status> sessionMetrics = HashMultiset.create();
             getRemoteSessions().forEach(session -> sessionMetrics.add(session.getStatus()));
             metricUpdater.setNewSessions(sessionMetrics.count(NEW));
@@ -1117,7 +1123,7 @@ public class SessionRepository {
     private void updateSessionStateWatcher(long sessionId) {
         sessionStateWatchers.computeIfAbsent(sessionId, (id) -> {
             Curator.FileCache fileCache = curator.createFileCache(getSessionStatePath(id).getAbsolute(), false);
-            fileCache.addListener(this::nodeChanged);
+            fileCache.addListener(this::updateSessionStatusMetrics);
             return new SessionStateWatcher(fileCache, id, metricUpdater, zkWatcherExecutor, this);
         });
     }
@@ -1151,6 +1157,7 @@ public class SessionRepository {
     }
 
     private void checkForRemovedSessions(List<Long> existingSessions) {
+        boolean removed = false;
         for (Iterator<RemoteSession> it = remoteSessionCache.values().iterator(); it.hasNext(); ) {
             long sessionId = it.next().sessionId;
             if (existingSessions.contains(sessionId)) continue;
@@ -1159,7 +1166,9 @@ public class SessionRepository {
             if (watcher != null) watcher.close();
             it.remove();
             metricUpdater.incRemovedSessions();
+            removed = true;
         }
+        if (removed) updateSessionStatusMetrics();
     }
 
     private void checkForAddedSessions(List<Long> sessions) {
