@@ -88,6 +88,21 @@ public class GgufPromptTemplateTest {
     }
 
     @Test
+    void prepend_becomes_prompt_templates_for_both_destinations() {
+        var textOnly = config("<prepend><query>query: </query></prepend>");
+        var withProjector = config("""
+                <multimodal-projector url="https://example.invalid/mmproj.gguf"/>
+                <prepend><query>query: </query><document>passage: </document></prepend>
+                """);
+
+        assertEquals(List.of("query: {text}"), textOnly.promptTemplateQuery());
+        assertEquals(List.of("{text}"), textOnly.promptTemplateDocument());
+        assertEquals(List.of("query: {text}", "query: {image}", "query: {text} {image}"), withProjector.promptTemplateQuery());
+        assertEquals(List.of("passage: {text}", "passage: {image}", "passage: {text} {image}"),
+                     withProjector.promptTemplateDocument());
+    }
+
+    @Test
     void invalid_prompt_options_fail_deployment() {
         assertFails("<prompt-template>{text} and {query}</prompt-template>",
                     EMBEDDER + "prompt template '{text} and {query}' has the unknown placeholder {query}: " +
@@ -118,12 +133,13 @@ public class GgufPromptTemplateTest {
         assertFails("<system-prompt><query>Find documents.</query></system-prompt>",
                     EMBEDDER + "<system-prompt> needs <apply-chat-template>true</apply-chat-template>, " +
                     "since the system prompt is a message of the chat template");
+        assertFails("<prepend><query>query: </query></prepend><prompt-template>{text}</prompt-template>",
+                    EMBEDDER + "<prepend> and <prompt-template> cannot be combined: put the prefix into the prompt templates");
         assertFails("<prompt-template>{image}</prompt-template>",
                     EMBEDDER + "prompt template '{image}' has {image}, but there is no <multimodal-projector>");
         for (var invalidXml : List.of("<apply-chat-template>true</apply-chat-template>" +
                                       "<system-prompt>Represent the input.<query>Find.</query></system-prompt>",
                                       "<apply-chat-template/>",
-                                      "<prepend><query>query: </query></prepend>",
                                       "<image-first>true</image-first>")) {
             var e = assertThrows(IllegalArgumentException.class, () -> model(invalidXml));
             assertTrue(e.getMessage().startsWith("Invalid XML according to XML schema"), e.getMessage());

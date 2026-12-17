@@ -21,6 +21,7 @@ import java.util.Set;
 import static com.yahoo.text.XML.getChildValue;
 import static com.yahoo.vespa.model.container.ContainerModelEvaluation.GGUF_EMBEDDER_CLASS;
 import static com.yahoo.vespa.model.container.ContainerModelEvaluation.INTEGRATION_BUNDLE_NAME;
+import static com.yahoo.vespa.model.container.component.EmbedderPrependConfig.parsePrependElement;
 import static com.yahoo.vespa.model.container.xml.ModelIdResolver.GGUF_MODEL;
 
 /**
@@ -66,7 +67,10 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         poolingType = getChildValue(xml, "pooling-strategy")
                 .map(value -> GgufEmbedderConfig.PoolingType.Enum.valueOf(value.toUpperCase(Locale.ROOT)))
                 .orElse(null);
-        promptTemplates = parsePromptTemplates(xml, "GGUF embedder '" + getComponentId() + "' in cluster '" + cluster.getName() + "'");
+        var embedderName = "GGUF embedder '" + getComponentId() + "' in cluster '" + cluster.getName() + "'";
+        var prepend = parsePrependElement(xml);
+        promptTemplates = prepend == null ? parsePromptTemplates(xml, embedderName)
+                                          : prependTemplates(xml, prepend, multimodalProjector.isPresent(), embedderName);
         applyChatTemplate = getChildValue(xml, "apply-chat-template").map(Boolean::parseBoolean).orElse(null);
         var systemPrompt = XML.getChild(xml, "system-prompt");
         systemPromptQuery = systemPrompt == null ? null : systemPromptText(systemPrompt, "query");
@@ -183,6 +187,31 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         }
 
         return List.copyOf(templates);
+    }
+
+    /** Returns the prompt templates which put the prefix of {@code <prepend>} before each input. */
+    private static List<PromptTemplate> prependTemplates(Element xml, EmbedderPrependConfig prepend, boolean hasProjector,
+                                                         String embedderName) {
+        // Both elements lay out the same inputs, so one would replace the other without notice
+        if ( ! XML.getChildren(xml, "prompt-template").isEmpty())
+            throw new IllegalArgumentException(embedderName + ": <prepend> and <prompt-template> cannot be combined: " +
+                                               "put the prefix into the prompt templates");
+
+        var templates = new ArrayList<PromptTemplate>();
+        addPrefixTemplates(templates, Destination.QUERY, prepend.query(), hasProjector);
+        addPrefixTemplates(templates, Destination.DOCUMENT, prepend.document(), hasProjector);
+        return List.copyOf(templates);
+    }
+
+    private static void addPrefixTemplates(List<PromptTemplate> templates, Destination destination, String prefix,
+                                           boolean hasProjector) {
+        // A destination without a prefix gets templates too, so that every input has a template
+        var fixedText = prefix == null || prefix.isBlank() ? "" : prefix;
+        templates.add(new PromptTemplate(destination, fixedText + "{text}"));
+        if ( ! hasProjector) return;
+
+        templates.add(new PromptTemplate(destination, fixedText + "{image}"));
+        templates.add(new PromptTemplate(destination, fixedText + "{text} {image}"));
     }
 
     /**

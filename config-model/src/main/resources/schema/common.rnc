@@ -118,6 +118,7 @@ GgufEmbedder =
    element max-tokens { xsd:positiveInteger }? &
    element normalize { xsd:boolean }? &
    EmbedderPoolingStrategy &
+   PrependResources? &
    element apply-chat-template { xsd:boolean }? &
    # A system prompt for both destinations, or one for each
    element system-prompt {
