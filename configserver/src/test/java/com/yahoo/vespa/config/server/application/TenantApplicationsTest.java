@@ -204,6 +204,9 @@ public class TenantApplicationsTest {
         }
 
         @Override
+        public void afterConfigActivated(ApplicationId applicationId) { }
+
+        @Override
         public void applicationRemoved(ApplicationId applicationId) {
             removed.incrementAndGet();
         }
