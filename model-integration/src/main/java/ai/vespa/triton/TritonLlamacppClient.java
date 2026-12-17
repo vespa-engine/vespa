@@ -87,8 +87,8 @@ class TritonLlamacppClient implements AutoCloseable {
     }
 
     /**
-     * Returns the text of a system message and a user message laid out by the model's chat template,
-     * followed by the start of the model's reply, as llama-server's /apply-template gives it.
+     * Returns the model's chat template applied to a system message and a user message,
+     * followed by the generation prompt of the chat template, as llama-server's /apply-template gives it.
      */
     String applyChatTemplate(String modelName, Optional<String> systemMessage, String userMessage, Optional<Instant> deadline) {
         var messages = new ArrayList<Map<String, String>>();

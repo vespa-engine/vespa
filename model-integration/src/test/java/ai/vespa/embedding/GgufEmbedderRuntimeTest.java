@@ -75,7 +75,7 @@ class GgufEmbedderRuntimeTest {
     }
 
     @Test
-    void embeds_the_laid_out_text_and_normalizes_if_configured() {
+    void embeds_the_text_in_its_prompt_template_and_normalizes_if_configured() {
         var runtime = new FakeRuntime();
         var embedder = new GgufEmbedder(config().promptTemplateQuery("query: {text}").normalize(true).build(), ModelReference::value, runtime);
         var context = new Embedder.Context("query(q)");
@@ -228,7 +228,7 @@ class GgufEmbedderRuntimeTest {
     }
 
     @Test
-    void default_layout_reads_the_text_then_the_image() {
+    void default_template_reads_the_text_then_the_image() {
         var runtime = new FakeRuntime();
         var embedder = new GgufEmbedder(withProjector().build(), ModelReference::value, runtime);
 
@@ -240,14 +240,14 @@ class GgufEmbedderRuntimeTest {
     }
 
     @Test
-    void blank_text_with_an_image_is_laid_out_as_the_image_alone() {
+    void blank_text_with_an_image_is_embedded_as_the_image_alone() {
         var runtime = new FakeRuntime();
         var withTemplates = new GgufEmbedder(withProjector().promptTemplateDocument("passage: {image} {text}")
                                                             .promptTemplateDocument("passage: {image}").build(),
                                              ModelReference::value, runtime);
-        var withDefaultLayout = new GgufEmbedder(withProjector().build(), ModelReference::value, runtime);
+        var withDefaultTemplate = new GgufEmbedder(withProjector().build(), ModelReference::value, runtime);
 
-        for (var embedder : List.of(withTemplates, withDefaultLayout)) {
+        for (var embedder : List.of(withTemplates, withDefaultTemplate)) {
             embedder.embed(Embedder.Input.of("", IMAGE), document(), TYPE);
             embedder.embed(Embedder.Input.of(" ", IMAGE), document(), TYPE);
         }
@@ -269,7 +269,7 @@ class GgufEmbedderRuntimeTest {
     }
 
     @Test
-    void prompt_templates_lay_out_inputs_by_destination_and_modalities() {
+    void each_input_gets_the_prompt_template_of_its_destination_and_modalities() {
         var runtime = new FakeRuntime();
         var embedder = new GgufEmbedder(withProjector().promptTemplateQuery("task: search result | query: {text}")
                                                        .promptTemplateDocument("title: none | text: {text}")
@@ -295,7 +295,7 @@ class GgufEmbedderRuntimeTest {
     }
 
     @Test
-    void templates_are_chosen_by_destination_and_inputs_without_a_template_are_laid_out_alone() {
+    void templates_are_chosen_by_destination_and_inputs_without_a_template_are_embedded_alone() {
         var runtime = new FakeRuntime();
         var embedder = new GgufEmbedder(withProjector().promptTemplateQuery("Query: {text}")
                                                        .promptTemplateDocument("Passage: {text}")
@@ -329,12 +329,12 @@ class GgufEmbedderRuntimeTest {
         var e = assertThrows(IllegalArgumentException.class,
                              () -> new GgufEmbedder(config().maxPromptTokens(4).promptTemplateQuery("a b {text} c").build(),
                                                     ModelReference::value, runtime));
-        assertEquals("max-tokens 4 leaves no room for the text, since the layout 'a b {text} c' has 3 tokens of its own", e.getMessage());
+        assertEquals("max-tokens 4 leaves no room for the text, since the template 'a b {text} c' has 3 tokens of its own", e.getMessage());
         assertTrue(runtime.evaluator.closed);
     }
 
     @Test
-    void chat_template_puts_the_layout_into_the_user_message_after_the_system_prompt_of_the_destination() {
+    void chat_template_puts_the_prompt_into_the_user_message_after_the_system_prompt_of_the_destination() {
         var runtime = new FakeRuntime();
         var embedder = new GgufEmbedder(withProjector().applyChatTemplate(true)
                                                        .systemPromptQuery("Find products for the query.")
@@ -358,7 +358,7 @@ class GgufEmbedderRuntimeTest {
     }
 
     @Test
-    void chat_template_which_cannot_lay_out_inputs_fails_when_the_embedder_is_constructed() {
+    void unusable_chat_template_fails_when_the_embedder_is_constructed() {
         var changing = new FakeRuntime();
         changing.evaluator.chatTemplate = (system, user) -> "<start>" + user + user + "<end>";
         var e = assertThrows(IllegalStateException.class,

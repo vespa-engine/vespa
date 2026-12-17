@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author bjorncs
+ * @author glebashnik
  */
 class GgufEmbedderTest {
 
@@ -110,7 +111,7 @@ class GgufEmbedderTest {
         var tensorType = TensorType.fromSpec("tensor<float>(x[64])");
 
         try {
-            // A new context for each embedding, since a context caches embeddings by the laid-out prompt
+            // A new context for each embedding, since a context caches embeddings by prompt
             var embeddings = embedders.stream().map(embedder -> embedder.embed("red sofa", new Embedder.Context("query(q)"), tensorType))
                                       .toList();
 

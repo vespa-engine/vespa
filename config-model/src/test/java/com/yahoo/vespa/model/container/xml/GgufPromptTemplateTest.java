@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Tests the prompt templates, chat template and system prompt of the GGUF embedder.
  *
  * @author ingridhabrekke
+ * @author glebashnik
  */
 public class GgufPromptTemplateTest {
 

@@ -55,18 +55,19 @@ threads double default=0
 # - If <0, the number of threads as a ratio of the cpu cores, e.g. -1 for all cores.
 batchThreads double default=0
 
-# Templates which lay out a query, such as "query: {text}".
+# Query templates, such as "query: {text}".
 # A template holds {text}, {image} or both, each once, and the templates must have different placeholders.
 # The embedder uses the template whose placeholders are exactly the input's modalities,
 # so a template with {text} and {image} is not used for text alone.
-# A query without a matching template is laid out as "{text}", "{image}" or "{text} {image}".
+# A query without a matching template uses the template "{text}", "{image}" or "{text} {image}".
 promptTemplateQuery[] string
 
-# Templates which lay out a document, as promptTemplateQuery does for a query.
+# Document templates, as promptTemplateQuery is for queries.
 promptTemplateDocument[] string
 
-# True to put each laid-out input into the model's own chat template, as the user message, followed by the start
-# of the model's reply. The model's GGUF file holds the chat template.
+# True to put each input, in its query or document template, into the model's own chat template as the user message.
+# The chat template adds its generation prompt after the user message, such as "<|im_start|>assistant\n".
+# The model's GGUF file holds the chat template.
 applyChatTemplate bool default=false
 
 # The system message of the chat template for queries.

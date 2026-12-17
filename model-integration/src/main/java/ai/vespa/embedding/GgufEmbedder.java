@@ -35,6 +35,7 @@ import java.util.logging.Logger;
  * The injected LlamacppRuntime runs the model, through llama.cpp's Java bindings or in Triton Inference Server.
  *
  * @author bjorncs
+ * @author glebashnik
  */
 public class GgufEmbedder extends AbstractComponent implements Embedder {
 
@@ -43,42 +44,16 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
     private final int maxPromptTokens;
     private final boolean normalize;
     private final Set<Set<Modality>> supportedModalities;
-    private final Map<LayoutKey, PromptTemplate> promptTemplates;
-    private final boolean applyChatTemplate;
-    private final String systemPromptQuery;
-    private final String systemPromptDocument;
 
-    // The layout of each destination and supported modalities.
-    // The constructor resolves them, so that a prompt template or chat template which cannot lay out inputs
-    // fails at construction, not at the first input.
-    private final Map<LayoutKey, Layout> layouts;
+    // The template of each destination and supported modalities: its prompt template or the default template,
+    // inside the model's chat template if the config sets applyChatTemplate
+    private final Map<TemplateKey, PromptTemplate> templates;
 
-    /** The template of an input, and the number of tokens of its fixed text, counted when first needed. */
-    private final class Layout {
+    // The number of tokens of the fixed text of each template with {text} and {image}.
+    // llama.cpp cannot count the tokens of an image, so maxPromptTokens limits the text by these counts.
+    private final Map<TemplateKey, Integer> multimodalFixedTokenCounts;
 
-        private final PromptTemplate template;
-        private final boolean isDefault;
-        private volatile int fixedTokens = -1; // -1 until counted
-
-        Layout(PromptTemplate template, boolean isDefault) {
-            this.template = template;
-            this.isDefault = isDefault;
-        }
-
-        PromptTemplate template() { return template; }
-
-        /** Returns whether this is the default layout, which has no prompt template and no chat template. */
-        boolean isDefault() { return isDefault; }
-
-        int fixedTokens(Optional<Instant> deadline) {
-            int count = fixedTokens;
-            if (count < 0) fixedTokens = count = countFixedTokens(template, deadline);
-            return count;
-        }
-
-    }
-
-    private record LayoutKey(Context.DestinationType destination, Set<Modality> modalities) { }
+    private record TemplateKey(Context.DestinationType destination, Set<Modality> modalities) { }
 
     // A user message whose position in the applied chat template gives the text before and after an input.
     // It is a character of Unicode's private use area, which a chat template is unlikely to hold.
@@ -111,23 +86,28 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
                                .map(projector -> helper.getModelPathResolvingIfNecessary(projector.modelReference()).toString())
                                .findFirst();
 
-        promptTemplates = promptTemplatesOf(config);
+        var promptTemplates = promptTemplatesOf(config);
         evaluator = runtime.evaluatorOf(modelPath, mmprojPath, toLlamacppOptions(config));
 
         maxPromptTokens = config.maxPromptTokens();
         normalize = config.normalize();
-        applyChatTemplate = config.applyChatTemplate();
-        systemPromptQuery = config.systemPromptQuery();
-        systemPromptDocument = config.systemPromptDocument();
 
-        if (applyChatTemplate) warnIfNoChatTemplate(modelPath);
+        if (config.applyChatTemplate()) warnIfNoChatTemplate(modelPath);
 
         supportedModalities = mmprojPath.isEmpty()
                 ? Set.of(Set.of(Modality.TEXT))
                 : Set.of(Set.of(Modality.TEXT), Set.of(Modality.IMAGE), Set.of(Modality.TEXT, Modality.IMAGE));
 
         try {
-            layouts = resolveLayouts();
+            // An unusable template fails here, at construction, not at the first input
+            templates = resolveTemplates(promptTemplates, config);
+            var counts = new HashMap<TemplateKey, Integer>();
+            for (var entry : templates.entrySet()) {
+                int count = countFixedTokens(entry.getValue()); // Fails if maxPromptTokens leaves no room for the text
+                if (entry.getKey().modalities().equals(Set.of(Modality.TEXT, Modality.IMAGE)))
+                    counts.put(entry.getKey(), count);
+            }
+            multimodalFixedTokenCounts = Map.copyOf(counts);
         } catch (RuntimeException e) {
             evaluator.close();
             throw e;
@@ -135,7 +115,7 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
     }
 
     /**
-     * Warns if the model has no chat template, since llama.cpp then lays out inputs in a generic template (ChatML),
+     * Warns if the model has no chat template, since llama.cpp then uses a generic chat template (ChatML),
      * which the model is likely not trained with.
      */
     private static void warnIfNoChatTemplate(String modelPath) {
@@ -144,25 +124,25 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
                 log.warning("The GGUF embedder has <apply-chat-template>true</apply-chat-template>, " +
                             "but its model " + modelPath + " has no chat template, " +
                             "so llama.cpp puts each input into a generic chat template (ChatML), which the model is likely " +
-                            "not trained with. Remove <apply-chat-template> and write the layout the model expects " +
-                            "in <prompt-template>");
+                            "not trained with. Remove <apply-chat-template>, and write the text the model expects " +
+                            "around each input in <prompt-template>");
         } catch (IOException | RuntimeException e) { // A check which only warns must not fail the embedder
             log.log(Level.FINE, "Could not read the chat template of " + modelPath, e);
         }
     }
 
-    private static Map<LayoutKey, PromptTemplate> promptTemplatesOf(GgufEmbedderConfig config) {
-        var templates = new HashMap<LayoutKey, PromptTemplate>();
-        addPromptTemplates(templates, Context.DestinationType.QUERY, config.promptTemplateQuery());
-        addPromptTemplates(templates, Context.DestinationType.DOCUMENT, config.promptTemplateDocument());
-        return Map.copyOf(templates);
+    private static Map<TemplateKey, PromptTemplate> promptTemplatesOf(GgufEmbedderConfig config) {
+        var promptTemplates = new HashMap<TemplateKey, PromptTemplate>();
+        addPromptTemplates(promptTemplates, Context.DestinationType.QUERY, config.promptTemplateQuery());
+        addPromptTemplates(promptTemplates, Context.DestinationType.DOCUMENT, config.promptTemplateDocument());
+        return Map.copyOf(promptTemplates);
     }
 
-    private static void addPromptTemplates(Map<LayoutKey, PromptTemplate> templates, Context.DestinationType destination,
+    private static void addPromptTemplates(Map<TemplateKey, PromptTemplate> promptTemplates, Context.DestinationType destination,
                                            List<String> configured) {
         for (var text : configured) {
             var template = PromptTemplate.parse(text);
-            if (templates.put(new LayoutKey(destination, template.modalities()), template) != null)
+            if (promptTemplates.put(new TemplateKey(destination, template.modalities()), template) != null)
                 throw new IllegalArgumentException("There are two prompt templates for the modalities " + template.modalities() +
                                                    " and the destination " + destination);
         }
@@ -188,9 +168,10 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
 
     @Override
     public Tensor embed(String text, Context context, TensorType tensorType) {
-        var prompt = truncatedPrompt(text, layout(Set.of(Modality.TEXT), context), context);
+        var template = templates.get(new TemplateKey(context.getDestinationType(), Set.of(Modality.TEXT)));
+        var prompt = truncatedPrompt(text, template, context);
 
-        record CacheKey(String embedderId, String text){}
+        record CacheKey(String embedderId, String prompt){}
         var cacheKey = new CacheKey(context.getEmbedderId(), prompt);
         var rawEmbedding = context.computeCachedValueIfAbsent(cacheKey, () -> generateRawEmbedding(prompt, context));
         return toTensor(rawEmbedding, tensorType);
@@ -226,10 +207,10 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
     public Set<Set<Modality>> supportedModalities() { return supportedModalities; }
 
     /**
-     * Embeds a text, an image, or a text with an image, as one input, laid out by {@link #layout}.
+     * Embeds a text, an image, or a text with an image, as one input, in the template of its destination and modalities.
      * The embedder leaves out a blank text, so that the model reads the image alone.
      * llama.cpp cannot count the tokens of an image before the embedding, so maxPromptTokens limits the text and the
-     * fixed text of the layout, not the image.
+     * fixed text of the template, not the image.
      */
     @Override
     public Tensor embed(Input input, Context context, TensorType tensorType) {
@@ -239,9 +220,11 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         var image = input.image().get();
         var modalities = input.text().filter(t -> ! t.isBlank()).isPresent() ? Set.of(Modality.TEXT, Modality.IMAGE)
                                                                              : Set.of(Modality.IMAGE);
-        var layout = layout(modalities, context);
-        var text = modalities.contains(Modality.TEXT) ? truncatedInputText(input.text().get(), layout, context) : "";
-        var split = layout.template().renderAroundImage(text);
+        var key = new TemplateKey(context.getDestinationType(), modalities);
+        var text = modalities.contains(Modality.TEXT)
+                   ? truncatedInputText(input.text().get(), multimodalFixedTokenCounts.get(key), context)
+                   : "";
+        var split = templates.get(key).renderAroundImage(text);
 
         record CacheKey(String embedderId, String textBefore, Image image, String textAfter) { }
         var rawEmbedding = context.computeCachedValueIfAbsent(
@@ -250,38 +233,24 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         return toTensor(rawEmbedding, tensorType);
     }
 
-    private Layout layout(Set<Modality> modalities, Context context) {
-        return layouts.get(new LayoutKey(context.getDestinationType(), modalities));
-    }
-
-    /** Returns the layout of each destination and supported modalities. */
-    private Map<LayoutKey, Layout> resolveLayouts() {
-        var layouts = new HashMap<LayoutKey, Layout>();
+    /** Returns the template of each destination and supported modalities. */
+    private Map<TemplateKey, PromptTemplate> resolveTemplates(Map<TemplateKey, PromptTemplate> promptTemplates,
+                                                              GgufEmbedderConfig config) {
+        var resolved = new HashMap<TemplateKey, PromptTemplate>();
         for (var destination : Context.DestinationType.values()) {
-            Optional<PromptTemplate.Split> chat = applyChatTemplate ? Optional.of(chatTemplateAround(destination)) : Optional.empty();
+            var systemPrompt = destination == Context.DestinationType.QUERY ? config.systemPromptQuery()
+                                                                            : config.systemPromptDocument();
+            Optional<PromptTemplate.Split> chat = config.applyChatTemplate() ? Optional.of(chatTemplateAround(systemPrompt))
+                                                                             : Optional.empty();
             for (var modalities : supportedModalities) {
-                var key = new LayoutKey(destination, modalities);
-                var promptTemplate = promptTemplateOf(key);
-                var template = promptTemplate.orElseGet(() -> defaultTemplate(modalities));
+                var key = new TemplateKey(destination, modalities);
+                var template = promptTemplates.getOrDefault(key, defaultTemplate(modalities));
                 if (chat.isPresent()) template = template.wrap(chat.get().textBefore(), chat.get().textAfter());
-
-                var layout = new Layout(template, promptTemplate.isEmpty() && chat.isEmpty());
-                // Counting the fixed tokens fails here if maxPromptTokens leaves no room for the text.
-                // A default layout has at most a space of fixed text, so the embedder counts it only when needed.
-                if ( ! layout.isDefault()) layout.fixedTokens(Optional.empty());
-                layouts.put(key, layout);
+                resolved.put(key, template);
             }
         }
 
-        return Map.copyOf(layouts);
-    }
-
-    /**
-     * Returns the prompt template of an input with these modalities and destination, or empty if there is none.
-     * An input without a prompt template gets the default template, see {@link #defaultTemplate}.
-     */
-    private Optional<PromptTemplate> promptTemplateOf(LayoutKey key) {
-        return Optional.ofNullable(promptTemplates.get(key));
+        return Map.copyOf(resolved);
     }
 
     /** Returns the template of an input without a prompt template: the input alone, with the text before the image. */
@@ -291,29 +260,32 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         return PromptTemplate.parse("{text} {image}");
     }
 
-    /** Returns the text before and after the user message in the model's chat template, for the destination. */
-    private PromptTemplate.Split chatTemplateAround(Context.DestinationType destination) {
-        var systemPrompt = destination == Context.DestinationType.QUERY ? systemPromptQuery : systemPromptDocument;
+    /** Returns the text before and after the user message in the model's chat template, after the system prompt. */
+    private PromptTemplate.Split chatTemplateAround(String systemPrompt) {
         var applied = wrapRuntimeException(() -> evaluator.applyChatTemplate(Optional.of(systemPrompt).filter(p -> ! p.isEmpty()),
                                                                              USER_MESSAGE_MARKER, Optional.empty()));
 
         int start = applied.indexOf(USER_MESSAGE_MARKER);
         if (start < 0 || start != applied.lastIndexOf(USER_MESSAGE_MARKER))
             throw new IllegalStateException("The chat template of this model does not put the user message into its text " +
-                                            "once and unchanged, so the embedder cannot lay out inputs with it: " + applied);
+                                            "once and unchanged, so the embedder cannot put inputs into it: " + applied);
 
         return new PromptTemplate.Split(applied.substring(0, start), applied.substring(start + USER_MESSAGE_MARKER.length()));
     }
 
-    /** Returns the number of tokens of the fixed text of the template, or 0 without maxPromptTokens or {text}. */
-    private int countFixedTokens(PromptTemplate template, Optional<Instant> deadline) {
+    /**
+     * Returns the number of tokens of the fixed text of the template, or 0 without maxPromptTokens or {text}.
+     *
+     * @throws IllegalArgumentException if maxPromptTokens leaves no room for the text
+     */
+    private int countFixedTokens(PromptTemplate template) {
         if (maxPromptTokens <= 0 || ! template.modalities().contains(Modality.TEXT)) return 0;
 
         var fixedText = template.fixedText();
-        int count = fixedText.isEmpty() ? 0 : wrapRuntimeException(() -> evaluator.tokenize(fixedText, deadline)).length;
+        int count = fixedText.isEmpty() ? 0 : wrapRuntimeException(() -> evaluator.tokenize(fixedText, Optional.empty())).length;
 
         if (maxPromptTokens - 2 - count <= 0) // Reserve space for start and end token
-            throw new IllegalArgumentException(Text.format("max-tokens %d leaves no room for the text, since the layout " +
+            throw new IllegalArgumentException(Text.format("max-tokens %d leaves no room for the text, since the template " +
                                                            "'%s' has %d tokens of its own",
                                                            maxPromptTokens, template, count));
 
@@ -342,11 +314,10 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
      * For example, if each word is one token, the template "Represent: {text} Answer:", the text "a b c d e"
      * and maxPromptTokens 6 give "Represent: a b Answer:".
      * The fixed text stays whole, since it may have special tokens, and the text loses tokens at its end.
-     * The prompt of a default layout is the text alone, so this method cuts it without tokenizing the text again.
      * The truncation is naive: it cuts the token sequence at a token, whether or not a word ends there.
      */
-    private String truncatedPrompt(String text, Layout layout, Context context) {
-        var prompt = layout.template().render(text);
+    private String truncatedPrompt(String text, PromptTemplate template, Context context) {
+        var prompt = template.render(text);
         if (maxPromptTokens <= 0) return prompt;
 
         var maxTokens = maxPromptTokens - 2; // Reserve space for start and end token
@@ -354,26 +325,27 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         if (tokens.length <= maxTokens) return prompt;
 
         log.fine(() -> Text.format("Truncating prompt from %d to %d tokens", tokens.length, maxTokens));
-        if (layout.isDefault())
+        // The prompt is the text alone, so the embedder need not tokenize the text again
+        if (template.fixedText().isEmpty())
             return wrapRuntimeException(() -> evaluator.detokenize(Arrays.copyOfRange(tokens, 0, maxTokens), deadline(context)));
 
         var textTokens = wrapRuntimeException(() -> evaluator.tokenize(text, deadline(context)));
         var keptTextTokens = Arrays.copyOfRange(textTokens, 0, Math.max(0, textTokens.length - (tokens.length - maxTokens)));
-        return layout.template().render(wrapRuntimeException(() -> evaluator.detokenize(keptTextTokens, deadline(context))));
+        return template.render(wrapRuntimeException(() -> evaluator.detokenize(keptTextTokens, deadline(context))));
     }
 
     /**
-     * Returns the text of an input with an image, truncated so that the text and the fixed text of the layout fit in
+     * Returns the text of an input with an image, truncated so that the text and the fixed text of the template fit in
      * maxPromptTokens, which include the start and end tokens.
      * The image does not count, since llama.cpp cannot count its tokens.
      * For example, if each word is one token, the template "passage: {image} {text}", the text "a b c d e"
      * and maxPromptTokens 4 give the text "a".
      * The truncation is naive: it cuts the token sequence at a token, whether or not a word ends there.
      */
-    private String truncatedInputText(String text, Layout layout, Context context) {
+    private String truncatedInputText(String text, int fixedTokenCount, Context context) {
         if (maxPromptTokens <= 0) return text;
 
-        var maxTextTokens = maxPromptTokens - 2 - layout.fixedTokens(deadline(context)); // Reserve space for start and end token
+        var maxTextTokens = maxPromptTokens - 2 - fixedTokenCount; // Reserve space for start and end token
         var tokens = wrapRuntimeException(() -> evaluator.tokenize(text, deadline(context)));
         if (tokens.length <= maxTextTokens) return text;
 

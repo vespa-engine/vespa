@@ -192,7 +192,7 @@ class TritonLlamacppRuntimeTest {
             var embedders = List.of(new GgufEmbedder(chatTemplate, ModelReference::value, runtime),
                                     new GgufEmbedder(chatml, ModelReference::value, runtime),
                                     new GgufEmbedder(embedderConfig(7).build(), ModelReference::value, runtime));
-            // A new context for each embedding, since a context caches embeddings by the laid-out prompt
+            // A new context for each embedding, since a context caches embeddings by prompt
             var embeddings = embedders.stream().map(embedder -> embedder.embed("red sofa", new Embedder.Context("query(q)"), tensorType))
                                       .toList();
 

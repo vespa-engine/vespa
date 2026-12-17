@@ -173,7 +173,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
             }
 
             if (query != null && document != null) {
-                // The config holds query and document templates in separate lists, so only the parser can compare them
+                // The config holds query and document templates in separate lists, so this pairing exists only here
                 var queryModalities = modalitiesOf(query.getTextContent());
                 var documentModalities = modalitiesOf(document.getTextContent());
                 if ( ! queryModalities.equals(documentModalities))
@@ -194,7 +194,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
     /** Returns the prompt templates which put the prefix of {@code <prepend>} before each input. */
     private static List<PromptTemplate> prependTemplates(Element xml, EmbedderPrependConfig prepend, boolean hasProjector,
                                                          String embedderName) {
-        // Both elements lay out the same inputs, so one would replace the other without notice
+        // Both elements give templates for the same inputs, so one would replace the other without notice
         if ( ! XML.getChildren(xml, "prompt-template").isEmpty())
             throw new IllegalArgumentException(embedderName + ": <prepend> and <prompt-template> cannot be combined: " +
                                                "put the prefix into the prompt templates");

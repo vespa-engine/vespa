@@ -10,10 +10,11 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * The layout of an embedder input: fixed text around the placeholders {text} and {image}, each at most once.
+ * Fixed text around the placeholders {text} and {image}, each at most once.
  * The modalities of a template are the placeholders it holds.
  *
  * @author ingridhabrekke
+ * @author glebashnik
  */
 record PromptTemplate(List<Part> parts) {
 
