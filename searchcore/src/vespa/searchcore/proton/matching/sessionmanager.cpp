@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <mutex>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".sessionmanager");
 
 using search::grouping::GroupingSession;
@@ -147,7 +147,7 @@ template <typename T> struct SessionMap : SessionCacheBase {
 };
 
 void SessionCacheBase::entryDropped(const SessionId& id) {
-    LOG(debug, "Session cache is full, dropping entry to fit session '%s'", id.c_str());
+    LOGF(debug, "Session cache is full, dropping entry to fit session '{}'", id);
     _stats.numDropped++;
 }
 

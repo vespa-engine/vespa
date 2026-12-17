@@ -18,7 +18,7 @@
 #include <format>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.persistenceengine.persistenceengine");
 
 using document::Document;
@@ -254,13 +254,13 @@ IPersistenceHandler::SP PersistenceEngine::removeHandler(const std::unique_lock<
 
 Result PersistenceEngine::initialize() {
     auto wguard(get_unique_lock());
-    LOG(debug, "Begin initializing persistence handlers");
+    LOGF(debug, "Begin initializing persistence handlers");
     HandlerSnapshot snap = getHandlerSnapshot(wguard);
     for (; snap.handlers().valid(); snap.handlers().next()) {
         IPersistenceHandler* handler = snap.handlers().get();
         handler->initialize();
     }
-    LOG(debug, "Done initializing persistence handlers");
+    LOGF(debug, "Done initializing persistence handlers");
     return Result();
 }
 
@@ -334,8 +334,8 @@ void PersistenceEngine::putAsync(const Bucket& bucket, Timestamp ts, storage::sp
     }
     auto        rguard(get_shared_lock());
     DocTypeName docType(doc->getType());
-    LOG(spam, "putAsync(%s, %" PRIu64 ", (\"%s\", \"%s\"))", bucket.toString().c_str(),
-        static_cast<uint64_t>(ts.getValue()), docType.toString().c_str(), doc->getId().toString().c_str());
+    LOGF(spam, "putAsync({}, {}, (\"{}\", \"{}\"))", bucket.toString(), ts.getValue(), docType.toString(),
+         doc->getId().toString());
     if (!doc->getId().hasDocType()) {
         return onComplete->onComplete(std::make_unique<Result>(
             Result::ErrorType::PERMANENT_ERROR,
@@ -391,8 +391,7 @@ void PersistenceEngine::removeAsyncMulti(const Bucket& b, std::vector<storage::s
 void PersistenceEngine::removeAsyncSingle(const Bucket& b, Timestamp t, const DocumentId& id,
                                           OperationComplete::UP onComplete) {
     auto rguard(get_shared_lock());
-    LOG(spam, "remove(%s, %" PRIu64 ", \"%s\")", b.toString().c_str(), static_cast<uint64_t>(t.getValue()),
-        id.toString().c_str());
+    LOGF(spam, "remove({}, {}, \"{}\")", b.toString(), t.getValue(), id.toString());
     if (!id.hasDocType()) {
         return onComplete->onComplete(std::make_unique<RemoveResult>(
             Result::ErrorType::PERMANENT_ERROR,
@@ -462,9 +461,8 @@ void PersistenceEngine::updateAsync(const Bucket& b, Timestamp t, DocumentUpdate
     }
     auto        rguard(get_shared_lock());
     DocTypeName docType(upd->getType());
-    LOG(spam, "update(%s, %" PRIu64 ", (\"%s\", \"%s\"), createIfNonExistent='%s')", b.toString().c_str(),
-        static_cast<uint64_t>(t.getValue()), docType.toString().c_str(), upd->getId().toString().c_str(),
-        (upd->getCreateIfNonExistent() ? "true" : "false"));
+    LOGF(spam, "update({}, {}, (\"{}\", \"{}\"), createIfNonExistent='{}')", b.toString(), t.getValue(),
+         docType.toString(), upd->getId().toString(), upd->getCreateIfNonExistent());
     if (!upd->getId().hasDocType()) {
         return onComplete->onComplete(std::make_unique<UpdateResult>(
             Result::ErrorType::PERMANENT_ERROR,
@@ -568,7 +566,7 @@ PersistenceEngine::IterateResult PersistenceEngine::iterate(IteratorId id, uint6
     } catch (const std::exception& e) {
         IterateResult result(Result::ErrorType::PERMANENT_ERROR,
                              std::format("Caught exception during visitor iterator.iterate() = '{}'", e.what()));
-        LOG(warning, "Caught exception during visitor iterator.iterate() = '%s'", e.what());
+        LOGF(warning, "Caught exception during visitor iterator.iterate() = '{}'", e.what());
         std::lock_guard<std::mutex> guard(_iterators_lock);
         iteratorEntry->in_use = false;
         return result;
@@ -592,7 +590,7 @@ Result PersistenceEngine::destroyIterator(IteratorId id) {
 
 void PersistenceEngine::createBucketAsync(const Bucket& b, OperationComplete::UP onComplete) noexcept {
     auto rguard(get_shared_lock());
-    LOG(spam, "createBucket(%s)", b.toString().c_str());
+    LOGF(spam, "createBucket({})", b.toString());
     auto snap = getHandlerSnapshot(rguard, b.getBucketSpace());
 
     auto transportContext = std::make_shared<AsyncTransportContext>(snap.size(), std::move(onComplete));
@@ -609,7 +607,7 @@ void PersistenceEngine::createBucketAsync(const Bucket& b, OperationComplete::UP
 
 void PersistenceEngine::deleteBucketAsync(const Bucket& b, OperationComplete::UP onComplete) noexcept {
     auto rguard(get_shared_lock());
-    LOG(spam, "deleteBucket(%s)", b.toString().c_str());
+    LOGF(spam, "deleteBucket({})", b.toString());
     auto snap = getHandlerSnapshot(rguard, b.getBucketSpace());
 
     auto transportContext = std::make_shared<AsyncTransportContext>(snap.size(), std::move(onComplete));
@@ -649,7 +647,7 @@ BucketIdListResult PersistenceEngine::getModifiedBuckets(BucketSpace bucketSpace
 
 Result PersistenceEngine::split(const Bucket& source, const Bucket& target1, const Bucket& target2) {
     auto rguard(get_shared_lock());
-    LOG(spam, "split(%s, %s, %s)", source.toString().c_str(), target1.toString().c_str(), target2.toString().c_str());
+    LOGF(spam, "split({}, {}, {})", source.toString(), target1.toString(), target2.toString());
     CHECK(source.getBucketSpace() == target1.getBucketSpace());
     CHECK(source.getBucketSpace() == target2.getBucketSpace());
     auto           snap = getHandlerSnapshot(rguard, source.getBucketSpace());
@@ -664,7 +662,7 @@ Result PersistenceEngine::split(const Bucket& source, const Bucket& target1, con
 
 Result PersistenceEngine::join(const Bucket& source1, const Bucket& source2, const Bucket& target) {
     auto rguard(get_shared_lock());
-    LOG(spam, "join(%s, %s, %s)", source1.toString().c_str(), source2.toString().c_str(), target.toString().c_str());
+    LOGF(spam, "join({}, {}, {})", source1.toString(), source2.toString(), target.toString());
     CHECK(source1.getBucketSpace() == target.getBucketSpace());
     CHECK(source2.getBucketSpace() == target.getBucketSpace());
     auto           snap = getHandlerSnapshot(rguard, target.getBucketSpace());
@@ -777,7 +775,7 @@ void PersistenceEngine::populateInitialBucketDB(const std::unique_lock<std::shar
         }
         buckets.push_back(item.first);
     }
-    LOG(info, "Adding %zu active buckets (%zu flawed) to new bucket db", buckets.size(), flawed);
+    LOGF(info, "Adding {} active buckets ({} flawed) to new bucket db", buckets.size(), flawed);
     auto                 catchResult = std::make_unique<storage::spi::CatchResult>();
     auto                 futureResult = catchResult->future_result();
     GenericResultHandler trHandler(1, std::move(catchResult));

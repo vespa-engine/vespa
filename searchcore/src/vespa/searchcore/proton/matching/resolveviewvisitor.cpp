@@ -4,7 +4,7 @@
 
 #include <vespa/document/datatype/positiondatatype.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 
 LOG_SETUP(".proton.matching.resolveviewvisitor");
 
@@ -28,8 +28,7 @@ void ResolveViewVisitor::visit(ProtonLocationTerm& n) {
         auto newView = document::PositionDataType::getZCurveFieldName(oldView);
         n.setView(newView);
         n.resolve(_resolver, _indexEnv);
-        LOG(debug, "ProtonLocationTerm found %zu field after view change %s -> %s", n.numFields(), oldView.c_str(),
-            newView.c_str());
+        LOGF(debug, "ProtonLocationTerm found {} field after view change {} -> {}", n.numFields(), oldView, newView);
     }
 }
 

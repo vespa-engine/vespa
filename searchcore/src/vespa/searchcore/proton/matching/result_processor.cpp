@@ -12,7 +12,7 @@
 #include <vespa/searchlib/engine/searchreply.h>
 #include <vespa/searchlib/uca/ucaconverter.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.matching.result_processor");
 
 using search::attribute::IAttributeContext;
@@ -159,10 +159,10 @@ ResultProcessor::Result::UP ResultProcessor::makeReply(PartialResultUP full_resu
         if (_metaStore.getGidEvenIfMoved(docId, gid)) {
             dst.gid = gid;
         } else {
-            LOG(warning, "Missing globalid for hit %u", docId);
+            LOGF(warning, "Missing globalid for hit {}", docId);
         }
         dst.metric = src.getRank();
-        LOG(debug, "convertLidToGid: hit[%zu]: lid(%u) -> gid(%s)", i, docId, dst.gid.toString().c_str());
+        LOGF(debug, "convertLidToGid: hit[{}]: lid({}) -> gid({})", i, docId, dst.gid.toString());
     }
     if (result.hasSortData() && (hitcnt > 0)) {
         size_t sortDataSize = result.sortDataSize();
