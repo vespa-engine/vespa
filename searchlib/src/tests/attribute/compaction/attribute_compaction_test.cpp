@@ -139,7 +139,7 @@ public:
     }
     AttributeStatus getStatus(const std::string& prefix) {
         AttributeStatus status(getStatus());
-        LOGF(info, "status {}: allocated={}, used={}, dead={}, onHold={}, waste={}", prefix, status.getAllocated(),
+        LOGF(info, "status {}: allocated={}, used={}, dead={}, onHold={}, waste={:f}", prefix, status.getAllocated(),
              status.getUsed(), status.getDead(), status.getOnHold(), calc_alloc_waste(status));
         return status;
     }
@@ -147,8 +147,8 @@ public:
     AddressSpace getMultiValueAddressSpaceUsage() const { return _v->getAddressSpaceUsage().multi_value_usage(); }
     AddressSpace getMultiValueAddressSpaceUsage(const std::string& prefix) {
         AddressSpace usage(getMultiValueAddressSpaceUsage());
-        LOGF(info, "address space usage {}: used={}, dead={}, limit={}, usage={}", prefix, usage.used(), usage.dead(),
-             usage.limit(), usage.usage());
+        LOGF(info, "address space usage {}: used={}, dead={}, limit={}, usage={:.8f}", prefix, usage.used(),
+             usage.dead(), usage.limit(), usage.usage());
         return usage;
     }
     size_t reserved_multi_value_address_space() const noexcept { return _reserved_multi_value_address_space; }

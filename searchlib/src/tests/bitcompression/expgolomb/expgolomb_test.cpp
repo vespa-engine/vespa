@@ -10,7 +10,7 @@
 #include <vector>
 
 #include <vespa/log/logf.h>
-LOG_SETUP("expglomb_test");
+LOG_SETUP("expgolomb_test");
 
 using search::bitcompression::DecodeContext64;
 using search::bitcompression::DecodeContext64Base;
@@ -274,8 +274,8 @@ void TestFixtureBase::calcBoundaries(int kValue, bool small, std::vector<uint64_
     uint32_t oldSize = v.size();
     v.resize(ve - v.begin());
     uint32_t newSize = v.size();
-    LOGF(debug, "kValues={}, {}, boundaries {} -> {}, maxVal={:#x}, highest={:#x}", kValue, smallStr, oldSize,
-         newSize, maxVal, v.back());
+    LOGF(debug, "kValue={}, {}, boundaries {} -> {}, maxVal={:#x}, highest={:#x}", kValue, smallStr, oldSize, newSize,
+         maxVal, v.back());
 }
 
 void TestFixtureBase::testBoundaries(int kValue, bool small, std::vector<uint64_t>& v, DecodeContext64Base& dc,

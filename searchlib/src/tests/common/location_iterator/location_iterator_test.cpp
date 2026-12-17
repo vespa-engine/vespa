@@ -98,7 +98,8 @@ public:
             double  sq_distance = dx * dx + dy * dy;
             double  dist = std::sqrt(sq_distance);
             double  score = 1.0 / (1.0 + (udeg_to_km * dist));
-            LOGF(info, "distance[{}] = {}, rawscore = {} / expected {}", d, dist, _tfmd.getRawScore().value(), score);
+            LOGF(info, "distance[{}] = {:.2f}, rawscore = {} / expected {}", d, dist, _tfmd.getRawScore().value(),
+                 score);
             EXPECT_DOUBLE_EQ(_tfmd.getRawScore().value(), score);
         }
         EXPECT_EQ(hits, hit_vector.cend());
