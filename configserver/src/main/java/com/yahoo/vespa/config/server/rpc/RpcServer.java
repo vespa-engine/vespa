@@ -253,22 +253,29 @@ public class RpcServer implements Runnable, ConfigActivationListener, TenantList
         return getState(id).getActiveGeneration() > generation;
     }
 
-    /**
-     * Checks all delayed responses for config changes and waits until all has been answered.
-     * This method should be called when config is activated in the server.
-     */
+    /** Updates active generation and super model. Called while holding the application lock. */
     @Override
     public void configActivated(ApplicationVersions applicationVersions) {
         ApplicationId applicationId = applicationVersions.getId();
         ApplicationState state = getState(applicationId);
         state.setActiveGeneration(applicationVersions.applicationGeneration());
         reloadSuperModel(applicationVersions);
-        configActivated(applicationId);
     }
 
     private void reloadSuperModel(ApplicationVersions applicationVersions) {
         superModelRequestHandler.activateConfig(applicationVersions);
+        // do this here and not in afterConfigActivated, we want to do it while
+        // holding the application lock
         configActivated(ApplicationId.global());
+    }
+
+    /**
+     * Checks all delayed responses for config changes and waits until all has been answered.
+     * Called after config is activated, without holding the application lock.
+     */
+    @Override
+    public void afterConfigActivated(ApplicationId applicationId) {
+        configActivated(applicationId);
     }
 
     void configActivated(ApplicationId applicationId) {
