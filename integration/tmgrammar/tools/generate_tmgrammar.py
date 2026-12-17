@@ -342,11 +342,14 @@ def _keyword_pattern(words: list[str], hyphenated_words: list[str] | None = None
         parts.append(esc + lookaheads if lookaheads else esc)
     return r"\b(" + "|".join(parts) + r")\b"
 
+def _simple_escape(text):
+    # Escapes only metacharacters that have special meaning outside of []
+    return re.sub(r'([\\.+*?^$()[\]{}|])', r'\\\1', text)
 
 def _hyphenated_pattern(words: list[str]) -> str:
     """Build a pattern for hyphenated keywords that can't use \\b."""
     escaped = sorted(set(words), key=lambda w: (-len(w), w))
-    return r"(?<![a-zA-Z0-9_-])(" + "|".join(re.escape(w) for w in escaped) + r")(?![a-zA-Z0-9_-])"
+    return r"(?<![a-zA-Z0-9_-])(" + "|".join(_simple_escape(w) for w in escaped) + r")(?![a-zA-Z0-9_-])"
 
 
 # ---------------------------------------------------------------------------
