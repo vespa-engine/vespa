@@ -405,6 +405,12 @@ ssize_t FileChunk::read(uint32_t lid, SubChunkId chunkId, vespalib::DataBuffer& 
     return (chunkId < _chunkInfo.size()) ? read(lid, chunkId, _chunkInfo[chunkId], buffer) : -1;
 }
 
+void FileChunk::prefetch(SubChunkId chunkId) const {
+    if (frozen() && (chunkId < _chunkInfo.size())) {
+        _file->prefetch(_chunkInfo[chunkId].getOffset(), _chunkInfo[chunkId].getSize());
+    }
+}
+
 ssize_t FileChunk::read(uint32_t lid, SubChunkId chunkId, const ChunkInfo& chunkInfo,
                         vespalib::DataBuffer& buffer) const {
     vespalib::DataBuffer whole(0ul, ALIGNMENT);

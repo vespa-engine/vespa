@@ -20,6 +20,7 @@ public:
     virtual ~FileRandRead() = default;
     virtual FSP read(size_t offset, vespalib::DataBuffer& buffer, size_t sz) = 0;
     virtual int64_t getSize() const = 0;
+    virtual void prefetch(size_t, size_t) {}
 };
 
 } // namespace search
