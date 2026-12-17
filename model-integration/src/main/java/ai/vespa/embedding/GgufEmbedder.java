@@ -207,10 +207,13 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
                     Text.format("Error in embedding to type '%s': dimension should be indexed.", tensorType));
         }
         var dimensionSize = dimension.size().orElseThrow();
-        if (rawEmbedding.length != dimensionSize) {
+        if (rawEmbedding.length < dimensionSize) {
             throw new IllegalArgumentException(
-                    Text.format("Error in embedding to type '%s': expected dimension size %d, but got %d.", tensorType, dimensionSize, rawEmbedding.length));
+                    Text.format("Error in embedding to type '%s': the dimension size %d is larger than the model's embedding size %d.",
+                                tensorType, dimensionSize, rawEmbedding.length));
         }
+
+        // A Matryoshka model is trained so that the first values of its embedding form a smaller embedding
         var builder = Tensor.Builder.of(tensorType);
         for (int i = 0; i < dimensionSize; i++) {
             builder.cell(rawEmbedding[i], i);

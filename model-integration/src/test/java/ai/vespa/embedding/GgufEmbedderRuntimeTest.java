@@ -98,6 +98,21 @@ class GgufEmbedderRuntimeTest {
     }
 
     @Test
+    void embedding_into_a_smaller_tensor_type_keeps_the_first_values_and_normalizes_them() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(config().normalize(true).build(), ModelReference::value, runtime);
+        var type = TensorType.fromSpec("tensor<float>(x[2])");
+
+        var textEmbedding = embedder.embed("hello", document(), type);
+        var imageEmbedding = new GgufEmbedder(withProjector().normalize(true).build(), ModelReference::value, runtime)
+                .embed(Embedder.Input.of(IMAGE), document(), type);
+
+        // The model gives [3, 0, 4], so the first two values normalize to [1, 0], not to the [0.6, 0] of all three
+        assertEquals(Tensor.from(type, "[1.0, 0.0]"), textEmbedding);
+        assertEquals(Tensor.from(type, "[1.0, 0.0]"), imageEmbedding);
+    }
+
+    @Test
     void long_prompts_are_truncated_to_max_prompt_tokens_without_start_and_end_tokens() {
         var runtime = new FakeRuntime();
         var embedder = new GgufEmbedder(config().maxPromptTokens(5).build(), ModelReference::value, runtime);
