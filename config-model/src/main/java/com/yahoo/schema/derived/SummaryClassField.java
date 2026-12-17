@@ -34,6 +34,7 @@ public class SummaryClassField {
     private final String name;
     private final Type type;
     private final String command;
+    private final boolean highlight;
     private final String source;
     private final SummaryElementsSelector elementsSelector;
     private final Combiner_shape.Enum combinerShape;
@@ -81,6 +82,7 @@ public class SummaryClassField {
         this.type = convertDataType(type, transform, rawAsBase64);
         this.elementsSelector = elementsSelector;
         this.command = SummaryClass.getCommand(transform);
+        this.highlight = transform != null && transform.isDynamic();
         this.source = source;
         this.combinerShape = combinerShape;
         this.structFields = List.copyOf(structFields);
@@ -91,6 +93,9 @@ public class SummaryClassField {
     public Type getType() { return type; }
 
     public String getCommand() { return command; }
+
+    /** Returns whether the backend inserts highlight or separator markers into this field (bolded or dynamic teaser) */
+    public boolean isHighlight() { return highlight; }
 
     public String getSource() { return source; }
 

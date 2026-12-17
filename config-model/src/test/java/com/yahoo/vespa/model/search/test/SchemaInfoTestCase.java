@@ -1,12 +1,7 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package com.yahoo.vespa.model.search.test;
 
-import com.yahoo.config.model.application.provider.BaseDeployLogger;
-import com.yahoo.config.model.deploy.TestProperties;
 import com.yahoo.document.DataType;
-import com.yahoo.schema.ApplicationBuilder;
-import com.yahoo.schema.RankProfileRegistry;
-import com.yahoo.schema.derived.Summaries;
 import com.yahoo.schema.parser.ParseException;
 import com.yahoo.schema.Index;
 import com.yahoo.schema.document.Attribute;
@@ -51,7 +46,8 @@ public class SchemaInfoTestCase {
     schema[0].summaryclass[0].name "default"
     schema[0].summaryclass[0].fields[0].name "documentid"
     schema[0].summaryclass[0].fields[0].type "longstring"
-    schema[0].summaryclass[0].fields[0].dynamic false""",
+    schema[0].summaryclass[0].fields[0].dynamic false
+    schema[0].summaryclass[0].fields[0].highlight false""",
         schemaInfoTester.schemaInfoConfig(schema));
     }
 
@@ -95,7 +91,8 @@ public class SchemaInfoTestCase {
     schema[0].summaryclass[0].name "default"
     schema[0].summaryclass[0].fields[0].name "documentid"
     schema[0].summaryclass[0].fields[0].type "longstring"
-    schema[0].summaryclass[0].fields[0].dynamic false""",
+    schema[0].summaryclass[0].fields[0].dynamic false
+    schema[0].summaryclass[0].fields[0].highlight false""",
                      schemaInfoTester.schemaInfoConfig(schema));
     }
 
@@ -135,7 +132,8 @@ public class SchemaInfoTestCase {
     schema[0].summaryclass[0].name "default"
     schema[0].summaryclass[0].fields[0].name "documentid"
     schema[0].summaryclass[0].fields[0].type "longstring"
-    schema[0].summaryclass[0].fields[0].dynamic false""",
+    schema[0].summaryclass[0].fields[0].dynamic false
+    schema[0].summaryclass[0].fields[0].highlight false""",
                      schemaInfoTester.schemaInfoConfig(schema));
     }
 
@@ -175,15 +173,14 @@ public class SchemaInfoTestCase {
     schema[0].summaryclass[0].name "default"
     schema[0].summaryclass[0].fields[0].name "documentid"
     schema[0].summaryclass[0].fields[0].type "longstring"
-    schema[0].summaryclass[0].fields[0].dynamic false""",
+    schema[0].summaryclass[0].fields[0].dynamic false
+    schema[0].summaryclass[0].fields[0].highlight false""",
                      schemaInfoTester.schemaInfoConfig(schema));
     }
 
     @Test
     void testStructFieldExporting() throws ParseException {
-        var registry = new RankProfileRegistry();
-        var builder = new ApplicationBuilder(registry);
-        builder.addSchema("""
+        var config = new SchemaInfoTester().schemaInfoConfigFor("""
                           schema test {
                               document test {
                                   struct inner {
@@ -216,13 +213,6 @@ public class SchemaInfoTestCase {
                               }
                           }
                           """);
-        builder.build(true);
-        var schema = builder.getSchema();
-        var schemaInfo = new com.yahoo.schema.derived.SchemaInfo(schema, "index", registry,
-                                                                 new Summaries(schema, new BaseDeployLogger(), new TestProperties()));
-        var configBuilder = new SchemaInfoConfig.Builder();
-        schemaInfo.getConfig(configBuilder);
-        var config = configBuilder.build().schema(0);
         assertEquals(List.of("location_zcurve",
                              "people", "people.name", "people.age", "people.address", "people.address.code",
                              "tags", "tags.key", "tags.value",
@@ -251,9 +241,7 @@ public class SchemaInfoTestCase {
 
     @Test
     void testInputExpressionExporting() throws ParseException {
-        var registry = new RankProfileRegistry();
-        var builder = new ApplicationBuilder(registry);
-        builder.addSchema("""
+        var config = new SchemaInfoTester().schemaInfoConfigFor("""
                           schema test {
                               document test {
                                   field title type string {
@@ -274,13 +262,6 @@ public class SchemaInfoTestCase {
                               }
                           }
                           """);
-        builder.build(true);
-        var schema = builder.getSchema();
-        var schemaInfo = new com.yahoo.schema.derived.SchemaInfo(schema, "index", registry,
-                                                                 new Summaries(schema, new BaseDeployLogger(), new TestProperties()));
-        var configBuilder = new SchemaInfoConfig.Builder();
-        schemaInfo.getConfig(configBuilder);
-        var config = configBuilder.build().schema(0);
         assertEquals("", field("title", config).inputExpression());
         assertEquals("", field("body", config).inputExpression());
         assertEquals("embed(bert, @input)", field("body_embedding", config).inputExpression());
@@ -294,9 +275,7 @@ public class SchemaInfoTestCase {
 
     @Test
     void testPredicateBoundsExporting() throws ParseException {
-        var registry = new RankProfileRegistry();
-        var builder = new ApplicationBuilder(registry);
-        builder.addSchema("""
+        var config = new SchemaInfoTester().schemaInfoConfigFor("""
                           schema test {
                               document test {
                                   field bounded type predicate {
@@ -326,13 +305,6 @@ public class SchemaInfoTestCase {
                               }
                           }
                           """);
-        builder.build(true);
-        var schema = builder.getSchema();
-        var schemaInfo = new com.yahoo.schema.derived.SchemaInfo(schema, "index", registry,
-                                                                 new Summaries(schema, new BaseDeployLogger(), new TestProperties()));
-        var configBuilder = new SchemaInfoConfig.Builder();
-        schemaInfo.getConfig(configBuilder);
-        var config = configBuilder.build().schema(0);
         assertPredicateBounds(3, 200, "bounded", config);
         assertPredicateBounds(Long.MIN_VALUE, 200, "upperOnly", config);
         assertPredicateBounds(Long.MIN_VALUE, Long.MAX_VALUE, "unbounded", config);
@@ -346,9 +318,7 @@ public class SchemaInfoTestCase {
 
     @Test
     void testMatchTypeExporting() throws ParseException {
-        var registry = new RankProfileRegistry();
-        var builder = new ApplicationBuilder(registry);
-        builder.addSchema("""
+        var config = new SchemaInfoTester().schemaInfoConfigFor("""
                           schema test {
                               document test {
                                   field text type string {
@@ -375,19 +345,56 @@ public class SchemaInfoTestCase {
                               }
                           }
                           """);
-        builder.build(true);
-        var schema = builder.getSchema();
-        var schemaInfo = new com.yahoo.schema.derived.SchemaInfo(schema, "index", registry,
-                                                                 new Summaries(schema, new BaseDeployLogger(), new TestProperties()));
-        var configBuilder = new SchemaInfoConfig.Builder();
-        schemaInfo.getConfig(configBuilder);
-        var config = configBuilder.build().schema(0);
         assertMatchType(SchemaInfoConfig.Schema.Field.MatchType.TEXT, "text", config);
         assertMatchType(SchemaInfoConfig.Schema.Field.MatchType.WORD, "implicitWord", config);
         assertMatchType(SchemaInfoConfig.Schema.Field.MatchType.WORD, "word", config);
         assertMatchType(SchemaInfoConfig.Schema.Field.MatchType.EXACT, "exact", config);
         assertMatchType(SchemaInfoConfig.Schema.Field.MatchType.GRAM, "gram", config);
         assertMatchType(SchemaInfoConfig.Schema.Field.MatchType.NONE, "number", config);
+    }
+
+    @Test
+    void testSummaryFieldHighlightExporting() throws ParseException {
+        var config = new SchemaInfoTester().schemaInfoConfigFor("""
+                          schema test {
+                              document test {
+                                  field plain type string {
+                                      indexing: index | summary
+                                  }
+                                  field bolded type string {
+                                      indexing: index | summary
+                                      bolding: on
+                                  }
+                                  field teaser type string {
+                                      indexing: index | summary
+                                      summary: dynamic
+                                  }
+                                  field boldedTeaser type string {
+                                      indexing: index | summary
+                                      summary: dynamic
+                                      bolding: on
+                                  }
+                                  field elements type array<string> {
+                                      indexing: attribute | summary
+                                      summary: matched-elements-only
+                                  }
+                              }
+                          }
+                          """);
+        var summary = config.summaryclass().stream()
+                            .filter(s -> s.name().equals("default")).findFirst().orElseThrow();
+        assertSummaryField(false, false, "plain", summary);
+        assertSummaryField(true, true, "bolded", summary);
+        assertSummaryField(true, true, "teaser", summary);
+        assertSummaryField(true, true, "boldedTeaser", summary);
+        assertSummaryField(true, false, "elements", summary);
+    }
+
+    private void assertSummaryField(boolean dynamic, boolean highlight, String fieldName,
+                                    SchemaInfoConfig.Schema.Summaryclass summary) {
+        var field = summary.fields().stream().filter(f -> f.name().equals(fieldName)).findFirst().orElseThrow();
+        assertEquals(dynamic, field.dynamic(), "dynamic of " + fieldName);
+        assertEquals(highlight, field.highlight(), "highlight of " + fieldName);
     }
 
     private void assertMatchType(SchemaInfoConfig.Schema.Field.MatchType.Enum expected, String fieldName,

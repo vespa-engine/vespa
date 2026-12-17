@@ -98,7 +98,7 @@ class SchemaInfoConfigurer {
             for (var field : summaryConfig.fields()) {
                 if (field.dynamic())
                     summaryBuilder.setDynamic(true);
-                summaryBuilder.add(new DocumentSummary.Field(field.name(), field.type()));
+                summaryBuilder.add(new DocumentSummary.Field(field.name(), field.type(), field.highlight()));
             }
             schemaBuilder.add(summaryBuilder.build());
         }

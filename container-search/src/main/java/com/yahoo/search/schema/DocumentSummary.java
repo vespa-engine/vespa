@@ -128,18 +128,31 @@ public class DocumentSummary {
 
         private final String name;
         private final Type type;
+        private final boolean highlight;
 
         public Field(String name, String type) {
             this(name, Type.fromString(type));
         }
 
         public Field(String name, Type type) {
+            this(name, type, false);
+        }
+
+        public Field(String name, String type, boolean highlight) {
+            this(name, Type.fromString(type), highlight);
+        }
+
+        private Field(String name, Type type, boolean highlight) {
             this.name = name;
             this.type = type;
+            this.highlight = highlight;
         }
 
         public String name() { return name; }
         public Type type() { return type; }
+
+        /** Returns whether the backend inserts highlight or separator markers into this field */
+        public boolean isHighlight() { return highlight; }
 
         @Override
         public boolean equals(Object o) {
@@ -148,17 +161,18 @@ public class DocumentSummary {
             var other = (Field)o;
             if ( ! other.name.equals(this.name)) return false;
             if ( other.type != this.type) return false;
+            if ( other.highlight != this.highlight) return false;
             return true;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(name, type);
+            return Objects.hash(name, type, highlight);
         }
 
         @Override
         public String toString() {
-            return "summary field '" + name + "' " + type;
+            return "summary field '" + name + "' " + type + (highlight ? " (highlight)" : "");
         }
 
     }
