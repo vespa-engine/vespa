@@ -8,6 +8,7 @@
 
 #include <gmock/gmock.h>
 
+#include <algorithm>
 #include <cmath>
 #include <random>
 #include <ranges>
@@ -288,7 +289,10 @@ void do_test_mixed_dot_product_equal_to_explicitly_dequantized_dot(const size_t 
         std::vector q_rot = lhs;
         q.rotate_vector_inplace(q_rot);
         const float q_dot = q.pre_rotated_query_dot_product(q_rot, rhs_q);
-        ASSERT_THAT(q_dot, FloatNear(real_f32_q_dot, 0.00005)) << "with dims=" << dimensions;
+        // Rounding error scales with the operand magnitudes (not the result), so scale the
+        // tolerance by |lhs|*|rhs_dq|, with a small absolute floor for tiny vectors.
+        const float tolerance = std::max(5e-6f, 1e-6f * l2_norm(lhs) * l2_norm(rhs_dq));
+        ASSERT_THAT(q_dot, FloatNear(real_f32_q_dot, tolerance)) << "with dims=" << dimensions;
     }
 }
 
@@ -349,7 +353,9 @@ void do_test_quantized_vectors_dot_product(const size_t dimensions, const uint8_
         // these have the same, higher floating point precision.
         const float real_q_dot = dot(lhs_dq, rhs_dq);
         const float q_dot = q.quantized_lhs_rhs_dot_product(lhs_q, rhs_q);
-        ASSERT_THAT(q_dot, FloatNear(real_q_dot, 0.00001));
+        // Scale tolerance by operand magnitudes, as in the mixed f32/quantized dot product test.
+        const float tolerance = std::max(5e-6f, 1e-6f * l2_norm(lhs_dq) * l2_norm(rhs_dq));
+        ASSERT_THAT(q_dot, FloatNear(real_q_dot, tolerance)) << "with dims=" << dimensions;
     }
 }
 
@@ -416,10 +422,15 @@ void do_test_quantized_vectors_squared_euclidean_distance(const size_t dimension
         q.dequantize(rhs_q, rhs_dq);
 
         const float real_q_eqd = squared_euclidean_distance(lhs_dq, rhs_dq);
-        ASSERT_NE(real_q_eqd, 0.0); // it could theoretically happen...
         const float q_eqd = q.quantized_lhs_rhs_squared_euclidean_distance(lhs_q, rhs_q);
-        // Normalize for magnitude by computing relative error
-        ASSERT_THAT(q_eqd / real_q_eqd, FloatNear(1.0, 0.0006f));
+        // Normalize for vector magnitude rather than distance: if lhs and rhs dequantize to
+        // nearly the same point, the distance is tiny and its relative error is dominated by
+        // float rounding of the per-component differences.
+        const float lhs_norm = l2_norm(lhs_dq);
+        const float rhs_norm = l2_norm(rhs_dq);
+        const float magnitude = lhs_norm * lhs_norm + rhs_norm * rhs_norm;
+        ASSERT_THAT(q_eqd, FloatNear(real_q_eqd, 1e-5f * magnitude))
+            << "with dims=" << dimensions << ", round=" << i << ", real=" << real_q_eqd << ", q=" << q_eqd;
     }
 }
 
