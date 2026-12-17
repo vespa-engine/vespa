@@ -9,6 +9,7 @@
 #include <vespa/vespalib/objects/nbostream.h>
 #include <vespa/vespalib/util/xmlstream.h>
 
+#include <format>
 #include <ostream>
 
 using vespalib::IllegalArgumentException;
@@ -44,25 +45,23 @@ void MapValueUpdate::checkCompatibility(const Field& field) const {
     if (field.getDataType().isArray()) {
         if (!_key->isA(FieldValue::Type::INT)) {
             throw IllegalArgumentException(
-                vespalib::make_string("Key for field '%s' is of wrong type (expected '%s', was '%s').",
-                                      field.getName().data(), DataType::INT->toString().c_str(),
-                                      _key->getDataType()->toString().c_str()),
-                VESPA_STRLOC);
+                std::format("Key for field '{}' is of wrong type (expected '{}', was '{}').", field.getName(),
+                            DataType::INT->toString(), _key->getDataType()->toString()),
+                VESPA_STRLOC_F);
         }
     } else if (field.getDataType().isWeightedSet()) {
         const WeightedSetDataType& type = static_cast<const WeightedSetDataType&>(field.getDataType());
         if (!type.getNestedType().isValueType(*_key)) {
             throw IllegalArgumentException(
-                vespalib::make_string("Key for field '%s' is of wrong type (expected '%s', was '%s').",
-                                      field.getName().data(), DataType::INT->toString().c_str(),
-                                      _key->getDataType()->toString().c_str()),
-                VESPA_STRLOC);
+                std::format("Key for field '{}' is of wrong type (expected '{}', was '{}').", field.getName(),
+                            DataType::INT->toString(), _key->getDataType()->toString()),
+                VESPA_STRLOC_F);
         }
     } else {
         throw IllegalArgumentException("MapValueUpdate does not support "
                                        "datatype " +
                                            field.getDataType().toString() + ".",
-                                       VESPA_STRLOC);
+                                       VESPA_STRLOC_F);
     }
 }
 
@@ -103,8 +102,9 @@ bool MapValueUpdate::applyTo(FieldValue& value) const {
             val.remove(*_key);
         }
     } else {
-        throw IllegalStateException(
-            "Cannot apply map value update to field of type " + value.getDataType()->toString() + ".", VESPA_STRLOC);
+        throw IllegalStateException("Cannot apply map value update to field of type " +
+                                        value.getDataType()->toString() + ".",
+                                    VESPA_STRLOC_F);
     }
     return true;
 }
@@ -134,7 +134,7 @@ void MapValueUpdate::deserialize(const DocumentTypeRepo& repo, const DataType& t
         deserializer.read(*_key);
         _update.reset(ValueUpdate::createInstance(repo, *DataType::INT, stream).release());
     } else {
-        throw DeserializeException("Can not perform map update on type " + type.toString() + ".", VESPA_STRLOC);
+        throw DeserializeException("Can not perform map update on type " + type.toString() + ".", VESPA_STRLOC_F);
     }
 }
 

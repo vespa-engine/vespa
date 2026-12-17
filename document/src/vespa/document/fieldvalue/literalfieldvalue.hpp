@@ -5,6 +5,8 @@
 
 #include <vespa/vespalib/util/exceptions.h>
 
+#include <format>
+
 namespace document {
 
 template <typename SubClass, int dataType>
@@ -17,8 +19,7 @@ const DataType* LiteralFieldValue<SubClass, dataType>::getDataType() const {
     case DataType::T_RAW:
         return DataType::RAW;
     default:
-        throw vespalib::IllegalStateException(vespalib::make_string("Illegal literal type id %i", dataType),
-                                              VESPA_STRLOC);
+        throw vespalib::IllegalStateException(std::format("Illegal literal type id {}", dataType), VESPA_STRLOC_F);
     }
 }
 

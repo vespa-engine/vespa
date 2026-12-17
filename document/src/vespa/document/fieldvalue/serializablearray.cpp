@@ -13,7 +13,6 @@
 LOG_SETUP(".document.serializable-array");
 
 using std::vector;
-using vespalib::make_string;
 
 namespace document {
 
