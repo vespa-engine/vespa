@@ -60,6 +60,7 @@ class RpcConfigSourceClient implements ConfigSourceClient, Runnable {
     // Scheduled executor that periodically checks for requests that have timed out and response should be returned to clients
     private final ScheduledExecutorService delayedResponsesScheduler = createExecutor("delayed responses");
     private final ScheduledFuture<?> delayedResponsesFuture;
+    private boolean activeConfigSourceLogged = false; // guarded by subscribersLock
 
     RpcConfigSourceClient(ResponseHandler responseHandler, ConfigSourceSet configSourceSet) {
         this.responseHandler = Objects.requireNonNull(responseHandler);
@@ -149,6 +150,10 @@ class RpcConfigSourceClient implements ConfigSourceClient, Runnable {
             log.log(Level.FINE, () -> "Could not find good config in cache, creating subscriber for: " + configCacheKey);
             var subscriber = new Subscriber(input, timingValues, requesters
                     .getRequester(configSourceSet, timingValues));
+            if ( ! activeConfigSourceLogged) {
+                log.log(Level.INFO, "Using config source " + getActiveSourceConnection());
+                activeConfigSourceLogged = true;
+            }
             try {
                 subscriber.subscribe();
                 subscribers.put(configCacheKey, subscriber);
