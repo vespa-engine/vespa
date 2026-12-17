@@ -15,8 +15,11 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static com.yahoo.text.XML.getChildValue;
 import static com.yahoo.vespa.model.container.ContainerModelEvaluation.GGUF_EMBEDDER_CLASS;
@@ -146,6 +149,9 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
 
     }
 
+    /** Matches a placeholder of a prompt template, such as {text}. */
+    public static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z_][A-Za-z0-9_-]*)}");
+
     /** Returns the modalities of the placeholders {text} and {image} in the template. */
     public static Set<Embedder.Modality> placeholdersOf(String template) {
         var modalities = EnumSet.noneOf(Embedder.Modality.class);
@@ -196,6 +202,14 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         if ( ! XML.getChildren(xml, "prompt-template").isEmpty())
             throw new IllegalArgumentException(embedderName + ": <prepend> and <prompt-template> cannot be combined: " +
                                                "put the prefix into the prompt templates");
+
+        for (var prefix : Stream.of(prepend.query(), prepend.document()).filter(Objects::nonNull).toList()) {
+            // A prompt template has no escape for a literal {name}
+            var placeholder = PLACEHOLDER.matcher(prefix);
+            if (placeholder.find())
+                throw new IllegalArgumentException(embedderName + ": the <prepend> prefix '" + prefix + "' cannot contain " +
+                                                   placeholder.group() + ", since prompt templates read it as a placeholder");
+        }
 
         var templates = new ArrayList<PromptTemplate>();
         addPrefixTemplates(templates, Destination.QUERY, prepend.query(), hasProjector);

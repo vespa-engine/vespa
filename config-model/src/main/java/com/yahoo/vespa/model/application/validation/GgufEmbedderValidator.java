@@ -122,8 +122,6 @@ public class GgufEmbedderValidator implements Validator {
                            (imageTokens > ubatch ? ", and to " + ubatch + " for a projector which needs non-causal attention" : ""));
     }
 
-    private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z_][A-Za-z0-9_-]*)}");
-
     private static final List<Set<Embedder.Modality>> MODALITY_COMBINATIONS = List.of(Set.of(TEXT), Set.of(IMAGE), Set.of(TEXT, IMAGE));
 
     /** Returns an error for each prompt option which {@link ai.vespa.embedding.GgufEmbedder} would reject or ignore. */
@@ -172,7 +170,7 @@ public class GgufEmbedderValidator implements Validator {
     /** Returns the problem with the placeholders of a prompt template, or empty if they are valid. */
     private static Optional<String> placeholderProblem(String template) {
         var placeholders = EnumSet.noneOf(Embedder.Modality.class);
-        var matcher = PLACEHOLDER.matcher(template);
+        var matcher = GgufEmbedder.PLACEHOLDER.matcher(template);
 
         while (matcher.find()) {
             var placeholder = switch (matcher.group(1)) {

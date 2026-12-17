@@ -94,12 +94,14 @@ public class GgufPromptTemplateTest {
                 <multimodal-projector url="https://example.invalid/mmproj.gguf"/>
                 <prepend><query>query: </query><document>passage: </document></prepend>
                 """);
+        var braces = config("<prepend><query>{\"task\": \"search\"} </query></prepend>");
 
         assertEquals(List.of("query: {text}"), textOnly.promptTemplateQuery());
         assertEquals(List.of("{text}"), textOnly.promptTemplateDocument());
         assertEquals(List.of("query: {text}", "query: {image}", "query: {text} {image}"), withProjector.promptTemplateQuery());
         assertEquals(List.of("passage: {text}", "passage: {image}", "passage: {text} {image}"),
                      withProjector.promptTemplateDocument());
+        assertEquals(List.of("{\"task\": \"search\"} {text}"), braces.promptTemplateQuery());
     }
 
     @Test
@@ -135,6 +137,11 @@ public class GgufPromptTemplateTest {
                     "since the system prompt is a message of the chat template");
         assertFails("<prepend><query>query: </query></prepend><prompt-template>{text}</prompt-template>",
                     EMBEDDER + "<prepend> and <prompt-template> cannot be combined: put the prefix into the prompt templates");
+        assertFails("<prepend><query>Represent {this}: </query></prepend>",
+                    EMBEDDER + "the <prepend> prefix 'Represent {this}: ' cannot contain {this}, " +
+                    "since prompt templates read it as a placeholder");
+        assertFails("<prepend><document>{text}: </document></prepend>",
+                    EMBEDDER + "the <prepend> prefix '{text}: ' cannot contain {text}, since prompt templates read it as a placeholder");
         assertFails("<prompt-template>{image}</prompt-template>",
                     EMBEDDER + "prompt template '{image}' has {image}, but there is no <multimodal-projector>");
         for (var invalidXml : List.of("<apply-chat-template>true</apply-chat-template>" +
