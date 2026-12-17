@@ -2,12 +2,13 @@
 package com.yahoo.vespa.model.application.validation;
 
 import ai.vespa.embedding.config.GgufEmbedderConfig;
-import ai.vespa.embedding.config.GgufEmbedderConfig.PromptTemplate.Destination;
 import com.yahoo.language.process.Embedder;
 import com.yahoo.vespa.model.container.ContainerModelEvaluation;
+import com.yahoo.vespa.model.container.component.GgufEmbedder;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -18,24 +19,9 @@ import static com.yahoo.language.process.Embedder.Modality.IMAGE;
 import static com.yahoo.language.process.Embedder.Modality.TEXT;
 
 /**
- * Validates the options of GGUF embedders.
- * Fails the deployment for:
- * - more than one multimodal projector
- * - image-min-tokens above image-max-tokens, since llama.cpp then fails to load the projector
- * - options which Triton's llama.cpp backend does not accept, for a GGUF embedder in Triton
- * Without these checks, the GGUF embedder would fail later, when it loads the model or embeds.
- * Warns about:
- * - image options without a projector, since they have no effect
- * - a projector in a cluster which does not run GGUF embedders in Triton, since only Triton's llama.cpp backend
- *   loads a projector
- * - image token options which llama-server may lower
- * - prompt templates which do not cover every input the embedder takes, since such inputs get no template
- * - prompt templates and system prompts with indented lines, since the indentation is likely XML formatting,
- *   but goes to the model as part of the text
- * Validates the generated GgufEmbedderConfig, so that it covers embedders declared with type="gguf-embedder"
- * as well as those declared with the GgufEmbedder class.
- * The messages name the options by the elements of type="gguf-embedder" in services.xml.
- * The messages name Vespa Cloud instead of Triton, since application owners do not configure Triton.
+ * Validates the options of GGUF embedders at deployment.
+ * The checks read the generated {@link GgufEmbedderConfig}, for gguf-embedder components and
+ * {@link ai.vespa.embedding.GgufEmbedder} class.
  *
  * @author ingridhabrekke
  * @author glebashnik
@@ -51,6 +37,7 @@ public class GgufEmbedderValidator implements Validator {
         context.model().getContainerClusters().forEach((__, cluster) -> {
             for (var component : cluster.getAllComponents()) {
                 if ( ! ContainerModelEvaluation.GGUF_EMBEDDER_CLASS.equals(component.getClassId().getName())) continue;
+
                 var config = context.model().getConfig(GgufEmbedderConfig.class, component.getConfigId());
                 var embedder = "GGUF embedder '" + component.getComponentId() + "' in cluster '" + cluster.getName() + "'";
 
@@ -58,14 +45,21 @@ public class GgufEmbedderValidator implements Validator {
                     context.illegal(embedder + " takes at most one multimodal projector, but has " +
                                     config.multimodalProjector().size());
                 invalidImageTokens(config).ifPresent(problem -> context.illegal(embedder + ": " + problem));
+
+                for (var problem : invalidPromptOptions(config))
+                    context.illegal(embedder + ": " + problem);
+
                 unusedImageOptions(config).ifPresent(warning -> logger.logApplicationPackage(Level.WARNING, embedder + ": " + warning));
+
                 boolean takesImages = ! config.multimodalProjector().isEmpty() && cluster.usesTritonForLlamacpp();
                 inputsWithoutPromptTemplate(config, takesImages)
                         .ifPresent(warning -> logger.logApplicationPackage(Level.WARNING, embedder + " " + warning));
-                for (var warning : indentedPromptText(config))
+
+                for (var warning : indentedPromptText(config)) // A model's format rarely needs indentation, but may
                     logger.logApplicationPackage(Level.WARNING, embedder + ": " + warning);
 
                 if ( ! cluster.usesTritonForLlamacpp()) {
+                    // Only Triton's llama.cpp backend loads a projector
                     if ( ! config.multimodalProjector().isEmpty()) {
                         var availability = context.deployState().isHosted() ? "is not available for this cluster"
                                                                             : "is available only on Vespa Cloud";
@@ -83,30 +77,22 @@ public class GgufEmbedderValidator implements Validator {
         });
     }
 
-    /**
-     * Returns the problem with the image token options, or empty if there is none.
-     * llama.cpp fails to load a multimodal projector with a minimum above the maximum.
-     * Without a projector, the options have no effect, and this method returns empty.
-     * The config does not have the projector's default maximum, so the check needs a maximum in the options.
-     */
+    /** Returns the problem with the image token options, or empty if there is none. */
     static Optional<String> invalidImageTokens(GgufEmbedderConfig config) {
-        if (config.multimodalProjector().isEmpty()) return Optional.empty();
+        if (config.multimodalProjector().isEmpty()) return Optional.empty(); // The options have no effect
+
+        // The config does not have the projector's default maximum, so only a maximum in the options can be checked
         if (config.imageMaxTokens() <= 0 || config.imageMinTokens() <= config.imageMaxTokens()) return Optional.empty();
 
+        // llama.cpp fails to load a projector with a minimum above the maximum
         return Optional.of("image-min-tokens " + config.imageMinTokens() + " is above image-max-tokens " + config.imageMaxTokens());
     }
 
-    /**
-     * Returns a warning about the image options of a config without a multimodal projector, or empty if it has none.
-     * Image options have no effect without a projector.
-     * image-first is false by default, and the config cannot show an explicit false.
-     * So the check covers image-first only when it is true.
-     */
+    /** Returns a warning about image options without a multimodal projector, or empty if there are none. */
     static Optional<String> unusedImageOptions(GgufEmbedderConfig config) {
         if ( ! config.multimodalProjector().isEmpty()) return Optional.empty();
 
         var options = new ArrayList<String>();
-        if (config.imageFirst()) options.add("image-first");
         if (config.imageMinTokens() != 0) options.add("image-min-tokens");
         if (config.imageMaxTokens() != 0) options.add("image-max-tokens");
         if (options.isEmpty()) return Optional.empty();
@@ -115,23 +101,20 @@ public class GgufEmbedderValidator implements Validator {
                            " no effect without a multimodal-projector");
     }
 
-    /**
-     * Returns a warning if llama-server may use fewer image tokens than the options give, or empty if it uses them all.
-     * llama-server lowers the image tokens without an error:
-     * - to half the micro-batch, for a model which reads the prompt in one micro-batch, such as a non-causal model
-     * - to the micro-batch, for a projector which needs non-causal attention
-     * llama-server compares the maximum with these limits, and lowers the minimum together with the maximum.
-     * The config does not have the projector's default maximum, so the check takes it to be at least the minimum.
-     * The config does not show the kind of model and projector, so this is a warning and not an error.
-     */
+    /** Returns a warning if llama-server may use fewer image tokens than the options give, or empty if it uses them all. */
     static Optional<String> loweredImageTokens(GgufEmbedderConfig config) {
         if (config.multimodalProjector().isEmpty()) return Optional.empty();
 
         int ubatch = ubatch(config);
         boolean hasMaximum = config.imageMaxTokens() > 0;
+
+        // llama-server lowers the image tokens only when the maximum is above its limits.
+        // Without image-max-tokens, the projector's default maximum is unknown, but it is at least the minimum.
         int imageTokens = hasMaximum ? config.imageMaxTokens() : config.imageMinTokens();
+        // llama-server caps the image at half of the micro-batch, to leave the other half to the text
         if (imageTokens <= ubatch / 2) return Optional.empty();
 
+        // The config does not show the kind of model and projector, so either limit may not apply
         return Optional.of((hasMaximum ? "image-max-tokens " : "image-min-tokens ") + imageTokens +
                            " is above half of " + describeUbatch(config) +
                            ", so llama.cpp lowers it to " + ubatch / 2 +
@@ -139,52 +122,124 @@ public class GgufEmbedderValidator implements Validator {
                            (imageTokens > ubatch ? ", and to " + ubatch + " for a projector which needs non-causal attention" : ""));
     }
 
-    /**
-     * Returns a warning about the inputs which no prompt template covers, or empty if the embedder has no prompt
-     * templates, or they cover every input it takes.
-     * The embedder picks a template by the exact modalities of an input, so e.g. a template with {text} and {image}
-     * does not cover an input of text alone. An input without a template is embedded as it is, which is easy to miss.
-     * The config model has rejected invalid templates already, so this method only looks for the placeholders.
-     */
-    static Optional<String> inputsWithoutPromptTemplate(GgufEmbedderConfig config, boolean takesImages) {
-        if (config.promptTemplate().isEmpty()) return Optional.empty();
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z_][A-Za-z0-9_-]*)}");
 
-        var modalityCombinations = takesImages ? List.of(Set.of(TEXT), Set.of(IMAGE), Set.of(TEXT, IMAGE)) : List.of(Set.of(TEXT));
+    private static final List<Set<Embedder.Modality>> MODALITY_COMBINATIONS = List.of(Set.of(TEXT), Set.of(IMAGE), Set.of(TEXT, IMAGE));
+
+    /** Returns an error for each prompt option which {@link ai.vespa.embedding.GgufEmbedder} would reject or ignore. */
+    static List<String> invalidPromptOptions(GgufEmbedderConfig config) {
+        // A template for both destinations is in both lists, so its problems are found twice
+        var problems = new LinkedHashSet<String>();
+        var templates = new ArrayList<>(config.promptTemplateQuery());
+        templates.addAll(config.promptTemplateDocument());
+
+        for (var template : templates) {
+            // The embedder fails to construct with an invalid template
+            var placeholderProblem = placeholderProblem(template);
+
+            if (placeholderProblem.isPresent()) {
+                problems.add(placeholderProblem.get());
+                continue;
+            }
+
+            // Without a projector, the embedder takes no images, so it never uses a template with {image}
+            if (GgufEmbedder.placeholdersOf(template).contains(IMAGE) && config.multimodalProjector().isEmpty())
+                problems.add("prompt template '" + template + "' has {image}, but there is no <multimodal-projector>");
+        }
+
+        // The embedder fails to construct with more than one template for the same destination and modalities
+        for (var modalities : MODALITY_COMBINATIONS) {
+            var queryTemplates = validTemplates(config.promptTemplateQuery(), modalities);
+            var documentTemplates = validTemplates(config.promptTemplateDocument(), modalities);
+            boolean repeatedForQueries = queryTemplates.size() > 1;
+            boolean repeatedForDocuments = documentTemplates.size() > 1;
+            if ( ! repeatedForQueries && ! repeatedForDocuments) continue;
+
+            // A template in both lists is likely a <prompt-template> for both destinations, which is easy to overlook
+            boolean inBothLists = queryTemplates.stream().anyMatch(documentTemplates::contains);
+            problems.add("there is more than one prompt template for " + inputs(modalities, repeatedForQueries, repeatedForDocuments) +
+                         (inBothLists ? ": a <prompt-template> without <query> and <document> is for both queries and documents" : ""));
+        }
+
+        // Only the chat template has a system message, so the embedder ignores a system prompt without it
+        if ( ! config.applyChatTemplate() && ( ! config.systemPromptQuery().isEmpty() || ! config.systemPromptDocument().isEmpty()))
+            problems.add("<system-prompt> needs <apply-chat-template>true</apply-chat-template>, " +
+                         "since the system prompt is a message of the chat template");
+
+        return List.copyOf(problems);
+    }
+
+    /** Returns the problem with the placeholders of a prompt template, or empty if they are valid. */
+    private static Optional<String> placeholderProblem(String template) {
+        var placeholders = EnumSet.noneOf(Embedder.Modality.class);
+        var matcher = PLACEHOLDER.matcher(template);
+
+        while (matcher.find()) {
+            var placeholder = switch (matcher.group(1)) {
+                case "text" -> TEXT;
+                case "image" -> IMAGE;
+                default -> null;
+            };
+
+            if (placeholder == null)
+                return Optional.of("prompt template '" + template + "' has the unknown placeholder " + matcher.group() +
+                                   ": the placeholders are {text} and {image}");
+
+            if ( ! placeholders.add(placeholder))
+                return Optional.of("prompt template '" + template + "' has the placeholder " + matcher.group() + " more than once");
+        }
+
+        if (placeholders.isEmpty())
+            return Optional.of("prompt template '" + template + "' has no placeholder: it must have {text}, {image} or both");
+
+        return Optional.empty();
+    }
+
+    /** Returns the templates with valid placeholders for exactly these modalities. */
+    private static List<String> validTemplates(List<String> templates, Set<Embedder.Modality> modalities) {
+        return templates.stream()
+                        .filter(template -> placeholderProblem(template).isEmpty()) // An invalid template has its own problem
+                        .filter(template -> GgufEmbedder.placeholdersOf(template).equals(modalities))
+                        .toList();
+    }
+
+    /** Returns a warning about the inputs which the prompt templates leave out, or empty if they leave out none. */
+    static Optional<String> inputsWithoutPromptTemplate(GgufEmbedderConfig config, boolean takesImages) {
+        if ( ! hasPromptTemplates(config)) return Optional.empty();
+
+        var modalityCombinations = takesImages ? MODALITY_COMBINATIONS : List.of(Set.of(TEXT));
         var uncovered = new ArrayList<String>();
         for (var modalities : modalityCombinations) {
-            boolean forQueries = hasTemplate(config, modalities, Destination.QUERY);
-            boolean forDocuments = hasTemplate(config, modalities, Destination.DOCUMENT);
-            var inputs = modalities.size() == 2 ? "text and image" : modalities.contains(TEXT) ? "text" : "image";
-            if ( ! forQueries && ! forDocuments) uncovered.add(inputs + " inputs");
-            else if ( ! forQueries) uncovered.add(inputs + " queries");
-            else if ( ! forDocuments) uncovered.add(inputs + " documents");
+            boolean forQueries = hasTemplate(config.promptTemplateQuery(), modalities);
+            boolean forDocuments = hasTemplate(config.promptTemplateDocument(), modalities);
+            if ( ! forQueries || ! forDocuments) uncovered.add(inputs(modalities, ! forQueries, ! forDocuments));
         }
+
         if (uncovered.isEmpty()) return Optional.empty();
 
         return Optional.of("has no prompt template for " + String.join(", ", uncovered) +
-                           ", so these are embedded as they are, without the fixed text of a template. " +
-                           "A template is picked by the exact placeholders: e.g. one with {text} and {image} is not used for text alone. " +
-                           "To embed such inputs as they are on purpose, add a template of the placeholders only, such as {text}");
+                           ", so these inputs are embedded as they are" +
+                           (config.applyChatTemplate() ? ", inside the chat template. " : ". ") +
+                           "A template is used only for inputs with exactly its placeholders: " +
+                           "one with {text} and {image} is not used for text alone. " +
+                           "To embed such inputs as they are on purpose, add a template with only the placeholders, such as {text}");
     }
 
-    /**
-     * Returns a warning for each prompt template and system prompt with a line break followed by spaces or tabs.
-     * The text of these elements goes to the model as it is written in services.xml, including the line breaks
-     * and indentation of the XML formatting, which the model was not trained with. The text is not trimmed,
-     * since a model's format may need a line break, also at the start or end.
-     * A line break followed by indentation is almost always XML formatting, so this is a warning and not an error.
-     */
+    /** Returns a warning for each prompt template and system prompt with a line break followed by spaces or tabs. */
     static List<String> indentedPromptText(GgufEmbedderConfig config) {
         var warnings = new ArrayList<String>();
-        for (var template : config.promptTemplate()) {
-            if ( ! hasIndentedLine(template.template())) continue;
-            var destination = switch (template.destination()) {
-                case ALL -> "";
-                case QUERY -> " for queries";
-                case DOCUMENT -> " for documents";
-            };
-            warnings.add(indentedTextWarning("<prompt-template>" + destination, template.template()));
+
+        // A text in both the query and the document options is likely written once for both, so it gives one warning
+        for (var template : config.promptTemplateQuery()) {
+            if ( ! hasIndentedLine(template)) continue;
+            boolean forDocuments = config.promptTemplateDocument().contains(template);
+            warnings.add(indentedTextWarning(forDocuments ? "<prompt-template>" : "<prompt-template> for queries", template));
         }
+        for (var template : config.promptTemplateDocument()) {
+            if (hasIndentedLine(template) && ! config.promptTemplateQuery().contains(template))
+                warnings.add(indentedTextWarning("<prompt-template> for documents", template));
+        }
+
         if (config.systemPromptQuery().equals(config.systemPromptDocument())) {
             if (hasIndentedLine(config.systemPromptQuery()))
                 warnings.add(indentedTextWarning("<system-prompt>", config.systemPromptQuery()));
@@ -194,6 +249,7 @@ public class GgufEmbedderValidator implements Validator {
             if (hasIndentedLine(config.systemPromptDocument()))
                 warnings.add(indentedTextWarning("<system-prompt> for documents", config.systemPromptDocument()));
         }
+
         return warnings;
     }
 
@@ -210,43 +266,44 @@ public class GgufEmbedderValidator implements Validator {
                "write the text on one line, or in CDATA without indentation";
     }
 
-    private static boolean hasTemplate(GgufEmbedderConfig config, Set<Embedder.Modality> modalities, Destination.Enum destination) {
-        for (var template : config.promptTemplate()) {
-            if (template.destination() != Destination.ALL && template.destination() != destination) continue;
-            var placeholders = EnumSet.noneOf(Embedder.Modality.class);
-            if (template.template().contains("{text}")) placeholders.add(TEXT);
-            if (template.template().contains("{image}")) placeholders.add(IMAGE);
-            if (placeholders.equals(modalities)) return true;
-        }
-        return false;
+    private static boolean hasPromptTemplates(GgufEmbedderConfig config) {
+        return ! config.promptTemplateQuery().isEmpty() || ! config.promptTemplateDocument().isEmpty();
     }
 
-    /**
-     * Returns the problems with the options of a GGUF embedder in Triton, or empty if there are none.
-     * A GGUF embedder in Triton runs parallel model instances, each with contextSize / parallel of the context.
-     * Triton's llama.cpp backend refuses an embedding model in these cases:
-     * - the context per instance is smaller than the micro-batch
-     * - the instance count does not divide the micro-batch
-     * The backend also returns only pooled embeddings, so pooling type NONE does not work.
-     */
+    private static boolean hasTemplate(List<String> templates, Set<Embedder.Modality> modalities) {
+        return templates.stream().anyMatch(template -> GgufEmbedder.placeholdersOf(template).equals(modalities));
+    }
+
+    /** Returns a description of inputs of the modalities, such as "text queries", or "text inputs" for both destinations. */
+    private static String inputs(Set<Embedder.Modality> modalities, boolean queries, boolean documents) {
+        var kind = modalities.size() == 2 ? "text and image" : modalities.contains(TEXT) ? "text" : "image";
+        return kind + (queries && documents ? " inputs" : queries ? " queries" : " documents");
+    }
+
+    /** Returns a problem for each option which Triton's llama.cpp backend does not support. */
     static List<String> unsupportedOptions(GgufEmbedderConfig config) {
         var problems = new ArrayList<String>();
+
         if (config.poolingType() == GgufEmbedderConfig.PoolingType.Enum.NONE)
             problems.add("pooling-strategy none: Vespa Cloud returns only pooled embeddings. " +
                          "Set a pooling strategy, or leave it out for a model that has one");
+
         int parallel = config.parallel();
         if (parallel < 1) {
             problems.add("parallel " + parallel + " is below 1");
             return problems;
         }
+
         int ubatch = ubatch(config);
         var ubatchSource = describeUbatch(config);
+        // The backend runs parallel model instances, each with contextSize / parallel of the context
         if (config.contextSize() > 0 && config.contextSize() / parallel < ubatch)
             problems.add("context-size " + config.contextSize() + " gives " + config.contextSize() / parallel +
                          " per parallel sequence (parallel " + parallel + "), which is below " + ubatchSource +
                          ": each sequence must hold a whole input");
         if (ubatch % parallel != 0)
             problems.add("parallel " + parallel + " must divide " + ubatchSource);
+
         return problems;
     }
 

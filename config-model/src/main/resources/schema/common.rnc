@@ -113,21 +113,19 @@ GgufEmbedder =
        attribute url { xsd:string }? &
        attribute secret-ref { xsd:string }?
    }? &
-   element image-first { xsd:boolean }? &
    element image-min-tokens { xsd:positiveInteger }? &
    element image-max-tokens { xsd:positiveInteger }? &
    element max-tokens { xsd:positiveInteger }? &
    element normalize { xsd:boolean }? &
    EmbedderPoolingStrategy &
-   PrependResources? &
-   element chat-template { empty }? &
+   element apply-chat-template { xsd:boolean }? &
    # A system prompt for both destinations, or one for each
    element system-prompt {
        text |
        (element query { text }? &
         element document { text }?)
    }? &
-   # A template for both destinations, or a template for each
+   # A template for both destinations, or one for each
    element prompt-template {
        text |
        (element query { text }? &

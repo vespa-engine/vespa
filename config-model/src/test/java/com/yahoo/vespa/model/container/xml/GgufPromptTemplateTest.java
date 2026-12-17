@@ -10,10 +10,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static ai.vespa.embedding.config.GgufEmbedderConfig.PromptTemplate.Destination.Enum.ALL;
-import static ai.vespa.embedding.config.GgufEmbedderConfig.PromptTemplate.Destination.Enum.DOCUMENT;
-import static ai.vespa.embedding.config.GgufEmbedderConfig.PromptTemplate.Destination.Enum.QUERY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,11 +22,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class GgufPromptTemplateTest {
 
+    private static final String EMBEDDER = "GGUF embedder 'gguf' in cluster 'container': ";
+    private static final String FOR_BOTH = "a <prompt-template> without <query> and <document> is for both queries and documents";
+
     @Test
     void prompt_templates_chat_template_and_system_prompts_reach_the_config() {
         var config = config("""
                 <multimodal-projector url="https://example.invalid/mmproj.gguf"/>
-                <chat-template/>
+                <apply-chat-template>true</apply-chat-template>
                 <system-prompt>
                     <query>Find documents that answer the question.</query>
                     <document>Describe the document's content.</document>
@@ -44,34 +45,32 @@ public class GgufPromptTemplateTest {
                 <prompt-template>{image}</prompt-template>
                 """);
 
-        assertTrue(config.chatTemplate());
+        assertTrue(config.applyChatTemplate());
+        assertFalse(config("<apply-chat-template>false</apply-chat-template>").applyChatTemplate());
         assertEquals("Find documents that answer the question.", config.systemPromptQuery());
         assertEquals("Describe the document's content.", config.systemPromptDocument());
-        assertEquals(List.of(QUERY, DOCUMENT, QUERY, DOCUMENT, ALL),
-                     config.promptTemplate().stream().map(GgufEmbedderConfig.PromptTemplate::destination).toList());
-        assertEquals(List.of("task: search result | query: {text}", "title: none | text: {text}",
-                             "task: search result | query: {text} {image}", "title: none | text: {text} {image}", "{image}"),
-                     config.promptTemplate().stream().map(GgufEmbedderConfig.PromptTemplate::template).toList());
+        // A template without <query> and <document> is in the templates of both destinations
+        assertEquals(List.of("task: search result | query: {text}", "task: search result | query: {text} {image}", "{image}"),
+                     config.promptTemplateQuery());
+        assertEquals(List.of("title: none | text: {text}", "title: none | text: {text} {image}", "{image}"),
+                     config.promptTemplateDocument());
     }
 
     @Test
     void system_prompt_without_children_is_for_both_destinations_and_one_child_leaves_the_other_empty() {
         var both = config("""
-                <chat-template/>
+                <apply-chat-template>true</apply-chat-template>
                 <system-prompt>Represent the user's input.</system-prompt>
                 """);
         assertEquals("Represent the user's input.", both.systemPromptQuery());
         assertEquals("Represent the user's input.", both.systemPromptDocument());
 
-        // A chat template may be used with <prepend>, which then goes into the user message
         var queryOnly = config("""
-                <chat-template/>
+                <apply-chat-template>true</apply-chat-template>
                 <system-prompt><query>Find documents that answer the question.</query></system-prompt>
-                <prepend><query>query: </query></prepend>
                 """);
         assertEquals("Find documents that answer the question.", queryOnly.systemPromptQuery());
         assertEquals("", queryOnly.systemPromptDocument());
-        assertEquals("query: ", queryOnly.prependQuery());
     }
 
     @Test
@@ -85,46 +84,47 @@ public class GgufPromptTemplateTest {
                 """);
 
         assertEquals(List.of("<|im_start|>user\n{image}Describe the image.<|im_end|>\n", "Query: {text}"),
-                     config.promptTemplate().stream().map(GgufEmbedderConfig.PromptTemplate::template).toList());
+                     config.promptTemplateQuery());
     }
 
     @Test
     void invalid_prompt_options_fail_deployment() {
         assertFails("<prompt-template>{text} and {query}</prompt-template>",
-                    "Prompt template '{text} and {query}' has the unknown placeholder {query}: the placeholders are {text} and {image}");
+                    EMBEDDER + "prompt template '{text} and {query}' has the unknown placeholder {query}: " +
+                    "the placeholders are {text} and {image}");
         assertFails("<prompt-template>{text} {text}</prompt-template>",
-                    "Prompt template '{text} {text}' has the placeholder {text} more than once");
+                    EMBEDDER + "prompt template '{text} {text}' has the placeholder {text} more than once");
         assertFails("<prompt-template>query: </prompt-template>",
-                    "Prompt template 'query: ' has no placeholder: it must have {text}, {image} or both");
+                    EMBEDDER + "prompt template 'query: ' has no placeholder: it must have {text}, {image} or both");
         assertFails("""
                     <multimodal-projector url="https://example.invalid/mmproj.gguf"/>
                     <prompt-template><query>{text}</query><document>{text} {image}</document></prompt-template>
                     """,
-                    "The query and document templates of a <prompt-template> must have the same placeholders, " +
+                    EMBEDDER + "the query and document templates of a <prompt-template> must have the same placeholders, " +
                     "but the query template has text and the document template has text and image");
+        assertFails("<prompt-template><query>{query}</query><document>{text}</document></prompt-template>",
+                    EMBEDDER + "the query and document templates of a <prompt-template> must have the same placeholders, " +
+                    "but the query template has no {text} or {image} and the document template has text");
         assertFails("""
                     <prompt-template><query>query: {text}</query></prompt-template>
                     <prompt-template><query>Query: {text}</query></prompt-template>
                     """,
-                    "There are two prompt templates for text queries");
+                    EMBEDDER + "there is more than one prompt template for text queries");
         assertFails("<prompt-template>{text}</prompt-template><prompt-template>passage: {text}</prompt-template>",
-                    "There are two prompt templates for text");
-        assertFails("<prepend><query>query: </query></prepend><prompt-template>{text}</prompt-template>",
-                    "A GGUF embedder cannot have both <prepend> and <prompt-template>: put the prefix into the prompt templates");
-        assertFails("""
-                    <multimodal-projector url="https://example.invalid/mmproj.gguf"/>
-                    <image-first>true</image-first>
-                    <prompt-template>{image} {text}</prompt-template>
-                    """,
-                    "A GGUF embedder cannot have both <image-first> and <prompt-template>: " +
-                    "the position of {image} in the prompt templates sets the order");
+                    EMBEDDER + "there is more than one prompt template for text inputs: " + FOR_BOTH);
+        // A template for both destinations conflicts with a template for queries with the same placeholders
+        assertFails("<prompt-template>Passage: {text}</prompt-template><prompt-template><query>Query: {text}</query></prompt-template>",
+                    EMBEDDER + "there is more than one prompt template for text queries: " + FOR_BOTH);
         assertFails("<system-prompt><query>Find documents.</query></system-prompt>",
-                    "A GGUF embedder with <system-prompt> must have <chat-template/>, " +
+                    EMBEDDER + "<system-prompt> needs <apply-chat-template>true</apply-chat-template>, " +
                     "since the system prompt is a message of the chat template");
         assertFails("<prompt-template>{image}</prompt-template>",
-                    "Prompt template '{image}' has {image}, but the GGUF embedder has no <multimodal-projector>");
-        for (var invalidXml : List.of("<chat-template/><system-prompt>Represent the input.<query>Find.</query></system-prompt>",
-                                      "<chat-template>true</chat-template>")) {
+                    EMBEDDER + "prompt template '{image}' has {image}, but there is no <multimodal-projector>");
+        for (var invalidXml : List.of("<apply-chat-template>true</apply-chat-template>" +
+                                      "<system-prompt>Represent the input.<query>Find.</query></system-prompt>",
+                                      "<apply-chat-template/>",
+                                      "<prepend><query>query: </query></prepend>",
+                                      "<image-first>true</image-first>")) {
             var e = assertThrows(IllegalArgumentException.class, () -> model(invalidXml));
             assertTrue(e.getMessage().startsWith("Invalid XML according to XML schema"), e.getMessage());
         }

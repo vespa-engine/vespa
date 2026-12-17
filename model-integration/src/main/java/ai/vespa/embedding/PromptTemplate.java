@@ -24,7 +24,7 @@ record PromptTemplate(List<Part> parts) {
 
     record Slot(Modality modality) implements Part { }
 
-    /** The text before and after the image of an input. */
+    /** The text before and after a part of a prompt, such as an image or a user message. */
     record Split(String textBefore, String textAfter) { }
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z_][A-Za-z0-9_-]*)}");
@@ -49,29 +49,21 @@ record PromptTemplate(List<Part> parts) {
                 default -> throw new IllegalArgumentException("Prompt template '" + template + "' has the unknown placeholder " +
                                                               matcher.group() + ": the placeholders are {text} and {image}");
             };
+
             parts.add(new Literal(template.substring(end, matcher.start())));
             parts.add(new Slot(modality));
             end = matcher.end();
         }
         parts.add(new Literal(template.substring(end)));
+
         var result = new PromptTemplate(parts);
         if (result.modalities().isEmpty())
             throw new IllegalArgumentException("Prompt template '" + template + "' has no placeholder: " +
                                                "it must have {text}, {image} or both");
         if (result.modalities().size() != parts.stream().filter(part -> part instanceof Slot).count())
             throw new IllegalArgumentException("Prompt template '" + template + "' has a placeholder more than once");
-        return result;
-    }
 
-    /** Returns a template of the given prefix, the input of each modality in order, separated by a space. */
-    static PromptTemplate of(String prefix, List<Modality> order) {
-        var parts = new ArrayList<Part>();
-        parts.add(new Literal(prefix));
-        for (int i = 0; i < order.size(); i++) {
-            if (i > 0) parts.add(new Literal(" "));
-            parts.add(new Slot(order.get(i)));
-        }
-        return new PromptTemplate(parts);
+        return result;
     }
 
     Set<Modality> modalities() {
@@ -117,10 +109,8 @@ record PromptTemplate(List<Part> parts) {
     private static String renderParts(List<Part> parts, String text) {
         var result = new StringBuilder();
         for (var part : parts) {
-            switch (part) {
-                case Literal literal -> result.append(literal.text());
-                case Slot slot -> { if (slot.modality() == Modality.TEXT) result.append(text); }
-            }
+            if (part instanceof Literal literal) result.append(literal.text());
+            else if (part instanceof Slot slot && slot.modality() == Modality.TEXT) result.append(text);
         }
         return result.toString();
     }

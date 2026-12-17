@@ -325,14 +325,13 @@ public class EmbedderTestCase {
         assertEquals("https://my/url/model.gguf", modelReference(config, "embeddingModel").url().orElseThrow().value());
         assertEquals(1, config.multimodalProjector().size());
         assertEquals("https://my/url/mmproj.gguf", config.multimodalProjector(0).modelReference().url().orElseThrow().value());
-        assertTrue(config.imageFirst());
         assertEquals(250, config.imageMinTokens());
         assertEquals(280, config.imageMaxTokens());
         assertEquals(512, config.maxPromptTokens());
         assertTrue(config.normalize());
         assertEquals(GgufEmbedderConfig.PoolingType.Enum.LAST, config.poolingType());
-        assertEquals("Instruct: Find passages\nQuery: ", config.prependQuery());
-        assertEquals("passage: ", config.prependDocument());
+        assertEquals(List.of("Instruct: Find passages\nQuery: {text}"), config.promptTemplateQuery());
+        assertEquals(List.of("passage: {text}"), config.promptTemplateDocument());
         assertEquals(4, config.parallel());
         assertEquals(8192, config.contextSize());
         assertEquals(2048, config.logicalMaxBatchSize());
@@ -346,14 +345,14 @@ public class EmbedderTestCase {
     // Instructions such as Qwen3-Embedding's end with a newline, written as &#10; in services.xml, and the embedding
     // changes slightly if it is dropped or turned into a space, so it must reach the container exactly as written.
     @Test
-    void ggufEmbedder_keeps_whitespace_in_prepended_text_through_the_config_payload() throws Exception {
+    void ggufEmbedder_keeps_whitespace_in_prompt_templates_through_the_config_payload() throws Exception {
         var cluster = loadModel(Path.fromString("src/test/cfg/application/embed_gguf/"), false).getContainerClusters().get("container");
         var config = ggufEmbedderConfig(cluster, "gguf-full");
 
         var payload = ConfigPayload.fromUtf8Array(ConfigPayload.fromInstance(config).toUtf8Array(true));
         var received = payload.toInstance(GgufEmbedderConfig.class, "gguf-full");
-        assertEquals("Instruct: Find passages\nQuery: ", received.prependQuery());
-        assertEquals("passage: ", received.prependDocument());
+        assertEquals(List.of("Instruct: Find passages\nQuery: {text}"), received.promptTemplateQuery());
+        assertEquals(List.of("passage: {text}"), received.promptTemplateDocument());
     }
 
     @Test
@@ -363,14 +362,13 @@ public class EmbedderTestCase {
         var config = ggufEmbedderConfig(cluster, "gguf-minimal");
         assertEquals("models/embedder.gguf", modelReference(config, "embeddingModel").path().orElseThrow().value());
         assertEquals(0, config.multimodalProjector().size());
-        assertFalse(config.imageFirst());
         assertEquals(0, config.imageMinTokens());
         assertEquals(0, config.imageMaxTokens());
         assertEquals(0, config.maxPromptTokens());
         assertFalse(config.normalize());
         assertEquals(GgufEmbedderConfig.PoolingType.Enum.UNSPECIFIED, config.poolingType());
-        assertEquals("", config.prependQuery());
-        assertEquals("", config.prependDocument());
+        assertEquals(List.of(), config.promptTemplateQuery());
+        assertEquals(List.of(), config.promptTemplateDocument());
         assertEquals(1, config.parallel());
         assertEquals(0, config.contextSize());
         assertEquals(-1, config.logicalMaxBatchSize());

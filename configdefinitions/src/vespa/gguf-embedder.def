@@ -10,10 +10,6 @@ embeddingModel model
 # The array holds a struct, since configgen gives no model reference for the elements of a model array.
 multimodalProjector[].model model
 
-# True to put the image before the text, when an input has both.
-# llama.cpp applies no template to embeddings, so this order must match the order the model was trained with.
-imageFirst bool default=false
-
 # The minimum and maximum number of tokens an image becomes (default: 0 = the projector's default).
 imageMinTokens int default=0
 imageMaxTokens int default=0
@@ -59,22 +55,19 @@ threads double default=0
 # - If <0, the number of threads as a ratio of the cpu cores, e.g. -1 for all cores.
 batchThreads double default=0
 
-# Prefix to prepend to prompt (if in query context)
-prependQuery string default=""
+# Templates which lay out a query, such as "query: {text}".
+# A template holds {text}, {image} or both, each once, and the templates must have different placeholders.
+# The embedder uses the template whose placeholders are exactly the input's modalities,
+# so a template with {text} and {image} is not used for text alone.
+# A query without a matching template is laid out as "{text}", "{image}" or "{text} {image}".
+promptTemplateQuery[] string
 
-# Prefix to prepend to prompt (if in document context)
-prependDocument string default=""
-
-# Templates which lay out an input, chosen by the input's modalities and destination.
-# A template holds the placeholders {text} and {image}, each at most once, and its modalities are the placeholders it holds.
-# The embedder uses the template with the input's modalities and destination, then one with destination ALL.
-# Without a matching template, the input is laid out by the prefixes and imageFirst.
-promptTemplate[].destination enum {ALL, QUERY, DOCUMENT} default=ALL
-promptTemplate[].template string
+# Templates which lay out a document, as promptTemplateQuery does for a query.
+promptTemplateDocument[] string
 
 # True to put each laid-out input into the model's own chat template, as the user message, followed by the start
 # of the model's reply. The model's GGUF file holds the chat template.
-chatTemplate bool default=false
+applyChatTemplate bool default=false
 
 # The system message of the chat template for queries (default: empty = no system message).
 systemPromptQuery string default=""
