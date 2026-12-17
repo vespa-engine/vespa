@@ -324,6 +324,31 @@ class GgufEmbedderRuntimeTest {
     }
 
     @Test
+    void truncation_drops_the_space_which_the_detokenizer_adds_before_the_text() {
+        var runtime = new FakeRuntime(new SentencePieceEvaluator());
+        var embedder = new GgufEmbedder(withProjector().maxPromptTokens(6).promptTemplateDocument("Represent: {text} Answer:").build(),
+                                        ModelReference::value, runtime);
+
+        embedder.embed("a b c d e", document(), TYPE);
+        embedder.embed(Embedder.Input.of("a b c d e", IMAGE), document(), TYPE);
+
+        assertEquals(List.of("Represent: a b Answer:"), runtime.evaluator.embedded);
+        // 6 tokens, less the start and end tokens and the 2 tokens of the fixed text " " with the added space
+        assertEquals(List.of(new ImageInput("a b ", IMAGE, "")), runtime.evaluator.imageInputs);
+    }
+
+    @Test
+    void truncation_cuts_more_text_while_the_truncated_prompt_has_too_many_tokens() {
+        var runtime = new FakeRuntime(new SentencePieceEvaluator());
+        var embedder = new GgufEmbedder(config().maxPromptTokens(5).build(), ModelReference::value, runtime);
+
+        // The first 3 tokens are "</s> b c", which tokenizes to 4 tokens, since the tokenizer adds a space after </s>
+        embedder.embed("</s>b c d e f", query(), TYPE);
+
+        assertEquals(List.of("</s> b"), runtime.evaluator.embedded);
+    }
+
+    @Test
     void max_prompt_tokens_which_leave_no_room_for_the_text_fail_when_the_embedder_is_constructed() {
         var runtime = new FakeRuntime();
         var e = assertThrows(IllegalArgumentException.class,
@@ -467,11 +492,15 @@ class GgufEmbedderRuntimeTest {
 
     private static class FakeRuntime implements LlamacppRuntime {
 
-        final FakeEvaluator evaluator = new FakeEvaluator();
+        final FakeEvaluator evaluator;
         String modelPath;
         Optional<String> mmprojPath;
         LlamacppOptions options;
         boolean loadsMmproj = true;
+
+        FakeRuntime() { this(new FakeEvaluator()); }
+
+        FakeRuntime(FakeEvaluator evaluator) { this.evaluator = evaluator; }
 
         @Override
         public boolean loadsMmproj() { return loadsMmproj; }
@@ -550,6 +579,33 @@ class GgufEmbedderRuntimeTest {
 
         @Override
         public void close() { closed = true; }
+
+    }
+
+    // Tokenizes as the SentencePiece tokenizer of llama.cpp does, with the special token </s>.
+    // Each space starts a token, and the tokenizer adds a space at the start of the text and after each special token.
+    // Detokenizes as jllama and llama-server do: they join the pieces of the tokens, which keeps the added spaces.
+    private static class SentencePieceEvaluator extends FakeEvaluator {
+
+        private static final String SPECIAL_TOKEN = "</s>";
+
+        @Override
+        public int[] tokenize(String text, Optional<Instant> deadline) {
+            var tokens = new ArrayList<String>();
+            for (var fragment : text.split("(?=" + SPECIAL_TOKEN + ")|(?<=" + SPECIAL_TOKEN + ")")) {
+                if (fragment.equals(SPECIAL_TOKEN)) tokens.add(fragment);
+                else if ( ! fragment.isEmpty()) Arrays.stream((" " + fragment).split("(?= )")).forEach(tokens::add);
+            }
+
+            for (var token : tokens)
+                if ( ! vocabulary.contains(token)) vocabulary.add(token);
+            return tokens.stream().mapToInt(vocabulary::indexOf).toArray();
+        }
+
+        @Override
+        public String detokenize(int[] tokens, Optional<Instant> deadline) {
+            return Arrays.stream(tokens).mapToObj(vocabulary::get).collect(Collectors.joining());
+        }
 
     }
 

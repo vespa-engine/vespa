@@ -132,7 +132,7 @@ public class GgufEmbedderValidator implements Validator {
         templates.addAll(config.promptTemplateDocument());
 
         for (var template : templates) {
-            // The embedder fails to construct with an invalid template
+            // ai.vespa.embedding.GgufEmbedder fails to construct with an invalid template
             var placeholderProblem = placeholderProblem(template);
 
             if (placeholderProblem.isPresent()) {
@@ -140,12 +140,12 @@ public class GgufEmbedderValidator implements Validator {
                 continue;
             }
 
-            // Without a projector, the embedder takes no images, so it never uses a template with {image}
+            // Without a projector, ai.vespa.embedding.GgufEmbedder takes no images, so it never uses a template with {image}
             if (GgufEmbedder.modalitiesOf(template).contains(IMAGE) && config.multimodalProjector().isEmpty())
                 problems.add("prompt template '" + template + "' has {image}, but there is no <multimodal-projector>");
         }
 
-        // The embedder fails to construct with more than one template for the same destination and modalities
+        // ai.vespa.embedding.GgufEmbedder fails to construct with more than one template for the same destination and modalities
         for (var modalities : MODALITY_COMBINATIONS) {
             var queryTemplates = validTemplates(config.promptTemplateQuery(), modalities);
             var documentTemplates = validTemplates(config.promptTemplateDocument(), modalities);
@@ -159,7 +159,7 @@ public class GgufEmbedderValidator implements Validator {
                          (inBothLists ? ": a <prompt-template> without <query> and <document> is for both queries and documents" : ""));
         }
 
-        // Only the chat template has a system message, so the embedder ignores a system prompt without it
+        // Only the chat template has a system message, so ai.vespa.embedding.GgufEmbedder ignores a system prompt without it
         if ( ! config.applyChatTemplate() && ( ! config.systemPromptQuery().isEmpty() || ! config.systemPromptDocument().isEmpty()))
             problems.add("<system-prompt> needs <apply-chat-template>true</apply-chat-template>, " +
                          "since the system prompt is a message of the chat template");

@@ -194,7 +194,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
     /** Returns the prompt templates which put the prefix of {@code <prepend>} before each input. */
     private static List<PromptTemplate> prependTemplates(Element xml, EmbedderPrependConfig prepend, boolean hasProjector,
                                                          String embedderName) {
-        // Both elements give templates for the same inputs, so one would replace the other without notice
+        // Without this check, <prepend> would replace the <prompt-template> elements without notice
         if ( ! XML.getChildren(xml, "prompt-template").isEmpty())
             throw new IllegalArgumentException(embedderName + ": <prepend> and <prompt-template> cannot be combined: " +
                                                "put the prefix into the prompt templates");

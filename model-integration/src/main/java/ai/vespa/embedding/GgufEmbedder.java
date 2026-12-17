@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -260,7 +261,10 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         return PromptTemplate.parse("{text} {image}");
     }
 
-    /** Returns the text before and after the user message in the model's chat template, after the system prompt. */
+    /**
+     * Returns the text before and after the user message in the model's chat template.
+     * The text before the user message includes the system prompt.
+     */
     private PromptTemplate.Split chatTemplateAround(String systemPrompt) {
         var applied = wrapRuntimeException(() -> evaluator.applyChatTemplate(Optional.of(systemPrompt).filter(p -> ! p.isEmpty()),
                                                                              USER_MESSAGE_MARKER, Optional.empty()));
@@ -321,17 +325,14 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         if (maxPromptTokens <= 0) return prompt;
 
         var maxTokens = maxPromptTokens - 2; // Reserve space for start and end token
-        var tokens = wrapRuntimeException(() -> evaluator.tokenize(prompt, deadline(context)));
+        var tokens = tokenize(prompt, context);
         if (tokens.length <= maxTokens) return prompt;
 
         log.fine(() -> Text.format("Truncating prompt from %d to %d tokens", tokens.length, maxTokens));
-        // The prompt is the text alone, so the embedder need not tokenize the text again
-        if (template.fixedText().isEmpty())
-            return wrapRuntimeException(() -> evaluator.detokenize(Arrays.copyOfRange(tokens, 0, maxTokens), deadline(context)));
-
-        var textTokens = wrapRuntimeException(() -> evaluator.tokenize(text, deadline(context)));
-        var keptTextTokens = Arrays.copyOfRange(textTokens, 0, Math.max(0, textTokens.length - (tokens.length - maxTokens)));
-        return template.render(wrapRuntimeException(() -> evaluator.detokenize(keptTextTokens, deadline(context))));
+        // A template without fixed text renders the text alone, so the tokens of the prompt are the tokens of the text
+        var textTokens = template.fixedText().isEmpty() ? tokens : tokenize(text, context);
+        var keptTokenCount = textTokens.length - (tokens.length - maxTokens);
+        return renderTruncated(text, textTokens, keptTokenCount, template::render, maxTokens, context);
     }
 
     /**
@@ -346,12 +347,47 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         if (maxPromptTokens <= 0) return text;
 
         var maxTextTokens = maxPromptTokens - 2 - fixedTokenCount; // Reserve space for start and end token
-        var tokens = wrapRuntimeException(() -> evaluator.tokenize(text, deadline(context)));
+        var tokens = tokenize(text, context);
         if (tokens.length <= maxTextTokens) return text;
 
         log.fine(() -> Text.format("Truncating text from %d to %d tokens", tokens.length, maxTextTokens));
-        var truncatedTokens = Arrays.copyOfRange(tokens, 0, maxTextTokens);
-        return wrapRuntimeException(() -> evaluator.detokenize(truncatedTokens, deadline(context)));
+        return renderTruncated(text, tokens, maxTextTokens, UnaryOperator.identity(), maxTextTokens, context);
+    }
+
+    /**
+     * Renders the start of the text which has keptTokenCount of its tokens, and keeps fewer tokens until the rendering
+     * has at most maxTokens tokens.
+     */
+    private String renderTruncated(String text, int[] textTokens, int keptTokenCount, UnaryOperator<String> render,
+                                   int maxTokens, Context context) {
+        while (true) {
+            var rendering = render.apply(textStart(text, textTokens, Math.max(0, keptTokenCount), context));
+
+            // Detokenized tokens may tokenize to more tokens, such as when a space follows a special token
+            int excessTokens = tokenize(rendering, context).length - maxTokens;
+            if (excessTokens <= 0 || keptTokenCount <= 0) return rendering;
+
+            keptTokenCount -= excessTokens;
+        }
+    }
+
+    /** Returns the start of the text which has the given number of its tokens. */
+    private String textStart(String text, int[] textTokens, int tokenCount, Context context) {
+        if (tokenCount == 0) return "";
+
+        var start = wrapRuntimeException(() -> evaluator.detokenize(Arrays.copyOf(textTokens, tokenCount), deadline(context)));
+
+        // A cut inside a character keeps only its first bytes, which jllama and llama-server detokenize to U+FFFD
+        while (start.endsWith("\uFFFD")) start = start.substring(0, start.length() - 1);
+
+        // jllama and llama-server join the pieces of the tokens, so they keep the space which a SentencePiece tokenizer
+        // adds before the text
+        boolean hasAddedSpace = ! text.startsWith(start) && start.startsWith(" ") && text.startsWith(start.substring(1));
+        return hasAddedSpace ? start.substring(1) : start;
+    }
+
+    private int[] tokenize(String text, Context context) {
+        return wrapRuntimeException(() -> evaluator.tokenize(text, deadline(context)));
     }
 
     private float[] generateRawEmbedding(String prompt, Context context) {

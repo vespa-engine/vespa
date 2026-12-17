@@ -2,17 +2,25 @@
 package ai.vespa.embedding;
 
 import ai.vespa.embedding.config.GgufEmbedderConfig;
+import ai.vespa.modelintegration.llamacpp.EmbeddedLlamacppRuntime;
+import ai.vespa.modelintegration.llamacpp.LlamacppEvaluator;
+import ai.vespa.modelintegration.llamacpp.LlamacppOptions;
+import ai.vespa.modelintegration.llamacpp.LlamacppRuntime;
 import com.yahoo.config.ModelReference;
 import com.yahoo.language.process.Embedder;
 import com.yahoo.tensor.TensorType;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -120,6 +128,94 @@ class GgufEmbedderTest {
         } finally {
             embedders.forEach(embedder -> assertDoesNotThrow(embedder::deconstruct));
         }
+    }
+
+    @Test
+    void truncation_keeps_the_fixed_text_whole_and_fits_the_prompt_into_max_tokens() {
+        var text = "The quick brown fox jumps over the lazy dog. ".repeat(20).strip();
+        var runtime = new RecordingRuntime();
+        var withTemplate = new GgufEmbedder(config().promptTemplateQuery("Represent the query: {text} Answer:").maxPromptTokens(48).build(),
+                                            ModelReference::value, runtime);
+        var withChatTemplate = new GgufEmbedder(config().applyChatTemplate(true).systemPromptQuery("Find.").maxPromptTokens(96).build(),
+                                                ModelReference::value, runtime);
+        var tensorType = TensorType.fromSpec("tensor<float>(x[64])");
+
+        try {
+            withTemplate.embed(text, new Embedder.Context("query(q)"), tensorType);
+            withChatTemplate.embed(text, new Embedder.Context("query(q)"), tensorType);
+
+            assertTruncated(withTemplate, runtime.prompts.get(0), "Represent the query: ", " Answer:", 48, text);
+            assertTruncated(withChatTemplate, runtime.prompts.get(1), "<|im_start|>system\nFind.<|im_end|>\n<|im_start|>user\n",
+                            "<|im_end|>\n<|im_start|>assistant\n", 96, text);
+        } finally {
+            assertDoesNotThrow(withTemplate::deconstruct);
+            assertDoesNotThrow(withChatTemplate::deconstruct);
+        }
+    }
+
+    @Test
+    void truncation_drops_the_character_which_the_cut_splits() {
+        // tinyllm.gguf has no tokens for these characters, so it tokenizes each to its three UTF-8 bytes
+        var text = "日本語のテキスト。".repeat(10);
+        var runtime = new RecordingRuntime();
+        // Three limits, so that the cut falls after each byte of a character
+        var maxPromptTokens = List.of(34, 35, 36);
+        var embedders = maxPromptTokens.stream()
+                                       .map(max -> new GgufEmbedder(config().promptTemplateQuery("Represent the query: {text} Answer:")
+                                                                            .maxPromptTokens(max).build(),
+                                                                    ModelReference::value, runtime))
+                                       .toList();
+        var tensorType = TensorType.fromSpec("tensor<float>(x[64])");
+
+        try {
+            embedders.forEach(embedder -> embedder.embed(text, new Embedder.Context("query(q)"), tensorType));
+
+            for (int i = 0; i < embedders.size(); i++)
+                assertTruncated(embedders.get(i), runtime.prompts.get(i), "Represent the query: ", " Answer:", maxPromptTokens.get(i), text);
+        } finally {
+            embedders.forEach(embedder -> assertDoesNotThrow(embedder::deconstruct));
+        }
+    }
+
+    // maxPromptTokens includes the start and end tokens of the model
+    private static void assertTruncated(GgufEmbedder embedder, String prompt, String textBefore, String textAfter,
+                                        int maxPromptTokens, String text) {
+        assertTrue(prompt.startsWith(textBefore), prompt);
+        assertTrue(prompt.endsWith(textAfter), prompt);
+        var keptText = prompt.substring(textBefore.length(), prompt.length() - textAfter.length());
+        assertFalse(keptText.isEmpty(), prompt);
+        assertTrue(text.startsWith(keptText), prompt);
+        assertTrue(embedder.embed(prompt, DUMMY_CONTEXT).size() <= maxPromptTokens - 2, prompt);
+    }
+
+    /** A llama.cpp runtime in this process, which records the prompts of text embeddings. */
+    private static class RecordingRuntime implements LlamacppRuntime {
+
+        final List<String> prompts = new ArrayList<>();
+        private final EmbeddedLlamacppRuntime runtime = new EmbeddedLlamacppRuntime();
+
+        @Override
+        public LlamacppEvaluator evaluatorOf(String modelPath, LlamacppOptions options) {
+            var evaluator = runtime.evaluatorOf(modelPath, options);
+            return new LlamacppEvaluator() {
+                @Override
+                public float[] embed(String text, Optional<Instant> deadline) {
+                    prompts.add(text);
+                    return evaluator.embed(text, deadline);
+                }
+                @Override
+                public String applyChatTemplate(Optional<String> systemMessage, String userMessage, Optional<Instant> deadline) {
+                    return evaluator.applyChatTemplate(systemMessage, userMessage, deadline);
+                }
+                @Override
+                public int[] tokenize(String text, Optional<Instant> deadline) { return evaluator.tokenize(text, deadline); }
+                @Override
+                public String detokenize(int[] tokens, Optional<Instant> deadline) { return evaluator.detokenize(tokens, deadline); }
+                @Override
+                public void close() { evaluator.close(); }
+            };
+        }
+
     }
 
     // Mean pooling, since the model's own pooling gives the same embedding for every input
