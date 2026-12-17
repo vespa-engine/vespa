@@ -20,8 +20,8 @@ import static com.yahoo.language.process.Embedder.Modality.TEXT;
 
 /**
  * Validates the options of GGUF embedders at deployment.
- * The checks read the generated {@link GgufEmbedderConfig}, for gguf-embedder components and
- * {@link ai.vespa.embedding.GgufEmbedder} class.
+ * The checks read the generated {@link GgufEmbedderConfig}, for components of type gguf-embedder and of the class
+ * {@link ai.vespa.embedding.GgufEmbedder}.
  *
  * @author ingridhabrekke
  * @author glebashnik
@@ -141,7 +141,7 @@ public class GgufEmbedderValidator implements Validator {
             }
 
             // Without a projector, the embedder takes no images, so it never uses a template with {image}
-            if (GgufEmbedder.placeholdersOf(template).contains(IMAGE) && config.multimodalProjector().isEmpty())
+            if (GgufEmbedder.modalitiesOf(template).contains(IMAGE) && config.multimodalProjector().isEmpty())
                 problems.add("prompt template '" + template + "' has {image}, but there is no <multimodal-projector>");
         }
 
@@ -197,7 +197,7 @@ public class GgufEmbedderValidator implements Validator {
     private static List<String> validTemplates(List<String> templates, Set<Embedder.Modality> modalities) {
         return templates.stream()
                         .filter(template -> placeholderProblem(template).isEmpty()) // An invalid template has its own problem
-                        .filter(template -> GgufEmbedder.placeholdersOf(template).equals(modalities))
+                        .filter(template -> GgufEmbedder.modalitiesOf(template).equals(modalities))
                         .toList();
     }
 
@@ -269,7 +269,7 @@ public class GgufEmbedderValidator implements Validator {
     }
 
     private static boolean hasTemplate(List<String> templates, Set<Embedder.Modality> modalities) {
-        return templates.stream().anyMatch(template -> GgufEmbedder.placeholdersOf(template).equals(modalities));
+        return templates.stream().anyMatch(template -> GgufEmbedder.modalitiesOf(template).equals(modalities));
     }
 
     /** Returns a description of inputs of the modalities, such as "text queries", or "text inputs" for both destinations. */

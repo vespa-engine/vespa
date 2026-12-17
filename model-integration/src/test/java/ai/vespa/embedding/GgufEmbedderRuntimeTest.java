@@ -329,7 +329,7 @@ class GgufEmbedderRuntimeTest {
         var e = assertThrows(IllegalArgumentException.class,
                              () -> new GgufEmbedder(config().maxPromptTokens(4).promptTemplateQuery("a b {text} c").build(),
                                                     ModelReference::value, runtime));
-        assertEquals("max-tokens 4 leaves no room for the text, since the layout 'a b  c' has 3 tokens of its own", e.getMessage());
+        assertEquals("max-tokens 4 leaves no room for the text, since the layout 'a b {text} c' has 3 tokens of its own", e.getMessage());
         assertTrue(runtime.evaluator.closed);
     }
 

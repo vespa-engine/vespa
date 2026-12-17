@@ -106,6 +106,20 @@ record PromptTemplate(List<Part> parts) {
         throw new IllegalStateException("This template has no {image}");
     }
 
+    /** Returns this template as written, such as {@code "query: {text}"}. */
+    @Override
+    public String toString() {
+        var result = new StringBuilder();
+        for (var part : parts) {
+            if (part instanceof Literal literal) result.append(literal.text());
+            else if (part instanceof Slot slot) result.append(switch (slot.modality()) {
+                case TEXT -> "{text}";
+                case IMAGE -> "{image}";
+            });
+        }
+        return result.toString();
+    }
+
     private static String renderParts(List<Part> parts, String text) {
         var result = new StringBuilder();
         for (var part : parts) {

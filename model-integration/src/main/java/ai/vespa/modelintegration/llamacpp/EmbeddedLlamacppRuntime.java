@@ -53,12 +53,6 @@ public class EmbeddedLlamacppRuntime extends AbstractComponent implements Llamac
         return modelParams;
     }
 
-    /**
-     * Returns whether this is one of llama.cpp's errors for an input that is too long. Which one an input gets depends
-     * on whether llama.cpp can split it over physical batches, which it can for models with a KV cache and pooling LAST:
-     * then the input must fit in the context ("exceeds the available context size"), else it must fit in a physical
-     * batch ("too large to process") and then in the context ("larger than the max context size").
-     */
     static boolean isInputTooLarge(String llamacppMessage) {
         return llamacppMessage != null && (llamacppMessage.contains("too large to process") ||
                                            llamacppMessage.contains("larger than the max context size") ||

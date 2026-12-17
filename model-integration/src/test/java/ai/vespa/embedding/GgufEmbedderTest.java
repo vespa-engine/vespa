@@ -13,6 +13,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -95,6 +96,35 @@ class GgufEmbedderTest {
         } finally {
             assertDoesNotThrow(embedder::deconstruct);
         }
+    }
+
+    @Test
+    void embeds_the_text_inside_the_chat_template_of_the_model() {
+        // tinyllm.gguf has no chat template, so llama.cpp applies ChatML
+        var chatTemplate = config().applyChatTemplate(true).systemPromptQuery("Find.").build();
+        var chatml = config().promptTemplateQuery("<|im_start|>system\nFind.<|im_end|>\n<|im_start|>user\n{text}<|im_end|>\n" +
+                                                  "<|im_start|>assistant\n").build();
+        var embedders = List.of(new GgufEmbedder(chatTemplate, ModelReference::value),
+                                new GgufEmbedder(chatml, ModelReference::value),
+                                new GgufEmbedder(config().build(), ModelReference::value));
+        var tensorType = TensorType.fromSpec("tensor<float>(x[64])");
+
+        try {
+            // A new context for each embedding, since a context caches embeddings by text
+            var embeddings = embedders.stream().map(embedder -> embedder.embed("red sofa", new Embedder.Context("query(q)"), tensorType))
+                                      .toList();
+
+            assertEquals(embeddings.get(1), embeddings.get(0));
+            assertNotEquals(embeddings.get(2), embeddings.get(0));
+        } finally {
+            embedders.forEach(embedder -> assertDoesNotThrow(embedder::deconstruct));
+        }
+    }
+
+    // Mean pooling, since the model's own pooling gives the same embedding for every input
+    private static GgufEmbedderConfig.Builder config() {
+        return new GgufEmbedderConfig.Builder().embeddingModel(ModelReference.valueOf(TINY_LLM_MODEL)).seed(1)
+                                               .poolingType(GgufEmbedderConfig.PoolingType.Enum.MEAN);
     }
 
     @Nested

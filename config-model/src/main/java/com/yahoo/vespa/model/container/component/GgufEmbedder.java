@@ -153,7 +153,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
     public static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z_][A-Za-z0-9_-]*)}");
 
     /** Returns the modalities of the placeholders {text} and {image} in the template. */
-    public static Set<Embedder.Modality> placeholdersOf(String template) {
+    public static Set<Embedder.Modality> modalitiesOf(String template) {
         var modalities = EnumSet.noneOf(Embedder.Modality.class);
         if (template.contains("{text}")) modalities.add(Embedder.Modality.TEXT);
         if (template.contains("{image}")) modalities.add(Embedder.Modality.IMAGE);
@@ -178,13 +178,13 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
             }
 
             if (query != null && document != null) {
-                var queryPlaceholders = placeholdersOf(query.getTextContent());
-                var documentPlaceholders = placeholdersOf(document.getTextContent());
-                if ( ! queryPlaceholders.equals(documentPlaceholders))
+                var queryModalities = modalitiesOf(query.getTextContent());
+                var documentModalities = modalitiesOf(document.getTextContent());
+                if ( ! queryModalities.equals(documentModalities))
                     throw new IllegalArgumentException(embedderName + ": the query and document templates of a <prompt-template> " +
                                                        "must have the same placeholders, but the query template has " +
-                                                       describe(queryPlaceholders) + " and the document template has " +
-                                                       describe(documentPlaceholders));
+                                                       describe(queryModalities) + " and the document template has " +
+                                                       describe(documentModalities));
             }
 
             if (query != null) templates.add(new PromptTemplate(Destination.QUERY, query.getTextContent()));

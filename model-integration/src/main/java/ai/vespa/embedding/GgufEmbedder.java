@@ -213,7 +213,7 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
                                 tensorType, dimensionSize, rawEmbedding.length));
         }
 
-        // A Matryoshka model is trained so that the first values of its embedding form a smaller embedding
+        // Keeps the first values, which form a smaller embedding for a Matryoshka model
         var builder = Tensor.Builder.of(tensorType);
         for (int i = 0; i < dimensionSize; i++) {
             builder.cell(rawEmbedding[i], i);
@@ -326,7 +326,7 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         if (maxPromptTokens - 2 - count <= 0) // Reserve space for start and end token
             throw new IllegalArgumentException(Text.format("max-tokens %d leaves no room for the text, since the layout " +
                                                            "'%s' has %d tokens of its own",
-                                                           maxPromptTokens, template.fixedText(), count));
+                                                           maxPromptTokens, template, count));
 
         return count;
     }
