@@ -7,8 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-import ch.randelshofer.fastdoubleparser.JavaDoubleParser;
-import ch.randelshofer.fastdoubleparser.JavaFloatParser;
+import com.yahoo.tensor.impl.NumberParser;
 import com.yahoo.tensor.serialization.HexEncoding;
 import com.yahoo.tensor.serialization.JsonFormat;
 
@@ -259,33 +258,12 @@ class TensorParser {
             }
         }
 
-        /** Parses the number from position to end as Double.parseDouble does, but faster */
         private double parseDouble(int end) {
-            // FastDoubleParser ignores exponent digits beyond 1024, which changes the value of hex numbers and of
-            // numbers of hundreds of digits, and it rounds some hex numbers of 16 digits wrongly: parse those with the JDK
-            if (end - position <= 100 && ! isHex(end)) {
-                double value = JavaDoubleParser.parseDouble(string, position, end - position);
-                // FastDoubleParser returns NaN or Infinity for some invalid numbers, such as e5NaN: parse those with the JDK
-                if (Double.isFinite(value)) return value;
-            }
-            return Double.parseDouble(string.substring(position, end));
+            return NumberParser.parseDouble(string, position, end);
         }
 
-        /** Parses the number from position to end as Float.parseFloat does, but faster */
         private float parseFloat(int end) {
-            // As for doubles, except that hex numbers of less than 20 chars are parsed right, as an exponent
-            // beyond 1024 makes a float overflow or underflow anyway
-            if (end - position < 20 || end - position <= 100 && ! isHex(end)) {
-                float value = JavaFloatParser.parseFloat(string, position, end - position);
-                // FastDoubleParser returns NaN or Infinity for some invalid numbers, such as e5NaN: parse those with the JDK
-                if (Float.isFinite(value)) return value;
-            }
-            return Float.parseFloat(string.substring(position, end));
-        }
-
-        private boolean isHex(int end) {
-            int xPosition = position + (string.charAt(position) == '-' || string.charAt(position) == '+' ? 2 : 1);
-            return xPosition < end && (string.charAt(xPosition) | 0x20) == 'x';
+            return NumberParser.parseFloat(string, position, end);
         }
 
         protected boolean consumeOptional(char character) {

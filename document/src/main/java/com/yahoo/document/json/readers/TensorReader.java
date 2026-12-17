@@ -11,6 +11,7 @@ import com.yahoo.tensor.Tensor;
 import com.yahoo.tensor.TensorAddress;
 import com.yahoo.tensor.TensorType;
 import com.yahoo.tensor.TensorType.Dimension;
+import com.yahoo.tensor.impl.NumberParser;
 import com.yahoo.tensor.serialization.HexEncoding;
 
 import java.util.function.Supplier;
@@ -277,7 +278,7 @@ public class TensorReader {
             if (buffer.current() == JsonToken.VALUE_STRING) {
                 return decodeNumberString(buffer.currentText());
             }
-            return Double.parseDouble(buffer.currentText());
+            return NumberParser.parseDouble(buffer.currentText());
         }
         catch (NumberFormatException e) {
             throw new IllegalArgumentException("Expected a number but got '" + buffer.currentText() + "'");
