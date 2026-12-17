@@ -124,6 +124,8 @@ public class InfrastructureMetricSet {
         addMetric(metrics, ConfigServerMetrics.RPC_SERVER_WORK_QUEUE_SIZE.average());
         addMetric(metrics, ConfigServerMetrics.DEPLOYMENT_ACTIVATE_MILLIS.max());
         addMetric(metrics, ConfigServerMetrics.DEPLOYMENT_PREPARE_MILLIS.max());
+        addMetric(metrics, ConfigServerMetrics.DEPLOYMENT_PREPARE_FAILURES.count());
+        addMetric(metrics, ConfigServerMetrics.DEPLOYMENT_ACTIVATE_FAILURES.count());
 
         addMetric(metrics, ConfigServerMetrics.LOCK_ATTEMPT_LOCKED_LOAD, EnumSet.of(max, average));
         addMetric(metrics, ConfigServerMetrics.MAINTENANCE_SUCCESS_FACTOR_DEVIATION.max());

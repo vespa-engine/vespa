@@ -67,6 +67,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import static com.yahoo.vespa.config.server.session.Session.Status.ACTIVATE;
@@ -77,6 +78,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -399,17 +401,52 @@ public class ApplicationRepositoryTest {
         applicationRepository = new ApplicationRepository.Builder()
                 .withTenantRepository(tenantRepository)
                 .withMetric(actual)
-                .withClock(new ManualClock())
+                .withClock(new TickingClock())
                 .build();
         prepareAndActivateApp(testAppLogServerWithContainer);
-        Map<String, ?> context = Map.of("applicationId", "test1.testapp.default",
-                                        "tenantName", "test1",
-                                        "app", "testapp.default",
-                                        "zone", "prod.default");
+
+        assertEquals(Set.of("deployment.prepareMillis", "deployment.activateMillis"), actual.values.keySet());
+        assertDurationRecorded(actual, "deployment.prepareMillis");
+        assertDurationRecorded(actual, "deployment.activateMillis");
+    }
+
+    @Test
+    public void testMetricsWhenPrepareFails() {
+        MockMetric actual = new MockMetric();
+        applicationRepository = new ApplicationRepository.Builder()
+                .withTenantRepository(tenantRepository)
+                .withMetric(actual)
+                .withClock(new ManualClock())
+                .build();
+        assertThrows(IllegalArgumentException.class, () -> prepareAndActivateApp(new File("src/test/apps/illegalApp")));
+
         MockMetric expected = new MockMetric();
-        expected.set("deployment.prepareMillis", 0L, expected.createContext(context));
-        expected.set("deployment.activateMillis", 0L, expected.createContext(context));
+        expected.add("deployment.prepareFailures", 1, expected.createContext(metricContext()));
         assertEquals(expected.values, actual.values);
+    }
+
+    private static Map<String, ?> metricContext() {
+        return Map.of("applicationId", "test1.testapp.default",
+                      "tenantName", "test1",
+                      "app", "testapp.default",
+                      "zone", "prod.default");
+    }
+
+    private static void assertDurationRecorded(MockMetric metric, String name) {
+        Map<Map<String, ?>, Number> values = metric.values.get(name);
+        assertEquals(Set.of(metricContext()), values.keySet());
+        assertTrue(name + " should be > 0", values.get(metricContext()).longValue() > 0);
+    }
+
+    /** A clock which advances one millisecond each time it is read. */
+    private static class TickingClock extends ManualClock {
+
+        @Override
+        public Instant instant() {
+            advance(Duration.ofMillis(1));
+            return super.instant();
+        }
+
     }
 
     @Test
@@ -649,7 +686,8 @@ public class ApplicationRepositoryTest {
 
         @Override
         public void add(String key, Number val, Metric.Context ctx) {
-            throw new UnsupportedOperationException();
+            values.putIfAbsent(key, new HashMap<>());
+            values.get(key).merge(((Context) ctx).point, val, (a, b) -> a.longValue() + b.longValue());
         }
 
         @Override

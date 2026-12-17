@@ -125,10 +125,13 @@ public class Deployment implements com.yahoo.config.provision.Deployment {
     public void prepare() {
         if (prepared) return;
 
-        try (ActionTimer timer = applicationRepository.timerFor(params.get().getApplicationId(), ConfigServerMetrics.DEPLOYMENT_PREPARE_MILLIS.baseName())) {
+        try (ActionTimer timer = applicationRepository.timerFor(params.get().getApplicationId(),
+                                                                ConfigServerMetrics.DEPLOYMENT_PREPARE_MILLIS.baseName(),
+                                                                ConfigServerMetrics.DEPLOYMENT_PREPARE_FAILURES.baseName())) {
             configChangeActions = sessionRepository().prepareLocalSession(session, deployLogger, params.get(), clock.instant());
             prepared = true;
             logConfigChangeActions(configChangeActions(), deployLogger);
+            timer.success();
         } catch (Exception e) {
             log.log(Level.FINE, "Preparing session " + session.getSessionId() + " failed, deleting it");
             deleteSession();
@@ -150,7 +153,9 @@ public class Deployment implements com.yahoo.config.provision.Deployment {
         waitForResourcesOrTimeout(clusters, prepareParams, session, provisioner);
 
         var applicationId = session.getApplicationId();
-        try (ActionTimer timer = applicationRepository.timerFor(applicationId, ConfigServerMetrics.DEPLOYMENT_ACTIVATE_MILLIS.baseName())) {
+        try (ActionTimer timer = applicationRepository.timerFor(applicationId,
+                                                                ConfigServerMetrics.DEPLOYMENT_ACTIVATE_MILLIS.baseName(),
+                                                                ConfigServerMetrics.DEPLOYMENT_ACTIVATE_FAILURES.baseName())) {
             var timeoutBudget = prepareParams.getTimeoutBudget().assertNotTimedOut(() -> "Timeout exceeded when trying to activate '" + applicationId + "'");
 
             applyDeferredReconfigurationOfClusters();
@@ -160,6 +165,7 @@ public class Deployment implements com.yahoo.config.provision.Deployment {
             storeReindexing(applicationId);
             storeDeploymentConfig(applicationId);
 
+            timer.success();
             return configGeneration();
         }
     }
