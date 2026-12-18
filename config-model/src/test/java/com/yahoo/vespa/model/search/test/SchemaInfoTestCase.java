@@ -240,6 +240,35 @@ public class SchemaInfoTestCase {
     }
 
     @Test
+    void testStructFieldAliasExporting() throws ParseException {
+        var config = new SchemaInfoTester().schemaInfoConfigFor("""
+                          schema test {
+                              document test {
+                                  struct person {
+                                      field name type string {}
+                                      field age type int {}
+                                  }
+                                  field people type array<person> {
+                                      indexing: summary
+                                      struct-field name {
+                                          indexing: attribute
+                                          alias: person_name
+                                      }
+                                      struct-field age {
+                                          indexing: attribute
+                                          attribute {
+                                              alias: person_age
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+                          """);
+        assertEquals(List.of("person_name"), field("people.name", config).alias());
+        assertEquals(List.of("person_age"), field("people.age", config).alias());
+    }
+
+    @Test
     void testInputExpressionExporting() throws ParseException {
         var config = new SchemaInfoTester().schemaInfoConfigFor("""
                           schema test {

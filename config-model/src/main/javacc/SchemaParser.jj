@@ -937,7 +937,8 @@ void fieldBody(ParsedField field) : { }
  */
 void structFieldBody(ParsedField field) : { }
 {
-    ( summaryInField(field) |
+    ( alias(field) |
+      summaryInField(field) |
       explanation(field) |
       indexing(field) |
       attribute(field) |
