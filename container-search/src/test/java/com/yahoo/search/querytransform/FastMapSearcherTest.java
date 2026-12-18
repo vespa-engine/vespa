@@ -883,7 +883,7 @@ public class FastMapSearcherTest {
 
     /** Returns the result of parsing the given YQL where clause with the given index facts and running the searcher. */
     private static Result searchYql(String where, IndexFacts indexFacts) {
-        Query query = new Query("?yql=" + URLEncoder.encode("select * from * where " + where, StandardCharsets.UTF_8));
+        Query query = new Query("?yql=" + URLEncoder.encode("select * where " + where, StandardCharsets.UTF_8));
         var context = Execution.Context.createContextStub(null, indexFacts, execution().context().schemaInfo(), null);
         return new Execution(new Chain<>(new MinimalQueryInserter(), new FastMapSearcher()), context).search(query);
     }
@@ -901,7 +901,7 @@ public class FastMapSearcherTest {
 
     /** As rewrittenYql(where), with the given URL encoded request parameters, such as "&amp;key=foo", added. */
     private static String rewrittenYql(String where, String parameters) {
-        Query query = new Query("?yql=" + URLEncoder.encode("select * from * where " + where, StandardCharsets.UTF_8) + parameters);
+        Query query = new Query("?yql=" + URLEncoder.encode("select * where " + where, StandardCharsets.UTF_8) + parameters);
         new Execution(new Chain<>(new MinimalQueryInserter(), new FastMapSearcher()), execution().context()).search(query);
         return query.getModel().getQueryTree().getRoot().toString();
     }
