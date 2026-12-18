@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import static com.yahoo.config.model.test.TestUtil.joinLines;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests aliases of struct fields.
@@ -36,7 +37,7 @@ public class StructFieldAliasTestCase {
                                                  "      indexing: summary",
                                                  "      struct-field sentiment {",
                                                  "        indexing: attribute",
-                                                 "        alias sentiment: element_sentiment",
+                                                 "        alias: element_sentiment",
                                                  "      }",
                                                  "      struct-field label {",
                                                  "        indexing: attribute",
@@ -63,9 +64,23 @@ public class StructFieldAliasTestCase {
 
     @Test
     void testStructFieldAliasMustReferToTheStructField() {
-        assertAliasFails("alias other: my_alias",
-                         "For schema 'test', field 'f1.a': 'alias other: my_alias' is not supported in a struct-field, " +
-                         "use 'alias: my_alias' instead.");
+        var exception = assertThrows(ParseException.class, () ->
+                ApplicationBuilder.createFromString(joinLines("schema test {",
+                                                              "  document test {",
+                                                              "    struct s {",
+                                                              "      field a type int {}",
+                                                              "    }",
+                                                              "    field f1 type array<s> {",
+                                                              "      indexing: summary",
+                                                              "      struct-field a {",
+                                                              "        indexing: attribute",
+                                                              "        alias other: my_alias",
+                                                              "      }",
+                                                              "    }",
+                                                              "  }",
+                                                              "}")));
+        assertTrue(exception.getMessage().contains("Encountered \" <IDENTIFIER> \"other\""),
+                   exception.getMessage());
     }
 
     @Test

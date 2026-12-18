@@ -937,7 +937,7 @@ void fieldBody(ParsedField field) : { }
  */
 void structFieldBody(ParsedField field) : { }
 {
-    ( alias(field) |
+    ( simpleAlias(field) |
       summaryInField(field) |
       explanation(field) |
       indexing(field) |
@@ -1589,6 +1589,17 @@ void alias(ParsedField field) :
     <ALIAS> [aliasedName = identifier()] <COLON> alias = identifierWithDash()
     {
        field.addAlias(aliasedName, alias);
+    }
+}
+
+void simpleAlias(ParsedField field) :
+{
+    String alias;
+}
+{
+    <ALIAS> <COLON> alias = identifierWithDash()
+    {
+       field.addAlias(field.name(), alias);
     }
 }
 
