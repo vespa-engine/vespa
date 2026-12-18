@@ -57,7 +57,17 @@ public final class SchemaInfo extends Derived {
     private final Summaries summaries;
     private final IndexMode indexMode;
 
-    public enum IndexMode {INDEX, STREAMING, STORE_ONLY}
+    public enum IndexMode {
+
+        INDEX("index"), STREAMING("streaming"), STORE_ONLY("store-only");
+
+        private final String xmlValue;
+
+        IndexMode(String xmlValue) { this.xmlValue = xmlValue; }
+
+        public String xmlValue() { return xmlValue; }
+
+    }
 
     public SchemaInfo(Schema schema, String indexMode, RankProfileRegistry rankProfileRegistry, Summaries summaries) {
         this(schema, indexMode(indexMode), rankProfileRegistry, summaries);
