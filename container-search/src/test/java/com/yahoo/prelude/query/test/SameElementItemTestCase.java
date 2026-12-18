@@ -3,10 +3,15 @@ package com.yahoo.prelude.query.test;
 
 import com.yahoo.prelude.query.AndItem;
 import com.yahoo.prelude.query.AndSegmentItem;
+import com.yahoo.prelude.query.EquivItem;
+import com.yahoo.prelude.query.NotItem;
+import com.yahoo.prelude.query.OrItem;
 import com.yahoo.prelude.query.PhraseItem;
 import com.yahoo.prelude.query.PhraseSegmentItem;
 import com.yahoo.prelude.query.SameElementItem;
 import com.yahoo.prelude.query.SerializationContext;
+import com.yahoo.prelude.query.StringInItem;
+import com.yahoo.prelude.query.WeightedSetItem;
 import com.yahoo.prelude.query.WordItem;
 import org.junit.jupiter.api.Test;
 
@@ -146,6 +151,80 @@ public class SameElementItemTestCase {
         parent.addItem(segment);
         assertEquals("x", segment.getIndexName());
         assertEquals("myArray.x", segment.getFieldName());
+    }
+
+    @Test
+    void testGetFieldNameNestedInComposite() {
+        SameElementItem parent = new SameElementItem("myArray");
+
+        OrItem or = new OrItem();
+        WordItem orWord = new WordItem("a", "x");
+        or.addItem(orWord);
+        parent.addItem(or);
+
+        NotItem not = new NotItem();
+        WordItem posWord = new WordItem("b", "x");
+        WordItem negWord = new WordItem("c", "y");
+        not.addPositiveItem(posWord);
+        not.addNegativeItem(negWord);
+        parent.addItem(not);
+
+        EquivItem equiv = new EquivItem();
+        WordItem equivWord = new WordItem("d", "x");
+        equiv.addItem(equivWord);
+        parent.addItem(equiv);
+
+        PhraseItem phrase = new PhraseItem("x");
+        WordItem phraseWord = new WordItem("e", "x");
+        phrase.addItem(phraseWord);
+        parent.addItem(phrase);
+
+        assertEquals("myArray.x", orWord.getFieldName());
+        assertEquals("myArray.x", posWord.getFieldName());
+        assertEquals("myArray.y", negWord.getFieldName());
+        assertEquals("myArray.x", equivWord.getFieldName());
+        assertEquals("myArray.x", phraseWord.getFieldName());
+    }
+
+    @Test
+    void testGetFieldNameForInAndWeightedSet() {
+        StringInItem inOutside = new StringInItem("x");
+        WeightedSetItem wsOutside = new WeightedSetItem("x");
+        assertEquals("x", inOutside.getFieldName());
+        assertEquals("x", wsOutside.getFieldName());
+
+        SameElementItem parent = new SameElementItem("myArray");
+        StringInItem directIn = new StringInItem("x");
+        parent.addItem(directIn);
+
+        OrItem or = new OrItem();
+        StringInItem nestedIn = new StringInItem("y");
+        WeightedSetItem nestedWs = new WeightedSetItem("z");
+        or.addItem(nestedIn);
+        or.addItem(nestedWs);
+        parent.addItem(or);
+
+        assertEquals("myArray.x", directIn.getFieldName());
+        assertEquals("myArray.y", nestedIn.getFieldName());
+        assertEquals("myArray.z", nestedWs.getFieldName());
+    }
+
+    @Test
+    void testGetFieldNameWithEmptyIndexName() {
+        SameElementItem parent = new SameElementItem("myArray");
+        WordItem directWord = new WordItem("a", "");
+        parent.addItem(directWord);
+
+        OrItem or = new OrItem();
+        WordItem nestedWord = new WordItem("b", "");
+        StringInItem nestedIn = new StringInItem("");
+        or.addItem(nestedWord);
+        or.addItem(nestedIn);
+        parent.addItem(or);
+
+        assertEquals("myArray", directWord.getFieldName());
+        assertEquals("myArray", nestedWord.getFieldName());
+        assertEquals("myArray", nestedIn.getFieldName());
     }
 
     @Test

@@ -98,6 +98,15 @@ public class WeightedSetItem extends SimpleTaggableItem {
         return indexName;
     }
 
+    /**
+     * The *full* name of the field searched by this,
+     * which is prefixed by the enclosing SameElement or MapMatch field name if this is inside one,
+     * and the same as getIndexName otherwise.
+     */
+    public String getFieldName() {
+        return ElementFieldNames.fieldName(getParent(), getIndexName());
+    }
+
     @Override
     public ItemType getItemType() {
         return ItemType.WEIGHTEDSET;

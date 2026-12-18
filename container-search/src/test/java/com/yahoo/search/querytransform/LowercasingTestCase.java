@@ -10,6 +10,8 @@ import com.yahoo.prelude.IndexModel;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import com.yahoo.prelude.SearchDefinition;
+import com.yahoo.prelude.query.EquivItem;
+import com.yahoo.prelude.query.NotItem;
 import com.yahoo.prelude.query.SameElementItem;
 import com.yahoo.prelude.query.StringInItem;
 import org.junit.jupiter.api.Test;
@@ -293,6 +295,155 @@ public class LowercasingTestCase {
         assertEquals(1, w1.getTokens().size());
         assertEquals("abc", w0.getTokens().iterator().next());
         assertEquals("dEf", w1.getTokens().iterator().next());
+    }
+
+    @Test
+    void testLowercasingNestedCompositesInSameElement() {
+        Query q = new Query();
+        SameElementItem root = new SameElementItem(SARR);
+
+        // Use TEDDY: top-level teddy has lowercase=false, while sarr.teddy has lowercase=true.
+        OrItem or = new OrItem();
+        WordItem orW0 = new WordItem("XXL", TEDDY, true);
+        WordItem orW1 = new WordItem("XL", TEDDY, true);
+        or.addItem(orW0);
+        or.addItem(orW1);
+        root.addItem(or);
+
+        NotItem not = new NotItem();
+        WordItem posW = new WordItem("AVAILABLE", TEDDY, true);
+        WordItem negW = new WordItem("SOLD_OUT", TEDDY, true);
+        not.addPositiveItem(posW);
+        not.addNegativeItem(negW);
+        root.addItem(not);
+
+        EquivItem equiv = new EquivItem();
+        WordItem eqW0 = new WordItem("FOO", TEDDY, true);
+        WordItem eqW1 = new WordItem("BAR", TEDDY, true);
+        equiv.addItem(eqW0);
+        equiv.addItem(eqW1);
+        root.addItem(equiv);
+
+        PhraseItem phrase = new PhraseItem(TEDDY);
+        WordItem phW0 = new WordItem("HELLO", TEDDY, true);
+        WordItem phW1 = new WordItem("WORLD", TEDDY, true);
+        phrase.addItem(phW0);
+        phrase.addItem(phW1);
+        root.addItem(phrase);
+
+        q.getModel().getQueryTree().setRoot(root);
+        createExecution().search(q);
+
+        assertEquals("xxl", orW0.getWord());
+        assertEquals("xl", orW1.getWord());
+        assertEquals("available", posW.getWord());
+        assertEquals("sold_out", negW.getWord());
+        assertEquals("foo", eqW0.getWord());
+        assertEquals("bar", eqW1.getWord());
+        assertEquals("hello", phW0.getWord());
+        assertEquals("world", phW1.getWord());
+    }
+
+    @Test
+    void testLowercasingInWeightedSetAndWordAlternativesInSameElement() {
+        Query q = new Query();
+        SameElementItem root = new SameElementItem(SARR);
+
+        // Direct children using TEDDY (top-level lowercase=false, sarr.teddy lowercase=true)
+        StringInItem directIn = new StringInItem(TEDDY);
+        directIn.addToken("XXL");
+        root.addItem(directIn);
+
+        WeightedSetItem directWs = new WeightedSetItem(TEDDY);
+        directWs.addToken("AbC", 3);
+        root.addItem(directWs);
+
+        WordAlternativesItem directAlt = new WordAlternativesItem(
+                TEDDY, true, null, List.of(new Alternative("ABC", 1.0)));
+        root.addItem(directAlt);
+
+        // Nested inside OrItem
+        OrItem or = new OrItem();
+        StringInItem nestedIn = new StringInItem(TEDDY);
+        nestedIn.addToken("XL");
+        or.addItem(nestedIn);
+        WeightedSetItem nestedWs = new WeightedSetItem(TEDDY);
+        nestedWs.addToken("DeF", 2);
+        or.addItem(nestedWs);
+        WordAlternativesItem nestedAlt = new WordAlternativesItem(
+                TEDDY, true, null, List.of(new Alternative("XYZ", 1.0)));
+        or.addItem(nestedAlt);
+        root.addItem(or);
+
+        q.getModel().getQueryTree().setRoot(root);
+        createExecution().search(q);
+
+        assertEquals(List.of("xxl"), List.copyOf(directIn.getTokens()));
+        assertEquals("abc", directWs.getTokens().next().getKey());
+        assertEquals(List.of("ABC", "abc"), directAlt.getAlternatives().stream().map(a -> a.word).toList());
+
+        assertEquals(List.of("xl"), List.copyOf(nestedIn.getTokens()));
+        assertEquals("def", nestedWs.getTokens().next().getKey());
+        assertEquals(List.of("XYZ", "xyz"), nestedAlt.getAlternatives().stream().map(a -> a.word).toList());
+    }
+
+    @Test
+    void testLowercasingEmptyIndexInSameElement() {
+        // BAMSE has lowercase=true
+        Query q1 = new Query();
+        SameElementItem lowerSameElement = new SameElementItem(BAMSE);
+        WordItem directWord = new WordItem("ABC", "", true);
+        lowerSameElement.addItem(directWord);
+        OrItem or = new OrItem();
+        WordItem nestedWord = new WordItem("DEF", "", true);
+        StringInItem nestedIn = new StringInItem("");
+        nestedIn.addToken("GHI");
+        or.addItem(nestedWord);
+        or.addItem(nestedIn);
+        lowerSameElement.addItem(or);
+        q1.getModel().getQueryTree().setRoot(lowerSameElement);
+        createExecution().search(q1);
+
+        assertEquals("abc", directWord.getWord());
+        assertEquals("def", nestedWord.getWord());
+        assertEquals(List.of("ghi"), List.copyOf(nestedIn.getTokens()));
+
+        // TEDDY has lowercase=false
+        Query q2 = new Query();
+        SameElementItem casedSameElement = new SameElementItem(TEDDY);
+        WordItem casedWord = new WordItem("ABC", "", true);
+        casedSameElement.addItem(casedWord);
+        q2.getModel().getQueryTree().setRoot(casedSameElement);
+        createExecution().search(q2);
+
+        assertEquals("ABC", casedWord.getWord());
+    }
+
+    @Test
+    void testSameElementNestedFieldNameCollision() {
+        Query q = new Query();
+        SameElementItem sameElement = new SameElementItem("myArray");
+        OrItem or = new OrItem();
+        WordItem w = new WordItem("ABC", "x", true);
+        StringInItem in = new StringInItem("x");
+        in.addToken("DEF");
+        WeightedSetItem ws = new WeightedSetItem("x");
+        ws.addToken("GHI", 1);
+        WordAlternativesItem alt = new WordAlternativesItem(
+                "x", true, null, List.of(new Alternative("JKL", 1.0)));
+        or.addItem(w);
+        or.addItem(in);
+        or.addItem(ws);
+        or.addItem(alt);
+        sameElement.addItem(or);
+        q.getModel().getQueryTree().setRoot(sameElement);
+        createCollisionExecution().search(q);
+
+        assertEquals("ABC", w.getWord(), "struct-field myArray.x has lowercase=false");
+        assertEquals(List.of("DEF"), List.copyOf(in.getTokens()), "struct-field myArray.x has lowercase=false");
+        assertEquals("GHI", ws.getTokens().next().getKey(), "struct-field myArray.x has lowercase=false");
+        assertEquals(List.of("JKL"), alt.getAlternatives().stream().map(a -> a.word).toList(),
+                     "struct-field myArray.x has lowercase=false");
     }
 
 }
