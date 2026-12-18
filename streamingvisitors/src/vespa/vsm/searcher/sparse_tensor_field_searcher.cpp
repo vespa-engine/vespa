@@ -49,15 +49,15 @@ void SparseTensorFieldSearcher::prepare_wand_node(SparseTensorWandQueryNode& nod
     query_value.prepare_shared_state(query_env, query_env.getObjectStore());
     const auto* tensor_value = query_value.lookup_value(query_env.getObjectStore());
     if (tensor_value == nullptr) {
-        vespalib::Issue::report("Could not find query tensor for SparseTensorWandQueryNode(%s, %s)",
-                                node.index().c_str(), node.get_query_tensor_name().c_str());
+        vespalib::Issue::report("Could not find query tensor for SparseTensorWandQueryNode({}, {})", node.index(),
+                                node.get_query_tensor_name());
         return;
     }
     if (tensor_value->type() != field_type) {
-        vespalib::Issue::report("SparseTensorWandQueryNode(%s, %s): Field tensor type (%s) and query tensor "
-                                "type (%s) differ",
-                                node.index().c_str(), node.get_query_tensor_name().c_str(),
-                                field_type.to_spec().c_str(), tensor_value->type().to_spec().c_str());
+        vespalib::Issue::report("SparseTensorWandQueryNode({}, {}): Field tensor type ({}) and query tensor "
+                                "type ({}) differ",
+                                node.index(), node.get_query_tensor_name(), field_type.to_spec(),
+                                tensor_value->type().to_spec());
         return;
     }
     _wand_nodes.push_back(std::make_unique<WandNode>(&node, *tensor_value));
@@ -80,15 +80,15 @@ void SparseTensorFieldSearcher::prepare(search::streaming::QueryTermList& qtl, c
     _dot_product_nodes.clear();
     const auto* tensor_data_type = field_paths[field()].back().getDataType().cast_tensor();
     if (tensor_data_type == nullptr) {
-        vespalib::Issue::report("Data type for field %u is '%s', but expected it to be a tensor type", field(),
-                                field_paths[field()].back().getDataType().toString().c_str());
+        vespalib::Issue::report("Data type for field {} is '{}', but expected it to be a tensor type", field(),
+                                field_paths[field()].back().getDataType().toString());
         return;
     }
     const auto& field_type = tensor_data_type->getTensorType();
     if (!SparseTensorWandSearch::is_supported_type(field_type)) {
-        vespalib::Issue::report("Tensor type for field %u is '%s', but expected it to be a sparse tensor with one "
+        vespalib::Issue::report("Tensor type for field {} is '{}', but expected it to be a sparse tensor with one "
                                 "mapped dimension",
-                                field(), field_type.to_spec().c_str());
+                                field(), field_type.to_spec());
         return;
     }
     for (auto term : qtl) {
@@ -97,9 +97,9 @@ void SparseTensorFieldSearcher::prepare(search::streaming::QueryTermList& qtl, c
         } else if (auto* dp_term = term->as_sparse_tensor_dot_product_query_node()) {
             prepare_dot_product_node(*dp_term, field_type);
         } else {
-            vespalib::Issue::report("Query term (%s) searching field %u is neither a SparseTensorWandQueryNode nor "
+            vespalib::Issue::report("Query term ({}) searching field {} is neither a SparseTensorWandQueryNode nor "
                                     "a SparseTensorDotProductQueryNode",
-                                    term->getClassName().c_str(), field());
+                                    term->getClassName(), field());
         }
     }
 }

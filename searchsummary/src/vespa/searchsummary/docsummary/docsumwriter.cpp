@@ -27,8 +27,7 @@ DynamicDocsumWriter::resolveClassInfo(std::string_view                       cla
     DynamicDocsumWriter::ResolveClassInfo result;
     const auto*                           res_class = _resultConfig->lookupResultClass(class_name);
     if (res_class == nullptr) {
-        Issue::report("Illegal docsum class requested: %s, using empty docsum for documents",
-                      std::string(class_name).c_str());
+        Issue::report("Illegal docsum class requested: {}, using empty docsum for documents", class_name);
     } else {
         result.all_fields_generated = res_class->all_fields_generated(fields);
     }

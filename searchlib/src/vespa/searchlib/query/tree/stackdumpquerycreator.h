@@ -182,7 +182,7 @@ private:
             } else if (type == ParseItem::ITEM_GEO_LOCATION_TERM) {
                 search::common::GeoLocationParser parser;
                 if (!parser.parseNoField(term)) {
-                    vespalib::Issue::report("query builder: invalid geo location term '%s'", term.data());
+                    vespalib::Issue::report("query builder: invalid geo location term '{}'", term);
                 }
                 Location loc(parser.getGeoLocation());
                 t = &builder.addLocationTerm(loc, view, id, weight);
@@ -215,8 +215,8 @@ private:
                 t = &builder.add_string_range_term(
                     string_range_spec ? StringRange(*string_range_spec) : StringRange(), view, id, weight);
             } else {
-                vespalib::Issue::report("query builder: Unable to create query tree from stack dump. node type = %d.",
-                                        type);
+                vespalib::Issue::report("query builder: Unable to create query tree from stack dump. node type = {}.",
+                                        static_cast<int>(type));
             }
         }
         return t;

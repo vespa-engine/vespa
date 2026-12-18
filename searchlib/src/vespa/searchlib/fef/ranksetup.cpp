@@ -312,7 +312,7 @@ RankSetup::SortSelection RankSetup::select_sort_features(const std::vector<std::
     for (const auto& public_name : public_names) {
         auto it = _sort_seed_by_public.find(public_name);
         if (it == _sort_seed_by_public.end()) {
-            vespalib::Issue::report("'%s' is not an allowed sort feature", public_name.c_str());
+            vespalib::Issue::report("'{}' is not an allowed sort feature", public_name);
             return {};
         }
         seed_of.push_back(&it->second);

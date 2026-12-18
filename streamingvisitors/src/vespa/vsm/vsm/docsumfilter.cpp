@@ -81,11 +81,11 @@ void prepareFieldSpec(DocsumFieldSpec& spec, const DocsumTools::FieldSpec& tools
                     spec.set_struct_or_multivalue(true);
                 }
             } else {
-                Issue::report("Could not find a field path for field '%s' with id '%d'", name.c_str(), field);
+                Issue::report("Could not find a field path for field '{}' with id '{}'", name, field);
                 spec.setOutputField(DocsumFieldSpec::FieldIdentifier(field, FieldPath()));
             }
         } else {
-            Issue::report("Could not find output summary field '%s'", name.c_str());
+            Issue::report("Could not find output summary field '{}'", name);
         }
     }
     // setup input fields
@@ -102,11 +102,11 @@ void prepareFieldSpec(DocsumFieldSpec& spec, const DocsumTools::FieldSpec& tools
                 spec.getInputFields().push_back(
                     DocsumFieldSpec::FieldIdentifier(field, copyPathButFirst(fieldPathMap[field])));
             } else {
-                Issue::report("Could not find a field path for field '%s' with id '%d'", name.c_str(), field);
+                Issue::report("Could not find a field path for field '{}' with id '{}'", name, field);
                 spec.getInputFields().push_back(DocsumFieldSpec::FieldIdentifier(field, FieldPath()));
             }
         } else {
-            Issue::report("Could not find input summary field '%s'", name.c_str());
+            Issue::report("Could not find input summary field '{}'", name);
         }
         SlimeFillerFilter::add_remaining(filter, name);
     }

@@ -101,11 +101,11 @@ std::unique_ptr<Value> decode_tensor_value(Property prop, const ValueType& value
             if (TensorDataType::isAssignableType(value_type, tensor->type())) {
                 return tensor;
             } else {
-                Issue::report("Query value type is '%s' but decoded tensor type is '%s'",
-                              value_type.to_spec().c_str(), tensor->type().to_spec().c_str());
+                Issue::report("Query value type is '{}' but decoded tensor type is '{}'", value_type.to_spec(),
+                              tensor->type().to_spec());
             }
         } catch (const vespalib::eval::DecodeValueException& e) {
-            Issue::report("Query value has invalid binary format: %s", e.what());
+            Issue::report("Query value has invalid binary format: {}", e.what());
         }
     }
     return {};

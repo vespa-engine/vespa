@@ -91,7 +91,7 @@ public:
         try {
             _eval_context.eval();
         } catch (const Ort::Exception& ex) {
-            Issue::report("onnx model evaluation failed: %s", ex.what());
+            Issue::report("onnx model evaluation failed: {}", ex.what());
             _eval_context.clear_results();
         }
     }

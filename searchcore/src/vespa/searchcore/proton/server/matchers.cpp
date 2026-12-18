@@ -9,8 +9,6 @@
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
-#include <format>
-
 namespace proton {
 
 using matching::Matcher;
@@ -53,11 +51,10 @@ std::shared_ptr<Matcher> Matchers::lookup(const std::string& name) const {
     auto found = _rpmap.find(name);
     if (found == _rpmap.end()) {
         if (_default) {
-            vespalib::Issue::report(std::format("Failed to find rank-profile '{}'. Falling back to 'default'", name));
+            vespalib::Issue::report("Failed to find rank-profile '{}'. Falling back to 'default'", name);
             return _default;
         } else {
-            vespalib::Issue::report(
-                std::format("Failed to find rank-profile '{}'. Most likely a configuration issue.", name));
+            vespalib::Issue::report("Failed to find rank-profile '{}'. Most likely a configuration issue.", name);
             return _fallback;
         }
     }

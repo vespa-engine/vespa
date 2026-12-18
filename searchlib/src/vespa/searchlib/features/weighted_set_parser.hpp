@@ -29,9 +29,9 @@ template <typename OutputType> void WeightedSetParser::parse(const std::string& 
                 std::string_view value(item.substr(colonPos + 1));
                 output.insert(key, value);
             } else {
-                Issue::report("weighted set parser: Could not parse item '%s' in input string '%s', skipping. "
+                Issue::report("weighted set parser: Could not parse item '{}' in input string '{}', skipping. "
                               "Expected ':' between key and weight.",
-                              std::string(item).c_str(), input.c_str());
+                              item, input);
             }
             if (commaPos != std::string::npos) {
                 s = s.substr(commaPos + 1);
@@ -40,9 +40,9 @@ template <typename OutputType> void WeightedSetParser::parse(const std::string& 
             }
         }
     } else {
-        Issue::report("weighted set parser: Could not parse input string '%s'. "
-                      "Expected surrounding '(' and ')' or '{' and '}'.",
-                      input.c_str());
+        Issue::report("weighted set parser: Could not parse input string '{}'. "
+                      "Expected surrounding '(' and ')' or '{{' and '}}'.",
+                      input);
     }
 }
 

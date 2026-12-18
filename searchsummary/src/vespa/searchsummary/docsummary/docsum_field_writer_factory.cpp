@@ -85,8 +85,8 @@ std::unique_ptr<DocsumFieldWriter> DocsumFieldWriterFactory::create_docsum_field
                 auto        ctx = getEnvironment().getAttributeManager()->createContext();
                 const auto* attr = ctx->getAttribute(source);
                 if (attr == nullptr) {
-                    Issue::report("No valid attribute vector found: field='%s', command='%s', source='%s'",
-                                  field_name.c_str(), command.c_str(), source.c_str());
+                    Issue::report("No valid attribute vector found: field='{}', command='{}', source='{}'",
+                                  field_name, command, source);
                 } else {
                     fieldWriter = std::make_unique<AttributeTokensDFW>(source);
                 }
@@ -122,9 +122,9 @@ std::unique_ptr<DocsumFieldWriter> DocsumFieldWriterFactory::create_docsum_field
             if (!fieldWriter && !struct_fields.empty()) {
                 // Failing the field would discard the summary config for the whole node, cf.
                 // ResultConfig::readConfig, so drop just the selection and write all the sub-fields.
-                Issue::report("Ignoring the selection of struct fields for summary field '%s': all sub-fields "
-                              "of '%s' are included instead",
-                              field_name.c_str(), source_field.c_str());
+                Issue::report("Ignoring the selection of struct fields for summary field '{}': all sub-fields "
+                              "of '{}' are included instead",
+                              field_name, source_field);
                 fieldWriter = AttributeCombinerDFW::create(source_field, *attr_ctx, {}, declared_shape);
             }
             throw_if_nullptr(fieldWriter, command);

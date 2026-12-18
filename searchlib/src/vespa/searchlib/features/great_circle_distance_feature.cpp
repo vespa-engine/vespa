@@ -159,16 +159,16 @@ FeatureExecutor& GreatCircleDistanceBlueprint::createExecutor(const IQueryEnviro
     pos = env.getAttributeContext().getAttribute(_attr_name);
     if (pos != nullptr) {
         if (!pos->isIntegerType()) {
-            Issue::report("distance feature: The position attribute '%s' is not an integer attribute.",
-                          pos->getName().c_str());
+            Issue::report("distance feature: The position attribute '{}' is not an integer attribute.",
+                          pos->getName());
             pos = nullptr;
         } else if (pos->getCollectionType() == attribute::CollectionType::WSET) {
-            Issue::report("distance feature: The position attribute '%s' is a weighted set attribute.",
-                          pos->getName().c_str());
+            Issue::report("distance feature: The position attribute '{}' is a weighted set attribute.",
+                          pos->getName());
             pos = nullptr;
         }
     } else {
-        Issue::report("distance feature: The position attribute '%s' was not found.", _attr_name.c_str());
+        Issue::report("distance feature: The position attribute '{}' was not found.", _attr_name);
     }
     LOGF(debug, "use '{}' locations with pos={}", matching_locs.empty() ? "other" : "matching",
          static_cast<const void*>(pos));

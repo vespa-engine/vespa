@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <format>
 #include <string>
 
 namespace vespalib {
@@ -64,7 +65,10 @@ public:
     static Binding listen(Handler& handler);
     static void report(std::string msg);
     static void report(const std::exception& e);
-    static void report(const char* format, ...) __attribute__((format(printf, 1, 2)));
+    template <typename... ArgsT>
+    static void report(std::format_string<ArgsT...> fmt, ArgsT&&... args) {
+        report(std::format(fmt, std::forward<ArgsT>(args)...));
+    }
 };
 
 } // namespace vespalib

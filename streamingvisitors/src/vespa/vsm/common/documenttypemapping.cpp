@@ -47,8 +47,8 @@ bool DocumentTypeMapping::prepareBaseDoc(SharedFieldPathMap& map) const {
         LOG(debug, "Found FieldPathMap for default document type '%s' with %zd elements",
             _defaultDocumentTypeName.c_str(), map->size());
     } else {
-        Issue::report("No FieldPathMap found for default document type '%s'. Using empty one",
-                      _defaultDocumentTypeName.c_str());
+        Issue::report("No FieldPathMap found for default document type '{}'. Using empty one",
+                      _defaultDocumentTypeName);
         map = std::make_shared<FieldPathMapT>();
     }
     return true;

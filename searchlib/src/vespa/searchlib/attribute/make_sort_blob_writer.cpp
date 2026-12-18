@@ -23,7 +23,7 @@ std::unique_ptr<search::attribute::ISortBlobWriter> make_sort_blob_writer(const 
         return vector->make_sort_blob_writer(field_sort_spec.is_ascending(), field_sort_spec._converter.get(),
                                              field_sort_spec._missing_policy, field_sort_spec._missing_value);
     } catch (const IllegalArgumentException& e) {
-        Issue::report("make_sort_blob_writer: For attribute vector %s (basic type %s): %s", vector->getName().c_str(),
+        Issue::report("make_sort_blob_writer: For attribute vector {} (basic type {}): {}", vector->getName(),
                       BasicType(vector->getBasicType()).asString(), e.message());
         return {};
     }

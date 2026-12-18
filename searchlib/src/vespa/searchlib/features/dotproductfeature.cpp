@@ -321,11 +321,10 @@ template <typename T> ArrayParam<T>::ArrayParam(vespalib::nbostream& stream) {
             TypedCells cells = tensor->cells();
             typify_invoke<1, TypifyCellType, CopyCellsToVector<T>>(cells.type, cells, values);
         } else {
-            Issue::report("dot_product feature: Expected dense tensor, but got type '%s'",
-                          tensor->type().to_spec().c_str());
+            Issue::report("dot_product feature: Expected dense tensor, but got type '{}'", tensor->type().to_spec());
         }
     } catch (const vespalib::eval::DecodeValueException& e) {
-        Issue::report("dot_product feature: Failed to decode tensor: %s", e.what());
+        Issue::report("dot_product feature: Failed to decode tensor: {}", e.what());
     }
 }
 
@@ -506,9 +505,9 @@ FeatureExecutor& createFromObject(const IAttributeVector* attribute, const fef::
     }
     // TODO: Add support for creating executor for weighted set string / integer attribute
     //       where the query vector is represented as an object instead of a string.
-    Issue::report("dot_product feature: The attribute vector '%s' is NOT of type array<int/long/float/double>"
+    Issue::report("dot_product feature: The attribute vector '{}' is NOT of type array<int/long/float/double>"
                   ", returning default value.",
-                  attribute->getName().c_str());
+                  attribute->getName());
     return stash.create<SingleZeroValueExecutor>();
 }
 
@@ -593,9 +592,9 @@ FeatureExecutor& createFromString(const IAttributeVector* attribute, const Prope
     }
 
     if (executor == nullptr) {
-        Issue::report("dot_product feature: The attribute vector '%s' is not of type weighted set string/integer nor"
+        Issue::report("dot_product feature: The attribute vector '{}' is not of type weighted set string/integer nor"
                       " array<int/long/float/double>, returning default value.",
-                      attribute->getName().c_str());
+                      attribute->getName());
         executor = &stash.create<SingleZeroValueExecutor>();
     }
     return *executor;
@@ -791,8 +790,8 @@ FeatureExecutor& DotProductBlueprint::createExecutor(const IQueryEnvironment& en
         attribute = upgradeIfNecessary(attribute, env);
     }
     if (attribute == nullptr) {
-        Issue::report("dot_product feature: The attribute vector '%s' was not found, returning default value.",
-                      getAttribute(env).c_str());
+        Issue::report("dot_product feature: The attribute vector '{}' was not found, returning default value.",
+                      getAttribute(env));
         return stash.create<SingleZeroValueExecutor>();
     }
     std::string          scratchPad;

@@ -28,7 +28,7 @@ std::vector<GeoLocationSpec> parseLocation(const string& location_str) {
     }
     GeoLocationParser locationParser;
     if (!locationParser.parseWithField(location_str)) {
-        Issue::report("Location parse error (location: '%s'): %s. Location ignored.", location_str.c_str(),
+        Issue::report("Location parse error (location: '{}'): {}. Location ignored.", location_str,
                       locationParser.getParseError());
         return fefLocations;
     }
@@ -56,7 +56,7 @@ QueryEnvironment::~QueryEnvironment() {
 void QueryEnvironment::addGeoLocation(const std::string& field, const std::string& location_str) {
     GeoLocationParser locationParser;
     if (!locationParser.parseNoField(location_str)) {
-        Issue::report("Location parse error (location: '%s'): %s. Location ignored.", location_str.c_str(),
+        Issue::report("Location parse error (location: '{}'): {}. Location ignored.", location_str,
                       locationParser.getParseError());
         return;
     }

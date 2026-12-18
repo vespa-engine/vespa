@@ -73,11 +73,12 @@ TEST(IssueTest, alternative_report_functions) {
     MyHandler my_handler;
     auto      capture = Issue::listen(my_handler);
     Issue::report(std::string("str"));
-    Issue::report("fmt_%s_%d", "msg", 7);
+    Issue::report("fmt_{}_{}", "msg", 7);
+    Issue::report("brace { here }");
     try {
         throw MyException("exception");
     } catch (const std::exception& e) {
         Issue::report(e);
     }
-    EXPECT_EQ(my_handler.list, make_list({"str", "fmt_msg_7", "exception"}));
+    EXPECT_EQ(my_handler.list, make_list({"str", "fmt_msg_7", "brace { here }", "exception"}));
 }

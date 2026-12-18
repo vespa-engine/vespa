@@ -123,7 +123,7 @@ GeoLocationSpec parse_location_string(const string& str) {
         auto attr_name = PositionDataType::getZCurveFieldName(parser.getFieldName());
         return GeoLocationSpec{attr_name, parser.getGeoLocation()};
     } else {
-        Issue::report("Location parse error (location: '%s'): %s", str.c_str(), parser.getParseError());
+        Issue::report("Location parse error (location: '{}'): {}", str, parser.getParseError());
     }
     return empty;
 }

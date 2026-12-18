@@ -390,7 +390,7 @@ std::unique_ptr<DocsumFieldWriter> AttributeDFWFactory::create(const IAttributeM
     auto        ctx = attr_mgr.createContext();
     const auto* attr = ctx->getAttribute(attr_name);
     if (attr == nullptr) {
-        Issue::report("No valid attribute vector found: '%s'", attr_name.c_str());
+        Issue::report("No valid attribute vector found: '{}'", attr_name);
         return {};
     }
     if (attr->hasMultiValue()) {

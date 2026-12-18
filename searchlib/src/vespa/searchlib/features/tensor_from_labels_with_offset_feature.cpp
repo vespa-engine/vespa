@@ -122,27 +122,27 @@ FeatureExecutor& createAttributeExecutor(const search::fef::IQueryEnvironment& e
                                          const std::string& offset_dim, vespalib::Stash& stash) {
     const IAttributeVector* attribute = env.getAttributeContext().getAttribute(attrName);
     if (attribute == nullptr) {
-        Issue::report("tensorFromLabelsWithOffset feature: The attribute vector '%s' was not found."
+        Issue::report("tensorFromLabelsWithOffset feature: The attribute vector '{}' was not found."
                       " Returning empty tensor.",
-                      attrName.c_str());
+                      attrName);
         return ConstantTensorExecutor::createEmpty(valueType, stash);
     }
     if (attribute->isFloatingPointType()) {
-        Issue::report("tensorFromLabelsWithOffset feature: The attribute vector '%s' must have basic type"
+        Issue::report("tensorFromLabelsWithOffset feature: The attribute vector '{}' must have basic type"
                       " string or integer. Returning empty tensor.",
-                      attrName.c_str());
+                      attrName);
         return ConstantTensorExecutor::createEmpty(valueType, stash);
     }
     if (attribute->getCollectionType() == search::attribute::CollectionType::WSET) {
-        Issue::report("tensorFromLabelsWithOffset feature: The attribute vector '%s' is a weighted set - use"
+        Issue::report("tensorFromLabelsWithOffset feature: The attribute vector '{}' is a weighted set - use"
                       " tensorFromWeightedSet instead. Returning empty tensor.",
-                      attrName.c_str());
+                      attrName);
         return ConstantTensorExecutor::createEmpty(valueType, stash);
     }
     if (attribute->getCollectionType() == search::attribute::CollectionType::SINGLE) {
-        Issue::report("tensorFromLabelsWithOffset feature: The attribute vector '%s' is single-valued - this"
+        Issue::report("tensorFromLabelsWithOffset feature: The attribute vector '{}' is single-valued - this"
                       " feature requires an array attribute. Returning empty tensor.",
-                      attrName.c_str());
+                      attrName);
         return ConstantTensorExecutor::createEmpty(valueType, stash);
     }
     if (attribute->isIntegerType()) {

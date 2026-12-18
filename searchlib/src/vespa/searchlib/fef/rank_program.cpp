@@ -69,11 +69,11 @@ struct OverrideVisitor : public IPropertiesVisitor {
                     if (tensor->type() == value_type) {
                         overrides.emplace_back(ref, std::move(tensor));
                     } else {
-                        Issue::report("override for feature '%s' has invalid type: expected %s, got %s", name.c_str(),
-                                      value_type.to_spec().c_str(), tensor->type().to_spec().c_str());
+                        Issue::report("override for feature '{}' has invalid type: expected {}, got {}", name,
+                                      value_type.to_spec(), tensor->type().to_spec());
                     }
                 } catch (const vespalib::eval::DecodeValueException& e) {
-                    Issue::report("override for feature '%s' has invalid format: %s", name.c_str(), e.what());
+                    Issue::report("override for feature '{}' has invalid format: {}", name, e.what());
                 }
             } else {
                 overrides.emplace_back(ref, vespalib::locale::c::strtod(prop.get().c_str(), nullptr));

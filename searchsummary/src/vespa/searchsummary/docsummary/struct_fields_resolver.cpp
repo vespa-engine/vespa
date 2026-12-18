@@ -94,24 +94,24 @@ StructFieldsResolver::StructFieldsResolver(const std::string& field_name, const 
 
     for (const auto& name : non_array_attributes) {
         if (uses_attribute(name)) {
-            Issue::report("StructFieldsResolver: Attribute '%s' is not an array attribute", name.c_str());
+            Issue::report("StructFieldsResolver: Attribute '{}' is not an array attribute", name);
             _error = true;
         }
     }
 
     if (!_error && _is_map_of_struct) {
         if (!_has_map_key) {
-            Issue::report("StructFieldsResolver: Missing key attribute '%s', have value attributes for map",
-                          _map_key_attribute.c_str());
+            Issue::report("StructFieldsResolver: Missing key attribute '{}', have value attributes for map",
+                          _map_key_attribute);
             _error = true;
         } else if (_array_fields.size() != 1u) {
             if (declared_shape == CombinerShape::MAP_OF_STRUCT) {
-                Issue::report("StructFieldsResolver: Field '%s' is configured as a map of struct, but has struct "
-                              "field attributes besides '%s.key' which are not sub-fields of '%s.value'",
-                              field_name.c_str(), field_name.c_str(), field_name.c_str());
+                Issue::report("StructFieldsResolver: Field '{}' is configured as a map of struct, but has struct "
+                              "field attributes besides '{}.key' which are not sub-fields of '{}.value'",
+                              field_name, field_name, field_name);
             } else {
-                Issue::report("StructFieldsResolver: Could not determine if field '%s' is array or map of struct",
-                              field_name.c_str());
+                Issue::report("StructFieldsResolver: Could not determine if field '{}' is array or map of struct",
+                              field_name);
             }
             _error = true;
         }
@@ -131,9 +131,9 @@ void StructFieldsResolver::resolve_shape(CombinerShape declared_shape) {
             _is_map_of_scalar = false;
             return;
         }
-        Issue::report("StructFieldsResolver: Field '%s' is configured as an array of struct, but has "
-                      "'%s.value.<name>' struct field attributes; deducing its shape instead",
-                      _field_name.c_str(), _field_name.c_str());
+        Issue::report("StructFieldsResolver: Field '{}' is configured as an array of struct, but has "
+                      "'{}.value.<name>' struct field attributes; deducing its shape instead",
+                      _field_name, _field_name);
         break;
     case CombinerShape::MAP_OF_STRUCT:
         if (has_value_sub_fields) {
@@ -141,9 +141,9 @@ void StructFieldsResolver::resolve_shape(CombinerShape declared_shape) {
             _is_map_of_scalar = false;
             return;
         }
-        Issue::report("StructFieldsResolver: Field '%s' is configured as a map of struct, but has no "
-                      "'%s.value.<name>' struct field attribute; deducing its shape instead",
-                      _field_name.c_str(), _field_name.c_str());
+        Issue::report("StructFieldsResolver: Field '{}' is configured as a map of struct, but has no "
+                      "'{}.value.<name>' struct field attribute; deducing its shape instead",
+                      _field_name, _field_name);
         break;
     case CombinerShape::MAP_OF_SCALAR:
         if (looks_like_map_of_scalar) {
@@ -151,9 +151,9 @@ void StructFieldsResolver::resolve_shape(CombinerShape declared_shape) {
             _is_map_of_scalar = true;
             return;
         }
-        Issue::report("StructFieldsResolver: Field '%s' is configured as a map of scalar, but does not have "
-                      "exactly the struct field attributes '%s.key' and '%s.value'; deducing its shape instead",
-                      _field_name.c_str(), _field_name.c_str(), _field_name.c_str());
+        Issue::report("StructFieldsResolver: Field '{}' is configured as a map of scalar, but does not have "
+                      "exactly the struct field attributes '{}.key' and '{}.value'; deducing its shape instead",
+                      _field_name, _field_name, _field_name);
         break;
     case CombinerShape::INFER:
         break;
@@ -198,24 +198,24 @@ void StructFieldsResolver::apply_struct_field_selection(std::span<const std::str
     bool has_unknown_name = false;
     for (auto name = selected_struct_fields.begin(); name != selected_struct_fields.end(); ++name) {
         if (std::find(selectable_fields.begin(), selectable_fields.end(), *name) == selectable_fields.end()) {
-            Issue::report("StructFieldsResolver: '%s' is not a struct field attribute sub-field of field '%s'",
-                          name->c_str(), _field_name.c_str());
+            Issue::report("StructFieldsResolver: '{}' is not a struct field attribute sub-field of field '{}'", *name,
+                          _field_name);
             _error = true;
             has_unknown_name = true;
         } else if (std::find(selected_struct_fields.begin(), name, *name) != name) {
             // Harmless, since the selection is only ever used for membership tests, but it means the
             // configuration says something it does not need to say.
-            Issue::report("StructFieldsResolver: Struct field '%s' of field '%s' is selected more than once",
-                          name->c_str(), _field_name.c_str());
+            Issue::report("StructFieldsResolver: Struct field '{}' of field '{}' is selected more than once", *name,
+                          _field_name);
         }
     }
     // Only reported when the selection is otherwise valid, since an unknown name explains an empty
     // selection better than this does. Without any value sub-fields the field would silently be written
     // as an array of key-only structs instead of as a map, so refuse it instead.
     if (_is_map_of_struct && _map_value_fields.empty() && !has_unknown_name) {
-        Issue::report("StructFieldsResolver: Selected struct fields for map field '%s' do not include "
+        Issue::report("StructFieldsResolver: Selected struct fields for map field '{}' do not include "
                       "any of its value sub-fields",
-                      _field_name.c_str());
+                      _field_name);
         _error = true;
     }
 }

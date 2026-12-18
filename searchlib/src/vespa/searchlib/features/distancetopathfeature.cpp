@@ -139,20 +139,20 @@ search::fef::FeatureExecutor& DistanceToPathBlueprint::createExecutor(const sear
         }
         if (pos != nullptr) {
             if (!pos->isIntegerType()) {
-                Issue::report("distance_to_path feature: The position attribute '%s' is not an integer attribute. "
+                Issue::report("distance_to_path feature: The position attribute '{}' is not an integer attribute. "
                               "Will use default distance.",
-                              pos->getName().c_str());
+                              pos->getName());
                 pos = nullptr;
             } else if (pos->getCollectionType() == attribute::CollectionType::WSET) {
-                Issue::report("distance_to_path feature: The position attribute '%s' is a weighted set attribute. "
+                Issue::report("distance_to_path feature: The position attribute '{}' is a weighted set attribute. "
                               "Will use default distance.",
-                              pos->getName().c_str());
+                              pos->getName());
                 pos = nullptr;
             }
         } else {
             Issue::report(
-                "distance_to_path feature: The position attribute '%s' was not found. Will use default distance.",
-                _posAttr.c_str());
+                "distance_to_path feature: The position attribute '{}' was not found. Will use default distance.",
+                _posAttr);
         }
     } else {
         Issue::report("distance_to_path feature: No path given in query. Will use default distance.");

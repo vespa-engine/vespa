@@ -63,22 +63,22 @@ FeatureExecutor& createAttributeExecutor(const search::fef::IQueryEnvironment& e
                                          const ValueType& valueType, vespalib::Stash& stash) {
     const IAttributeVector* attribute = env.getAttributeContext().getAttribute(attrName);
     if (attribute == nullptr) {
-        Issue::report("tensor_from_labels feature: The attribute vector '%s' was not found."
+        Issue::report("tensor_from_labels feature: The attribute vector '{}' was not found."
                       " Returning empty tensor.",
-                      attrName.c_str());
+                      attrName);
         return ConstantTensorExecutor::createEmpty(valueType, stash);
     }
     if (attribute->isFloatingPointType()) {
-        Issue::report("tensor_from_labels feature: The attribute vector '%s' must have basic type string or integer."
+        Issue::report("tensor_from_labels feature: The attribute vector '{}' must have basic type string or integer."
                       " Returning empty tensor.",
-                      attrName.c_str());
+                      attrName);
         return ConstantTensorExecutor::createEmpty(valueType, stash);
     }
     if (attribute->getCollectionType() == search::attribute::CollectionType::WSET) {
-        Issue::report("tensor_from_labels feature: The attribute vector '%s' is a weighted set - use "
+        Issue::report("tensor_from_labels feature: The attribute vector '{}' is a weighted set - use "
                       "tensorFromWeightedSet instead."
                       " Returning empty tensor.",
-                      attrName.c_str());
+                      attrName);
         return ConstantTensorExecutor::createEmpty(valueType, stash);
     }
     // Note that for array attribute vectors the default weight is 1.0 for all values.

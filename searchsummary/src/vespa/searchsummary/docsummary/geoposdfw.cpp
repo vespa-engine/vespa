@@ -111,7 +111,7 @@ GeoPositionDFW::UP GeoPositionDFW::create(const char* attribute_name, const IAtt
         }
         const IAttributeVector* attribute = context->getAttribute(attribute_name);
         if (!attribute) {
-            Issue::report("GeoPositionDFW::create: could not get attribute '%s' from context", attribute_name);
+            Issue::report("GeoPositionDFW::create: could not get attribute '{}' from context", attribute_name);
             return {};
         }
     }

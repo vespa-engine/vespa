@@ -130,9 +130,9 @@ SearchView::~SearchView() = default;
 std::unique_ptr<DocsumReply> SearchView::getDocsums(const DocsumRequest& req) {
     LOGF(spam, "getDocsums(): resultClass({}), numHits({})", req.resultClassName, req.hits.size());
     if (_summarySetup->getResultConfig().lookupResultClass(req.resultClassName) == nullptr) {
-        Issue::report("There is no summary class with name '%s' in the summary config. Returning empty document "
-                      "summary for %zu hit(s)",
-                      req.resultClassName.c_str(), req.hits.size());
+        Issue::report("There is no summary class with name '{}' in the summary config. Returning empty document "
+                      "summary for {} hit(s)",
+                      req.resultClassName, req.hits.size());
         return createEmptyReply(req);
     }
     SearchView::InternalDocsumReply reply = getDocsumsInternal(req);

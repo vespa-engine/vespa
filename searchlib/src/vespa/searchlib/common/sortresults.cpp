@@ -192,12 +192,12 @@ bool FastS_SortSpec::Add(IAttributeContext& vecMan, const FieldSortSpec& field_s
         // The key handle is compared for the whole query, so only m.key needs a stable enum.
         vector = vecMan.getAttribute(value_name);
         if (!vector) {
-            Issue::report("sort spec: Attribute vector '%s' is not valid. Skipped in sorting", value_name.c_str());
+            Issue::report("sort spec: Attribute vector '{}' is not valid. Skipped in sorting", value_name);
             return false;
         }
         const auto* key_vector = vecMan.getAttributeStableEnum(key_name);
         if (!key_vector) {
-            Issue::report("sort spec: Attribute vector '%s' is not valid. Skipped in sorting", key_name.c_str());
+            Issue::report("sort spec: Attribute vector '{}' is not valid. Skipped in sorting", key_name);
             return false;
         }
         sort_blob_writer = make_map_lookup_sort_blob_writer(*key_vector, *vector, field_sort_spec);
@@ -212,13 +212,13 @@ bool FastS_SortSpec::Add(IAttributeContext& vecMan, const FieldSortSpec& field_s
         type = (field_sort_spec.is_ascending()) ? ASC_VECTOR : DESC_VECTOR;
         vector = vecMan.getAttribute(field_sort_spec._field);
         if (!vector) {
-            Issue::report("sort spec: Attribute vector '%s' is not valid. Skipped in sorting",
-                          field_sort_spec._field.c_str());
+            Issue::report("sort spec: Attribute vector '{}' is not valid. Skipped in sorting",
+                          field_sort_spec._field);
             return false;
         }
         if (!vector->is_sortable()) {
-            Issue::report("sort spec: Attribute vector '%s' is not sortable. Skipped in sorting",
-                          field_sort_spec._field.c_str());
+            Issue::report("sort spec: Attribute vector '{}' is not sortable. Skipped in sorting",
+                          field_sort_spec._field);
             return false;
         }
     }
@@ -404,7 +404,7 @@ bool FastS_SortSpec::bind_numeric_provider(INumericSortValueProvider* provider) 
             uint32_t ordinal =
                 (provider != nullptr) ? provider->ordinal(spec->_field) : INumericSortValueProvider::invalid_ordinal;
             if (ordinal == INumericSortValueProvider::invalid_ordinal) {
-                Issue::report("sort spec: no sort value available for rank feature '%s'", spec->_field.c_str());
+                Issue::report("sort spec: no sort value available for rank feature '{}'", spec->_field);
                 _numeric_provider = nullptr;
                 // Leave the object unusable for sorting even if the caller ignores
                 // the return value and sorts anyway.
@@ -437,7 +437,7 @@ bool FastS_SortSpec::Init(const std::string& sortStr, IAttributeContext& vecMan)
     try {
         parsed = ParsedSortSpec(sortStr);
     } catch (const std::exception&) {
-        Issue::report("Failed parsing sortspec: %s", sortStr.c_str());
+        Issue::report("Failed parsing sortspec: {}", sortStr);
         return true;
     }
     return Init(parsed, vecMan);
@@ -451,7 +451,7 @@ bool FastS_SortSpec::Init(const ParsedSortSpec& parsed, IAttributeContext& vecMa
             retval = Add(vecMan, *it);
         }
     } catch (const std::exception& e) {
-        Issue::report("Failed parsing sortspec: %s", parsed.getSpec().c_str());
+        Issue::report("Failed parsing sortspec: {}", parsed.getSpec());
         return retval;
     }
 

@@ -9,8 +9,6 @@
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/issue.h>
 
-#include <format>
-
 #include <vespa/log/log.h>
 LOG_SETUP(".searchlib.aggregation.groupinglevel");
 
@@ -106,7 +104,7 @@ void GroupingLevel::SingleValueGrouper::groupDoc(Group& g, const ResultNode& res
     try {
         allowed = _filter.allow(doc, rank);
     } catch (const vespalib::IllegalArgumentException& e) {
-        vespalib::Issue::report(std::format("Grouping filter error: {}", e.getMessage()));
+        vespalib::Issue::report("Grouping filter error: {}", e.getMessage());
         return;
     }
 

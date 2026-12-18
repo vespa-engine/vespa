@@ -488,7 +488,7 @@ void SearchVisitor::init(const Parameters& params) {
             } catch (const std::runtime_error& e) {
                 // The container may pass a spec the backend parser rejects. Don't sort then, the
                 // hits stay in rank order, as in proton.
-                Issue::report("Failed parsing sortspec '%s': %s", sort_spec.c_str(), e.what());
+                Issue::report("Failed parsing sortspec '{}': {}", sort_spec, e.what());
             }
         }
 
@@ -671,15 +671,14 @@ void SearchVisitor::RankController::processAccessedAttributes(const QueryEnviron
                         fid);
                     attributeFields.emplace_back(fid, std::move(attr));
                 } else {
-                    Issue::report("Cannot locate attribute '%s' in the attribute manager. "
+                    Issue::report("Cannot locate attribute '{}' in the attribute manager. "
                                   "Ignore access hint about this attribute",
-                                  name.c_str());
+                                  name);
                 }
             }
         } else {
             Issue::report(
-                "Cannot locate field '%s' in the index environment. Ignore access hint about this attribute",
-                name.c_str());
+                "Cannot locate field '{}' in the index environment. Ignore access hint about this attribute", name);
         }
     }
 }
@@ -873,7 +872,7 @@ void SearchVisitor::setupScratchDocument(const StringFieldIdTMap& fieldsInQuery)
     }
     // Setup document type mapping
     if (_fieldSearchSpecMap.documentTypeMap().size() != 1) {
-        Issue::report("We have %zd document types in the vsmfields config when we expected 1. Using the first one",
+        Issue::report("We have {} document types in the vsmfields config when we expected 1. Using the first one",
                       _fieldSearchSpecMap.documentTypeMap().size());
     }
     _fieldsUnion = fieldsInQuery.map();
@@ -944,9 +943,8 @@ void SearchVisitor::setupAttributeVector(const FieldPath& fieldPath) {
         LOG(debug, "Adding attribute '%s' for field '%s' with data type '%s' (%s)", attr->getName().c_str(),
             attrName.c_str(), fv.getDataType()->getName().c_str(), fv.className());
         if (!_attrMan.add(attr)) {
-            Issue::report("Failed adding attribute '%s' for field '%s' with data type '%s' (%s)",
-                          attr->getName().c_str(), attrName.c_str(), fv.getDataType()->getName().c_str(),
-                          fv.className());
+            Issue::report("Failed adding attribute '{}' for field '{}' with data type '{}' ({})", attr->getName(),
+                          attrName, fv.getDataType()->getName(), fv.className());
         }
     } else {
         LOG(debug,
@@ -973,8 +971,8 @@ void SearchVisitor::setupAttributeVectorsForSorting(const search::common::SortSp
             if (field_sort_spec._map_key.has_value()) {
                 // The container rejects these. Skip the clause if one arrives anyway; the other
                 // clauses still sort.
-                Issue::report("Sorting by a map value is not supported in streaming search (field '%s{\"%s\"}')",
-                              field_sort_spec._field.c_str(), field_sort_spec._map_key->c_str());
+                Issue::report("Sorting by a map value is not supported in streaming search (field '{}{{\"{}\"}}')",
+                              field_sort_spec._field, *field_sort_spec._map_key);
                 continue;
             }
             vsm::FieldIdT fid = _fieldSearchSpecMap.nameIdMap().fieldNo(field_sort_spec._field);
@@ -998,13 +996,13 @@ void SearchVisitor::setupAttributeVectorsForSorting(const search::common::SortSp
                         _attributeFields[index]._sort_blob_writer = std::move(sort_blob_writer);
                         _sortList.push_back(index);
                     } else {
-                        Issue::report("Attribute '%s' is not sortable", field_sort_spec._field.c_str());
+                        Issue::report("Attribute '{}' is not sortable", field_sort_spec._field);
                     }
                 } else {
-                    Issue::report("Attribute '%s' is not valid", field_sort_spec._field.c_str());
+                    Issue::report("Attribute '{}' is not valid", field_sort_spec._field);
                 }
             } else {
-                Issue::report("Cannot locate field '%s' in field name registry", field_sort_spec._field.c_str());
+                Issue::report("Cannot locate field '{}' in field name registry", field_sort_spec._field);
             }
         }
     } else {
@@ -1040,9 +1038,9 @@ void SearchVisitor::setupGrouping(const std::vector<char>& groupingBlob) {
                 Issue::report("You cannot collect hits with an all aggregator yet.");
             }
         } catch (const document::FieldNotFoundException& e) {
-            Issue::report("Could not locate field for grouping number %ld : %s", i, e.getMessage().c_str());
+            Issue::report("Could not locate field for grouping number {} : {}", i, e.getMessage());
         } catch (const std::exception& e) {
-            Issue::report("Unknown issue for grouping number %ld : %s", i, e.what());
+            Issue::report("Unknown issue for grouping number {} : {}", i, e.what());
         }
     }
 }
@@ -1088,8 +1086,8 @@ void SearchVisitor::handleDocuments(const document::BucketId&, DocEntryList& ent
                 handleDocument(document);
             }
         } catch (const std::exception& e) {
-            Issue::report("Caught exception handling document '%s'. Exception='%s'",
-                          document->docDoc().getId().getScheme().toString().c_str(), e.what());
+            Issue::report("Caught exception handling document '{}'. Exception='{}'",
+                          document->docDoc().getId().getScheme().toString(), e.what());
         }
     }
 }

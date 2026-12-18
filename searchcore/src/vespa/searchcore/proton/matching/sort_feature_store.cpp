@@ -150,7 +150,7 @@ void SortFeatureStore::fail(const char* reason, uint32_t docid) {
     _phase = Phase::failed;
     _seek_row = ~0u;
     LOGF(warning, "error [{}] in sort feature store (docid={})", reason, docid);
-    vespalib::Issue::report("sort feature store: %s (docid %u); failing the query", reason, docid);
+    vespalib::Issue::report("sort feature store: {} (docid {}); failing the query", reason, docid);
 }
 
 const char* SortFeatureStore::current_phase() const noexcept {

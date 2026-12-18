@@ -72,9 +72,9 @@ private:
     void buildIntermediate(IntermediateBlueprint* b, NodeType& n) __attribute__((noinline));
 
     void buildWeakAnd(ProtonWeakAnd& n) {
-        auto*         wand = new WeakAndBlueprint(n.getTargetNumHits(),
-                                                  _requestContext.get_create_blueprint_params().weakand_stop_word_strategy,
-                                                  is_search_multi_threaded());
+        auto* wand = new WeakAndBlueprint(n.getTargetNumHits(),
+                                          _requestContext.get_create_blueprint_params().weakand_stop_word_strategy,
+                                          is_search_multi_threaded());
         Blueprint::UP result(wand);
         for (auto node : n.getChildren()) {
             uint32_t weight = getWeightFromNode(*node).percent();
@@ -155,12 +155,12 @@ private:
             std::string document_type_name(_context.get_document_type_name());
             if (n.numFields() == 0) {
                 vespalib::Issue::report(
-                    "SameElement operator does not search in a field. Is '%s' a field of document type '%s'?",
-                    n.getView().c_str(), document_type_name.c_str());
+                    "SameElement operator does not search in a field. Is '{}' a field of document type '{}'?",
+                    n.getView(), document_type_name);
             } else if (n.numFields() > 1) {
-                vespalib::Issue::report("SameElement operator searches in more than one field: '%s' maps to "
-                                        "%zu fields of document type '%s'.",
-                                        n.getView().c_str(), n.numFields(), document_type_name.c_str());
+                vespalib::Issue::report("SameElement operator searches in more than one field: '{}' maps to "
+                                        "{} fields of document type '{}'.",
+                                        n.getView(), n.numFields(), document_type_name);
             }
             _result = std::make_unique<EmptyBlueprint>();
         }

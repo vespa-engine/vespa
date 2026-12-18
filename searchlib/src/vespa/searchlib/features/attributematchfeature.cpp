@@ -307,8 +307,7 @@ bool AttributeMatchBlueprint::setup(const IIndexEnvironment& env, const Paramete
 FeatureExecutor& AttributeMatchBlueprint::createExecutor(const IQueryEnvironment& env, vespalib::Stash& stash) const {
     const IAttributeVector* attribute = env.getAttributeContext().getAttribute(_params.attrInfo->name());
     if (attribute == nullptr) {
-        Issue::report("attribute_match feature: The attribute vector '%s' was not found.",
-                      _params.attrInfo->name().c_str());
+        Issue::report("attribute_match feature: The attribute vector '{}' was not found.", _params.attrInfo->name());
         std::vector<feature_t> values;
         values.push_back(0.0); // completeness
         values.push_back(0.0); // queryCompleteness

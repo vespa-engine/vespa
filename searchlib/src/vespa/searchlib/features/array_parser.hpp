@@ -46,15 +46,15 @@ template <typename OutputType> void ArrayParser::parsePartial(const std::string&
                     if ((colon == ':') && is.eof()) {
                         output.emplace_back(value, key);
                     } else {
-                        Issue::report("Could not parse item '%s' in query vector '%s', skipping. "
+                        Issue::report("Could not parse item '{}' in query vector '{}', skipping. "
                                       "Expected ':' between dimension and component.",
-                                      std::string(item).c_str(), input.c_str());
+                                      item, input);
                         return;
                     }
                 } catch (vespalib::IllegalArgumentException& e) {
-                    Issue::report("Could not parse item '%s' in query vector '%s', skipping. "
+                    Issue::report("Could not parse item '{}' in query vector '{}', skipping. "
                                   "Incorrect type of operands",
-                                  std::string(item).c_str(), input.c_str());
+                                  item, input);
                     return;
                 }
                 if (commaPos != std::string::npos) {
@@ -71,16 +71,15 @@ template <typename OutputType> void ArrayParser::parsePartial(const std::string&
                     is >> value;
                     output.emplace_back(value, index++);
                 } catch (vespalib::IllegalArgumentException& e) {
-                    Issue::report("Could not parse item[%ld] = '%s' in query vector '%s', skipping. "
+                    Issue::report("Could not parse item[{}] (remaining input '{}') in query vector '{}', skipping. "
                                   "Incorrect type of operands",
-                                  output.size(), is.str().c_str(), std::string(s).c_str());
+                                  output.size(), is.str(), s);
                     return;
                 }
             }
         }
     } else {
-        Issue::report("Could not parse query vector '%s'. Expected surrounding '(' and ')' or '{' and '}'.",
-                      input.c_str());
+        Issue::report("Could not parse query vector '{}'. Expected surrounding '(' and ')' or '{{' and '}}'.", input);
     }
 }
 

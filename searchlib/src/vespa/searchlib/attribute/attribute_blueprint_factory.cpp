@@ -624,8 +624,8 @@ public:
             setResult(std::make_unique<AttributeFieldBlueprint>(_field, _attr, stack, scParams));
         } catch (const vespalib::IllegalArgumentException& ex) {
             Issue::report(
-                "Failed to create blueprint for term in attribute field '%s': %s. Returning empty blueprint",
-                _field.getName().c_str(), ex.getMessage().c_str());
+                "Failed to create blueprint for term in attribute field '{}': {}. Returning empty blueprint",
+                _field.getName(), ex.getMessage());
             setResult(std::make_unique<queryeval::EmptyBlueprint>(_field));
         }
     }
@@ -764,8 +764,8 @@ public:
     void visit(query::InTerm& n) override { visit_wset_or_in_term<query::InTerm, attribute::InTermSearch>(n); }
 
     void fail_nearest_neighbor_term(query::NearestNeighborTerm& n, const std::string& error_msg) {
-        Issue::report("NearestNeighborTerm(%s, %s): %s. Returning empty blueprint", _field.getName().c_str(),
-                      n.get_query_tensor_name().c_str(), error_msg.c_str());
+        Issue::report("NearestNeighborTerm({}, {}): {}. Returning empty blueprint", _field.getName(),
+                      n.get_query_tensor_name(), error_msg);
         setResult(std::make_unique<queryeval::EmptyBlueprint>(_field));
     }
     void visit(query::NearestNeighborTerm& n) override {
@@ -804,9 +804,9 @@ public:
     void visit(query::SparseTensorWandTerm& n) override {
         const auto* query_tensor = getRequestContext().get_query_tensor(n.get_query_tensor_name());
         if (query_tensor == nullptr) {
-            Issue::report("SparseTensorWandTerm(%s, %s): Query tensor was not found in request context. "
+            Issue::report("SparseTensorWandTerm({}, {}): Query tensor was not found in request context. "
                           "Returning empty blueprint",
-                          _field.getName().c_str(), n.get_query_tensor_name().c_str());
+                          _field.getName(), n.get_query_tensor_name());
             return setResult(std::make_unique<queryeval::EmptyBlueprint>(_field));
         }
         try {
@@ -815,8 +815,8 @@ public:
             setResult(std::make_unique<queryeval::SparseTensorWandBlueprint>(
                 _field, attr_tensor, *query_tensor, n.get_target_num_hits(), n.get_score_threshold()));
         } catch (const vespalib::IllegalArgumentException& ex) {
-            Issue::report("SparseTensorWandTerm(%s, %s): %s. Returning empty blueprint", _field.getName().c_str(),
-                          n.get_query_tensor_name().c_str(), ex.getMessage().c_str());
+            Issue::report("SparseTensorWandTerm({}, {}): {}. Returning empty blueprint", _field.getName(),
+                          n.get_query_tensor_name(), ex.getMessage());
             setResult(std::make_unique<queryeval::EmptyBlueprint>(_field));
         }
     }
@@ -827,8 +827,8 @@ public:
             setResult(
                 std::make_unique<queryeval::SparseTensorDotProductBlueprint>(_field, attr_tensor, n.get_labels()));
         } catch (const vespalib::IllegalArgumentException& ex) {
-            Issue::report("SparseTensorDotProductTerm(%s): %s. Returning empty blueprint", _field.getName().c_str(),
-                          ex.getMessage().c_str());
+            Issue::report("SparseTensorDotProductTerm({}): {}. Returning empty blueprint", _field.getName(),
+                          ex.getMessage());
             setResult(std::make_unique<queryeval::EmptyBlueprint>(_field));
         }
     }
@@ -875,7 +875,7 @@ Blueprint::UP AttributeBlueprintFactory::createBlueprint(const IRequestContext& 
                                                          fef::MatchDataLayout& global_layout) {
     const IAttributeVector* attr(requestContext.getAttribute(field.getName()));
     if (attr == nullptr) {
-        Issue::report("attribute not found: %s", field.getName().c_str());
+        Issue::report("attribute not found: {}", field.getName());
         return std::make_unique<queryeval::EmptyBlueprint>(field);
     }
     try {

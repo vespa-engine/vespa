@@ -79,32 +79,32 @@ void NearestNeighborFieldSearcher::prepare(search::streaming::QueryTermList& qtl
     FieldSearcher::prepare(qtl, buf, field_paths, query_env);
     const auto* tensor_type = field_paths[field()].back().getDataType().cast_tensor();
     if (tensor_type == nullptr) {
-        vespalib::Issue::report("Data type for field %u is '%s', but expected it to be a tensor type", field(),
-                                field_paths[field()].back().getDataType().toString().c_str());
+        vespalib::Issue::report("Data type for field {} is '{}', but expected it to be a tensor type", field(),
+                                field_paths[field()].back().getDataType().toString());
     }
     _attr = make_attribute(tensor_type->getTensorType(), _metric);
     _calcs.clear();
     for (auto term : qtl) {
         auto* nn_term = term->as_nearest_neighbor_query_node();
         if (nn_term == nullptr) {
-            vespalib::Issue::report("Query term (%s) searching field %u is NOT a NearestNeighborQueryNode",
-                                    term->getClassName().c_str(), field());
+            vespalib::Issue::report("Query term ({}) searching field {} is NOT a NearestNeighborQueryNode",
+                                    term->getClassName(), field());
             continue;
         }
         auto query_value = QueryValue::from_config(nn_term->get_query_tensor_name(), query_env.getIndexEnvironment());
         query_value.prepare_shared_state(query_env, query_env.getObjectStore());
         const auto* tensor_value = query_value.lookup_value(query_env.getObjectStore());
         if (tensor_value == nullptr) {
-            vespalib::Issue::report("Could not find query tensor for NearestNeighborQueryNode(%s, %s)",
-                                    nn_term->index().c_str(), nn_term->get_query_tensor_name().c_str());
+            vespalib::Issue::report("Could not find query tensor for NearestNeighborQueryNode({}, {})",
+                                    nn_term->index(), nn_term->get_query_tensor_name());
             continue;
         }
         try {
             auto calc = DistanceCalculator::make_with_validation(*_attr, *tensor_value);
             _calcs.push_back(std::make_unique<NodeAndCalc>(nn_term, std::move(calc)));
         } catch (const vespalib::IllegalArgumentException& ex) {
-            vespalib::Issue::report("Could not create DistanceCalculator for NearestNeighborQueryNode(%s, %s): %s",
-                                    nn_term->index().c_str(), nn_term->get_query_tensor_name().c_str(), ex.what());
+            vespalib::Issue::report("Could not create DistanceCalculator for NearestNeighborQueryNode({}, {}): {}",
+                                    nn_term->index(), nn_term->get_query_tensor_name(), ex.what());
         }
     }
 }
@@ -133,7 +133,7 @@ DistanceMetric NearestNeighborFieldSearcher::distance_metric_from_string(std::st
     try {
         return DistanceMetricUtils::to_distance_metric(v);
     } catch (vespalib::IllegalStateException&) {
-        vespalib::Issue::report("Distance metric '%s' is not supported. Using 'euclidean' instead", v.c_str());
+        vespalib::Issue::report("Distance metric '{}' is not supported. Using 'euclidean' instead", v);
         return DistanceMetric::Euclidean;
     }
 }

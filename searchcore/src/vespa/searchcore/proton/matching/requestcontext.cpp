@@ -52,7 +52,7 @@ const vespalib::eval::Value* RequestContext::get_query_tensor(const std::string&
         value.prepare_shared_state(_query_env, _shared_store);
         return value.lookup_value(_shared_store);
     } catch (const search::fef::InvalidValueTypeException& ex) {
-        Issue::report("Invalid type '%s' for query tensor '%s'", ex.getMessage().c_str(), tensor_name.c_str());
+        Issue::report("Invalid type '{}' for query tensor '{}'", ex.getMessage(), tensor_name);
         return nullptr;
     }
 }

@@ -75,8 +75,8 @@ void RankProcessor::resolve_fields_from_children(QueryTermData& qtd, const Multi
                 field_ids.insert(field_id);
             }
         } else {
-            Issue::report("Could not find a view for index '%s'. Ranking no fields.",
-                          getIndexName(subterm->index(), expandedIndexName).c_str());
+            Issue::report("Could not find a view for index '{}'. Ranking no fields.",
+                          getIndexName(subterm->index(), expandedIndexName));
         }
     }
     std::vector<uint32_t> sorted_field_ids;
@@ -99,8 +99,8 @@ void RankProcessor::resolve_fields_from_term(QueryTermData& qtd, const search::s
             qtd.getTermData().addField(field_id).setHandle(_mdLayout.allocTermField(field_id));
         }
     } else {
-        Issue::report("Could not find a view for index '%s'. Ranking no fields.",
-                      getIndexName(term.index(), expandedIndexName).c_str());
+        Issue::report("Could not find a view for index '{}'. Ranking no fields.",
+                      getIndexName(term.index(), expandedIndexName));
     }
     LOG(debug, "Setup query term '%s:%s'", getIndexName(term.index(), expandedIndexName).c_str(), term.getTerm());
 }

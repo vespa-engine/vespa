@@ -150,7 +150,7 @@ SelectedSortFeatures select_sort_features(const std::string& sort_spec_str, cons
         // A malformed spec that may sort by rank features fails the query. Others are
         // left to ResultProcessor, which then installs a sorter with no levels.
         if (sort_spec_str.find("feature(") != std::string::npos) {
-            Issue::report("Failed parsing sortspec '%s': %s", sort_spec_str.c_str(), sort_spec.parse_error.c_str());
+            Issue::report("Failed parsing sortspec '{}': {}", sort_spec_str, sort_spec.parse_error);
             selected.parse_failed = true;
         }
         return selected;
@@ -168,8 +168,7 @@ SelectedSortFeatures select_sort_features(const std::string& sort_spec_str, cons
             continue;
         }
         if (!rank_setup.has_sort_feature(field._field_or_name)) {
-            Issue::report("sort spec: rank feature '%s' is not an allowed sort feature",
-                          field._field_or_name.c_str());
+            Issue::report("sort spec: rank feature '{}' is not an allowed sort feature", field._field_or_name);
             selected.parse_failed = true;
             selected.public_names.clear();
             return selected;
@@ -353,7 +352,7 @@ SearchReply::UP Matcher::match(const SearchRequest& request, vespalib::ThreadBun
         try {
             groupingContext.deserialize(request.groupSpec.data(), request.groupSpec.size());
         } catch (const vespalib::IllegalArgumentException& e) {
-            vespalib::Issue::report("Matcher::match failed to deserialize grouping context: %s", e.message());
+            vespalib::Issue::report("Matcher::match failed to deserialize grouping context: {}", e.message());
             LOGF(error, "Failed to deserialize grouping context: {}", e.message());
             return reply;
         }
@@ -427,8 +426,8 @@ SearchReply::UP Matcher::match(const SearchRequest& request, vespalib::ThreadBun
         const bool ordered_hits_needed = (params.hits != 0) || !groupingContext.empty();
         if (!selected_sort.public_names.empty() && ordered_hits_needed) {
             if (!mtf->prepare_and_install_sort_features(selected_sort.public_names)) {
-                Issue::report("sort spec '%s': rank feature sort values are unavailable; failing the query",
-                              request.sortSpec.c_str());
+                Issue::report("sort spec '{}': rank feature sort values are unavailable; failing the query",
+                              request.sortSpec);
                 return reply;
             }
             if (mtf->get_request_context().getDoom().soft_doom()) {
@@ -445,7 +444,7 @@ SearchReply::UP Matcher::match(const SearchRequest& request, vespalib::ThreadBun
             if (request_sort_spec.malformed()) {
                 // An empty spec installs a sorter with no levels, as FastS_SortSpec::Init
                 // does for a bad spec.
-                Issue::report("Failed parsing sortspec: %s", request.sortSpec.c_str());
+                Issue::report("Failed parsing sortspec: {}", request.sortSpec);
                 sort_spec.emplace();
             } else {
                 sort_spec = std::move(request_sort_spec.parsed);
@@ -470,8 +469,8 @@ SearchReply::UP Matcher::match(const SearchRequest& request, vespalib::ThreadBun
         // be silently downgraded to another order; fail the query closed instead.
         const bool sort_feature_failed = rp.sort_feature_failed();
         if (sort_feature_failed) {
-            Issue::report("sort spec '%s': rank feature sort values were not available; failing the query",
-                          request.sortSpec.c_str());
+            Issue::report("sort spec '{}': rank feature sort values were not available; failing the query",
+                          request.sortSpec);
             reply = std::make_unique<SearchReply>();
             initCoverage(reply->coverage, metaStore, bucketdb);
         } else {

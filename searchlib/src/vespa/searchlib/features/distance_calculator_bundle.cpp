@@ -28,8 +28,8 @@ void prepare_query_tensor(const fef::IQueryEnvironment& env, fef::IObjectStore& 
         auto qvalue = QueryValue::from_config(query_tensor_name, env.getIndexEnvironment());
         qvalue.prepare_shared_state(env, store);
     } catch (const InvalidValueTypeException& ex) {
-        Issue::report("%s feature: Query tensor '%s' has invalid type '%s'.", feature_name.c_str(),
-                      query_tensor_name.c_str(), ex.type_str().c_str());
+        Issue::report("{} feature: Query tensor '{}' has invalid type '{}'.", feature_name, query_tensor_name,
+                      ex.type_str());
     }
 }
 
@@ -41,18 +41,18 @@ std::unique_ptr<DistanceCalculator> make_distance_calculator(const fef::IQueryEn
         auto        qvalue = QueryValue::from_config(query_tensor_name, env.getIndexEnvironment());
         const auto* query_tensor = qvalue.lookup_value(env.getObjectStore());
         if (query_tensor == nullptr) {
-            Issue::report("%s feature: Query tensor '%s' is not found in the object store.", feature_name.c_str(),
-                          query_tensor_name.c_str());
+            Issue::report("{} feature: Query tensor '{}' is not found in the object store.", feature_name,
+                          query_tensor_name);
             return {};
         }
         return DistanceCalculator::make_with_validation(attr, *query_tensor);
     } catch (const InvalidValueTypeException& ex) {
-        Issue::report("%s feature: Query tensor '%s' has invalid type '%s'.", feature_name.c_str(),
-                      query_tensor_name.c_str(), ex.type_str().c_str());
+        Issue::report("{} feature: Query tensor '{}' has invalid type '{}'.", feature_name, query_tensor_name,
+                      ex.type_str());
     } catch (const vespalib::IllegalArgumentException& ex) {
         Issue::report(
-            "%s feature: Could not create distance calculator for attribute '%s' and query tensor '%s': %s.",
-            feature_name.c_str(), attr.getName().c_str(), query_tensor_name.c_str(), ex.getMessage().c_str());
+            "{} feature: Could not create distance calculator for attribute '{}' and query tensor '{}': {}.",
+            feature_name, attr.getName(), query_tensor_name, ex.getMessage());
     }
     return {};
 }
@@ -63,8 +63,8 @@ resolve_attribute_for_field(const fef::IQueryEnvironment& env, uint32_t field_id
     if (field != nullptr) {
         const auto* attr = env.getAttributeContext().getAttribute(field->name());
         if (attr == nullptr) {
-            Issue::report("%s feature: The attribute vector '%s' for field id '%u' doesn't exist.",
-                          feature_name.c_str(), field->name().c_str(), field_id);
+            Issue::report("{} feature: The attribute vector '{}' for field id '{}' doesn't exist.", feature_name,
+                          field->name(), field_id);
         }
         return attr;
     }

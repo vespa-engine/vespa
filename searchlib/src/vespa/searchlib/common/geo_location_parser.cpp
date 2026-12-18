@@ -201,8 +201,8 @@ bool GeoLocationParser::parseJsonFormat(std::string_view str) {
     vespalib::Slime slime;
     size_t          decoded = vespalib::slime::JsonFormat::decode(str, slime);
     if (decoded == 0) {
-        Issue::report("GeoLocationParser: bad location JSON: %s\n>> %s <<",
-                      slime.get()["error_message"].asString().make_string().c_str(), std::string(str).c_str());
+        Issue::report("GeoLocationParser: bad location JSON: {}\n>> {} <<",
+                      slime.get()["error_message"].asString().make_string(), str);
         _parseError = "Failed decoding JSON format location";
         return false;
     }

@@ -75,17 +75,17 @@ FeatureExecutor& createAttributeExecutor(const search::fef::IQueryEnvironment& e
                                          const ValueType& valueType, vespalib::Stash& stash) {
     const IAttributeVector* attribute = env.getAttributeContext().getAttribute(attrName);
     if (attribute == nullptr) {
-        Issue::report("tensor_from_weighted_set feature: The attribute vector '%s' was not found."
+        Issue::report("tensor_from_weighted_set feature: The attribute vector '{}' was not found."
                       " Returning empty tensor.",
-                      attrName.c_str());
+                      attrName);
         return ConstantTensorExecutor::createEmpty(valueType, stash);
     }
     if (attribute->getCollectionType() != search::attribute::CollectionType::WSET || attribute->isFloatingPointType())
     {
-        Issue::report("tensor_from_weighted_set feature: The attribute vector '%s' is NOT of type weighted set of "
+        Issue::report("tensor_from_weighted_set feature: The attribute vector '{}' is NOT of type weighted set of "
                       "string or integer."
                       " Returning empty tensor.",
-                      attrName.c_str());
+                      attrName);
         return ConstantTensorExecutor::createEmpty(valueType, stash);
     }
     if (attribute->isIntegerType()) {

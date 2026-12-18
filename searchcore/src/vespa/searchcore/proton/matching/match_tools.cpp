@@ -324,7 +324,7 @@ std::unique_ptr<IDiversifier> MatchToolsFactory::createDiversifier(uint32_t want
     }
     auto attr = _requestContext.getAttribute(_diversityParams.attribute);
     if (!attr) {
-        Issue::report("Skipping diversity due to no %s attribute.", _diversityParams.attribute.c_str());
+        Issue::report("Skipping diversity due to no {} attribute.", _diversityParams.attribute);
         return {};
     }
     size_t max_per_group = std::max(size_t(1), size_t(want_hits / _diversityParams.min_groups));

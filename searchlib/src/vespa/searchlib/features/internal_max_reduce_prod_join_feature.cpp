@@ -147,9 +147,9 @@ FeatureExecutor& selectExecutor(const IAttributeVector* attribute, V&& vector, v
             break;
         }
     }
-    Issue::report("intrinsic max_reduce_prod_join feature: The attribute vector '%s' is not of type "
+    Issue::report("intrinsic max_reduce_prod_join feature: The attribute vector '{}' is not of type "
                   "array<int/long>, returning default value.",
-                  attribute->getName().c_str());
+                  attribute->getName());
     return stash.create<SingleZeroValueExecutor>();
 }
 
@@ -223,9 +223,9 @@ FeatureExecutor& InternalMaxReduceProdJoinBlueprint::createExecutor(const IQuery
                                                                     vespalib::Stash&         stash) const {
     const IAttributeVector* attribute = lookupAttribute(_attrKey, _attribute, env);
     if (attribute == nullptr) {
-        Issue::report("intrinsic max_reduce_prod_join feature: The attribute vector '%s' was not found, "
+        Issue::report("intrinsic max_reduce_prod_join feature: The attribute vector '{}' was not found, "
                       "returning default value.",
-                      _attribute.c_str());
+                      _attribute);
         return stash.create<SingleZeroValueExecutor>();
     }
     const fef::Anything* queryVectorArg = env.getObjectStore().get(_queryVectorKey);

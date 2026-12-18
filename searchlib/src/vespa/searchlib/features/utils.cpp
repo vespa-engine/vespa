@@ -171,7 +171,7 @@ const ITermData* getTermByLabel(const search::fef::IQueryEnvironment& env, const
     }
     uint32_t uid = strToNum<uint32_t>(p.get());
     if (uid == 0) {
-        Issue::report("Query label '%s' was attached to invalid unique id: '%s'", label.c_str(), p.get().c_str());
+        Issue::report("Query label '{}' was attached to invalid unique id: '{}'", label, p.get());
         return nullptr;
     }
     for (uint32_t i(0), m(env.getNumTerms()); i < m; ++i) {
@@ -180,7 +180,7 @@ const ITermData* getTermByLabel(const search::fef::IQueryEnvironment& env, const
             return term;
         }
     }
-    Issue::report("Query label '%s' was attached to non-existing unique id: '%s'", label.c_str(), p.get().c_str());
+    Issue::report("Query label '{}' was attached to non-existing unique id: '{}'", label, p.get());
     return nullptr;
 }
 
@@ -192,8 +192,7 @@ vespalib::hash_set<uint32_t> parse_label_uids(const std::string& label, const Pr
     for (uint32_t i(0), m(p.size()); i < m; ++i) {
         uint32_t uid = strToNum<uint32_t>(p.getAt(i));
         if (uid == 0) {
-            Issue::report("Query label '%s' was attached to invalid unique id: '%s'", label.c_str(),
-                          p.getAt(i).c_str());
+            Issue::report("Query label '{}' was attached to invalid unique id: '{}'", label, p.getAt(i));
         } else {
             uids.insert(uid);
         }
@@ -203,7 +202,7 @@ vespalib::hash_set<uint32_t> parse_label_uids(const std::string& label, const Pr
 
 void report_missing_uids(const std::string& label, const vespalib::hash_set<uint32_t>& missing_uids) {
     for (uint32_t uid : missing_uids) {
-        Issue::report("Query label '%s' was attached to non-existing unique id: '%u'", label.c_str(), uid);
+        Issue::report("Query label '{}' was attached to non-existing unique id: '{}'", label, uid);
     }
 }
 

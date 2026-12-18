@@ -220,8 +220,8 @@ void FieldSearchSpecMap::addFieldsFromIndex(std::string_view rawIndex, StringFie
             }
         } else {
             std::string raw_index_string(rawIndex);
-            Issue::report("No valid indexes registered for index '%s'. Is '%s' a field of document type '%s'?",
-                          raw_index_string.c_str(), raw_index_string.c_str(), dtm.first.c_str());
+            Issue::report("No valid indexes registered for index '{}'. Is '{}' a field of document type '{}'?",
+                          raw_index_string, raw_index_string, dtm.first);
         }
     }
 }

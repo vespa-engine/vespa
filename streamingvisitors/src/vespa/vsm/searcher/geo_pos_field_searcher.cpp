@@ -38,7 +38,7 @@ void GeoPosFieldSearcher::prepare(search::streaming::QueryTermList& qtl, const S
         GeoLocationParser  parser;
         bool               valid = parser.parseNoField(str);
         if (!valid) {
-            vespalib::Issue::report("invalid position in term: %s", str.c_str());
+            vespalib::Issue::report("invalid position in term: {}", str);
         }
         _geoPosTerm.emplace_back(parser.getGeoLocation());
     }
@@ -73,7 +73,7 @@ GeoPosFieldSearcher::get_point(const document::StructFieldValue& sfv) {
             return GeoLocation::Point{xv->getAsInt(), yv->getAsInt()};
         }
     } catch (const vespalib::Exception& e) {
-        vespalib::Issue::report("bad fieldvalue for GeoPosFieldSearcher: %s", e.getMessage().c_str());
+        vespalib::Issue::report("bad fieldvalue for GeoPosFieldSearcher: {}", e.getMessage());
     }
     return std::nullopt;
 }

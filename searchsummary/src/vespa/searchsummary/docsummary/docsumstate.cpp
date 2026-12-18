@@ -85,7 +85,7 @@ void GetDocsumsState::parse_locations() {
             GeoLocationSpec spec{attr_name, parser.getGeoLocation()};
             _parsedLocations.push_back(spec);
         } else {
-            Issue::report("could not parse location string '%s' from request", _args.getLocation().c_str());
+            Issue::report("could not parse location string '{}' from request", _args.getLocation());
         }
     }
     {
@@ -101,7 +101,7 @@ void GetDocsumsState::parse_locations() {
                     GeoLocationSpec spec{attr_name, parser.getGeoLocation()};
                     _parsedLocations.push_back(spec);
                 } else {
-                    Issue::report("could not parse location string '%s' from stack dump", term.c_str());
+                    Issue::report("could not parse location string '{}' from stack dump", term);
                 }
             }
         }

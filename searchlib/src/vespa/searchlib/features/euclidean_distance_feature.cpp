@@ -81,8 +81,8 @@ FeatureExecutor& EuclideanDistanceBlueprint::createExecutor(const IQueryEnvironm
                                                             vespalib::Stash&         stash) const {
     const IAttributeVector* attribute = env.getAttributeContext().getAttribute(_attributeName);
     if (attribute == nullptr) {
-        Issue::report("euclidean_distance feature: The attribute vector '%s' was not found, returning default value.",
-                      _attributeName.c_str());
+        Issue::report("euclidean_distance feature: The attribute vector '{}' was not found, returning default value.",
+                      _attributeName);
         return stash.create<SingleZeroValueExecutor>();
     }
 
@@ -95,9 +95,9 @@ FeatureExecutor& EuclideanDistanceBlueprint::createExecutor(const IQueryEnvironm
             return create<double>(*attribute, queryVector, stash);
         }
     }
-    Issue::report("euclidean_distance feature: The attribute vector '%s' is NOT of type array<int/long/float/double>"
+    Issue::report("euclidean_distance feature: The attribute vector '{}' is NOT of type array<int/long/float/double>"
                   ", returning default value.",
-                  attribute->getName().c_str());
+                  attribute->getName());
     return stash.create<SingleZeroValueExecutor>();
 }
 

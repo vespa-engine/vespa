@@ -2,8 +2,6 @@
 
 #include "issue.h"
 
-#include "stringfmt.h"
-
 #include <vespa/log/log.h>
 LOG_SETUP(".vespalib.issue");
 
@@ -59,14 +57,6 @@ void Issue::report(std::string msg) {
 
 void Issue::report(const std::exception& e) {
     report(Issue(e.what()));
-}
-
-void Issue::report(const char* format, ...) {
-    va_list ap;
-    va_start(ap, format);
-    std::string msg = make_string_va(format, ap);
-    va_end(ap);
-    report(Issue(std::move(msg)));
 }
 
 } // namespace vespalib

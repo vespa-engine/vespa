@@ -312,8 +312,8 @@ fef::FeatureExecutor& createAttributeExecutor(uint32_t numOutputs, const IAttrib
                                               const std::string& attrName, const std::string& extraParam,
                                               vespalib::Stash& stash) {
     if (attribute == nullptr) {
-        Issue::report("attribute feature: The attribute vector '%s' was not found, returning default values.",
-                      attrName.c_str());
+        Issue::report("attribute feature: The attribute vector '{}' was not found, returning default values.",
+                      attrName);
         std::vector<feature_t> values(numOutputs, 0.0f);
         return stash.create<ValueExecutor>(values);
     }
@@ -417,34 +417,34 @@ fef::FeatureExecutor& createAttributeExecutor(uint32_t numOutputs, const IAttrib
 fef::FeatureExecutor& createTensorAttributeExecutor(const IAttributeVector* attribute, const std::string& attrName,
                                                     const ValueType& tensorType, vespalib::Stash& stash) {
     if (attribute == nullptr) {
-        Issue::report("attribute feature: The attribute vector '%s' was not found."
+        Issue::report("attribute feature: The attribute vector '{}' was not found."
                       " Returning empty tensor.",
-                      attrName.c_str());
+                      attrName);
         return ConstantTensorExecutor::createEmpty(tensorType, stash);
     }
     if (attribute->getCollectionType() != attribute::CollectionType::SINGLE ||
         attribute->getBasicType() != attribute::BasicType::TENSOR)
     {
-        Issue::report("attribute feature: The attribute vector '%s' is NOT of type tensor. "
+        Issue::report("attribute feature: The attribute vector '{}' is NOT of type tensor. "
                       "Returning empty tensor.",
-                      attribute->getName().c_str());
+                      attribute->getName());
         return ConstantTensorExecutor::createEmpty(tensorType, stash);
     }
     const ITensorAttribute* tensorAttribute = attribute->asTensorAttribute();
     if (tensorAttribute == nullptr) {
-        Issue::report("attribute feature: The attribute vector '%s' could not be converted to a tensor attribute."
+        Issue::report("attribute feature: The attribute vector '{}' could not be converted to a tensor attribute."
                       " Returning empty tensor.",
-                      attribute->getName().c_str());
+                      attribute->getName());
         return ConstantTensorExecutor::createEmpty(tensorType, stash);
     }
     // Quantized tensors will be transparently dequantized to the type configured in the schema,
     // so the attribute feature type must match the schema type (_not_ the internal, quantized type).
     // For non-quantized tensors, this is always equal to the configured schema type.
     if (tensorType != tensorAttribute->unquantized_tensor_type()) {
-        Issue::report("attribute feature: The tensor attribute '%s' has tensor type '%s',"
-                      " while the feature executor expects type '%s'. Returning empty tensor.",
-                      attribute->getName().c_str(), tensorAttribute->unquantized_tensor_type().to_spec().c_str(),
-                      tensorType.to_spec().c_str());
+        Issue::report("attribute feature: The tensor attribute '{}' has tensor type '{}',"
+                      " while the feature executor expects type '{}'. Returning empty tensor.",
+                      attribute->getName(), tensorAttribute->unquantized_tensor_type().to_spec(),
+                      tensorType.to_spec());
         return ConstantTensorExecutor::createEmpty(tensorType, stash);
     }
     // Quantization takes precedence over extract_cells_ref/get_tensor_ref support.

@@ -149,9 +149,9 @@ public:
 template <bool asc> StringMapLookupSortBlobWriter<asc>::~StringMapLookupSortBlobWriter() = default;
 
 void report_missing_read_view(const IAttributeVector& attr, const char* role) {
-    Issue::report("make_map_lookup_sort_blob_writer: Could not create %s read view for attribute vector '%s' "
-                  "(basic type %s)",
-                  role, attr.getName().c_str(), BasicType(attr.getBasicType()).asString());
+    Issue::report("make_map_lookup_sort_blob_writer: Could not create {} read view for attribute vector '{}' "
+                  "(basic type {})",
+                  role, attr.getName(), BasicType(attr.getBasicType()).asString());
 }
 
 using TypifyMapLookupWriter = vespalib::TypifyValue<TypifyBasicType, vespalib::TypifyBool>;
@@ -167,9 +167,9 @@ struct MakeMapLookupWriter {
            const IMultiValueAttribute& value_mva, const FieldSortSpec& field_sort_spec) {
         constexpr bool asc = Ascending::value;
         if constexpr (std::is_same_v<T, TypifyBasicType::ComplexBasicType>) {
-            Issue::report("make_map_lookup_sort_blob_writer: Map value attribute vector '%s' has basic type %s, "
+            Issue::report("make_map_lookup_sort_blob_writer: Map value attribute vector '{}' has basic type {}, "
                           "which is not supported",
-                          value_attr.getName().c_str(), BasicType(value_attr.getBasicType()).asString());
+                          value_attr.getName(), BasicType(value_attr.getBasicType()).asString());
             return {};
         } else if constexpr (std::is_same_v<T, TypifyBasicType::String>) {
             auto* values = value_mva.make_read_view(IMultiValueAttribute::ArrayEnumTag(), stash);
@@ -196,19 +196,19 @@ struct MakeMapLookupWriter {
 bool is_supported_component(const IAttributeVector& attr, const char* role) {
     if (attr.isImported()) {
         Issue::report(
-            "make_map_lookup_sort_blob_writer: %s attribute vector '%s' is imported, which is not supported", role,
-            attr.getName().c_str());
+            "make_map_lookup_sort_blob_writer: {} attribute vector '{}' is imported, which is not supported", role,
+            attr.getName());
         return false;
     }
     if (attr.getCollectionType() != CollectionType::ARRAY) {
-        Issue::report("make_map_lookup_sort_blob_writer: %s attribute vector '%s' has collection type %s, "
+        Issue::report("make_map_lookup_sort_blob_writer: {} attribute vector '{}' has collection type {}, "
                       "expected array",
-                      role, attr.getName().c_str(), CollectionType(attr.getCollectionType()).asString());
+                      role, attr.getName(), CollectionType(attr.getCollectionType()).asString());
         return false;
     }
     if (attr.as_multi_value_attribute() == nullptr) {
-        Issue::report("make_map_lookup_sort_blob_writer: %s attribute vector '%s' is not a multi value attribute",
-                      role, attr.getName().c_str());
+        Issue::report("make_map_lookup_sort_blob_writer: {} attribute vector '{}' is not a multi value attribute",
+                      role, attr.getName());
         return false;
     }
     return true;
@@ -220,22 +220,22 @@ std::unique_ptr<ISortBlobWriter> make_map_lookup_sort_blob_writer(const IAttribu
                                                                   const IAttributeVector& value_attr,
                                                                   const FieldSortSpec&    field_sort_spec) {
     if (!field_sort_spec._map_key.has_value()) {
-        Issue::report("make_map_lookup_sort_blob_writer: Sort spec for field '%s' has no map key",
-                      field_sort_spec._field.c_str());
+        Issue::report("make_map_lookup_sort_blob_writer: Sort spec for field '{}' has no map key",
+                      field_sort_spec._field);
         return {};
     }
     if (!is_supported_component(key_attr, "Map key") || !is_supported_component(value_attr, "Map value")) {
         return {};
     }
     if (!key_attr.isStringType()) {
-        Issue::report("make_map_lookup_sort_blob_writer: Map key attribute vector '%s' has basic type %s, "
+        Issue::report("make_map_lookup_sort_blob_writer: Map key attribute vector '{}' has basic type {}, "
                       "only string map keys are supported",
-                      key_attr.getName().c_str(), BasicType(key_attr.getBasicType()).asString());
+                      key_attr.getName(), BasicType(key_attr.getBasicType()).asString());
         return {};
     }
     if (!key_attr.hasEnum()) {
-        Issue::report("make_map_lookup_sort_blob_writer: Map key attribute vector '%s' has no enum store",
-                      key_attr.getName().c_str());
+        Issue::report("make_map_lookup_sort_blob_writer: Map key attribute vector '{}' has no enum store",
+                      key_attr.getName());
         return {};
     }
     Stash stash;
@@ -252,8 +252,8 @@ std::unique_ptr<ISortBlobWriter> make_map_lookup_sort_blob_writer(const IAttribu
             value_attr.getBasicType(), field_sort_spec.is_ascending(), std::move(stash), keys, value_attr, value_mva,
             field_sort_spec);
     } catch (const IllegalArgumentException& e) {
-        Issue::report("make_map_lookup_sort_blob_writer: For attribute vector '%s' (basic type %s): %s",
-                      value_attr.getName().c_str(), BasicType(value_attr.getBasicType()).asString(), e.message());
+        Issue::report("make_map_lookup_sort_blob_writer: For attribute vector '{}' (basic type {}): {}",
+                      value_attr.getName(), BasicType(value_attr.getBasicType()).asString(), e.message());
         return {};
     }
 }

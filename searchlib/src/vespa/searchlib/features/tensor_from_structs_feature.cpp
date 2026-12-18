@@ -203,23 +203,23 @@ FeatureExecutor& createAttributeExecutor(const search::fef::IQueryEnvironment& e
 
     const IAttributeVector* valueAttribute = env.getAttributeContext().getAttribute(valueAttrName);
     if (valueAttribute == nullptr) {
-        Issue::report("tensor_from_structs feature: The value attribute '%s' was not found."
+        Issue::report("tensor_from_structs feature: The value attribute '{}' was not found."
                       " Returning empty tensor.",
-                      valueAttrName.c_str());
+                      valueAttrName);
         return ConstantTensorExecutor::createEmpty(valueType, stash);
     }
 
     if (!valueAttribute->isFloatingPointType() && !valueAttribute->isIntegerType()) {
-        Issue::report("tensor_from_structs feature: The value attribute '%s' must have numeric type."
+        Issue::report("tensor_from_structs feature: The value attribute '{}' must have numeric type."
                       " Returning empty tensor.",
-                      valueAttrName.c_str());
+                      valueAttrName);
         return ConstantTensorExecutor::createEmpty(valueType, stash);
     }
 
     if (valueAttribute->getCollectionType() != search::attribute::CollectionType::ARRAY) {
-        Issue::report("tensor_from_structs feature: The value attribute '%s' must be an array."
+        Issue::report("tensor_from_structs feature: The value attribute '{}' must be an array."
                       " Returning empty tensor.",
-                      valueAttrName.c_str());
+                      valueAttrName);
         return ConstantTensorExecutor::createEmpty(valueType, stash);
     }
     std::vector<const IAttributeVector*> keyAttributes;
@@ -228,22 +228,22 @@ FeatureExecutor& createAttributeExecutor(const search::fef::IQueryEnvironment& e
         std::string             keyAttrName = baseAttrName + "." + kf;
         const IAttributeVector* keyAttribute = env.getAttributeContext().getAttribute(keyAttrName);
         if (keyAttribute == nullptr) {
-            Issue::report("tensor_from_structs feature: The key attribute '%s' was not found."
+            Issue::report("tensor_from_structs feature: The key attribute '{}' was not found."
                           " Returning empty tensor.",
-                          keyAttrName.c_str());
+                          keyAttrName);
             return ConstantTensorExecutor::createEmpty(valueType, stash);
         }
         if (!keyAttribute->isStringType() && !keyAttribute->isIntegerType()) {
             Issue::report(
-                "tensor_from_structs feature: The key attribute '%s' must have basic type string or integer."
+                "tensor_from_structs feature: The key attribute '{}' must have basic type string or integer."
                 " Returning empty tensor.",
-                keyAttrName.c_str());
+                keyAttrName);
             return ConstantTensorExecutor::createEmpty(valueType, stash);
         }
         if (keyAttribute->getCollectionType() != valueAttribute->getCollectionType()) {
-            Issue::report("tensor_from_structs feature: The key attribute '%s' and value attribute '%s' "
+            Issue::report("tensor_from_structs feature: The key attribute '{}' and value attribute '{}' "
                           "must have the same collection type. Returning empty tensor.",
-                          keyAttrName.c_str(), valueAttrName.c_str());
+                          keyAttrName, valueAttrName);
             return ConstantTensorExecutor::createEmpty(valueType, stash);
         }
         keyAttributes.push_back(keyAttribute);

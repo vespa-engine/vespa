@@ -38,8 +38,8 @@ void StackDumpQueryCreatorHelper::populateMultiTerm(QueryStackIterator& querySta
 
 void StackDumpQueryCreatorHelper::reportError(const QueryStackIterator& queryStack, const QueryBuilderBase& builder) {
     std::string_view stack = queryStack.getStack();
-    Issue::report("Unable to create query tree from stack dump. Failed at position %ld out of %ld bytes %s",
-                  queryStack.getPosition(), stack.size(), builder.error().c_str());
+    Issue::report("Unable to create query tree from stack dump. Failed at position {} out of {} bytes {}",
+                  queryStack.getPosition(), stack.size(), builder.error());
     LOGF(error, "got bad query stack: {}", vespalib::HexDump(stack.data(), stack.size()).toString());
 }
 
