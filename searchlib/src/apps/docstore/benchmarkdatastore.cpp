@@ -14,7 +14,7 @@
 
 #include <random>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("documentstore.benchmark");
 
 using namespace search;
@@ -97,14 +97,14 @@ int BenchmarkDataStoreApp::benchmark(const std::string& dir, size_t numReads, si
     transactionlog::NoSyncProxy           noTlSyncer;
     LogDataStore store(executor, dir, config, growStrategy, tuning, fileHeaderContext, noTlSyncer, nullptr, true);
     vespalib::ThreadStackExecutor bmPool(numThreads);
-    LOG(info, "Start read benchmark with %lu threads doing %lu reads in chunks of %lu reads. Totally %lu objects",
-        numThreads, numReads, perChunk, numThreads * numReads * perChunk);
+    LOGF(info, "Start read benchmark with {} threads doing {} reads in chunks of {} reads. Totally {} objects",
+         numThreads, numReads, perChunk, numThreads * numReads * perChunk);
     for (size_t i(0); i < numThreads; i++) {
         bmPool.execute(
             vespalib::makeLambdaTask([&]() { read(numReads, perChunk, static_cast<const IDataStore*>(&store)); }));
     }
     bmPool.sync();
-    LOG(info, "Benchmark done.");
+    LOGF(info, "Benchmark done.");
     return retval;
 }
 

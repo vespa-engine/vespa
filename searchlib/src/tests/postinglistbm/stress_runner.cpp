@@ -15,7 +15,7 @@
 #include <mutex>
 #include <vector>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".stress_runner");
 
 using search::fef::TermFieldMatchData;
@@ -142,11 +142,11 @@ StressMaster::StressMaster(vespalib::Rand48& rnd, FakeWordSet& wordSet, const st
       _taskIdx(0),
       _numTasks(numTasks),
       _tasks() {
-    LOG(info, "StressMaster::StressMaster()");
+    LOGF(info, "StressMaster::StressMaster()");
 }
 
 StressMaster::~StressMaster() {
-    LOG(info, "StressMaster::~StressMaster()");
+    LOGF(info, "StressMaster::~StressMaster()");
     _threadPool.join();
     _workers.clear();
     dropPostings();
@@ -209,8 +209,8 @@ void StressMaster::makePostingsHelper(FPFactory* postingFactory, const std::stri
         makeSomePostings(postingFactory, _wordSet.words()[i], _postings[i], _stride, validate, verbose);
     }
 
-    LOG(info, "StressMaster::makePostingsHelper() elapsed %10.6f s for %s format", vespalib::to_s(tv.elapsed()),
-        postingFormat.c_str());
+    LOGF(info, "StressMaster::makePostingsHelper() elapsed {:10.6f} s for {} format", vespalib::to_s(tv.elapsed()),
+         postingFormat);
 }
 
 void StressMaster::setupTasks(uint32_t numTasks) {
@@ -252,7 +252,7 @@ StressMaster::Task* StressMaster::getTask() {
 }
 
 void StressMaster::run() {
-    LOG(info, "StressMaster::run()");
+    LOGF(info, "StressMaster::run()");
 
     for (const auto& type : _postingTypes) {
         std::unique_ptr<FPFactory> factory(getFPFactory(type, _wordSet.getSchema()));
@@ -263,8 +263,7 @@ void StressMaster::run() {
             totalTime += runWorkers(type);
             resetTasks();
         }
-        LOG(info, "StressMaster::average run elapsed %10.6f s for workers %s format", totalTime / _loops,
-            type.c_str());
+        LOGF(info, "StressMaster::average run elapsed {:10.6f} s for workers {} format", totalTime / _loops, type);
         dropPostings();
     }
     std::this_thread::sleep_for(250ms);
@@ -295,8 +294,8 @@ double StressMaster::runWorkers(const std::string& postingFormat) {
         }
     }
 
-    LOG(info, "StressMaster::run() elapsed %10.6f s for workers %s format", vespalib::to_s(tv.elapsed()),
-        postingFormat.c_str());
+    LOGF(info, "StressMaster::run() elapsed {:10.6f} s for workers {} format", vespalib::to_s(tv.elapsed()),
+         postingFormat);
     _workers.clear();
     _workersDone = 0;
     return vespalib::to_s(tv.elapsed());
@@ -308,7 +307,7 @@ StressWorker::StressWorker(StressMaster& master, uint32_t id) : _master(master),
 StressWorker::~StressWorker() = default;
 
 void StressWorker::run() {
-    LOG(debug, "StressWorker::Run(), id=%u", _id);
+    LOGF(debug, "StressWorker::Run(), id={}", _id);
 
     bool unpack = _master.getUnpack();
     for (;;) {
@@ -358,7 +357,7 @@ void OrStressWorker::run_task(const FakePosting& f1, const FakePosting& f2, uint
 void StressRunner::run(vespalib::Rand48& rnd, FakeWordSet& wordSet, const std::vector<std::string>& postingTypes,
                        OperatorType operatorType, uint32_t loops, uint32_t skipCommonPairsRate, uint32_t numTasks,
                        uint32_t stride, bool unpack) {
-    LOG(debug, "StressRunner::run()");
+    LOGF(debug, "StressRunner::run()");
     StressMaster master(rnd, wordSet, postingTypes, operatorType, loops, skipCommonPairsRate, numTasks, stride,
                         unpack);
     master.run();

@@ -2,10 +2,10 @@
 
 #include <cstdlib>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("");
 
 int main(int, char**) {
-    LOG(info, "LD_LIBRARY_PATH='%s'", getenv("LD_LIBRARY_PATH"));
+    LOGF(info, "LD_LIBRARY_PATH='{}'", getenv("LD_LIBRARY_PATH"));
     return 0;
 }
