@@ -28,11 +28,11 @@
 #include <vespa/vespalib/util/idestructorcallback.h>
 #include <vespa/vespalib/util/sequencedtaskexecutor.h>
 #include <vespa/vespalib/util/string_escape.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/tls_linkage.h>
 
 #include <vespa/config/helper/configfetcher.hpp>
 
+#include <format>
 #include <thread>
 
 #include <vespa/log/bufferedlogger.h>
@@ -42,7 +42,6 @@ using document::BucketSpace;
 using std::shared_ptr;
 using vespa::config::content::StorFilestorConfig;
 using vespalib::CpuUsage;
-using vespalib::make_string_short::fmt;
 
 namespace {
 
@@ -503,9 +502,10 @@ bool FileStorManager::onDeleteBucket(const shared_ptr<api::DeleteBucketCommand>&
         handlePersistenceMessage(cmd);
         entry.remove();
     }
-    _filestorHandler->failOperations(cmd->getBucket(), api::ReturnCode(api::ReturnCode::BUCKET_DELETED,
-                                                                       fmt("Bucket %s about to be deleted anyway",
-                                                                           cmd->getBucketId().toString().c_str())));
+    _filestorHandler->failOperations(
+        cmd->getBucket(),
+        api::ReturnCode(api::ReturnCode::BUCKET_DELETED,
+                        std::format("Bucket {} about to be deleted anyway", cmd->getBucketId().toString())));
     return true;
 }
 

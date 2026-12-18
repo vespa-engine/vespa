@@ -22,17 +22,16 @@
 #include <vespa/storageframework/generic/clock/timer.h>
 #include <vespa/storageframework/generic/thread/thread.h>
 #include <vespa/vespalib/stllike/asciistream.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/config/helper/configfetcher.hpp>
 
+#include <format>
 #include <string_view>
 
 #include <vespa/log/bufferedlogger.h>
 LOG_SETUP(".communication.manager");
 
 using document::FixedBucketSpaces;
-using vespalib::make_string;
 
 namespace storage {
 
@@ -347,13 +346,13 @@ void CommunicationManager::on_configure(const CommunicationManagerConfig& config
     if (_mbus) {
         configureMessageBusLimits(config);
         if (_mbus->getRPCNetwork().getPort() != config.mbusport) {
-            auto m = make_string("mbus port changed from %d to %d. Will conduct a quick, but controlled restart.",
+            auto m = std::format("mbus port changed from {} to {}. Will conduct a quick, but controlled restart.",
                                  _mbus->getRPCNetwork().getPort(), config.mbusport);
             LOG(warning, "%s", m.c_str());
             _component.requestShutdown(m);
         }
         if (_shared_rpc_resources->listen_port() != config.rpcport) {
-            auto m = make_string("rpc port changed from %d to %d. Will conduct a quick, but controlled restart.",
+            auto m = std::format("rpc port changed from {} to {}. Will conduct a quick, but controlled restart.",
                                  _shared_rpc_resources->listen_port(), config.rpcport);
             LOG(warning, "%s", m.c_str());
             _component.requestShutdown(m);

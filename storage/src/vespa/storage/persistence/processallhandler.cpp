@@ -9,7 +9,6 @@
 #include <vespa/document/fieldvalue/document.h>
 #include <vespa/persistence/spi/docentry.h>
 #include <vespa/persistence/spi/persistenceprovider.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <sstream>
 
