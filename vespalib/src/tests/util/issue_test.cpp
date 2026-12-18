@@ -82,3 +82,28 @@ TEST(IssueTest, alternative_report_functions) {
     }
     EXPECT_EQ(my_handler.list, make_list({"str", "fmt_msg_7", "brace { here }", "exception"}));
 }
+
+using issue_detail::used_format_args;
+static_assert(used_format_args("no fields") == 0);
+static_assert(used_format_args("{{escaped}} 100%") == 0);
+static_assert(used_format_args("{} and {}") == 0b11);
+static_assert(used_format_args("{:>5} {{x}} {}") == 0b11);
+static_assert(used_format_args("{1} {0} {1}") == 0b11);
+static_assert(used_format_args("{2}") == 0b100);
+static_assert(used_format_args("{:{}}") == 0b11);
+static_assert(used_format_args("{0:{2}.{1}}") == 0b111);
+static_assert(used_format_args("bad %s") == 0);
+
+TEST(IssueTest, format_report_with_indexed_and_nested_fields) {
+    MyHandler my_handler;
+    auto      capture = Issue::listen(my_handler);
+    Issue::report("{1}-{0}", "a", 2);
+    Issue::report("[{:>{}}]", "x", 3);
+    Issue::report("100% {}", "done");
+    EXPECT_EQ(my_handler.list, make_list({"2-a", "[  x]", "100% done"}));
+}
+
+// Not compiled; each of these is a compile-time error now:
+//   Issue::report("bad %s", "name");   // extra argument not used
+//   Issue::report("{} {}", "name");    // missing argument (std::format)
+//   Issue::report("{0} {0}", "a", 1);  // second argument not used

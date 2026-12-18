@@ -2,10 +2,91 @@
 
 #pragma once
 
+#include <concepts>
+#include <cstddef>
 #include <format>
 #include <string>
+#include <string_view>
+#include <type_traits>
 
 namespace vespalib {
+
+namespace issue_detail {
+
+// Not constexpr: calling it during constant evaluation is a compile
+// error whose diagnostic names the problem.
+void format_string_does_not_use_all_arguments();
+
+// Returns a bitmask of the argument indexes referenced by the
+// replacement fields in 'fmt' (including nested fields in format
+// specs, like "{:{}}"). Assumes 'fmt' is already known to be a valid
+// std::format string.
+consteval unsigned long long used_format_args(std::string_view fmt) {
+    unsigned long long used = 0;
+    size_t             next_auto = 0;
+    auto               field = [&](size_t& i) {
+        // 'i' is just past '{'; parse optional arg-id, return just past it
+        size_t id = next_auto;
+        if (i < fmt.size() && fmt[i] >= '0' && fmt[i] <= '9') {
+            id = 0;
+            while (i < fmt.size() && fmt[i] >= '0' && fmt[i] <= '9') {
+                id = id * 10 + (fmt[i++] - '0');
+            }
+        } else {
+            ++next_auto;
+        }
+        if (id < 64) {
+            used |= (1ull << id);
+        }
+    };
+    for (size_t i = 0; i < fmt.size(); ++i) {
+        if (fmt[i] == '{') {
+            if (i + 1 < fmt.size() && fmt[i + 1] == '{') {
+                ++i;
+                continue;
+            }
+            ++i;
+            field(i);
+            // scan format spec until closing '}', handling nested fields
+            while (i < fmt.size() && fmt[i] != '}') {
+                if (fmt[i] == '{') {
+                    ++i;
+                    field(i);
+                    while (i < fmt.size() && fmt[i] != '}') {
+                        ++i;
+                    }
+                }
+                ++i;
+            }
+        } else if (fmt[i] == '}') {
+            ++i; // skip escaped "}}"
+        }
+    }
+    return used;
+}
+
+/**
+ * Wraps std::format_string and additionally requires that every
+ * argument is referenced by the format string. std::format silently
+ * ignores extra arguments, which would let leftover printf-style
+ * calls like report("bad %s", name) compile and drop 'name'.
+ **/
+template <typename... ArgsT>
+struct checked_format_string {
+    std::format_string<ArgsT...> fmt;
+    template <typename T>
+        requires std::convertible_to<const T&, std::string_view>
+    consteval checked_format_string(const T& s) : fmt(s) {
+        constexpr size_t n = sizeof...(ArgsT);
+        static_assert(n <= 64, "too many format arguments");
+        unsigned long long want = (n == 64) ? ~0ull : ((1ull << n) - 1);
+        if ((used_format_args(fmt.get()) & want) != want) {
+            format_string_does_not_use_all_arguments();
+        }
+    }
+};
+
+} // namespace issue_detail
 
 /**
  * An Issue is an error encountered during program execution that will
@@ -66,8 +147,8 @@ public:
     static void report(std::string msg);
     static void report(const std::exception& e);
     template <typename... ArgsT>
-    static void report(std::format_string<ArgsT...> fmt, ArgsT&&... args) {
-        report(std::format(fmt, std::forward<ArgsT>(args)...));
+    static void report(issue_detail::checked_format_string<std::type_identity_t<ArgsT>...> fmt, ArgsT&&... args) {
+        report(std::format(fmt.fmt, std::forward<ArgsT>(args)...));
     }
 };
 
