@@ -257,6 +257,7 @@ public class SchemaParserTest {
             "src/test/sdfiles/single/rankprofilebuiltin.sd",
             "src/test/sdfiles/single/singlelinebraces.sd",
             "src/test/sdfiles/single/sortfeatures.sd",
+            "src/test/sdfiles/single/structfieldalias.sd",
             "src/test/sdfiles/single/structinfieldset.sd",
             "src/test/sdfiles/single/subqueries.sd",
             "src/test/sdfiles/single/tensorfromlabels.sd",
