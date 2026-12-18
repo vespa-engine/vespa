@@ -12,6 +12,8 @@
 
 using namespace vespalib::eval;
 
+namespace {
+
 struct TypeSpecExtractor : public vespalib::eval::SymbolExtractor {
     void extract_symbol(const char* pos_in, const char* end_in, const char*& pos_out,
                         std::string& symbol_out) const override {
@@ -49,6 +51,8 @@ void verify(const std::string& type_expr, const std::string& type_spec, ext_chec
     EXPECT_EQ(expected_type, actual_type);
     ext_check(*function, types);
 }
+
+} // namespace
 
 TEST(NodeTypesTest, require_that_error_nodes_have_error_type) {
     auto function = Function::parse("1 2 3 4 5", TypeSpecExtractor());
@@ -150,8 +154,6 @@ std::string strfmt(BinaryPattern pattern, const char* a, const char* b) {
     return std::format(pattern, std::move(a), std::move(b));
 }
 
-} // namespace
-
 void verify_op1(UnaryPattern pattern) {
     SCOPED_TRACE(std::format("verify_op1(\"{}\")", pattern.get()));
     verify(strfmt(pattern, "error"), "error");
@@ -191,6 +193,8 @@ void verify_op2(BinaryPattern pattern) {
     verify(strfmt(pattern, "tensor(x[5])", "tensor<int8>(x[5])"), "tensor(x[5])");
     verify(strfmt(pattern, "double", "tensor<int8>(x[5])"), "tensor<float>(x[5])");
 }
+
+} // namespace
 
 TEST(NodeTypesTest, require_that_various_operations_resolve_appropriate_type) {
     verify_op1("-{}");            // Neg
