@@ -68,7 +68,7 @@
 #include <string_view>
 #include <utility>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("attribute_test");
 
 namespace vespa {
@@ -484,7 +484,7 @@ TEST_F(AttributeWriterTest, handles_update) {
         update(1, upd, 1, onUpdate); // lower sync token than previous
         EXPECT_TRUE(true);           // update is ignored
     } catch (vespalib::IllegalStateException& e) {
-        LOG(info, "Got expected exception: '%s'", e.getMessage().c_str());
+        LOGF(info, "Got expected exception: '{}'", e.getMessage());
         EXPECT_TRUE(true);
     }
 }

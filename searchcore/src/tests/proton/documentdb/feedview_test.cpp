@@ -39,7 +39,7 @@
 
 #include <tuple>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".feedview_test");
 
 using document::BucketId;
@@ -165,7 +165,7 @@ struct MyIndexWriter : public test::MockIndexWriter {
     }
     void removeDocs(SerialNum serialNum, LidVector lids) override {
         for (search::DocumentIdT lid : lids) {
-            LOG(info, "MyIndexAdapter::remove(): serialNum(%" PRIu64 "), docId(%u)", serialNum, lid);
+            LOGF(info, "MyIndexAdapter::remove(): serialNum({}), docId({})", serialNum, lid);
             _removes.push_back(lid);
             _tracer.traceRemove(indexAdapterTypeName, serialNum, lid);
         }
@@ -270,15 +270,15 @@ struct MySummaryAdapter : public test::MockSummaryAdapter {
           _removes() {}
     ~MySummaryAdapter() override;
     void put(SerialNum serialNum, DocumentIdT lid, const Document& doc) override {
-        LOG(info, "MySummaryAdapter::put(doc): serialNum(%" PRIu64 "), docId(%u)", serialNum, lid);
+        LOGF(info, "MySummaryAdapter::put(doc): serialNum({}), docId({})", serialNum, lid);
         _store.write(serialNum, lid, doc);
     }
     void put(SerialNum serialNum, DocumentIdT lid, const vespalib::nbostream& os) override {
-        LOG(info, "MySummaryAdapter::put(nbostream): serialNum(%" PRIu64 "), docId(%u)", serialNum, lid);
+        LOGF(info, "MySummaryAdapter::put(nbostream): serialNum({}), docId({})", serialNum, lid);
         _store.write(serialNum, lid, os);
     }
     void remove(SerialNum serialNum, const DocumentIdT lid) override {
-        LOG(info, "MySummaryAdapter::remove(): serialNum(%" PRIu64 "), docId(%u)", serialNum, lid);
+        LOGF(info, "MySummaryAdapter::remove(): serialNum({}), docId({})", serialNum, lid);
         _store.remove(serialNum, lid);
         _removes.push_back(lid);
     }
@@ -326,7 +326,7 @@ struct MyAttributeWriter : public IAttributeWriter {
         return ((itr == _attrMap.end()) ? nullptr : itr->second.get());
     }
     void put(SerialNum serialNum, const document::Document& doc, DocumentIdT lid, const OnWriteDoneType&) override {
-        LOG(info, "MyAttributeAdapter::put(): serialNum(%" PRIu64 "), docId(%u)", serialNum, lid);
+        LOGF(info, "MyAttributeAdapter::put(): serialNum({}), docId({})", serialNum, lid);
         _putSerial = serialNum;
         _putDocId = doc.getId();
         _putLid = lid;
@@ -339,14 +339,14 @@ struct MyAttributeWriter : public IAttributeWriter {
     }
     void remove(const LidVector& lidsToRemove, SerialNum serialNum, const OnWriteDoneType&) override {
         for (uint32_t lid : lidsToRemove) {
-            LOG(info, "MyAttributeAdapter::remove(): serialNum(%" PRIu64 "), docId(%u)", serialNum, lid);
+            LOGF(info, "MyAttributeAdapter::remove(): serialNum({}), docId({})", serialNum, lid);
             _removes.push_back(lid);
             _tracer.traceRemove(attributeAdapterTypeName, serialNum, lid);
         }
     }
     void update(SerialNum serialNum, const document::DocumentUpdate& upd, DocumentIdT lid, const OnWriteDoneType&,
                 IFieldUpdateCallback& onUpdate) override {
-        LOG(info, "MyAttributeAdapter::update(DocumentUpdate): serialNum(%" PRIu64 "), docId(%u)", serialNum, lid);
+        LOGF(info, "MyAttributeAdapter::update(DocumentUpdate): serialNum({}), docId({})", serialNum, lid);
         _updateSerial = serialNum;
         _updateDocId = upd.getId();
         _updateLid = lid;
@@ -357,7 +357,7 @@ struct MyAttributeWriter : public IAttributeWriter {
     }
     void update(SerialNum serialNum, const document::Document& doc, DocumentIdT lid,
                 const OnWriteDoneType&) override {
-        LOG(info, "MyAttributeAdapter::update(Document): serialNum(%" PRIu64 "), docId(%u)", serialNum, lid);
+        LOGF(info, "MyAttributeAdapter::update(Document): serialNum({}), docId({})", serialNum, lid);
         _update_with_doc_serial = serialNum;
         _update_with_doc_doc_id = doc.getId();
         _update_with_doc_lid = lid;

@@ -31,7 +31,7 @@
 #include <iostream>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("vespa-redistribute-bm");
 
 using namespace proton;
@@ -257,10 +257,10 @@ void Benchmark::adjust_cluster_state_before_feed() {
         for (uint32_t i = 0; i < _params.get_flip_nodes(); ++i) {
             dist.set_node_state(i, State::DOWN);
         }
-        LOG(info, "Mode %s: Taking down %u node(s) initially", mode_name.c_str(), _params.get_flip_nodes());
+        LOGF(info, "Mode {}: Taking down {} node(s) initially", mode_name, _params.get_flip_nodes());
         break;
     default:
-        LOG(info, "Mode %s: No cluster state adjust before feed", mode_name.c_str());
+        LOGF(info, "Mode {}: No cluster state adjust before feed", mode_name);
     }
     dist.commit_cluster_state_change();
 }
@@ -273,20 +273,20 @@ void Benchmark::adjust_cluster_state_after_feed() {
         for (uint32_t i = 0; i < _params.get_flip_nodes(); ++i) {
             dist.set_node_state(i, State::UP);
         }
-        LOG(info, "Mode %s: taking up %u node(s)", mode_name.c_str(), _params.get_flip_nodes());
+        LOGF(info, "Mode {}: taking up {} node(s)", mode_name, _params.get_flip_nodes());
         break;
     case Mode::SHRINK:
         for (uint32_t i = 0; i < _params.get_flip_nodes(); ++i) {
             dist.set_node_state(i, State::RETIRED);
         }
-        LOG(info, "Mode %s: Retiring %u node(s)", mode_name.c_str(), _params.get_flip_nodes());
+        LOGF(info, "Mode {}: Retiring {} node(s)", mode_name, _params.get_flip_nodes());
         break;
     case Mode::PERM_CRASH:
     case Mode::TEMP_CRASH:
         for (uint32_t i = 0; i < _params.get_flip_nodes(); ++i) {
             dist.set_node_state(i, State::DOWN);
         }
-        LOG(info, "Mode %s: taking down %u node(s)", mode_name.c_str(), _params.get_flip_nodes());
+        LOGF(info, "Mode {}: taking down {} node(s)", mode_name, _params.get_flip_nodes());
         break;
     case Mode::REPLACE:
         for (uint32_t i = 0; i < _params.get_flip_nodes(); ++i) {
@@ -295,11 +295,11 @@ void Benchmark::adjust_cluster_state_after_feed() {
         for (uint32_t i = 0; i < _params.get_flip_nodes(); ++i) {
             dist.set_node_state(i + _params.get_flip_nodes(), State::RETIRED);
         }
-        LOG(info, "Mode %s: Taking up %u node(s) and retiring %u node(s)", mode_name.c_str(),
-            _params.get_flip_nodes(), _params.get_flip_nodes());
+        LOGF(info, "Mode {}: Taking up {} node(s) and retiring {} node(s)", mode_name, _params.get_flip_nodes(),
+             _params.get_flip_nodes());
         break;
     default:
-        LOG(info, "Mode %s: No cluster state adjust after feed", mode_name.c_str());
+        LOGF(info, "Mode {}: No cluster state adjust after feed", mode_name);
     }
     dist.commit_cluster_state_change();
 }
@@ -312,10 +312,10 @@ void Benchmark::adjust_cluster_state_after_first_redistribution() {
         for (uint32_t i = 0; i < _params.get_flip_nodes(); ++i) {
             dist.set_node_state(i, State::UP);
         }
-        LOG(info, "Mode %s: taking up %u node(s)", mode_name.c_str(), _params.get_flip_nodes());
+        LOGF(info, "Mode {}: taking up {} node(s)", mode_name, _params.get_flip_nodes());
         break;
     default:
-        LOG(info, "Mode %s: No cluster state adjust after first redistribution", mode_name.c_str());
+        LOGF(info, "Mode {}: No cluster state adjust after first redistribution", mode_name);
     }
     dist.commit_cluster_state_change();
 }
@@ -341,12 +341,12 @@ void Benchmark::feed() {
     BmFeeder                      feeder(_repo, *_cluster->get_feed_handler(), executor);
     BmNodeStatsReporter           reporter(*_cluster, false);
     reporter.start(500ms);
-    LOG(info, "Feed handler is '%s'", feeder.get_feed_handler().get_name().c_str());
+    LOGF(info, "Feed handler is '{}'", feeder.get_feed_handler().get_name());
     AvgSampler sampler;
     feeder.run_feed_tasks(0, _time_bias, _put_feed, _params, sampler, "put");
     reporter.report_now();
     if (_params.get_use_feed_settle()) {
-        LOG(info, "Settling feed");
+        LOGF(info, "Settling feed");
         std::this_thread::sleep_for(2s);
         reporter.report_now();
     }
@@ -386,24 +386,24 @@ void Benchmark::run() {
     _cluster->start(_feed);
     make_feed();
     feed();
-    LOG(info, "--------------------------------");
+    LOGF(info, "--------------------------------");
     auto old_snapshot = _cluster->get_bucket_db_snapshots();
     adjust_cluster_state_after_feed();
     auto     elapsed = redistribute();
     auto     new_snapshot = _cluster->get_bucket_db_snapshots();
     uint32_t moved_docs = new_snapshot.count_moved_documents(old_snapshot);
     uint32_t lost_unique_docs = new_snapshot.count_lost_unique_documents(old_snapshot);
-    LOG(info, "Redistributed %u docs in %5.3f seconds, %4.2f docs/s, %u lost unique docs", moved_docs,
-        elapsed.count(), moved_docs / elapsed.count(), lost_unique_docs);
+    LOGF(info, "Redistributed {} docs in {:5.3f} seconds, {:4.2f} docs/s, {} lost unique docs", moved_docs,
+         elapsed.count(), moved_docs / elapsed.count(), lost_unique_docs);
     if (_params.get_mode() == Mode::TEMP_CRASH) {
         if (_params.get_use_feed_settle()) {
-            LOG(info, "Settling redistribution");
+            LOGF(info, "Settling redistribution");
             std::this_thread::sleep_for(2s);
         }
         adjust_cluster_state_after_first_redistribution();
         elapsed = redistribute();
-        LOG(info, "Cleanup of %u docs in %5.3f seconds, %4.2f docs/s, %u refound unique docs", moved_docs,
-            elapsed.count(), moved_docs / elapsed.count(), lost_unique_docs);
+        LOGF(info, "Cleanup of {} docs in {:5.3f} seconds, {:4.2f} docs/s, {} refound unique docs", moved_docs,
+             elapsed.count(), moved_docs / elapsed.count(), lost_unique_docs);
     }
     _cluster->stop();
 }
