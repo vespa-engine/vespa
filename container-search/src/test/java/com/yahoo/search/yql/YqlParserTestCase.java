@@ -1694,6 +1694,15 @@ public class YqlParserTestCase {
     }
 
     @Test
+    void testOmittedSourcesMeansAllSources() {
+        assertSources("select foo where price <= 500", List.of());
+        assertSources("select * where price <= 500", List.of());
+        assertParse("select * where price <= 500", "price:[;500]");
+        assertParse("select foo, bar where title contains 'madonna' limit 5", "title:madonna");
+        assertParse("select * where title contains 'madonna' order by price desc limit 5 offset 2", "title:madonna");
+    }
+
+    @Test
     void testMultiSources() {
         assertSources("select foo from sources sourceA, sourceB where price <= 500", List.of("sourceA", "sourceB"));
     }

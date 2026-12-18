@@ -266,8 +266,17 @@ public class MinimalQueryInserterTestCase {
         execution.search(query);
         assertEquals(7, query.getOffset());
         assertEquals(24, query.getHits());
-        assertEquals("select * from sources * where title contains \"madonna\" limit 31 offset 7",
-                query.yqlRepresentation());
+        assertEquals("select * from sources * where title contains \"madonna\" limit 31 offset 7", query.yqlRepresentation());
+    }
+
+    @Test
+    void testOmittedSources() {
+        Query query = new Query("search/?yql=select%20*%20where%20title%20contains%20%22madonna%22%20limit%2031offset%207");
+        execution.search(query);
+        assertEquals(7, query.getOffset());
+        assertEquals(24, query.getHits());
+        assertTrue(query.getModel().getSources().isEmpty());
+        assertEquals("select * from sources * where title contains \"madonna\" limit 31 offset 7", query.yqlRepresentation());
     }
 
     @Test
