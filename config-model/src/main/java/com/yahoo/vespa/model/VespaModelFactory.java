@@ -235,8 +235,11 @@ public class VespaModelFactory implements ModelFactory {
         sidecarProvider.ifPresent(builder::sidecarProvider);
         mlModelSizeProvider.ifPresent(builder::mlModelSizeProvider);
         if (modelContext.properties().hostedVespa() && modelContext.properties().featureFlags().productDiscovery())
-            productDiscoveryProvider.ifPresent(provider ->
-                    builder.additionalContent(provider.additionalContent(modelContext.applicationPackage())));
+            productDiscoveryProvider.ifPresent(provider -> {
+                var additions = provider.additions(modelContext.applicationPackage());
+                builder.additionalContent(additions.content());
+                builder.requiresTritonForLlamacpp(additions.requiresTritonForLlamacpp());
+            });
         modelContext.previousModel().ifPresent(builder::previousModel);
         modelContext.reindexing().ifPresent(builder::reindexing);
         return builder.build(validationParameters);

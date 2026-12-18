@@ -2,7 +2,6 @@
 package com.yahoo.config.model.deploy;
 
 import com.yahoo.config.application.api.ApplicationPackage;
-import com.yahoo.config.model.api.AdditionalContent;
 import com.yahoo.config.model.api.ApplicationClusterEndpoint;
 import com.yahoo.config.model.api.ConfigDefinitionRepo;
 import com.yahoo.config.model.api.ContainerEndpoint;
@@ -16,6 +15,7 @@ import com.yahoo.io.reader.NamedReader;
 import com.yahoo.vespa.config.ConfigDefinition;
 import com.yahoo.vespa.config.ConfigDefinitionKey;
 import com.yahoo.vespa.model.VespaModel;
+import com.yahoo.vespa.model.addons.AdditionalContent;
 import org.junit.jupiter.api.Test;
 import org.xml.sax.SAXException;
 import java.io.File;
