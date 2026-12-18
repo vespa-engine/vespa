@@ -1259,7 +1259,8 @@ void fieldBodyElm(ParsedField field) : { }
  * @param field    the field being built
  */
 void structFieldBodyElm(ParsedField field) : { }
-    (  summaryInField(field) |
+    ( aliasElm(field) |
+      summaryInField(field) |
       explanationElm(field) |
       indexingElm(field) |
       attributeElm(field) |

@@ -119,6 +119,7 @@ public class BodyKeywordCompletion implements CompletionProvider {
         // There is one more possible in struct-field: struct-field itself.
         // However it is provided by StructFieldCompletion, because it is context-dependent.
         put(structFieldElm.class, List.of(
+            CompletionUtils.constructSnippet("alias", "alias: $1"),
             CompletionUtils.constructSnippet("indexing", "indexing: ", "indexing:"),
             CompletionUtils.constructSnippet("indexing", "indexing {\n\t$0\n}", "indexing {}"),
             FixedKeywordBodies.ATTRIBUTE.getColonSnippet(),
