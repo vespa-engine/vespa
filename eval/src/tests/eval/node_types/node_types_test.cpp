@@ -146,6 +146,10 @@ namespace {
 using UnaryPattern = std::format_string<const char*>;
 using BinaryPattern = std::format_string<const char*, const char*>;
 
+// strfmt was rewritten from using make_string to std::format to reuse the
+// same compile-time checked format pattern. std::move ensures std::format
+// deduces const char* rather than const char*& (since std::format forwards
+// references), for matching the pattern's argument types.
 std::string strfmt(UnaryPattern pattern, const char* a) {
     return std::format(pattern, std::move(a));
 }
