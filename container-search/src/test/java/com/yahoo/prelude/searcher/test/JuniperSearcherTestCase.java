@@ -194,13 +194,13 @@ public class JuniperSearcherTestCase {
     void testHighlightFieldsFromSchemaInfo() {
         var schema = new Schema.Builder("three")
                 .add(new DocumentSummary.Builder("first")
-                             .add(new DocumentSummary.Field("inFirst", "string", true))
-                             .add(new DocumentSummary.Field("inBoth", "string", true))
+                             .add(new DocumentSummary.Field.Builder("inFirst", "string").setHighlight(true).build())
+                             .add(new DocumentSummary.Field.Builder("inBoth", "string").setHighlight(true).build())
                              .add(new DocumentSummary.Field("plain", "string"))
                              .build())
                 .add(new DocumentSummary.Builder("second")
-                             .add(new DocumentSummary.Field("inBoth", "string", true))
-                             .add(new DocumentSummary.Field("inSecond", "string", true))
+                             .add(new DocumentSummary.Field.Builder("inBoth", "string").setHighlight(true).build())
+                             .add(new DocumentSummary.Field.Builder("inSecond", "string").setHighlight(true).build())
                              .build())
                 .build();
         var schemaInfo = new SchemaInfo(List.of(schema), List.of());

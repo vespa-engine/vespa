@@ -131,21 +131,17 @@ public class DocumentSummary {
         private final boolean highlight;
 
         public Field(String name, String type) {
-            this(name, Type.fromString(type));
+            this(new Builder(name, type));
         }
 
         public Field(String name, Type type) {
-            this(name, type, false);
+            this(new Builder(name, type));
         }
 
-        public Field(String name, String type, boolean highlight) {
-            this(name, Type.fromString(type), highlight);
-        }
-
-        private Field(String name, Type type, boolean highlight) {
-            this.name = name;
-            this.type = type;
-            this.highlight = highlight;
+        private Field(Builder builder) {
+            this.name = builder.name;
+            this.type = builder.type;
+            this.highlight = builder.highlight;
         }
 
         public String name() { return name; }
@@ -173,6 +169,31 @@ public class DocumentSummary {
         @Override
         public String toString() {
             return "summary field '" + name + "' " + type + (highlight ? " (highlight)" : "");
+        }
+
+        public static class Builder {
+
+            private final String name;
+            private final Type type;
+            private boolean highlight = false;
+
+            public Builder(String name, String type) {
+                this(name, Type.fromString(type));
+            }
+
+            public Builder(String name, Type type) {
+                this.name = Objects.requireNonNull(name);
+                this.type = Objects.requireNonNull(type);
+            }
+
+            /** Sets whether the backend inserts highlight or separator markers into this field. Default is false. */
+            public Builder setHighlight(boolean highlight) {
+                this.highlight = highlight;
+                return this;
+            }
+
+            public Field build() { return new Field(this); }
+
         }
 
     }

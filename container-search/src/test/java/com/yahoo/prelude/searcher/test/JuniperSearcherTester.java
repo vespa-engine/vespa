@@ -31,9 +31,9 @@ public class JuniperSearcherTester {
     public static SchemaInfo createSchemaInfo() {
         var one = new Schema.Builder("one")
                 .add(new DocumentSummary.Builder("default")
-                             .add(new DocumentSummary.Field("dynteaser", "string", true))
-                             .add(new DocumentSummary.Field("bigteaser", "string", true))
-                             .add(new DocumentSummary.Field("otherteaser", "string", true))
+                             .add(new DocumentSummary.Field.Builder("dynteaser", "string").setHighlight(true).build())
+                             .add(new DocumentSummary.Field.Builder("bigteaser", "string").setHighlight(true).build())
+                             .add(new DocumentSummary.Field.Builder("otherteaser", "string").setHighlight(true).build())
                              .add(new DocumentSummary.Field("simple", "string"))
                              .build())
                 .build();
