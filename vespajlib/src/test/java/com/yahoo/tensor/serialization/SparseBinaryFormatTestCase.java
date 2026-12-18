@@ -33,6 +33,11 @@ public class SparseBinaryFormatTestCase {
     }
 
     @Test
+    public void testSerializationOfTensorWithLabelsLongerThanItsCells() {
+        assertSerialization("tensor(x{}):{{x:" + "a".repeat(1000) + "}:2.0}");
+    }
+
+    @Test
     public void testSerializationFormatIsDecidedByTensorTypeNotImplementationType() {
         Tensor sparse        =      Tensor.Builder.of(TensorType.fromSpec("tensor(x{})"))
                                                   .cell(TensorAddress.ofLabels("key1"), 9.1).build();
