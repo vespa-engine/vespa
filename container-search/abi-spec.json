@@ -9305,6 +9305,20 @@
     ],
     "fields" : [ ]
   },
+  "com.yahoo.search.schema.DocumentSummary$Field$Builder" : {
+    "superClass" : "java.lang.Object",
+    "interfaces" : [ ],
+    "attributes" : [
+      "public"
+    ],
+    "methods" : [
+      "public void <init>(java.lang.String, java.lang.String)",
+      "public void <init>(java.lang.String, com.yahoo.search.schema.DocumentSummary$Field$Type)",
+      "public com.yahoo.search.schema.DocumentSummary$Field$Builder setHighlight(boolean)",
+      "public com.yahoo.search.schema.DocumentSummary$Field build()"
+    ],
+    "fields" : [ ]
+  },
   "com.yahoo.search.schema.DocumentSummary$Field$Type" : {
     "superClass" : "java.lang.Enum",
     "interfaces" : [ ],
@@ -9349,7 +9363,6 @@
     "methods" : [
       "public void <init>(java.lang.String, java.lang.String)",
       "public void <init>(java.lang.String, com.yahoo.search.schema.DocumentSummary$Field$Type)",
-      "public void <init>(java.lang.String, java.lang.String, boolean)",
       "public java.lang.String name()",
       "public com.yahoo.search.schema.DocumentSummary$Field$Type type()",
       "public boolean isHighlight()",
