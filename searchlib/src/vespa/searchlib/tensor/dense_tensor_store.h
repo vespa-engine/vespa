@@ -3,6 +3,7 @@
 #pragma once
 
 #include "empty_subspace.h"
+#include "prefetch_buffer.h"
 #include "tensor_store.h"
 #include "vector_bundle.h"
 
@@ -29,12 +30,12 @@ public:
     static constexpr size_t max_dense_tensor_buffer_size = 256_Mi;
 
     struct TensorSizeCalc {
-        size_t                   _numCells; // product of dimension sizes
-        vespalib::eval::CellType _cell_type;
-        size_t                   _aligned_size;
+        size_t _numCells;     // product of dimension sizes
+        size_t _buf_size;     // size of cells in bytes, cached as it is used when prefetching
+        size_t _aligned_size;
 
         explicit TensorSizeCalc(const ValueType& type);
-        size_t bufSize() const { return vespalib::eval::CellTypeUtils::mem_size(_cell_type, _numCells); }
+        size_t bufSize() const noexcept { return _buf_size; }
         size_t alignedSize() const noexcept { return _aligned_size; }
     };
 
@@ -63,7 +64,7 @@ public:
 
     const ValueType& type() const noexcept { return _type; }
     size_t getNumCells() const noexcept { return _tensorSizeCalc._numCells; }
-    size_t getBufSize() const { return _tensorSizeCalc.bufSize(); }
+    size_t getBufSize() const noexcept { return _tensorSizeCalc.bufSize(); }
     const void* getRawBuffer(RefType ref) const noexcept {
         return _store.getEntryArray<char>(ref, _bufferType.getArraySize());
     }
@@ -97,12 +98,11 @@ public:
         return {getRawBuffer(ref), 1, _subspace_type};
     }
     void prefetch_vectors(EntryRef ref) const noexcept {
-        const auto cells = get_typed_cells(ref);
-
-        const auto buf = cells.unsafe_typify<char>();
-        for (size_t i = 0; i < buf.size(); i += 64) {
-            __builtin_prefetch(buf.data() + i);
+        if (!ref.valid()) [[unlikely]] {
+            return;
         }
+        // Size in bytes, not in cells: a cell is wider than a byte for all cell types but int8.
+        prefetch_buffer(getRawBuffer(ref), getBufSize());
     }
 
     const SubspaceType& get_subspace_type() const noexcept { return _subspace_type; }
