@@ -95,7 +95,7 @@ void shafile(const string& baseDir, const string& file) {
         os.fill('0');
         os << std::hex << static_cast<unsigned int>(digest[i]);
     }
-    LOGF(info, "SHA256({}) = {}", file, os.str());
+    LOGF(info, "SHA256({})= {}", file, os.str());
 }
 
 class StringGenerator {
