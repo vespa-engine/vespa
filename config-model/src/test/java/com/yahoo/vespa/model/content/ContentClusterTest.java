@@ -2,9 +2,6 @@
 package com.yahoo.vespa.model.content;
 
 import com.yahoo.config.application.api.DeployLogger;
-import com.yahoo.vespa.model.productdiscovery.AdditionalContent;
-import com.yahoo.vespa.model.productdiscovery.AdditionalContent.DocumentTypeDeclaration;
-import com.yahoo.vespa.model.productdiscovery.AdditionalContent.Mode;
 import com.yahoo.config.model.api.ApplicationClusterEndpoint;
 import com.yahoo.config.model.api.ContainerEndpoint;
 import com.yahoo.config.model.api.ModelContext;
@@ -36,6 +33,9 @@ import com.yahoo.vespa.config.content.core.StorServerConfig;
 import com.yahoo.vespa.config.search.DispatchConfig;
 import com.yahoo.vespa.config.search.core.ProtonConfig;
 import com.yahoo.vespa.model.VespaModel;
+import com.yahoo.vespa.model.addons.AdditionalContent;
+import com.yahoo.vespa.model.addons.AdditionalContent.DocumentTypeDeclaration;
+import com.yahoo.vespa.model.addons.AdditionalContent.Mode;
 import com.yahoo.vespa.model.admin.clustercontroller.ClusterControllerContainer;
 import com.yahoo.vespa.model.admin.clustercontroller.ClusterControllerContainerCluster;
 import com.yahoo.vespa.model.container.ContainerCluster;

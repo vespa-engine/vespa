@@ -2,6 +2,8 @@
 package com.yahoo.vespa.model.productdiscovery;
 
 import com.yahoo.config.application.api.ApplicationPackage;
+import com.yahoo.vespa.model.addons.AdditionalComponents;
+import com.yahoo.vespa.model.addons.AdditionalContent;
 
 /**
  * Provides the platform-owned Vespa Product Discovery content. Consulted for every application

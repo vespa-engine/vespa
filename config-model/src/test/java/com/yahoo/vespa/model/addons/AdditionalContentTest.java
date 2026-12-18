@@ -1,5 +1,5 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
-package com.yahoo.vespa.model.productdiscovery;
+package com.yahoo.vespa.model.addons;
 
 import com.yahoo.component.Version;
 import com.yahoo.config.model.application.provider.SchemaValidators;
@@ -8,8 +8,8 @@ import com.yahoo.io.reader.NamedReader;
 import com.yahoo.schema.RankProfileRegistry;
 import com.yahoo.schema.Schema;
 import com.yahoo.schema.derived.SchemaInfo;
-import com.yahoo.vespa.model.productdiscovery.AdditionalContent.DocumentTypeDeclaration;
-import com.yahoo.vespa.model.productdiscovery.AdditionalContent.Mode;
+import com.yahoo.vespa.model.addons.AdditionalContent.DocumentTypeDeclaration;
+import com.yahoo.vespa.model.addons.AdditionalContent.Mode;
 import org.junit.jupiter.api.Test;
 
 import java.io.StringReader;

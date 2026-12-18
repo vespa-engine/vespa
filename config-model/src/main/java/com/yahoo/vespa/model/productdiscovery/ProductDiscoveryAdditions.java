@@ -1,6 +1,9 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package com.yahoo.vespa.model.productdiscovery;
 
+import com.yahoo.vespa.model.addons.AdditionalComponents;
+import com.yahoo.vespa.model.addons.AdditionalContent;
+
 import java.util.Objects;
 
 /**

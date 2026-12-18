@@ -47,11 +47,11 @@ import com.yahoo.vespa.config.ConfigDefinition;
 import com.yahoo.vespa.config.ConfigDefinitionBuilder;
 import com.yahoo.vespa.config.ConfigDefinitionKey;
 import com.yahoo.vespa.documentmodel.DocumentModel;
+import com.yahoo.vespa.model.addons.AdditionalComponents;
+import com.yahoo.vespa.model.addons.AdditionalContent;
 import com.yahoo.vespa.model.container.search.QueryProfiles;
 import com.yahoo.vespa.model.container.search.QueryProfilesBuilder;
 import com.yahoo.vespa.model.container.search.SemanticRules;
-import com.yahoo.vespa.model.productdiscovery.AdditionalContent;
-import com.yahoo.vespa.model.productdiscovery.AdditionalComponents;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -546,7 +546,7 @@ public class DeployState implements ConfigDefinitionStore {
         }
 
         /** Sets additional content given as the config-model-api record, see {@link #additionalContent(AdditionalContent)}. */
-        // TODO: Remove when config models pass com.yahoo.vespa.model.productdiscovery.AdditionalContent.
+        // TODO: Remove when config models pass com.yahoo.vespa.model.addons.AdditionalContent.
         public Builder additionalContent(com.yahoo.config.model.api.AdditionalContent content) {
             return additionalContent(AdditionalContent.from(content));
         }
