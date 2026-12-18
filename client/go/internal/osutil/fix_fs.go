@@ -53,6 +53,16 @@ func statNoSymlinks(path string) (info os.FileInfo, err error) {
 	return info, err
 }
 
+// chmodBits are the mode bits os.Chmod sets.
+const chmodBits = os.ModePerm | os.ModeSetuid | os.ModeSetgid | os.ModeSticky
+
+// alreadyFixed reports whether chown and chmod would change nothing. Even a
+// no-op chown or chmod updates ctime, which makes tools that select files by
+// ctime (e.g. xfsdump incremental backups) see every file as modified.
+func (spec *FixSpec) alreadyFixed(info os.FileInfo, mode os.FileMode) bool {
+	return info.Mode()&chmodBits == mode && spec.ownerMatches(info)
+}
+
 // ensure directory exists with suitable permissions
 func (spec *FixSpec) FixDir(dirName string) {
 	info, err := statNoSymlinks(dirName)
@@ -70,6 +80,13 @@ func (spec *FixSpec) FixDir(dirName string) {
 	if !info.IsDir() {
 		err = fmt.Errorf("not a directory: '%s'", dirName)
 		spec.complainAndExit(err, dirName, spec.DirMode)
+	}
+	if spec.alreadyFixed(info, spec.DirMode) {
+		// chmod would fail unless we own it; keep checking that we can write to it
+		if !callerOwns(info) {
+			spec.ensureWritableDir(dirName)
+		}
+		return
 	}
 	trace.SpamDebug("chown: ", dirName, spec.UserId, spec.GroupId)
 	err = os.Chown(dirName, spec.UserId, spec.GroupId)
@@ -97,6 +114,12 @@ func (spec *FixSpec) FixFile(fileName string) {
 	if info.IsDir() {
 		err = fmt.Errorf("should not be a directory: '%s'", fileName)
 		spec.complainAndExit(err, fileName, spec.FileMode)
+	}
+	if spec.alreadyFixed(info, spec.FileMode) {
+		if !callerOwns(info) {
+			spec.ensureWritableFile(fileName)
+		}
+		return
 	}
 	trace.SpamDebug("chown: ", fileName, spec.UserId, spec.GroupId)
 	err = os.Chown(fileName, spec.UserId, spec.GroupId)
