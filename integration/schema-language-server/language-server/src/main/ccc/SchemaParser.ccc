@@ -1259,7 +1259,7 @@ void fieldBodyElm(ParsedField field) : { }
  * @param field    the field being built
  */
 void structFieldBodyElm(ParsedField field) : { }
-    ( aliasElm(field) |
+    ( structFieldAliasElm(field) |
       summaryInField(field) |
       explanationElm(field) |
       indexingElm(field) |
@@ -1936,6 +1936,21 @@ void aliasElm(ParsedField field) :
     <ALIAS> [aliasedName = identifierStr] <COLON> alias = identifierWithDashStr
     {
        field.addAlias(aliasedName, alias);
+    }
+;
+
+/**
+ * An alias in a struct-field, which always refers to the struct-field itself,
+ * so only "alias: name" is allowed, not "alias aliasedName: name".
+ */
+void structFieldAliasElm(ParsedField field) :
+{
+    String alias;
+}
+
+    <ALIAS> <COLON> alias = identifierWithDashStr
+    {
+       field.addAlias(field.name(), alias);
     }
 ;
 

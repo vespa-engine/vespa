@@ -14,7 +14,7 @@ schema structfieldalias {
             indexing: summary
             struct-field sentiment {
                 indexing: attribute
-                alias sentiment: element_sentiment
+                alias: element_sentiment
             }
             struct-field label {
                 indexing: attribute

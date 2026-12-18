@@ -1,0 +1,14 @@
+schema structfieldaliasbad {
+    document structfieldaliasbad {
+        struct s {
+            field sentiment type int {}
+        }
+        field elements type array<s> {
+            indexing: summary
+            struct-field sentiment {
+                indexing: attribute
+                alias sentiment: element_sentiment
+            }
+        }
+    }
+}

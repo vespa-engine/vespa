@@ -394,6 +394,7 @@ public class SchemaParserTest {
             new BadFileTestCase("src/test/sdfiles/single/selectelementsbybad.sd", 1),
             new BadFileTestCase("src/test/sdfiles/single/selectelementsbyunparsablebad.sd", 1),
             new BadFileTestCase("src/test/sdfiles/single/sortfeaturesbad.sd", 11),
+            new BadFileTestCase("src/test/sdfiles/single/structfieldaliasbad.sd", 1),
             new BadFileTestCase("src/test/sdfiles/single/tensorGenerate.sd", 2),
             new BadFileTestCase("src/test/sdfiles/single/tensorfromlabelsbad.sd", 1),
         };
