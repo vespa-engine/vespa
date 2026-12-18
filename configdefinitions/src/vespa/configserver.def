@@ -48,6 +48,9 @@ environment string default="prod"
 region string default="default"
 system string default="default"
 availabilityZone[] string
+# The availability zones of the config servers, in the order of the config servers.
+# Empty unless the zone has several availability zones.
+configServerAvailabilityZone[] string
 
 # RPC protocol
 maxgetconfigclients int default=1000000
