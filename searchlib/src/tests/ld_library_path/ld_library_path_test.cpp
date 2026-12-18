@@ -6,6 +6,7 @@
 LOG_SETUP("");
 
 int main(int, char**) {
-    LOGF(info, "LD_LIBRARY_PATH='{:s}'", getenv("LD_LIBRARY_PATH"));
+    const char* path = getenv("LD_LIBRARY_PATH");
+    LOGF(info, "LD_LIBRARY_PATH='{}'", path ? path : "(null)");
     return 0;
 }
