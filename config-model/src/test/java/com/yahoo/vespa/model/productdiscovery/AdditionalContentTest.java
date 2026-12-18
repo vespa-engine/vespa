@@ -1,24 +1,22 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
-package com.yahoo.config.model.api;
+package com.yahoo.vespa.model.productdiscovery;
 
 import com.yahoo.component.Version;
-import com.yahoo.config.model.api.AdditionalContent.DocumentTypeDeclaration;
-import com.yahoo.config.model.api.AdditionalContent.Mode;
 import com.yahoo.config.model.application.provider.SchemaValidators;
 import com.yahoo.config.model.test.MockApplicationPackage;
 import com.yahoo.io.reader.NamedReader;
 import com.yahoo.schema.RankProfileRegistry;
 import com.yahoo.schema.Schema;
 import com.yahoo.schema.derived.SchemaInfo;
+import com.yahoo.vespa.model.productdiscovery.AdditionalContent.DocumentTypeDeclaration;
+import com.yahoo.vespa.model.productdiscovery.AdditionalContent.Mode;
 import org.junit.jupiter.api.Test;
 
 import java.io.StringReader;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class AdditionalContentTest {
 
@@ -30,12 +28,6 @@ public class AdditionalContentTest {
         assertEquals("Additional document declarations [facet, rule] have no schema among the additional schemas [product]: " +
                      "a declared type must have a schema file named '<type>.sd' supplied with it",
                      thrown.getMessage());
-    }
-
-    @Test
-    void noneIsEmpty() {
-        assertTrue(AdditionalContent.none().isEmpty());
-        assertFalse(new AdditionalContent(List.of(schema("product")), List.of()).isEmpty());
     }
 
     @Test

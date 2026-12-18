@@ -4,7 +4,6 @@ package com.yahoo.vespa.model.content.cluster;
 import com.google.common.base.Preconditions;
 import com.yahoo.config.application.api.DeployLogger;
 import com.yahoo.config.model.ConfigModelContext;
-import com.yahoo.config.model.api.AdditionalContent.DocumentTypeDeclaration;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.config.model.producer.AnyConfigProducer;
 import com.yahoo.config.model.producer.TreeConfigProducer;
@@ -38,6 +37,7 @@ import com.yahoo.vespa.model.content.StorageGroup;
 import com.yahoo.vespa.model.content.StorageNode;
 import com.yahoo.vespa.model.content.engines.PersistenceEngine;
 import com.yahoo.vespa.model.content.storagecluster.StorageCluster;
+import com.yahoo.vespa.model.productdiscovery.AdditionalContent.DocumentTypeDeclaration;
 import com.yahoo.vespa.model.routing.DocumentProtocol;
 import com.yahoo.vespa.model.search.IndexedSearchCluster;
 import com.yahoo.vespa.model.search.Tuning;
@@ -197,7 +197,7 @@ public class ContentCluster extends TreeConfigProducer<AnyConfigProducer> implem
         }
 
         /**
-         * Appends {@link com.yahoo.config.model.api.AdditionalContent} declarations as {@code <document>} elements
+         * Appends {@link com.yahoo.vespa.model.productdiscovery.AdditionalContent} declarations as {@code <document>} elements
          * to this cluster's {@code <documents>} before parsing. Appending to the DOM rather than to the built model
          * keeps the several builders parsing {@code <documents>} independently consistent. Only this build's
          * parsed tree is touched. A type the application declares itself keeps the application's declaration,

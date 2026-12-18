@@ -2,9 +2,9 @@
 package com.yahoo.vespa.model.content;
 
 import com.yahoo.config.application.api.DeployLogger;
-import com.yahoo.config.model.api.AdditionalContent;
-import com.yahoo.config.model.api.AdditionalContent.DocumentTypeDeclaration;
-import com.yahoo.config.model.api.AdditionalContent.Mode;
+import com.yahoo.vespa.model.productdiscovery.AdditionalContent;
+import com.yahoo.vespa.model.productdiscovery.AdditionalContent.DocumentTypeDeclaration;
+import com.yahoo.vespa.model.productdiscovery.AdditionalContent.Mode;
 import com.yahoo.config.model.api.ApplicationClusterEndpoint;
 import com.yahoo.config.model.api.ContainerEndpoint;
 import com.yahoo.config.model.api.ModelContext;

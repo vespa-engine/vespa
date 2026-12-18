@@ -2,7 +2,6 @@
 package com.yahoo.vespa.model.productdiscovery;
 
 import com.yahoo.config.application.api.ApplicationPackage;
-import com.yahoo.config.model.api.AdditionalContent;
 
 /**
  * Provides the platform-owned Vespa Product Discovery content. Consulted for every application
@@ -19,20 +18,32 @@ import com.yahoo.config.model.api.AdditionalContent;
 public interface ProductDiscoveryProvider {
 
     /**
-     * Returns the content to add to this application on top of its package: schemas, and the
-     * content cluster document declarations of those schemas. Implementations decide from the
-     * package what to provide: {@link AdditionalContent#none()} for an application that does not
-     * use the {@code <product-discovery>} element, and otherwise the content keyed on the
-     * element's version, so element versions can carry different schema families. Schemas and
-     * declarations come in one result because they must match, which
-     * {@link AdditionalContent} checks.
-     *
-     * The declarations apply to every content cluster of the application, so a provider must
-     * either require the application to have a single content cluster, or accept that each cluster
-     * stores every declared type. Version 1.0 of {@code <product-discovery>} requires a single
-     * content cluster; an element version supporting several must extend
-     * {@link AdditionalContent.DocumentTypeDeclaration} with a cluster reference.
+     * Returns the schemas and document declarations of {@link #additions}, as the config-model-api record.
+     * {@link #additions} converts it by default, for providers that implement only this method.
      */
-    AdditionalContent additionalContent(ApplicationPackage applicationPackage);
+    // TODO: Remove when the cloud provider implements additions(), and deprecate com.yahoo.config.model.api.AdditionalContent then.
+    com.yahoo.config.model.api.AdditionalContent additionalContent(ApplicationPackage applicationPackage);
+
+    /**
+     * Returns what to add to this application before its config models are built, from one reading
+     * of the package: schemas, the content cluster document declarations of those schemas, and the
+     * components to add to container clusters, under the contract of {@link AdditionalComponents}. Implementations decide
+     * from the package what to provide: {@link ProductDiscoveryAdditions#none()} for an application that does not
+     * use the {@code <product-discovery>} element, and otherwise the content keyed on the element's
+     * version, so element versions can carry different schema families. Schemas and declarations
+     * come in one result because they must match, which {@link AdditionalContent} checks.
+     *
+     * The declarations apply to every content cluster of the application, and the components to every
+     * container cluster, so a provider must either require the application to have a single cluster of
+     * each, or accept that each cluster stores every declared type and gets every component. Version 1.0
+     * of {@code <product-discovery>} requires a single content cluster and a single container cluster; an
+     * element version supporting several must give {@link AdditionalContent.DocumentTypeDeclaration} and
+     * {@link AdditionalComponents} a cluster reference.
+     *
+     * The default converts {@link #additionalContent} and adds no components.
+     */
+    default ProductDiscoveryAdditions additions(ApplicationPackage applicationPackage) {
+        return new ProductDiscoveryAdditions(AdditionalContent.from(additionalContent(applicationPackage)), AdditionalComponents.none());
+    }
 
 }

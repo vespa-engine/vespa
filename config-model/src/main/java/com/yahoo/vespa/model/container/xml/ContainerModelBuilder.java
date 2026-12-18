@@ -111,6 +111,7 @@ import com.yahoo.vespa.model.container.search.ContainerSearch;
 import com.yahoo.vespa.model.container.search.PageTemplates;
 import com.yahoo.vespa.model.container.search.searchchain.SearchChains;
 import com.yahoo.vespa.model.container.xml.document.DocumentFactoryBuilder;
+import com.yahoo.vespa.model.productdiscovery.AdditionalComponents;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -223,6 +224,7 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         DocumentFactoryBuilder.buildDocumentFactories(cluster, spec);
 
         addConfiguredComponents(deployState, cluster, spec);
+        addAdditionalComponents(deployState, cluster);
         addSecretStore(cluster, spec, deployState);
         addSecrets(cluster, spec, deployState);
 
@@ -1547,14 +1549,34 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
 
     private static void addConfiguredComponents(DeployState deployState, ContainerCluster<? extends Container> cluster,
                                                 Element parent, String componentName) {
-        for (Element component : XML.getChildren(parent, componentName)) {
-            ModelIdResolver.resolveModelIds(component, deployState.isHosted());
-            var builtComponent = new DomComponentBuilder().build(deployState, cluster, component);
-            cluster.addComponent(builtComponent);
-            // The models of {@code LocalLLM} and {@code OnnxEncoderDecoder} are registered only when the cluster uses {@code MlModelRegistry},
-            // so that the estimate of {@code OnnxModelCost} stays the same.
-            if (cluster instanceof ApplicationContainerCluster applicationCluster && applicationCluster.usesMlModelRegistry())
-                MlModelSpecBuilder.build(deployState, builtComponent.getClassId().getName(), component).forEach(applicationCluster::registerMlModel);
+        for (Element component : XML.getChildren(parent, componentName))
+            addConfiguredComponent(deployState, cluster, component);
+    }
+
+    private static void addConfiguredComponent(DeployState deployState, ContainerCluster<? extends Container> cluster, Element component) {
+        ModelIdResolver.resolveModelIds(component, deployState.isHosted());
+        var builtComponent = new DomComponentBuilder().build(deployState, cluster, component);
+        cluster.addComponent(builtComponent);
+        // The models of {@code LocalLLM} and {@code OnnxEncoderDecoder} are registered only when the cluster uses {@code MlModelRegistry},
+        // so that the estimate of {@code OnnxModelCost} stays the same.
+        if (cluster instanceof ApplicationContainerCluster applicationCluster && applicationCluster.usesMlModelRegistry())
+            MlModelSpecBuilder.build(deployState, builtComponent.getClassId().getName(), component).forEach(applicationCluster::registerMlModel);
+    }
+
+    /**
+     * Builds the components {@link DeployState#getAdditionalComponents} adds to every container cluster, like the application's own,
+     * so that everything decided from the components of the cluster, such as whether GGUF embedders run in Triton, sees them.
+     * The contract is that of {@link AdditionalComponents}, which also checks each of them.
+     */
+    private static void addAdditionalComponents(DeployState deployState, ApplicationContainerCluster cluster) {
+        for (String xml : deployState.getAdditionalComponents().components()) {
+            Element component = AdditionalComponents.componentElement(xml);
+            String name = ComponentId.fromString(component.getAttribute("id")).getName();
+            for (ComponentId existing : cluster.getComponentsMap().keySet())
+                if (existing.getName().equals(name))
+                    throw new IllegalArgumentException("Container cluster '" + cluster.getName() + "' declares a component with id '" + existing +
+                                                       "', which has the same name as an additional component. Remove it from the application");
+            addConfiguredComponent(deployState, cluster, component);
         }
     }
 

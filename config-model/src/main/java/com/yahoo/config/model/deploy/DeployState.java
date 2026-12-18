@@ -14,7 +14,6 @@ import com.yahoo.config.application.api.UnparsedConfigDefinition;
 import com.yahoo.config.application.api.ValidationId;
 import com.yahoo.config.application.api.ValidationOverrides;
 import com.yahoo.config.model.ConfigModelContext.ApplicationType;
-import com.yahoo.config.model.api.AdditionalContent;
 import com.yahoo.config.model.api.ConfigDefinitionRepo;
 import com.yahoo.config.model.api.ContainerEndpoint;
 import com.yahoo.config.model.api.EndpointCertificateSecrets;
@@ -51,6 +50,8 @@ import com.yahoo.vespa.documentmodel.DocumentModel;
 import com.yahoo.vespa.model.container.search.QueryProfiles;
 import com.yahoo.vespa.model.container.search.QueryProfilesBuilder;
 import com.yahoo.vespa.model.container.search.SemanticRules;
+import com.yahoo.vespa.model.productdiscovery.AdditionalContent;
+import com.yahoo.vespa.model.productdiscovery.AdditionalComponents;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -105,6 +106,7 @@ public class DeployState implements ConfigDefinitionStore {
     private final Optional<MlModelSizeProvider> mlModelSizeProvider;
     private final Optional<SidecarProvider> sidecarProvider;
     private final AdditionalContent additionalContent;
+    private final AdditionalComponents additionalComponents;
     private final ProvisionContext provisionContext;
 
     private DeployState(Application application,
@@ -133,7 +135,8 @@ public class DeployState implements ConfigDefinitionStore {
                         OnnxModelCost onnxModelCost,
                         Optional<MlModelSizeProvider> mlModelSizeProvider,
                         Optional<SidecarProvider> sidecarProvider,
-                        AdditionalContent additionalContent) {
+                        AdditionalContent additionalContent,
+                        AdditionalComponents additionalComponents) {
         this.logger = deployLogger;
         this.fileRegistry = fileRegistry;
         this.executor = executor;
@@ -165,6 +168,7 @@ public class DeployState implements ConfigDefinitionStore {
         this.mlModelSizeProvider = mlModelSizeProvider;
         this.sidecarProvider = sidecarProvider;
         this.additionalContent = additionalContent;
+        this.additionalComponents = additionalComponents;
 
         boolean isBootstrap = properties != null && properties.isBootstrap();
         var builder = new ProvisionContext.Builder(!isBootstrap);
@@ -356,6 +360,12 @@ public class DeployState implements ConfigDefinitionStore {
      */
     public AdditionalContent getAdditionalContent() { return additionalContent; }
 
+    /**
+     * Returns the components added to every container cluster on top of the application package.
+     * They are known before the config models are built, so each cluster is built as if they were in services.xml.
+     */
+    public AdditionalComponents getAdditionalComponents() { return additionalComponents; }
+
     public boolean isHostedTenantApplication(ApplicationType type) {
         boolean isTesterApplication = getProperties().applicationId().instance().isTester();
         return isHosted() && type == ApplicationType.DEFAULT && !isTesterApplication
@@ -394,6 +404,7 @@ public class DeployState implements ConfigDefinitionStore {
         private Optional<MlModelSizeProvider> mlModelSizeProvider = Optional.empty();
         private Optional<SidecarProvider> sidecarProvider = Optional.empty();
         private AdditionalContent additionalContent = AdditionalContent.none();
+        private AdditionalComponents additionalComponents = AdditionalComponents.none();
 
         public Builder() {}
 
@@ -534,6 +545,18 @@ public class DeployState implements ConfigDefinitionStore {
             return this;
         }
 
+        /** Sets additional content given as the config-model-api record, see {@link #additionalContent(AdditionalContent)}. */
+        // TODO: Remove when config models pass com.yahoo.vespa.model.productdiscovery.AdditionalContent.
+        public Builder additionalContent(com.yahoo.config.model.api.AdditionalContent content) {
+            return additionalContent(AdditionalContent.from(content));
+        }
+
+        /** Sets the components to add to container clusters on top of the application package. */
+        public Builder additionalComponents(AdditionalComponents components) {
+            this.additionalComponents = Objects.requireNonNull(components, "additional components cannot be null");
+            return this;
+        }
+
         public DeployState build() {
             return build(new ValidationParameters());
         }
@@ -572,7 +595,8 @@ public class DeployState implements ConfigDefinitionStore {
                                    onnxModelCost,
                                    mlModelSizeProvider,
                                    sidecarProvider,
-                                   additionalContent);
+                                   additionalContent,
+                                   additionalComponents);
         }
 
     }

@@ -2,7 +2,7 @@
 package com.yahoo.config.model.deploy;
 
 import com.yahoo.config.application.api.ApplicationPackage;
-import com.yahoo.config.model.api.AdditionalContent;
+import com.yahoo.vespa.model.productdiscovery.AdditionalContent;
 import com.yahoo.config.model.api.ApplicationClusterEndpoint;
 import com.yahoo.config.model.api.ConfigDefinitionRepo;
 import com.yahoo.config.model.api.ContainerEndpoint;

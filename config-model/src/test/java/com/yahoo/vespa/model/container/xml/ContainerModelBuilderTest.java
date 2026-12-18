@@ -51,6 +51,7 @@ import com.yahoo.vespa.model.container.ContainerModelEvaluation;
 import com.yahoo.vespa.model.container.component.Component;
 import com.yahoo.vespa.model.container.component.Handler;
 import com.yahoo.vespa.model.content.utils.ContentClusterUtils;
+import com.yahoo.vespa.model.productdiscovery.AdditionalComponents;
 import com.yahoo.vespa.model.test.VespaModelTester;
 import com.yahoo.vespa.model.test.utils.VespaModelCreatorWithFilePkg;
 import com.yahoo.yolean.Exceptions;
@@ -494,6 +495,18 @@ public class ContainerModelBuilderTest extends ContainerModelBuilderTestBase {
         Component<?, ?> example = componentsMap.get(
                 ComponentId.fromString("test.Exampledocproc"));
         assertEquals("test.Exampledocproc", example.getComponentId().getName());
+    }
+
+    @Test
+    void additional_component_with_the_name_of_an_application_component_fails() {
+        for (String id : List.of("embedder", "embedder:1")) {
+            var deployState = new DeployState.Builder().properties(new TestProperties()).additionalComponents(new AdditionalComponents(List.of(
+                    "<component id='" + id + "' class='com.example.Other' bundle='other'/>"))).build();
+            Element cluster = DomBuilderTest.parse("<container id='default' version='1.0'><component id='embedder' class='com.example.Own' bundle='own'/></container>");
+            var e = assertThrows(IllegalArgumentException.class, () -> createModel(new MockRoot("root", deployState), deployState, null, cluster));
+            assertEquals("Container cluster 'default' declares a component with id 'embedder', which has the same name as an additional component. " +
+                         "Remove it from the application", e.getMessage());
+        }
     }
 
     @Test
