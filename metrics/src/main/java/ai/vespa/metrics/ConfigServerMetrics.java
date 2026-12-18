@@ -165,6 +165,10 @@ public enum ConfigServerMetrics implements VespaMetrics {
 
     DEPLOYMENT_PREPARE_MILLIS("deployment.prepareMillis", Unit.MILLISECOND, "Duration of deployment preparations"),
     DEPLOYMENT_ACTIVATE_MILLIS("deployment.activateMillis", Unit.MILLISECOND, "Duration of deployment activations"),
+    DEPLOYMENT_WAIT_FOR_RESOURCES_MILLIS("deployment.waitForResourcesMillis", Unit.MILLISECOND, "Duration of waiting for resources to become available before activating a deployment"),
+    DEPLOYMENT_PREPARE_FAILURES("deployment.prepareFailures", Unit.FAILURE, "Number of failed deployment preparations"),
+    DEPLOYMENT_ACTIVATE_FAILURES("deployment.activateFailures", Unit.FAILURE, "Number of failed deployment activations"),
+    DEPLOYMENT_WAIT_FOR_RESOURCES_FAILURES("deployment.waitForResourcesFailures", Unit.FAILURE, "Number of deployments that failed or timed out while waiting for resources to become available"),
 
     THROTTLED_HOST_PROVISIONING("throttledHostProvisioning", Unit.BINARY, "Value 1 if host provisioning is throttled, 0 if not");
 
