@@ -280,6 +280,31 @@ public class MinimalQueryInserterTestCase {
     }
 
     @Test
+    void testOmittedWhere() {
+        Query query = new Query("search/?yql=select%20*%20from%20sourceA%20limit%2031offset%207");
+        execution.search(query);
+        assertEquals(7, query.getOffset());
+        assertEquals(24, query.getHits());
+        assertTrue(query.getModel().getSources().contains("sourceA"));
+        assertEquals("select * from sourceA where true limit 31 offset 7", query.yqlRepresentation());
+    }
+
+    @Test
+    void testOmittedSourcesAndWhere() {
+        Query query = new Query("search/?yql=select%20*");
+        execution.search(query);
+        assertTrue(query.getModel().getSources().isEmpty());
+        assertEquals("select * from sources * where true", query.yqlRepresentation());
+    }
+
+    @Test
+    void testOmittedSourcesAndWhereWithGrouping() {
+        Query query = new Query("search/?yql=select%20*%20%7C%20all(group(a)%20each(output(count())))");
+        execution.search(query);
+        assertEquals("select * from sources * where true | all(group(a) each(output(count())))", query.yqlRepresentation());
+    }
+
+    @Test
     void testMaxOffset() {
         Query query = new Query("search/?yql=select%20*%20from%20*%20where%20title%20contains%20%22madonna%22%20limit%2040031offset%2040000");
         Result r = execution.search(query);

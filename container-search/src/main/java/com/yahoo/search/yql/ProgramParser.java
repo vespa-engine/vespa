@@ -322,10 +322,11 @@ final class ProgramParser {
         }
         // now assemble the logical plan
         OperatorNode<SequenceOperator> result = source;
-        // filter
-        if (filter != null) {
-            result = OperatorNode.create(SequenceOperator.FILTER, result, filter);
+        // filter: where is optional, and omitting it means "where true"
+        if (filter == null) {
+            filter = OperatorNode.create(toLocation(scope, node), ExpressionOperator.LITERAL, true);
         }
+        result = OperatorNode.create(SequenceOperator.FILTER, result, filter);
         // then sort (or project and sort)
         boolean projectBeforeSort = false;
         if (orderby != null) {

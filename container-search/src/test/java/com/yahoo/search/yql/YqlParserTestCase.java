@@ -1694,6 +1694,21 @@ public class YqlParserTestCase {
     }
 
     @Test
+    void testOmittedWhereMeansWhereTrue() {
+        assertParse("select * from sourceA", "TRUE");
+        assertSources("select * from sourceA", List.of("sourceA"));
+        assertParse("select foo from sources sourceA, sourceB", "TRUE");
+        assertSources("select foo from sources sourceA, sourceB", List.of("sourceA", "sourceB"));
+        assertParse("select * from *", "TRUE");
+        assertSources("select * from *", List.of());
+        assertParse("select *", "TRUE");
+        assertSources("select *", List.of());
+        assertParse("select foo, bar", "TRUE");
+        assertParse("select * order by price desc limit 5 offset 2", "TRUE");
+        assertParse("select * from sourceA limit 5", "TRUE");
+    }
+
+    @Test
     void testOmittedSourcesMeansAllSources() {
         assertSources("select foo where price <= 500", List.of());
         assertSources("select * where price <= 500", List.of());
