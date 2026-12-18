@@ -25,6 +25,7 @@ class Connection extends Target {
     private static final int READ_REDO  = 10;
     private static final int WRITE_SIZE = 16*1024;
     private static final int WRITE_REDO = 10;
+    private static final int CONNECT_TIMEOUT_MILLIS = 5000;
 
     private static final int INITIAL    = 0;
     private static final int CONNECTING = 1;
@@ -163,9 +164,17 @@ class Connection extends Target {
             setLostReason(new IllegalArgumentException("jrt: malformed or missing spec"));
             return this;
         }
+        SocketChannel channel = null;
         try {
-            socket = parent.transport().createClientCryptoSocket(SocketChannel.open(spec.resolveAddress()), spec);
+            channel = SocketChannel.open();
+            // Bounded, as this runs in the connector thread pool shared by the whole JVM: a peer which does not
+            // answer (e.g. a host which is rebooting) would otherwise hold a thread until the OS gives up.
+            channel.socket().connect(spec.resolveAddress(), CONNECT_TIMEOUT_MILLIS);
+            socket = parent.transport().createClientCryptoSocket(channel, spec);
         } catch (Exception e) {
+            if (channel != null) {
+                try { channel.close(); } catch (IOException ignored) { }
+            }
             setLostReason(e);
         }
         return this;
