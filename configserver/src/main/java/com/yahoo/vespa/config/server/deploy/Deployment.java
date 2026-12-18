@@ -139,6 +139,15 @@ public class Deployment implements com.yahoo.config.provision.Deployment {
     /** Activates this. If it is not already prepared, prepare will be done first. */
     @Override
     public long activate() {
+        return activate(true);
+    }
+
+    @Override
+    public long activateWithoutWaitingForResources() {
+        return activate(false);
+    }
+
+    private long activate(boolean waitForResources) {
         prepare();
 
         validateSessionStatus(session);
@@ -147,7 +156,8 @@ public class Deployment implements com.yahoo.config.provision.Deployment {
 
         Collection<ClusterSpec> clusters = getClustersFromModel();
         PrepareParams prepareParams = params.get();
-        waitForResourcesOrTimeout(clusters, prepareParams, session, provisioner);
+        if (waitForResources)
+            waitForResourcesOrTimeout(clusters, prepareParams, session, provisioner);
 
         var applicationId = session.getApplicationId();
         try (ActionTimer timer = applicationRepository.timerFor(applicationId, ConfigServerMetrics.DEPLOYMENT_ACTIVATE_MILLIS.baseName())) {
