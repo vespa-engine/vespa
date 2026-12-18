@@ -377,6 +377,30 @@ public class GroupingRewriteSearcherTestCase {
         assertEquals(List.of("foo"), attributeNames(query));
     }
 
+    @Test
+    void struct_field_aliases_pass_validation_and_are_resolved() {
+        var attributesConfig = new AttributesConfig.Builder()
+                .attribute(new AttributesConfig.Attribute.Builder().name("mystruct.sentiment")
+                                   .datatype(AttributesConfig.Attribute.Datatype.INT32)
+                                   .collectiontype(AttributesConfig.Attribute.Collectiontype.ARRAY))
+                .build();
+        SearchDefinition sd = new SearchDefinition("test");
+        sd.addIndex(new Index("mystruct.sentiment"));
+        sd.addAlias("my_sentiment", "mystruct.sentiment");
+        for (var indexMode : ClusterConfig.IndexMode.Enum.values()) {
+            var clusterConfig = clusterConfig(indexMode);
+            String grouping = "all(group(my_sentiment) each(output(count(), max(attribute(my_sentiment)))))";
+            Query query = createQuery(grouping);
+            new Execution(new Chain<Searcher>(new GroupingValidator(clusterConfig, attributesConfig),
+                                              new GroupingRewriteSearcher(clusterConfig, attributesConfig)),
+                          Execution.Context.createContextStub(new IndexFacts(new IndexModel(sd))))
+                    .search(query);
+            assertEquals(List.of("mystruct.sentiment", "mystruct.sentiment"), attributeNames(query), indexMode.toString());
+            assertEquals(grouping, query.getSelect().getGrouping().get(0).getRootOperation().toString(),
+                         "Labels are kept as written");
+        }
+    }
+
     private static IndexFacts aliasIndexFacts() {
         SearchDefinition sd = new SearchDefinition("test");
         sd.addIndex(new Index("foo"));
