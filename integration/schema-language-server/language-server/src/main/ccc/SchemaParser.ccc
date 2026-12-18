@@ -1259,7 +1259,7 @@ void fieldBodyElm(ParsedField field) : { }
  * @param field    the field being built
  */
 void structFieldBodyElm(ParsedField field) : { }
-    ( aliasElm(field) |
+    ( simpleAliasElm(field) |
       summaryInField(field) |
       explanationElm(field) |
       indexingElm(field) |
@@ -1936,6 +1936,17 @@ void aliasElm(ParsedField field) :
     <ALIAS> [aliasedName = identifierStr] <COLON> alias = identifierWithDashStr
     {
        field.addAlias(aliasedName, alias);
+    }
+;
+
+void simpleAliasElm(ParsedField field) :
+{
+    String alias;
+}
+
+    <ALIAS> <COLON> alias = identifierWithDashStr
+    {
+       field.addAlias(field.name(), alias);
     }
 ;
 

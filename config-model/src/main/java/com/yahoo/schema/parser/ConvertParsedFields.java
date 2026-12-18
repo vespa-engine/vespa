@@ -404,13 +404,8 @@ public class ConvertParsedFields {
             convertIndexSettings(converted, index);
         }
         // The alias of a struct field refers to its full path, e.g. "map.value.f", while the parsed name is local
-        for (var alias : parsed.getAliases()) {
-            String aliasedFrom = parsed.lookupAliasedFrom(alias);
-            if ( ! aliasedFrom.equals(parsed.name()))
-                throw structFieldError(schema, structField, "'alias " + aliasedFrom + ": " + alias + "' is not supported " +
-                                                            "in a struct-field, use 'alias: " + alias + "' instead.");
+        for (var alias : parsed.getAliases())
             structField.getAliasToName().put(alias, structField.getName());
-        }
         parsed.getRankTypes().forEach((indexName, rankType) -> {
             if ( ! indexName.isEmpty())
                 throw structFieldError(schema, structField, "'rank-type " + indexName + "' is not supported in a struct-field, " +
