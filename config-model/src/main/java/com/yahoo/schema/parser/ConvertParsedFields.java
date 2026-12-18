@@ -123,7 +123,9 @@ public class ConvertParsedFields {
         // attribute.setTensorType(?)
 
         for (String alias : parsed.getAliases()) {
-            field.getAliasToName().put(alias, parsed.lookupAliasedFrom(alias));
+            String aliasedFrom = parsed.lookupAliasedFrom(alias);
+            // The attribute of a struct field is named by its full path, while the parsed name is local
+            field.getAliasToName().put(alias, aliasedFrom.equals(name) ? attribute.getName() : aliasedFrom);
         }
         var distanceMetric = parsed.getDistanceMetric();
         if (distanceMetric.isPresent()) {
@@ -400,6 +402,14 @@ public class ConvertParsedFields {
                 structField.addIndex(converted);
             }
             convertIndexSettings(converted, index);
+        }
+        // The alias of a struct field refers to its full path, e.g. "map.value.f", while the parsed name is local
+        for (var alias : parsed.getAliases()) {
+            String aliasedFrom = parsed.lookupAliasedFrom(alias);
+            if ( ! aliasedFrom.equals(parsed.name()))
+                throw structFieldError(schema, structField, "'alias " + aliasedFrom + ": " + alias + "' is not supported " +
+                                                            "in a struct-field, use 'alias: " + alias + "' instead.");
+            structField.getAliasToName().put(alias, structField.getName());
         }
         parsed.getRankTypes().forEach((indexName, rankType) -> {
             if ( ! indexName.isEmpty())

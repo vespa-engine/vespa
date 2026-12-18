@@ -31,17 +31,7 @@ public class MakeAliases extends Processor {
             for (Map.Entry<String, String> e : field.getAliasToName().entrySet()) {
                 String alias = e.getKey();
                 String name = e.getValue();
-                String errMsg = "For " + schema + ": alias '" + alias + "' ";
-                if (validate && schema.existsIndex(alias)) {
-                    throw new IllegalArgumentException(errMsg + "is illegal since it is the name of an index.");
-                }
-                if (validate && schema.getAttribute(alias) != null) {
-                    throw new IllegalArgumentException(errMsg + "is illegal since it is the name of an attribute.");
-                }
-                if (validate && usedAliases.contains(alias)) {
-                    throw new IllegalArgumentException(errMsg + "specified more than once.");
-                }
-                usedAliases.add(alias);
+                validateAlias(alias, usedAliases, validate);
 
                 Index index = field.getIndex(name);
                 Attribute attribute = field.getAttributes().get(name);
@@ -55,7 +45,37 @@ public class MakeAliases extends Processor {
                     field.addIndex(index);
                 }
             }
+            validateStructFieldAliases(field, usedAliases, validate);
         }
+    }
+
+    /** Struct field aliases are emitted from the fields themselves when deriving config, so they are only validated here. */
+    private void validateStructFieldAliases(SDField field, List<String> usedAliases, boolean validate) {
+        if ( ! field.usesStructOrMap()) return;
+        for (SDField structField : field.getStructFields()) {
+            for (String alias : structField.getAliasToName().keySet()) {
+                validateAlias(alias, usedAliases, validate);
+                if (validate && schema.getField(alias) != null) {
+                    throw new IllegalArgumentException("For " + schema + ": alias '" + alias + "' " +
+                                                       "is illegal since it is the name of a field.");
+                }
+            }
+            validateStructFieldAliases(structField, usedAliases, validate);
+        }
+    }
+
+    private void validateAlias(String alias, List<String> usedAliases, boolean validate) {
+        String errMsg = "For " + schema + ": alias '" + alias + "' ";
+        if (validate && schema.existsIndex(alias)) {
+            throw new IllegalArgumentException(errMsg + "is illegal since it is the name of an index.");
+        }
+        if (validate && schema.getAttribute(alias) != null) {
+            throw new IllegalArgumentException(errMsg + "is illegal since it is the name of an attribute.");
+        }
+        if (validate && usedAliases.contains(alias)) {
+            throw new IllegalArgumentException(errMsg + "specified more than once.");
+        }
+        usedAliases.add(alias);
     }
 
 }
