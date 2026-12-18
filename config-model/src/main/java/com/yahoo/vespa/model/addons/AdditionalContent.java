@@ -2,6 +2,7 @@
 package com.yahoo.vespa.model.addons;
 
 import com.yahoo.io.reader.NamedReader;
+import com.yahoo.schema.derived.SchemaInfo.IndexMode;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -59,7 +60,7 @@ public record AdditionalContent(List<NamedReader> schemas, List<DocumentTypeDecl
      * in a content cluster's {@code <documents>} element. The {@code selection} attribute is not
      * carried: a provider adds a type to have it stored, not a subset of it.
      */
-    public record DocumentTypeDeclaration(String type, Mode mode, boolean global) {
+    public record DocumentTypeDeclaration(String type, IndexMode mode, boolean global) {
 
         public DocumentTypeDeclaration {
             if (type == null || type.isBlank())
@@ -69,31 +70,12 @@ public record AdditionalContent(List<NamedReader> schemas, List<DocumentTypeDecl
 
     }
 
-    /**
-     * The values of the {@code mode} attribute of {@code <document>}. Declarations added through this
-     * record bypass the services.xml schema validation hand-written ones get, so the values are fixed
-     * here instead. Mirrors {@code attribute mode} in {@code content.rnc} and {@code SchemaInfo.IndexMode};
-     * AdditionalContentTest should fail if they drift.
-     */
-    public enum Mode {
-
-        INDEX("index"), STREAMING("streaming"), STORE_ONLY("store-only");
-
-        private final String xmlValue;
-
-        Mode(String xmlValue) { this.xmlValue = xmlValue; }
-
-        /** The value as written in services.xml. */
-        public String xmlValue() { return xmlValue; }
-
-    }
-
     /** Returns this record from the config-model-api record, for providers and callers still on that. */
     // TODO: Remove with ProductDiscoveryProvider.additionalContent() and DeployState.Builder.additionalContent(com.yahoo.config.model.api.AdditionalContent).
     public static AdditionalContent from(com.yahoo.config.model.api.AdditionalContent content) {
         List<DocumentTypeDeclaration> documents = new ArrayList<>();
         for (var document : content.documents())
-            documents.add(new DocumentTypeDeclaration(document.type(), Mode.valueOf(document.mode().name()), document.global()));
+            documents.add(new DocumentTypeDeclaration(document.type(), IndexMode.valueOf(document.mode().name()), document.global()));
         return new AdditionalContent(content.schemas(), documents);
     }
 
