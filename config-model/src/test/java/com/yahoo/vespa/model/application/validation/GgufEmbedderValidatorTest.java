@@ -41,6 +41,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class GgufEmbedderValidatorTest {
 
+    private static final String FOR_BOTH = "a <prompt-template> without <query> and <document> is for both queries and documents";
+
     private static final SidecarSpec TRITON_SIDECAR = SidecarSpec.builder()
             .id(0)
             .name(SidecarProvider.TRITON_SIDECAR_NAME)
@@ -116,12 +118,12 @@ class GgufEmbedderValidatorTest {
     void image_options_without_a_projector_are_unused() {
         assertEquals(Optional.empty(), GgufEmbedderValidator.unusedImageOptions(config().build()));
         assertEquals(Optional.empty(), GgufEmbedderValidator.unusedImageOptions(
-                withMultimodalProjector().imageFirst(true).imageMinTokens(250).imageMaxTokens(280).build()));
+                withMultimodalProjector().imageMinTokens(250).imageMaxTokens(280).build()));
 
         assertEquals(Optional.of("image-min-tokens has no effect without a multimodal-projector"),
                      GgufEmbedderValidator.unusedImageOptions(config().imageMinTokens(250).build()));
-        assertEquals(Optional.of("image-first, image-min-tokens, image-max-tokens have no effect without a multimodal-projector"),
-                     GgufEmbedderValidator.unusedImageOptions(config().imageFirst(true).imageMinTokens(250).imageMaxTokens(280).build()));
+        assertEquals(Optional.of("image-min-tokens, image-max-tokens have no effect without a multimodal-projector"),
+                     GgufEmbedderValidator.unusedImageOptions(config().imageMinTokens(250).imageMaxTokens(280).build()));
     }
 
     @Test
@@ -278,13 +280,12 @@ class GgufEmbedderValidatorTest {
         var services = selfHostedServices("""
                 <component id="gguf" type="gguf-embedder">
                   <transformer-model url="https://example.invalid/model.gguf"/>
-                  <image-first>true</image-first>
                   <image-max-tokens>280</image-max-tokens>
                 </component>
                 """);
         var warning = new DeployLoggerStub.LogEntry(
                 Level.WARNING, "GGUF embedder 'gguf' in cluster 'container': " +
-                               "image-first, image-max-tokens have no effect without a multimodal-projector");
+                               "image-max-tokens has no effect without a multimodal-projector");
         var logger = new DeployLoggerStub();
 
         validateSelfHosted(services, logger);
@@ -294,6 +295,167 @@ class GgufEmbedderValidatorTest {
 
     private static List<String> unsupportedOptions(GgufEmbedderConfig.Builder config) {
         return GgufEmbedderValidator.unsupportedOptions(config.build());
+    }
+
+    @Test
+    void warns_about_inputs_without_a_prompt_template() {
+        assertEquals(Optional.empty(), inputsWithoutPromptTemplate(config(), true));
+        assertEquals(Optional.empty(),
+                     inputsWithoutPromptTemplate(config().promptTemplateQuery("query: {text}")
+                                                         .promptTemplateDocument("{text}")
+                                                         .promptTemplateQuery("{image}").promptTemplateDocument("{image}")
+                                                         .promptTemplateQuery("{image}{text}").promptTemplateDocument("{image}{text}"), true));
+
+        assertEquals(Optional.of("has no prompt template for text inputs, image inputs, so these inputs are embedded as they are. " +
+                                 "A template is used only for inputs with exactly its placeholders: " +
+                                 "one with {text} and {image} is not used for text alone. " +
+                                 "To embed such inputs as they are on purpose, add a template with only the placeholders, such as {text}"),
+                     inputsWithoutPromptTemplate(config().promptTemplateQuery("query: {text} {image}")
+                                                         .promptTemplateDocument("query: {text} {image}"), true));
+
+        assertTrue(inputsWithoutPromptTemplate(config().applyChatTemplate(true)
+                                                       .promptTemplateQuery("query: {text} {image}")
+                                                       .promptTemplateDocument("query: {text} {image}"), true)
+                           .orElseThrow().startsWith("has no prompt template for text inputs, image inputs, so these inputs are " +
+                                                     "embedded as they are, inside the chat template. A template"));
+
+        assertTrue(inputsWithoutPromptTemplate(config().promptTemplateQuery("query: {text}"), false)
+                           .orElseThrow().startsWith("has no prompt template for text documents, so"));
+
+        // Without images, image templates do not count, and inputs with images need none
+        assertTrue(inputsWithoutPromptTemplate(config().promptTemplateQuery("{text} {image}").promptTemplateDocument("{text} {image}"),
+                                               false)
+                           .orElseThrow().startsWith("has no prompt template for text inputs, so"));
+    }
+
+    @Test
+    void warns_about_prompt_text_with_indented_lines() {
+        assertEquals(List.of(), indentedPromptText(config().promptTemplateQuery(" search_query: {text}")
+                                                           .promptTemplateDocument(" search_query: {text}")
+                                                           .promptTemplateQuery("Instruct: Find passages\nQuery:{text}")
+                                                           .promptTemplateDocument("<|im_start|>user\n{text}<|im_end|>\n")
+                                                           .systemPromptQuery("Represent the query.\n")));
+
+        assertEquals(List.of("<prompt-template> '\\n    search_query: {text}\\n' has a line break followed by indentation. " +
+                             "The text goes to the model as it is written, with its line breaks and indentation. " +
+                             "If these come from the XML formatting, write the text on one line, or in CDATA without indentation"),
+                     indentedPromptText(config().promptTemplateQuery("\n    search_query: {text}\n")
+                                                .promptTemplateDocument("\n    search_query: {text}\n")));
+        var warnings = indentedPromptText(config().promptTemplateQuery("Instruct: Find passages\n\tQuery:{text}")
+                                                  .promptTemplateDocument("{text}")
+                                                  .systemPromptQuery("\n  Represent the query.")
+                                                  .systemPromptDocument("Represent the document."));
+        assertEquals(2, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).startsWith("<prompt-template> for queries 'Instruct: Find passages\\n\\tQuery:{text}' has"));
+        assertTrue(warnings.get(1).startsWith("<system-prompt> for queries '\\n  Represent the query.' has"));
+        // A system prompt for both destinations gives one warning
+        assertEquals(1, indentedPromptText(config().systemPromptQuery("a\n b").systemPromptDocument("a\n b")).size());
+    }
+
+    @Test
+    void warns_about_prompt_templates_in_services() {
+        var services = services("""
+                <component id="gguf" type="gguf-embedder">
+                  <transformer-model url="https://example.invalid/model.gguf"/>
+                  <multimodal-projector url="https://example.invalid/mmproj.gguf"/>
+                  <prompt-template>
+                    search_query: {text}
+                  </prompt-template>
+                  <prompt-template>
+                    <document><![CDATA[<|im_start|>user
+                {image}<|im_end|>
+                ]]></document>
+                  </prompt-template>
+                </component>
+                """);
+        var logger = new DeployLoggerStub();
+
+        validate(services, true, logger);
+
+        var warnings = logger.entries.stream().filter(entry -> entry.level == Level.WARNING).map(entry -> entry.message).toList();
+        assertEquals(2, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).startsWith("GGUF embedder 'gguf' in cluster 'container' has no prompt template for " +
+                                              "image queries, text and image inputs, so"), warnings.get(0));
+        // The CDATA template has line breaks without indentation, so only the first template gives a warning
+        assertTrue(warnings.get(1).startsWith("GGUF embedder 'gguf' in cluster 'container': <prompt-template> " +
+                                              "'\\n    search_query: {text}\\n  ' has a line break followed by indentation"),
+                   warnings.get(1));
+    }
+
+    @Test
+    void rejects_invalid_prompt_options() {
+        var projector = new GgufEmbedderConfig.MultimodalProjector.Builder().model(ModelReference.valueOf("models/mmproj.gguf"));
+
+        assertEquals(List.of(), invalidPromptOptions(config()));
+        assertEquals(List.of(), invalidPromptOptions(config().multimodalProjector(projector)
+                                                             .applyChatTemplate(true)
+                                                             .systemPromptQuery("Find documents.")
+                                                             .promptTemplateQuery("Query: {text}")
+                                                             .promptTemplateDocument("Passage: {text}")
+                                                             .promptTemplateQuery("{image}").promptTemplateDocument("{image}")));
+
+        assertEquals(List.of("prompt template '{text} and {query}' has the unknown placeholder {query}: " +
+                             "the placeholders are {text} and {image}",
+                             "prompt template '{image} {image}' has the placeholder {image} more than once",
+                             "prompt template 'query: ' has no placeholder: it must have {text}, {image} or both"),
+                     invalidPromptOptions(config().multimodalProjector(projector)
+                                                  .promptTemplateQuery("{text} and {query}").promptTemplateDocument("{text} and {query}")
+                                                  .promptTemplateQuery("{image} {image}").promptTemplateDocument("{image} {image}")
+                                                  .promptTemplateQuery("query: ")));
+
+        assertEquals(List.of("there is more than one prompt template for text and image documents"),
+                     invalidPromptOptions(config().multimodalProjector(projector)
+                                                  .promptTemplateDocument("{text} {image}")
+                                                  .promptTemplateDocument("{image}{text}")));
+        assertEquals(List.of("there is more than one prompt template for text queries: " + FOR_BOTH),
+                     invalidPromptOptions(config().promptTemplateQuery("Passage: {text}").promptTemplateDocument("Passage: {text}")
+                                                  .promptTemplateQuery("Query: {text}")));
+        assertEquals(List.of("there is more than one prompt template for text inputs: " + FOR_BOTH),
+                     invalidPromptOptions(config().promptTemplateQuery("{text}").promptTemplateDocument("{text}")
+                                                  .promptTemplateQuery("passage: {text}").promptTemplateDocument("passage: {text}")));
+
+        assertEquals(List.of("prompt template 'Describe: {image}' has {image}, but there is no <multimodal-projector>"),
+                     invalidPromptOptions(config().promptTemplateQuery("Describe: {image}").promptTemplateDocument("Describe: {image}")));
+
+        assertEquals(List.of("<system-prompt> needs <apply-chat-template>true</apply-chat-template>, " +
+                             "since the system prompt is a message of the chat template"),
+                     invalidPromptOptions(config().systemPromptDocument("Represent the document.")));
+    }
+
+    @Test
+    void rejects_invalid_prompt_options_of_gguf_embedder_class() {
+        var services = services("""
+                <component id="gguf" class="ai.vespa.embedding.GgufEmbedder" bundle="model-integration">
+                  <config name="ai.vespa.embedding.config.gguf-embedder">
+                    <embeddingModel url="https://example.invalid/model.gguf"/>
+                    <promptTemplateQuery>
+                      <item>{text}</item>
+                      <item>query: {text}</item>
+                    </promptTemplateQuery>
+                    <systemPromptQuery>Find documents.</systemPromptQuery>
+                  </config>
+                </component>
+                """);
+
+        var exception = assertThrows(IllegalArgumentException.class, () -> validate(services, false));
+
+        assertEquals("multiple errors:\n\t" +
+                     "GGUF embedder 'gguf' in cluster 'container': there is more than one prompt template for text queries\n\t" +
+                     "GGUF embedder 'gguf' in cluster 'container': <system-prompt> needs <apply-chat-template>true</apply-chat-template>, " +
+                     "since the system prompt is a message of the chat template",
+                     exception.getMessage());
+    }
+
+    private static List<String> invalidPromptOptions(GgufEmbedderConfig.Builder config) {
+        return GgufEmbedderValidator.invalidPromptOptions(config.build());
+    }
+
+    private static List<String> indentedPromptText(GgufEmbedderConfig.Builder config) {
+        return GgufEmbedderValidator.indentedPromptText(config.build());
+    }
+
+    private static Optional<String> inputsWithoutPromptTemplate(GgufEmbedderConfig.Builder config, boolean takesImages) {
+        return GgufEmbedderValidator.inputsWithoutPromptTemplate(config.build(), takesImages);
     }
 
     private static GgufEmbedderConfig.Builder config() {

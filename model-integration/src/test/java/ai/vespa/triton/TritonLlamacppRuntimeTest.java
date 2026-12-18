@@ -1,11 +1,16 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package ai.vespa.triton;
 
+import ai.vespa.embedding.GgufEmbedder;
+import ai.vespa.embedding.config.GgufEmbedderConfig;
 import ai.vespa.llm.clients.TritonConfig;
 import ai.vespa.modelintegration.evaluator.OnnxEvaluatorOptions;
 import ai.vespa.modelintegration.llamacpp.EmbeddedLlamacppRuntime;
 import ai.vespa.modelintegration.llamacpp.LlamacppOptions;
+import com.yahoo.config.ModelReference;
+import com.yahoo.language.process.Embedder;
 import com.yahoo.language.process.InvalidInputException;
+import com.yahoo.tensor.TensorType;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -21,6 +26,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -170,6 +176,36 @@ class TritonLlamacppRuntimeTest {
             new TritonOnnxRuntime(config()).deconstruct(); // Removes the ONNX model
             client.close();
         }
+    }
+
+    @Test
+    void embeds_the_text_inside_the_chat_template_of_the_model() {
+        // tinyllm.gguf has no chat template, so llama-server applies ChatML
+        var chatTemplate = embedderConfig(7).applyChatTemplate(true).systemPromptQuery("Find.").build();
+        var chatml = embedderConfig(7).promptTemplateQuery("<|im_start|>system\nFind.<|im_end|>\n" +
+                                                           "<|im_start|>user\n{text}<|im_end|>\n" +
+                                                           "<|im_start|>assistant\n").build();
+        var tensorType = TensorType.fromSpec("tensor<float>(x[64])");
+        var runtime = new TritonLlamacppRuntime(config());
+
+        try {
+            var embedders = List.of(new GgufEmbedder(chatTemplate, ModelReference::value, runtime),
+                                    new GgufEmbedder(chatml, ModelReference::value, runtime),
+                                    new GgufEmbedder(embedderConfig(7).build(), ModelReference::value, runtime));
+            // A new context for each embedding, since a context caches embeddings by prompt
+            var embeddings = embedders.stream().map(embedder -> embedder.embed("red sofa", new Embedder.Context("query(q)"), tensorType))
+                                      .toList();
+
+            assertEquals(embeddings.get(1), embeddings.get(0));
+            assertNotEquals(embeddings.get(2), embeddings.get(0));
+        } finally {
+            runtime.deconstruct(); // Unloads every model of the runtime, also when an embedder fails to construct
+        }
+    }
+
+    private static GgufEmbedderConfig.Builder embedderConfig(int seed) {
+        return new GgufEmbedderConfig.Builder().embeddingModel(ModelReference.valueOf(GGUF_MODEL_PATH)).seed(seed)
+                                               .poolingType(GgufEmbedderConfig.PoolingType.Enum.MEAN);
     }
 
     // The models in the repository that Triton has ready, of llama.cpp or other backends.

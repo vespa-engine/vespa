@@ -6,16 +6,15 @@
         <component id="gguf-full" type="gguf-embedder">
             <transformer-model model-id="llama-3.2-1b" url="https://my/url/model.gguf"/>
             <multimodal-projector url="https://my/url/mmproj.gguf"/>
-            <image-first>true</image-first>
             <image-min-tokens>250</image-min-tokens>
             <image-max-tokens>280</image-max-tokens>
             <max-tokens>512</max-tokens>
             <normalize>true</normalize>
             <pooling-strategy>last</pooling-strategy>
-            <prepend>
-                <query>Instruct: Find passages&#10;Query: </query>
-                <document>passage: </document>
-            </prepend>
+            <prompt-template>
+                <query>Instruct: Find passages&#10;Query: {text}</query>
+                <document>passage: {text}</document>
+            </prompt-template>
             <parallel>4</parallel>
             <context-size>8192</context-size>
             <logical-max-batch-size>2048</logical-max-batch-size>

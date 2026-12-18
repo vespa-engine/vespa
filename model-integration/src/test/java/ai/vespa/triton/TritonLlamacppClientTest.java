@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
@@ -101,6 +102,25 @@ class TritonLlamacppClientTest {
         assertEquals(objectMapper.readTree("""
                 {"model":"m","content":"hello world","add_special":false}"""),
                      objectMapper.readTree(request.getBody().readUtf8()));
+    }
+
+    @Test
+    void applies_the_chat_template_to_a_system_and_a_user_message() throws Exception {
+        var prompt = "<|im_start|>system\nFind products.<|im_end|>\n<|im_start|>user\nsofa<|im_end|>\n<|im_start|>assistant\n";
+        server.enqueue(json(200, objectMapper.writeValueAsString(Map.of("prompt", prompt))));
+        server.enqueue(json(200, "{\"prompt\":\"sofa\"}"));
+
+        assertEquals(prompt, client.applyChatTemplate("m", Optional.of("Find products."), "sofa", Optional.empty()));
+        assertEquals("sofa", client.applyChatTemplate("m", Optional.empty(), "sofa", Optional.empty()));
+
+        var request = server.takeRequest();
+        assertEquals("/apply-template", request.getPath());
+        assertEquals(objectMapper.readTree("""
+                {"model":"m","messages":[{"role":"system","content":"Find products."},{"role":"user","content":"sofa"}]}"""),
+                     objectMapper.readTree(request.getBody().readUtf8()));
+        assertEquals(objectMapper.readTree("""
+                {"model":"m","messages":[{"role":"user","content":"sofa"}]}"""),
+                     objectMapper.readTree(server.takeRequest().getBody().readUtf8()));
     }
 
     @Test

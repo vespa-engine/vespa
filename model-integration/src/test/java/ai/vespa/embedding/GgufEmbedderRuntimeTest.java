@@ -12,17 +12,29 @@ import com.yahoo.language.process.InvocationContext;
 import com.yahoo.tensor.Tensor;
 import com.yahoo.tensor.TensorType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -63,9 +75,9 @@ class GgufEmbedderRuntimeTest {
     }
 
     @Test
-    void embeds_the_prepended_text_and_normalizes_if_configured() {
+    void embeds_the_text_in_its_prompt_template_and_normalizes_if_configured() {
         var runtime = new FakeRuntime();
-        var embedder = new GgufEmbedder(config().prependQuery("query: ").normalize(true).build(), ModelReference::value, runtime);
+        var embedder = new GgufEmbedder(config().promptTemplateQuery("query: {text}").normalize(true).build(), ModelReference::value, runtime);
         var context = new Embedder.Context("query(q)");
 
         var embedding = embedder.embed("hello", context, TYPE);
@@ -86,6 +98,21 @@ class GgufEmbedderRuntimeTest {
     }
 
     @Test
+    void embedding_into_a_smaller_tensor_type_keeps_the_first_values_and_normalizes_them() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(config().normalize(true).build(), ModelReference::value, runtime);
+        var type = TensorType.fromSpec("tensor<float>(x[2])");
+
+        var textEmbedding = embedder.embed("hello", document(), type);
+        var imageEmbedding = new GgufEmbedder(withProjector().normalize(true).build(), ModelReference::value, runtime)
+                .embed(Embedder.Input.of(IMAGE), document(), type);
+
+        // The model gives [3, 0, 4], so the first two values normalize to [1, 0], not to the [0.6, 0] of all three
+        assertEquals(Tensor.from(type, "[1.0, 0.0]"), textEmbedding);
+        assertEquals(Tensor.from(type, "[1.0, 0.0]"), imageEmbedding);
+    }
+
+    @Test
     void long_prompts_are_truncated_to_max_prompt_tokens_without_start_and_end_tokens() {
         var runtime = new FakeRuntime();
         var embedder = new GgufEmbedder(config().maxPromptTokens(5).build(), ModelReference::value, runtime);
@@ -93,6 +120,13 @@ class GgufEmbedderRuntimeTest {
         embedder.embed("a b c d e f", new Embedder.Context("test"), TYPE);
 
         assertEquals(List.of("a b c"), runtime.evaluator.embedded);
+
+        // The prompt is counted as a whole: "query: a" is one token, so counting the fixed text apart would keep only "a b"
+        var merging = new FakeRuntime();
+        merging.evaluator.mergeAfterColon = true;
+        new GgufEmbedder(config().maxPromptTokens(5).promptTemplateQuery("query: {text}").build(), ModelReference::value, merging)
+                .embed("a b c d", query(), TYPE);
+        assertEquals(List.of("query: a b c"), merging.evaluator.embedded);
     }
 
     @Test
@@ -177,9 +211,10 @@ class GgufEmbedderRuntimeTest {
     }
 
     @Test
-    void image_first_layout_reads_the_prefix_then_the_image_then_the_text() {
+    void template_with_the_image_first_reads_the_fixed_text_then_the_image_then_the_text() {
         var runtime = new FakeRuntime();
-        var embedder = new GgufEmbedder(withProjector().imageFirst(true).prependDocument("passage: ").build(),
+        var embedder = new GgufEmbedder(withProjector().promptTemplateDocument("passage: {image} {text}")
+                                                       .promptTemplateDocument("passage: {image}").build(),
                                         ModelReference::value, runtime);
 
         assertEquals(Set.of(Set.of(Embedder.Modality.TEXT), Set.of(Embedder.Modality.IMAGE),
@@ -193,42 +228,253 @@ class GgufEmbedderRuntimeTest {
     }
 
     @Test
-    void text_first_layout_reads_the_text_then_the_image() {
+    void default_template_reads_the_text_then_the_image() {
         var runtime = new FakeRuntime();
-        var embedder = new GgufEmbedder(withProjector().prependQuery("query: ").build(), ModelReference::value, runtime);
+        var embedder = new GgufEmbedder(withProjector().build(), ModelReference::value, runtime);
 
         embedder.embed(Embedder.Input.of("A title", IMAGE), document(), TYPE);
-        embedder.embed(Embedder.Input.of("A title", IMAGE), new Embedder.Context("query(q)"), TYPE);
-        embedder.embed(Embedder.Input.of(IMAGE), document(), TYPE);
+        embedder.embed(Embedder.Input.of(IMAGE), query(), TYPE);
 
-        assertEquals(List.of(new ImageInput("A title ", IMAGE, ""), new ImageInput("query: A title ", IMAGE, ""),
-                             new ImageInput("", IMAGE, "")),
+        assertEquals(List.of(new ImageInput("A title ", IMAGE, ""), new ImageInput("", IMAGE, "")),
                      runtime.evaluator.imageInputs);
     }
 
     @Test
-    void blank_text_with_an_image_is_laid_out_as_the_image_alone() {
+    void blank_text_with_an_image_is_embedded_as_the_image_alone() {
         var runtime = new FakeRuntime();
-        var imageFirst = new GgufEmbedder(withProjector().imageFirst(true).prependDocument("passage: ").build(),
-                                          ModelReference::value, runtime);
-        var textFirst = new GgufEmbedder(withProjector().prependDocument("passage: ").build(), ModelReference::value, runtime);
+        var withTemplates = new GgufEmbedder(withProjector().promptTemplateDocument("passage: {image} {text}")
+                                                            .promptTemplateDocument("passage: {image}").build(),
+                                             ModelReference::value, runtime);
+        var withDefaultTemplate = new GgufEmbedder(withProjector().build(), ModelReference::value, runtime);
 
-        for (var embedder : List.of(imageFirst, textFirst)) {
+        for (var embedder : List.of(withTemplates, withDefaultTemplate)) {
             embedder.embed(Embedder.Input.of("", IMAGE), document(), TYPE);
             embedder.embed(Embedder.Input.of(" ", IMAGE), document(), TYPE);
         }
-        assertEquals(Collections.nCopies(4, new ImageInput("passage: ", IMAGE, "")), runtime.evaluator.imageInputs);
+
+        assertEquals(List.of(new ImageInput("passage: ", IMAGE, ""), new ImageInput("passage: ", IMAGE, ""),
+                             new ImageInput("", IMAGE, ""), new ImageInput("", IMAGE, "")),
+                     runtime.evaluator.imageInputs);
     }
 
     @Test
     void max_prompt_tokens_truncates_the_text_alone_with_an_image() {
         var runtime = new FakeRuntime();
-        var embedder = new GgufEmbedder(withProjector().imageFirst(true).maxPromptTokens(4).prependDocument("passage: ").build(),
+        var embedder = new GgufEmbedder(withProjector().maxPromptTokens(4).promptTemplateDocument("passage: {image} {text}").build(),
                                         ModelReference::value, runtime);
 
         embedder.embed(Embedder.Input.of("a b c d e", IMAGE), document(), TYPE);
-        assertEquals(List.of(new ImageInput("passage: ", IMAGE, " a b")), runtime.evaluator.imageInputs);
+        // 4 tokens, less the start and end tokens and the one token of the fixed text
+        assertEquals(List.of(new ImageInput("passage: ", IMAGE, " a")), runtime.evaluator.imageInputs);
     }
+
+    @Test
+    void each_input_gets_the_prompt_template_of_its_destination_and_modalities() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(withProjector().promptTemplateQuery("task: search result | query: {text}")
+                                                       .promptTemplateDocument("title: none | text: {text}")
+                                                       .promptTemplateQuery("query: {text} {image}")
+                                                       .promptTemplateDocument("text: {text} {image}")
+                                                       .promptTemplateQuery("<|im_start|>user\n{image}Describe the image.<|im_end|>\n")
+                                                       .promptTemplateDocument("<|im_start|>user\n{image}Describe the image.<|im_end|>\n")
+                                                       .build(),
+                                        ModelReference::value, runtime);
+
+        embedder.embed("red sofa", query(), TYPE);
+        embedder.embed("A red sofa", document(), TYPE);
+        embedder.embed(Embedder.Input.of("red", IMAGE), query(), TYPE);
+        embedder.embed(Embedder.Input.of("A red sofa", IMAGE), document(), TYPE);
+        embedder.embed(Embedder.Input.of(IMAGE), query(), TYPE);
+        embedder.embed(Embedder.Input.of(" ", IMAGE), document(), TYPE);
+
+        assertEquals(List.of("task: search result | query: red sofa", "title: none | text: A red sofa"), runtime.evaluator.embedded);
+        assertEquals(List.of(new ImageInput("query: red ", IMAGE, ""), new ImageInput("text: A red sofa ", IMAGE, ""),
+                             new ImageInput("<|im_start|>user\n", IMAGE, "Describe the image.<|im_end|>\n"),
+                             new ImageInput("<|im_start|>user\n", IMAGE, "Describe the image.<|im_end|>\n")),
+                     runtime.evaluator.imageInputs);
+    }
+
+    @Test
+    void templates_are_chosen_by_destination_and_inputs_without_a_template_are_embedded_alone() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(withProjector().promptTemplateQuery("Query: {text}")
+                                                       .promptTemplateDocument("Passage: {text}")
+                                                       .build(),
+                                        ModelReference::value, runtime);
+
+        embedder.embed("sofa", query(), TYPE);
+        embedder.embed("sofa", document(), TYPE);
+        embedder.embed(Embedder.Input.of("sofa", IMAGE), document(), TYPE);
+        embedder.embed(Embedder.Input.of(IMAGE), document(), TYPE);
+
+        assertEquals(List.of("Query: sofa", "Passage: sofa"), runtime.evaluator.embedded);
+        assertEquals(List.of(new ImageInput("sofa ", IMAGE, ""), new ImageInput("", IMAGE, "")), runtime.evaluator.imageInputs);
+    }
+
+    @Test
+    void max_prompt_tokens_truncates_the_text_alone_and_counts_the_fixed_text_of_the_template() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(config().maxPromptTokens(6).promptTemplateDocument("Represent: {text} Answer:").build(),
+                                        ModelReference::value, runtime);
+
+        embedder.embed("a b c d e", document(), TYPE);
+
+        // 6 tokens, less the start and end tokens and the two tokens of the fixed text
+        assertEquals(List.of("Represent: a b Answer:"), runtime.evaluator.embedded);
+    }
+
+    @Test
+    void truncation_drops_the_space_which_the_detokenizer_adds_before_the_text() {
+        var runtime = new FakeRuntime(new SentencePieceEvaluator());
+        var embedder = new GgufEmbedder(withProjector().maxPromptTokens(6).promptTemplateDocument("Represent: {text} Answer:").build(),
+                                        ModelReference::value, runtime);
+
+        embedder.embed("a b c d e", document(), TYPE);
+        embedder.embed(Embedder.Input.of("a b c d e", IMAGE), document(), TYPE);
+
+        assertEquals(List.of("Represent: a b Answer:"), runtime.evaluator.embedded);
+        // 6 tokens, less the start and end tokens and the 2 tokens of the fixed text " " with the added space
+        assertEquals(List.of(new ImageInput("a b ", IMAGE, "")), runtime.evaluator.imageInputs);
+    }
+
+    @Test
+    void truncation_cuts_more_text_while_the_truncated_prompt_has_too_many_tokens() {
+        var runtime = new FakeRuntime(new SentencePieceEvaluator());
+        var embedder = new GgufEmbedder(config().maxPromptTokens(5).build(), ModelReference::value, runtime);
+
+        // The first 3 tokens are "</s> b c", which tokenizes to 4 tokens, since the tokenizer adds a space after </s>
+        embedder.embed("</s>b c d e f", query(), TYPE);
+
+        assertEquals(List.of("</s> b"), runtime.evaluator.embedded);
+    }
+
+    @Test
+    void max_prompt_tokens_which_leave_no_room_for_the_text_fail_when_the_embedder_is_constructed() {
+        var runtime = new FakeRuntime();
+        var e = assertThrows(IllegalArgumentException.class,
+                             () -> new GgufEmbedder(config().maxPromptTokens(4).promptTemplateQuery("a b {text} c").build(),
+                                                    ModelReference::value, runtime));
+        assertEquals("max-tokens 4 leaves no room for the text, since the template 'a b {text} c' has 3 tokens of its own", e.getMessage());
+        assertTrue(runtime.evaluator.closed);
+    }
+
+    @Test
+    void chat_template_puts_the_prompt_into_the_user_message_after_the_system_prompt_of_the_destination() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(withProjector().applyChatTemplate(true)
+                                                       .systemPromptQuery("Find products for the query.")
+                                                       .promptTemplateQuery("{image}{text}").promptTemplateDocument("{image}{text}")
+                                                       .build(),
+                                        ModelReference::value, runtime);
+
+        embedder.embed("red sofa", query(), TYPE);
+        embedder.embed("A red sofa", document(), TYPE);
+        embedder.embed(Embedder.Input.of("A red sofa", IMAGE), document(), TYPE);
+        embedder.embed("blue sofa", query(), TYPE);
+
+        assertEquals(List.of("<|im_start|>system\nFind products for the query.<|im_end|>\n<|im_start|>user\nred sofa<|im_end|>\n<|im_start|>assistant\n",
+                             "<|im_start|>user\nA red sofa<|im_end|>\n<|im_start|>assistant\n",
+                             "<|im_start|>system\nFind products for the query.<|im_end|>\n<|im_start|>user\nblue sofa<|im_end|>\n<|im_start|>assistant\n"),
+                     runtime.evaluator.embedded);
+        assertEquals(List.of(new ImageInput("<|im_start|>user\n", IMAGE, "A red sofa<|im_end|>\n<|im_start|>assistant\n")),
+                     runtime.evaluator.imageInputs);
+        // The chat template is applied once for each destination, when the embedder is constructed
+        assertEquals(2, runtime.evaluator.chatTemplateCalls);
+    }
+
+    @Test
+    void unusable_chat_template_fails_when_the_embedder_is_constructed() {
+        var changing = new FakeRuntime();
+        changing.evaluator.chatTemplate = (system, user) -> "<start>" + user + user + "<end>";
+        var e = assertThrows(IllegalStateException.class,
+                             () -> new GgufEmbedder(config().applyChatTemplate(true).build(), ModelReference::value, changing));
+        assertTrue(e.getMessage().startsWith("The chat template of this model does not put the user message into its text"), e.getMessage());
+        assertTrue(changing.evaluator.closed);
+
+        var failing = new FakeRuntime();
+        failing.evaluator.chatTemplate = (system, user) -> { throw new RuntimeException("404 Not Found: /apply-template"); };
+        var e2 = assertThrows(GgufEmbedder.Exception.class,
+                              () -> new GgufEmbedder(config().applyChatTemplate(true).build(), ModelReference::value, failing));
+        assertEquals("404 Not Found: /apply-template", e2.getMessage());
+        assertTrue(failing.evaluator.closed);
+    }
+
+    @Test
+    void invalid_prompt_templates_fail() {
+        for (var template : List.of("{text} {text}", "{query} {text}", "no placeholder")) {
+            var runtime = new FakeRuntime();
+            assertThrows(IllegalArgumentException.class,
+                         () -> new GgufEmbedder(config().promptTemplateQuery(template).build(), ModelReference::value, runtime),
+                         template);
+            assertTrue(runtime.modelPath == null || runtime.evaluator.closed, "A failed embedder keeps no model loaded");
+        }
+
+        var runtime = new FakeRuntime();
+        var e = assertThrows(IllegalArgumentException.class,
+                             () -> new GgufEmbedder(config().promptTemplateDocument("{text}").promptTemplateDocument("passage: {text}").build(),
+                                                    ModelReference::value, runtime));
+        assertEquals("There are two prompt templates for the modalities [text] and the destination DOCUMENT", e.getMessage());
+        assertTrue(runtime.modelPath == null || runtime.evaluator.closed, "A failed embedder keeps no model loaded");
+    }
+
+    @Test
+    void chat_template_of_a_model_without_one_gives_a_warning(@TempDir Path tempDir) throws IOException {
+        var withTemplate = tempDir.resolve("with-template.gguf");
+        var withoutTemplate = tempDir.resolve("without-template.gguf");
+        Files.write(withTemplate, gguf("tokenizer.chat_template", "{{ messages[0].content }}"));
+        Files.write(withoutTemplate, gguf("general.architecture", "gemma-embedding"));
+
+        var warnings = new ArrayList<String>();
+        var handler = new Handler() {
+            @Override public void publish(LogRecord record) { if (record.getLevel() == Level.WARNING) warnings.add(record.getMessage()); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        var logger = Logger.getLogger(GgufEmbedder.class.getName());
+        logger.addHandler(handler);
+        try {
+            new GgufEmbedder(config().applyChatTemplate(true).embeddingModel(ModelReference.valueOf(withTemplate.toString())).build(),
+                             ModelReference::value, new FakeRuntime());
+            new GgufEmbedder(config().embeddingModel(ModelReference.valueOf(withoutTemplate.toString())).build(),
+                             ModelReference::value, new FakeRuntime());
+            assertEquals(List.of(), warnings);
+
+            new GgufEmbedder(config().applyChatTemplate(true).embeddingModel(ModelReference.valueOf(withoutTemplate.toString())).build(),
+                             ModelReference::value, new FakeRuntime());
+            assertEquals(1, warnings.size());
+            assertTrue(warnings.get(0).startsWith("The GGUF embedder has <apply-chat-template>true</apply-chat-template>, " +
+                                                  "but its model " + withoutTemplate + " has no chat template"),
+                       warnings.get(0));
+        } finally {
+            logger.removeHandler(handler);
+        }
+    }
+
+    @Test
+    void chat_template_check_does_not_fail_on_unreadable_metadata(@TempDir Path tempDir) throws IOException {
+        // The header of a GGUF file with an array of float32 whose size in bytes overflows a long
+        var key = "general.x".getBytes(StandardCharsets.UTF_8);
+        var buffer = ByteBuffer.allocate(4 + 4 + 8 + 8 + 8 + key.length + 4 + 4 + 8).order(ByteOrder.LITTLE_ENDIAN);
+        buffer.put("GGUF".getBytes(StandardCharsets.US_ASCII)).putInt(3).putLong(0).putLong(1);
+        buffer.putLong(key.length).put(key).putInt(9).putInt(6).putLong(Long.MAX_VALUE / 2);
+        var corrupt = tempDir.resolve("corrupt.gguf");
+        Files.write(corrupt, buffer.array());
+
+        var config = config().applyChatTemplate(true).embeddingModel(ModelReference.valueOf(corrupt.toString())).build();
+        assertDoesNotThrow(() -> new GgufEmbedder(config, ModelReference::value, new FakeRuntime()));
+    }
+
+    // The header of a GGUF file with one string value and no tensors
+    private static byte[] gguf(String key, String value) {
+        var keyBytes = key.getBytes(StandardCharsets.UTF_8);
+        var valueBytes = value.getBytes(StandardCharsets.UTF_8);
+        var buffer = ByteBuffer.allocate(4 + 4 + 8 + 8 + 8 + keyBytes.length + 4 + 8 + valueBytes.length).order(ByteOrder.LITTLE_ENDIAN);
+        buffer.put("GGUF".getBytes(StandardCharsets.US_ASCII)).putInt(3).putLong(0).putLong(1);
+        buffer.putLong(keyBytes.length).put(keyBytes).putInt(8).putLong(valueBytes.length).put(valueBytes);
+        return buffer.array();
+    }
+
+    private static Embedder.Context query() { return new Embedder.Context("query(q)"); }
 
     private static GgufEmbedderConfig.Builder withProjector() {
         var projector = new GgufEmbedderConfig.MultimodalProjector.Builder().model(ModelReference.valueOf(MMPROJ));
@@ -246,11 +492,15 @@ class GgufEmbedderRuntimeTest {
 
     private static class FakeRuntime implements LlamacppRuntime {
 
-        final FakeEvaluator evaluator = new FakeEvaluator();
+        final FakeEvaluator evaluator;
         String modelPath;
         Optional<String> mmprojPath;
         LlamacppOptions options;
         boolean loadsMmproj = true;
+
+        FakeRuntime() { this(new FakeEvaluator()); }
+
+        FakeRuntime(FakeEvaluator evaluator) { this.evaluator = evaluator; }
 
         @Override
         public boolean loadsMmproj() { return loadsMmproj; }
@@ -270,7 +520,9 @@ class GgufEmbedderRuntimeTest {
 
     }
 
-    // Tokenizes each space-separated word to the code point of its first character.
+    // Tokenizes each space-separated word to the code point of its first character, and applies a ChatML chat template.
+    // With mergeAfterColon, a word ending in ':' and the word after it are one token instead, as BPE may merge tokens
+    // across the end of fixed text, and the tokens are detokenized to their words.
     private static class FakeEvaluator implements LlamacppEvaluator {
 
         final List<String> embedded = new ArrayList<>();
@@ -278,6 +530,13 @@ class GgufEmbedderRuntimeTest {
         final List<Optional<Instant>> deadlines = new ArrayList<>();
         RuntimeException failure;
         boolean closed;
+        int chatTemplateCalls;
+        boolean mergeAfterColon;
+        final List<String> vocabulary = new ArrayList<>();
+        // A chat template in the ChatML format, of a system message (or null) and a user message
+        BiFunction<String, String, String> chatTemplate = (system, user) ->
+                (system == null ? "" : "<|im_start|>system\n" + system + "<|im_end|>\n") +
+                "<|im_start|>user\n" + user + "<|im_end|>\n<|im_start|>assistant\n";
 
         @Override
         public float[] embed(String text, Optional<Instant> deadline) {
@@ -294,17 +553,59 @@ class GgufEmbedderRuntimeTest {
         }
 
         @Override
+        public String applyChatTemplate(Optional<String> systemMessage, String userMessage, Optional<Instant> deadline) {
+            chatTemplateCalls++;
+            return chatTemplate.apply(systemMessage.orElse(null), userMessage);
+        }
+
+        @Override
         public int[] tokenize(String text, Optional<Instant> deadline) {
-            return Arrays.stream(text.split(" ")).mapToInt(word -> word.codePointAt(0)).toArray();
+            var words = Arrays.stream(text.split(" ")).filter(word -> ! word.isEmpty()).toList();
+            if ( ! mergeAfterColon) return words.stream().mapToInt(word -> word.codePointAt(0)).toArray();
+            var tokens = new ArrayList<Integer>();
+            for (int i = 0; i < words.size(); i++) {
+                var token = words.get(i).endsWith(":") && i + 1 < words.size() ? words.get(i) + " " + words.get(++i) : words.get(i);
+                if ( ! vocabulary.contains(token)) vocabulary.add(token);
+                tokens.add(vocabulary.indexOf(token));
+            }
+            return tokens.stream().mapToInt(Integer::intValue).toArray();
         }
 
         @Override
         public String detokenize(int[] tokens, Optional<Instant> deadline) {
-            return Arrays.stream(tokens).mapToObj(Character::toString).collect(Collectors.joining(" "));
+            return Arrays.stream(tokens).mapToObj(token -> mergeAfterColon ? vocabulary.get(token) : Character.toString(token))
+                         .collect(Collectors.joining(" "));
         }
 
         @Override
         public void close() { closed = true; }
+
+    }
+
+    // Tokenizes as the SentencePiece tokenizer of llama.cpp does, with the special token </s>.
+    // Each space starts a token, and the tokenizer adds a space at the start of the text and after each special token.
+    // Detokenizes as jllama and llama-server do: they join the pieces of the tokens, which keeps the added spaces.
+    private static class SentencePieceEvaluator extends FakeEvaluator {
+
+        private static final String SPECIAL_TOKEN = "</s>";
+
+        @Override
+        public int[] tokenize(String text, Optional<Instant> deadline) {
+            var tokens = new ArrayList<String>();
+            for (var fragment : text.split("(?=" + SPECIAL_TOKEN + ")|(?<=" + SPECIAL_TOKEN + ")")) {
+                if (fragment.equals(SPECIAL_TOKEN)) tokens.add(fragment);
+                else if ( ! fragment.isEmpty()) Arrays.stream((" " + fragment).split("(?= )")).forEach(tokens::add);
+            }
+
+            for (var token : tokens)
+                if ( ! vocabulary.contains(token)) vocabulary.add(token);
+            return tokens.stream().mapToInt(vocabulary::indexOf).toArray();
+        }
+
+        @Override
+        public String detokenize(int[] tokens, Optional<Instant> deadline) {
+            return Arrays.stream(tokens).mapToObj(vocabulary::get).collect(Collectors.joining());
+        }
 
     }
 

@@ -10,10 +10,6 @@ embeddingModel model
 # The array holds a struct, since configgen gives no model reference for the elements of a model array.
 multimodalProjector[].model model
 
-# True to put the image before the text, when an input has both.
-# llama.cpp applies no template to embeddings, so this order must match the order the model was trained with.
-imageFirst bool default=false
-
 # The minimum and maximum number of tokens an image becomes (default: 0 = the projector's default).
 imageMinTokens int default=0
 imageMaxTokens int default=0
@@ -54,16 +50,32 @@ parallel int default=1
 threads double default=0
 
 # Set the number of threads to use during batch and prompt processing (default: 0 = use runtime default).
-# - If 0>, the the number of threads as an absolute value.
+# - If >0, the number of threads as an absolute value.
 # - If 0, use runtime default.
 # - If <0, the number of threads as a ratio of the cpu cores, e.g. -1 for all cores.
 batchThreads double default=0
 
-# Prefix to prepend to prompt (if in query context)
-prependQuery string default=""
+# Query templates, such as "query: {text}".
+# A template holds {text}, {image} or both, each once, and the templates must have different placeholders.
+# The embedder uses the template whose placeholders are exactly the input's modalities,
+# so a template with {text} and {image} is not used for text alone.
+# A query without a matching template uses the template "{text}", "{image}" or "{text} {image}".
+promptTemplateQuery[] string
 
-# Prefix to prepend to prompt (if in document context)
-prependDocument string default=""
+# Document templates, as promptTemplateQuery is for queries.
+promptTemplateDocument[] string
+
+# True to put each input, in its query or document template, into the model's own chat template as the user message.
+# The chat template adds its generation prompt after the user message, such as "<|im_start|>assistant\n".
+# The model's GGUF file holds the chat template.
+applyChatTemplate bool default=false
+
+# The system message of the chat template for queries.
+# An empty value sends no system message, and the chat template may then add a default system message of its own.
+systemPromptQuery string default=""
+
+# The system message of the chat template for documents, as systemPromptQuery is for queries.
+systemPromptDocument string default=""
 
 # Normalize output embeddings
 normalize bool default=false

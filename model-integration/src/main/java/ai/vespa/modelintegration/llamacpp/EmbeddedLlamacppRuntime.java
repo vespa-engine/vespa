@@ -3,11 +3,14 @@ package ai.vespa.modelintegration.llamacpp;
 
 import com.yahoo.component.AbstractComponent;
 import com.yahoo.text.Text;
+import de.kherud.llama.InferenceParameters;
 import de.kherud.llama.LlamaModel;
 import de.kherud.llama.ModelParameters;
+import de.kherud.llama.Pair;
 import de.kherud.llama.args.PoolingType;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -50,12 +53,6 @@ public class EmbeddedLlamacppRuntime extends AbstractComponent implements Llamac
         return modelParams;
     }
 
-    /**
-     * Returns whether this is one of llama.cpp's errors for an input that is too long. Which one an input gets depends
-     * on whether llama.cpp can split it over physical batches, which it can for models with a KV cache and pooling LAST:
-     * then the input must fit in the context ("exceeds the available context size"), else it must fit in a physical
-     * batch ("too large to process") and then in the context ("larger than the max context size").
-     */
     static boolean isInputTooLarge(String llamacppMessage) {
         return llamacppMessage != null && (llamacppMessage.contains("too large to process") ||
                                            llamacppMessage.contains("larger than the max context size") ||
@@ -79,6 +76,13 @@ public class EmbeddedLlamacppRuntime extends AbstractComponent implements Llamac
                 }
                 throw e;
             }
+        }
+
+        @Override
+        public String applyChatTemplate(Optional<String> systemMessage, String userMessage, Optional<Instant> deadline) {
+            var parameters = new InferenceParameters("").setMessages(systemMessage.orElse(null),
+                                                                     List.of(new Pair<>("user", userMessage)));
+            return model.applyTemplate(parameters);
         }
 
         @Override
