@@ -21,11 +21,10 @@
 #include <getopt.h>
 #include <unistd.h>
 
-#include <cinttypes>
 #include <cstdlib>
 #include <iostream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("vespa-index-inspect");
 
 using search::FileUtil;
@@ -137,7 +136,7 @@ void FieldOptions::validateFields(const Schema& schema) {
     for (const auto& field : _fields) {
         uint32_t fieldId = schema.getIndexFieldId(field);
         if (fieldId == Schema::UNKNOWN_FIELD_ID) {
-            LOG(error, "No such field: %s", field.c_str());
+            LOGF(error, "No such field: {}", field);
             std::_Exit(1);
         }
         _ids.push_back(fieldId);
@@ -252,9 +251,9 @@ bool ShowPostingListSubApp::getOptions(int argc, char** argv) {
                 break;
             default:
                 if (optarg != nullptr) {
-                    LOG(error, "longopt %s with arg %s", longopts[longopt_index].name, optarg);
+                    LOGF(error, "longopt {} with arg {}", longopts[longopt_index].name, optarg);
                 } else {
-                    LOG(error, "longopt %s", longopts[longopt_index].name);
+                    LOGF(error, "longopt {}", longopts[longopt_index].name);
                 }
             }
             break;
@@ -393,7 +392,7 @@ void ShowPostingListSubApp::showTransposedPostingList() {
     Schema      schema;
     std::string schemaName = _indexDir + "/schema.txt";
     if (!schema.loadFromFile(schemaName)) {
-        LOG(error, "Could not load schema from %s", schemaName.c_str());
+        LOGF(error, "Could not load schema from {}", schemaName);
         std::_Exit(1);
     }
     _fieldOptions.validateFields(schema);
@@ -458,12 +457,12 @@ void ShowPostingListSubApp::showPostingList() {
     std::vector<std::string> fieldNames;
     std::string              shortName;
     if (!schema.loadFromFile(schemaName)) {
-        LOG(error, "Could not load schema from %s", schemaName.c_str());
+        LOGF(error, "Could not load schema from {}", schemaName);
         std::_Exit(1);
     }
     _fieldOptions.validateFields(schema);
     if (_fieldOptions._ids.size() != 1) {
-        LOG(error, "Wrong number of field arguments: %d", static_cast<int>(_fieldOptions._ids.size()));
+        LOGF(error, "Wrong number of field arguments: {}", static_cast<int>(_fieldOptions._ids.size()));
         std::_Exit(1);
     }
     SchemaUtil::IndexIterator it(schema, _fieldOptions._ids.front());
@@ -480,25 +479,25 @@ void ShowPostingListSubApp::showPostingList() {
         tuneFileRead.setWantMemoryMap();
     }
     if (!dict->open(dictName, tuneFileRead)) {
-        LOG(error, "Could not open dictionary %s", dictName.c_str());
+        LOGF(error, "Could not open dictionary {}", dictName);
         std::_Exit(1);
     }
     std::unique_ptr<PostingListFileRandRead> postingfile(new Zc4PosOccRandRead);
     std::string                              mangledName = _indexDir + "/" + shortName + "/" + posocc_file_name;
     if (!postingfile->open(mangledName, tuneFileRead)) {
-        LOG(error, "Could not open posting list file %s", mangledName.c_str());
+        LOGF(error, "Could not open posting list file {}", mangledName);
         std::_Exit(1);
     }
     PostingListOffsetAndCounts offsetAndCounts;
     uint64_t                   wordNum = 0;
     bool                       res = dict->lookup(_word, wordNum, offsetAndCounts);
     if (!res) {
-        LOG(warning, "Unknown word %s", _word.c_str());
+        LOGF(warning, "Unknown word {}", _word);
         std::_Exit(1);
     }
     if (_verbose) {
-        LOG(info, "bitOffset %" PRId64 ", bitLen=%" PRId64 ", numDocs=%" PRId64, offsetAndCounts._offset,
-            offsetAndCounts._counts._bitLength, offsetAndCounts._counts._numDocs);
+        LOGF(info, "bitOffset={}, bitLen={}, numDocs={}", offsetAndCounts._offset, offsetAndCounts._counts._bitLength,
+             offsetAndCounts._counts._numDocs);
     }
     using Handle = PostingListHandle;
     using CH = std::pair<DictionaryLookupResult, Handle>;
@@ -553,11 +552,11 @@ void ShowPostingListSubApp::showPostingList() {
     }
 
     if (!postingfile->close()) {
-        LOG(error, "Could not close posting list file %s", mangledName.c_str());
+        LOGF(error, "Could not close posting list file {}", mangledName);
         std::_Exit(1);
     }
     if (!dict->close()) {
-        LOG(error, "Could not close dictionary %s", dictName.c_str());
+        LOGF(error, "Could not close dictionary {}", dictName);
         std::_Exit(1);
     }
 }
@@ -654,9 +653,9 @@ bool DumpWordsSubApp::getOptions(int argc, char** argv) {
                 break;
             default:
                 if (optarg != nullptr) {
-                    LOG(error, "longopt %s with arg %s", longopts[longopt_index].name, optarg);
+                    LOGF(error, "longopt {} with arg {}", longopts[longopt_index].name, optarg);
                 } else {
-                    LOG(error, "longopt %s", longopts[longopt_index].name);
+                    LOGF(error, "longopt {}", longopts[longopt_index].name);
                 }
             }
             break;
@@ -682,12 +681,12 @@ void DumpWordsSubApp::dumpWords() {
     search::index::Schema schema;
     std::string           schemaName = _indexDir + "/schema.txt";
     if (!schema.loadFromFile(schemaName)) {
-        LOG(error, "Could not load schema from %s", schemaName.c_str());
+        LOGF(error, "Could not load schema from {}", schemaName);
         std::_Exit(1);
     }
     _fieldOptions.validateFields(schema);
     if (_fieldOptions._ids.size() != 1) {
-        LOG(error, "Wrong number of field arguments: %d", static_cast<int>(_fieldOptions._ids.size()));
+        LOGF(error, "Wrong number of field arguments: {}", static_cast<int>(_fieldOptions._ids.size()));
         std::_Exit(1);
     }
 
@@ -697,7 +696,7 @@ void DumpWordsSubApp::dumpWords() {
     std::string               wordListName = fieldDir + "/dictionary";
     search::TuneFileSeqRead   tuneFileRead;
     if (!wordList.open(wordListName, tuneFileRead)) {
-        LOG(error, "Could not open wordlist %s", wordListName.c_str());
+        LOGF(error, "Could not open wordlist {}", wordListName);
         std::_Exit(1);
     }
     if (_file_range) {
@@ -730,7 +729,7 @@ void DumpWordsSubApp::dumpWords() {
         std::cout << '\n';
     }
     if (!wordList.close()) {
-        LOG(error, "Could not close wordlist %s", wordListName.c_str());
+        LOGF(error, "Could not close wordlist {}", wordListName);
         std::_Exit(1);
     }
 }

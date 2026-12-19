@@ -10,7 +10,7 @@
 
 #include <cstdlib>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("multibitvectoriterator_test");
 
 using namespace search::queryeval;
@@ -57,7 +57,7 @@ void Fixture::setup() {
             }
         }
         bv.invalidateCachedCount();
-        LOG(info, "Filled bitvector %ld with %d bits", i, bv.countTrueBits());
+        LOGF(info, "Filled bitvector {} with {} bits", i, bv.countTrueBits());
     }
 }
 
@@ -83,12 +83,12 @@ H seek(SearchIterator& s, uint32_t docIdLimit) {
 
 void Fixture::benchmark() {
     if (_type == "and") {
-        LOG(info, "Testing 'and'");
+        LOGF(info, "Testing 'and'");
         for (size_t i(0); i < _numSearch; i++) {
             testSearch<AndSearch>(_strict);
         }
     } else {
-        LOG(info, "Testing 'or'");
+        LOGF(info, "Testing 'or'");
         for (size_t i(0); i < _numSearch; i++) {
             testSearch<OrSearch>(_strict);
         }
@@ -103,26 +103,26 @@ template <typename T> void Fixture::testSearch(bool strict) {
     }
     SearchIterator::UP s = T::create(std::move(andd), strict);
     if (_optimize) {
-        LOG(info, "Optimizing iterator");
+        LOGF(info, "Optimizing iterator");
         s = MultiBitVectorIteratorBase::optimize(std::move(s));
     }
     H h = seek(*s, _numDocs);
-    LOG(info, "Found %ld hits", h.size());
+    LOGF(info, "Found {} hits", h.size());
 }
 
 int main(int argc, char** argv) {
     if (argc < 6) {
-        LOG(info,
-            "%s <'and/or'> <'strict/no-strict'> <'optimize/no-optimize> <numsearch> <numdocs> <fill 1> [<fill N>]",
-            argv[0]);
+        LOGF(info,
+             "{} <'and/or'> <'strict/no-strict'> <'optimize/no-optimize> <numsearch> <numdocs> <fill 1> [<fill N>]",
+             argv[0]);
         exit(1);
     }
     Fixture fixture(argc, argv);
-    LOG(info, "Start setup of '%s' isearch with %ld vectors with %d documents", fixture._type.c_str(),
-        fixture._fillLimits.size(), fixture._numDocs);
+    LOGF(info, "Start setup of '{}' isearch with {} vectors with {} documents", fixture._type,
+         fixture._fillLimits.size(), fixture._numDocs);
     fixture.setup();
-    LOG(info, "Start benchmark");
+    LOGF(info, "Start benchmark");
     fixture.benchmark();
-    LOG(info, "Done benchmark");
+    LOGF(info, "Done benchmark");
     return 0;
 }

@@ -28,7 +28,7 @@
 
 #include <memory>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("memoryindexstress_test");
 
 using document::AnnotationType;
@@ -247,8 +247,8 @@ Fixture::~Fixture() {
     _writer.sync();
     _writer.shutdown();
     if (_reportWork) {
-        LOG(info, "readWork=%ld, writeWork=%ld, emptyCount=%ld, nonemptyCount=%ld", _doneReadWork.load(),
-            _doneWriteWork.load(), _emptyCount.load(), _nonEmptyCount.load());
+        LOGF(info, "readWork={}, writeWork={}, emptyCount={}, nonemptyCount={}", _doneReadWork.load(),
+             _doneWriteWork.load(), _emptyCount.load(), _nonEmptyCount.load());
     }
 }
 
@@ -300,7 +300,7 @@ void Fixture::readWork(uint32_t cnt) {
     _doneReadWork += i;
     _emptyCount += emptyCount;
     _nonEmptyCount += nonEmptyCount;
-    LOG(info, "done %u read work", i);
+    LOGF(info, "done {} read work", i);
 }
 
 void Fixture::readWork() {
@@ -320,13 +320,13 @@ void Fixture::writeWork(uint32_t cnt) {
     }
     _doneWriteWork += cnt;
     _stopRead = 1;
-    LOG(info, "done %u write work", cnt);
+    LOGF(info, "done {} write work", cnt);
 }
 
 void Fixture::stressTest(uint32_t writeCnt) {
     _reportWork = true;
     uint32_t readThreads = getReadThreads();
-    LOG(info, "starting stress test, 1 write thread, %u read threads, %u writes", readThreads, writeCnt);
+    LOGF(info, "starting stress test, 1 write thread, {} read threads, {} writes", readThreads, writeCnt);
     _writer.execute(makeLambdaTask([this, writeCnt]() { writeWork(writeCnt); }));
     for (uint32_t i = 0; i < readThreads; ++i) {
         _readers.execute(makeLambdaTask([this]() { readWork(); }));
