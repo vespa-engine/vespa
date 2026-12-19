@@ -7,6 +7,9 @@
 #include <vespa/check_require.h>
 #include <vespa/fastos/file.h>
 #include <vespa/vespalib/data/databuffer.h>
+#include <vespa/vespalib/util/round_up_to_page_size.h>
+
+#include <sys/mman.h>
 
 #include <vespa/log/logf.h>
 LOG_SETUP(".search.docstore.randreaders");
@@ -14,6 +17,19 @@ LOG_SETUP(".search.docstore.randreaders");
 using vespalib::getLastErrorString;
 
 namespace search {
+
+namespace {
+
+bool adviseWillNeed(const FastOS_FileInterface& file, size_t offset, size_t sz) {
+    char* last = (sz > 0) ? static_cast<char*>(file.MemoryMapPtr(offset + sz - 1)) : nullptr;
+    if (last != nullptr) {
+        const size_t len = offset + sz - vespalib::round_down_to_page_boundary(offset);
+        posix_madvise(last + 1 - len, len, POSIX_MADV_WILLNEED);
+    }
+    return (sz == 0) || (last != nullptr);
+}
+
+} // namespace
 
 DirectIORandRead::DirectIORandRead(const std::string& fileName)
     : _file(std::make_unique<FastOS_File>(fileName.c_str())),
@@ -85,6 +101,10 @@ int64_t MMapRandRead::getSize() const {
     return _file->getSize();
 }
 
+void MMapRandRead::prefetch(size_t offset, size_t sz) {
+    adviseWillNeed(*_file, offset, sz);
+}
+
 const void* MMapRandRead::getMapping() {
     return _file->MemoryMapPtr(0);
 }
@@ -134,6 +154,13 @@ bool MMapRandReadDynamic::contains(const FastOS_FileInterface& file, size_t sz) 
 
 int64_t MMapRandReadDynamic::getSize() const {
     return _holder.get()->getSize();
+}
+
+void MMapRandReadDynamic::prefetch(size_t offset, size_t sz) {
+    if (!adviseWillNeed(*_holder.get(), offset, sz)) {
+        remap(offset + sz);
+        adviseWillNeed(*_holder.get(), offset, sz);
+    }
 }
 
 FileRandRead::FSP NormalRandRead::read(size_t offset, vespalib::DataBuffer& buffer, size_t sz) {
