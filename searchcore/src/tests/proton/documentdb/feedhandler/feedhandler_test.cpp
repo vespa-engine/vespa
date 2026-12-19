@@ -44,7 +44,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("feedhandler_test");
 
 using document::BucketId;
@@ -116,7 +116,7 @@ struct MyOwner : public IFeedHandlerOwner {
     bool _allowPrune;
 
     MyOwner() : _allowPrune(false) {}
-    void onTransactionLogReplayDone() override { LOG(info, "MyOwner::onTransactionLogReplayDone()"); }
+    void onTransactionLogReplayDone() override { LOGF(info, "MyOwner::onTransactionLogReplayDone()"); }
     void enterRedoReprocessState() override {}
     void onPerformPrune(SerialNum) override {}
 
@@ -189,8 +189,8 @@ struct MyFeedView : public test::DummyFeedView {
     }
     void handlePut(FeedToken token, const PutOperation& putOp) override {
         (void)token;
-        LOG(info, "MyFeedView::handlePut(): docId(%s), putCount(%u), putLatchCount(%u)",
-            putOp.getDocument()->getId().toString().c_str(), put_count, (putLatch ? putLatch->getCount() : 0u));
+        LOGF(info, "MyFeedView::handlePut(): docId({}), putCount({}), putLatchCount({})",
+             putOp.getDocument()->getId().toString(), put_count, (putLatch ? putLatch->getCount() : 0u));
         if (usePutRdz) {
             putRdz.run();
         }
