@@ -269,7 +269,8 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
     }
 
     private boolean shouldUseTritonForLlamacpp(ApplicationContainerCluster cluster, ConfigModelContext context) {
-        return isTritonEnabled(cluster, context.getDeployState()) && hasGgufEmbedders(cluster);
+        DeployState deployState = context.getDeployState();
+        return isTritonEnabled(cluster, deployState) && (hasGgufEmbedders(cluster) || deployState.requiresTritonForLlamacpp());
     }
 
     private static boolean isTritonEnabled(ApplicationContainerCluster cluster, DeployState deployState) {
