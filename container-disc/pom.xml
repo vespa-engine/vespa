@@ -220,6 +220,10 @@
     <dependency>
       <groupId>org.eclipse.jetty</groupId>
       <artifactId>jetty-client</artifactId>
+      <!-- Only used in tests. Do not embed: in Jetty 12.1 it pulls in jetty-compression-gzip, whose GzipCompression is
+           initialized by Spifly during provider registration, which makes PreEncodedHttpField load (unwoven) before any
+           HttpFieldPreEncoder is visible to it. All HTTP/2 responses then fail with HPACK compression_error. -->
+      <scope>test</scope>
       <exclusions>
         <exclusion>
           <groupId>org.slf4j</groupId>
