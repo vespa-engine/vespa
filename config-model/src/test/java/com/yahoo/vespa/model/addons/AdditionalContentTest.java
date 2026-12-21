@@ -1,24 +1,22 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
-package com.yahoo.config.model.api;
+package com.yahoo.vespa.model.addons;
 
 import com.yahoo.component.Version;
-import com.yahoo.config.model.api.AdditionalContent.DocumentTypeDeclaration;
-import com.yahoo.config.model.api.AdditionalContent.Mode;
 import com.yahoo.config.model.application.provider.SchemaValidators;
 import com.yahoo.config.model.test.MockApplicationPackage;
 import com.yahoo.io.reader.NamedReader;
 import com.yahoo.schema.RankProfileRegistry;
 import com.yahoo.schema.Schema;
 import com.yahoo.schema.derived.SchemaInfo;
+import com.yahoo.schema.derived.SchemaInfo.IndexMode;
+import com.yahoo.vespa.model.addons.AdditionalContent.DocumentTypeDeclaration;
 import org.junit.jupiter.api.Test;
 
 import java.io.StringReader;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class AdditionalContentTest {
 
@@ -33,21 +31,14 @@ public class AdditionalContentTest {
     }
 
     @Test
-    void noneIsEmpty() {
-        assertTrue(AdditionalContent.none().isEmpty());
-        assertFalse(new AdditionalContent(List.of(schema("product")), List.of()).isEmpty());
-    }
-
-    @Test
-    void modeMatchesSchemaInfoIndexMode() {
-        assertEquals(SchemaInfo.IndexMode.values().length, Mode.values().length);
-        for (Mode mode : Mode.values())
-            assertEquals(mode.name(), indexModeOf(mode.xmlValue()).name(), "AdditionalContent.Mode." + mode);
+    void modeXmlValuesParseBackToTheSameMode() {
+        for (IndexMode mode : IndexMode.values())
+            assertEquals(mode, indexModeOf(mode.xmlValue()));
     }
 
     @Test
     void modeMatchesTheServicesXmlSchema() {
-        for (Mode mode : Mode.values())
+        for (IndexMode mode : IndexMode.values())
             validate(servicesWithMode(mode.xmlValue()));
         assertThrows(IllegalArgumentException.class, () -> validate(servicesWithMode("bogus")), "the schema rejects unknown modes");
     }
@@ -57,10 +48,10 @@ public class AdditionalContentTest {
     }
 
     private static DocumentTypeDeclaration declaration(String type) {
-        return new DocumentTypeDeclaration(type, Mode.INDEX, true);
+        return new DocumentTypeDeclaration(type, IndexMode.INDEX, true);
     }
 
-    private static SchemaInfo.IndexMode indexModeOf(String xmlValue) {
+    private static IndexMode indexModeOf(String xmlValue) {
         Schema schema = new Schema("test", MockApplicationPackage.createEmpty());
         return new SchemaInfo(schema, xmlValue, new RankProfileRegistry(), null).getIndexMode();
     }

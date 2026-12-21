@@ -2,9 +2,6 @@
 package com.yahoo.vespa.model.content;
 
 import com.yahoo.config.application.api.DeployLogger;
-import com.yahoo.config.model.api.AdditionalContent;
-import com.yahoo.config.model.api.AdditionalContent.DocumentTypeDeclaration;
-import com.yahoo.config.model.api.AdditionalContent.Mode;
 import com.yahoo.config.model.api.ApplicationClusterEndpoint;
 import com.yahoo.config.model.api.ContainerEndpoint;
 import com.yahoo.config.model.api.ModelContext;
@@ -36,6 +33,8 @@ import com.yahoo.vespa.config.content.core.StorServerConfig;
 import com.yahoo.vespa.config.search.DispatchConfig;
 import com.yahoo.vespa.config.search.core.ProtonConfig;
 import com.yahoo.vespa.model.VespaModel;
+import com.yahoo.vespa.model.addons.AdditionalContent;
+import com.yahoo.vespa.model.addons.AdditionalContent.DocumentTypeDeclaration;
 import com.yahoo.vespa.model.admin.clustercontroller.ClusterControllerContainer;
 import com.yahoo.vespa.model.admin.clustercontroller.ClusterControllerContainerCluster;
 import com.yahoo.vespa.model.container.ContainerCluster;
@@ -1925,8 +1924,8 @@ public class ContentClusterTest extends ContentBaseTest {
     @Test
     void additionalDocumentsAreDeclaredWithTheirModeAndDistribution() {
         VespaModel model = modelWithAdditionalDocuments("<document type='product' mode='index'/>",
-                                                        new DocumentTypeDeclaration("extra", Mode.STORE_ONLY, false),
-                                                        new DocumentTypeDeclaration("other", Mode.INDEX, true));
+                                                        new DocumentTypeDeclaration("extra", SchemaInfo.IndexMode.STORE_ONLY, false),
+                                                        new DocumentTypeDeclaration("other", SchemaInfo.IndexMode.INDEX, true));
         ContentCluster content = model.getContentClusters().get("content");
         assertEquals(Set.of("product", "extra", "other"), content.getDocumentDefinitions().keySet());
         assertEquals(SchemaInfo.IndexMode.STORE_ONLY, indexModeOf(content, "extra"));
@@ -1939,7 +1938,7 @@ public class ContentClusterTest extends ContentBaseTest {
     void theApplicationsOwnDeclarationOfAnAdditionalDocumentTypeWinsWithAWarningIfItDiffers() {
         TestDeployLogger logger = new TestDeployLogger();
         VespaModel model = modelWithAdditionalDocuments("<document type='extra' mode='index' global='true'/>", logger,
-                                                        new DocumentTypeDeclaration("extra", Mode.STREAMING, false));
+                                                        new DocumentTypeDeclaration("extra", SchemaInfo.IndexMode.STREAMING, false));
         ContentCluster content = model.getContentClusters().get("content");
         assertEquals(Set.of("extra"), content.getDocumentDefinitions().keySet());
         assertEquals(SchemaInfo.IndexMode.INDEX, indexModeOf(content, "extra"));
@@ -1954,7 +1953,7 @@ public class ContentClusterTest extends ContentBaseTest {
     void theApplicationsOwnIdenticalDeclarationOfAnAdditionalDocumentTypeIsSilentlyKept() {
         TestDeployLogger logger = new TestDeployLogger();
         VespaModel model = modelWithAdditionalDocuments("<document type='extra' mode='index' global='true'/>", logger,
-                                                        new DocumentTypeDeclaration("extra", Mode.INDEX, true));
+                                                        new DocumentTypeDeclaration("extra", SchemaInfo.IndexMode.INDEX, true));
         assertEquals(Set.of("extra"), model.getContentClusters().get("content").getDocumentDefinitions().keySet());
         assertEquals(List.of(), logger.warnings());
     }
@@ -1963,7 +1962,7 @@ public class ContentClusterTest extends ContentBaseTest {
     void anApplicationDeclarationWithASelectionOfAnAdditionalDocumentTypeWarns() {
         TestDeployLogger logger = new TestDeployLogger();
         modelWithAdditionalDocuments("<document type='extra' mode='index' global='true' selection='extra.f == \"x\"'/>", logger,
-                                     new DocumentTypeDeclaration("extra", Mode.INDEX, true));
+                                     new DocumentTypeDeclaration("extra", SchemaInfo.IndexMode.INDEX, true));
         assertEquals(List.of("Content cluster 'content' declares document type 'extra' with a selection, where all documents " +
                              "of the type were to be stored, differing from the declaration that would otherwise be added " +
                              "for it. The application's own declaration is used."),

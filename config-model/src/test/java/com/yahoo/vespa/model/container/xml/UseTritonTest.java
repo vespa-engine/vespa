@@ -298,6 +298,16 @@ public class UseTritonTest {
     }
 
     @Test
+    void cluster_without_gguf_embedders_runs_llamacpp_in_triton_when_deploy_state_requires_it(@TempDir Path appDir) {
+        write(appDir.resolve("services.xml"), NO_ONNX_SERVICES);
+        var cluster = containerCluster(appDir, true, true);
+        assertEquals(List.of(TRITON_SIDECAR), cluster.getSpec().sidecars());
+        assertTrue(cluster.usesTritonForLlamacpp());
+        assertEquals(Set.of(ContainerModelEvaluation.TRITON_LLAMACPP_RUNTIME_CLASS), llamacppRuntimes(cluster));
+        assertFalse(containerCluster(appDir, false, true).usesTritonForLlamacpp());
+    }
+
+    @Test
     void cluster_with_gguf_and_onnx_embedders_runs_both_in_triton(@TempDir Path appDir) {
         write(appDir.resolve("services.xml"), GGUF_AND_ONNX_EMBEDDER_SERVICES);
         var cluster = containerCluster(appDir);
@@ -365,6 +375,10 @@ public class UseTritonTest {
     }
 
     private ApplicationContainerCluster containerCluster(Path appDir, boolean useTriton) {
+        return containerCluster(appDir, useTriton, false);
+    }
+
+    private ApplicationContainerCluster containerCluster(Path appDir, boolean useTriton, boolean requiresGgufModels) {
         var deployState = new DeployState.Builder()
                 .applicationPackage(ApplicationPackageTester.create(appDir.toString()).app())
                 .zone(new Zone(SystemName.PublicCd, Environment.prod, RegionName.from("us-east-1")))
@@ -373,6 +387,7 @@ public class UseTritonTest {
                 .endpoints(Set.of(new ContainerEndpoint("container", ApplicationClusterEndpoint.Scope.zone, List.of("container.example.invalid"))))
                 .modelImporters(List.of(new OnnxImporter()))
                 .sidecarProvider(sidecarProvider)
+                .requiresGgufModels(requiresGgufModels)
                 .build();
         try {
             return new VespaModel(deployState).getContainerClusters().get("container");
