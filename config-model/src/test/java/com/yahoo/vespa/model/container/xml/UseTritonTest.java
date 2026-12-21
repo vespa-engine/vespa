@@ -378,7 +378,7 @@ public class UseTritonTest {
         return containerCluster(appDir, useTriton, false);
     }
 
-    private ApplicationContainerCluster containerCluster(Path appDir, boolean useTriton, boolean requiresTritonForLlamacpp) {
+    private ApplicationContainerCluster containerCluster(Path appDir, boolean useTriton, boolean requiresGgufModels) {
         var deployState = new DeployState.Builder()
                 .applicationPackage(ApplicationPackageTester.create(appDir.toString()).app())
                 .zone(new Zone(SystemName.PublicCd, Environment.prod, RegionName.from("us-east-1")))
@@ -387,7 +387,7 @@ public class UseTritonTest {
                 .endpoints(Set.of(new ContainerEndpoint("container", ApplicationClusterEndpoint.Scope.zone, List.of("container.example.invalid"))))
                 .modelImporters(List.of(new OnnxImporter()))
                 .sidecarProvider(sidecarProvider)
-                .requiresTritonForLlamacpp(requiresTritonForLlamacpp)
+                .requiresGgufModels(requiresGgufModels)
                 .build();
         try {
             return new VespaModel(deployState).getContainerClusters().get("container");

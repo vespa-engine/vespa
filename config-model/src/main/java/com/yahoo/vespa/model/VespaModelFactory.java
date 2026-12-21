@@ -238,7 +238,7 @@ public class VespaModelFactory implements ModelFactory {
             productDiscoveryProvider.ifPresent(provider -> {
                 var additions = provider.additions(modelContext.applicationPackage());
                 builder.additionalContent(additions.content());
-                builder.requiresTritonForLlamacpp(additions.requiresTritonForLlamacpp());
+                builder.requiresGgufModels(additions.requiresGgufModels());
             });
         modelContext.previousModel().ifPresent(builder::previousModel);
         modelContext.reindexing().ifPresent(builder::reindexing);

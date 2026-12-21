@@ -105,7 +105,7 @@ public class DeployState implements ConfigDefinitionStore {
     private final Optional<MlModelSizeProvider> mlModelSizeProvider;
     private final Optional<SidecarProvider> sidecarProvider;
     private final AdditionalContent additionalContent;
-    private final boolean requiresTritonForLlamacpp;
+    private final boolean requiresGgufModels;
     private final ProvisionContext provisionContext;
 
     private DeployState(Application application,
@@ -135,7 +135,7 @@ public class DeployState implements ConfigDefinitionStore {
                         Optional<MlModelSizeProvider> mlModelSizeProvider,
                         Optional<SidecarProvider> sidecarProvider,
                         AdditionalContent additionalContent,
-                        boolean requiresTritonForLlamacpp) {
+                        boolean requiresGgufModels) {
         this.logger = deployLogger;
         this.fileRegistry = fileRegistry;
         this.executor = executor;
@@ -167,7 +167,7 @@ public class DeployState implements ConfigDefinitionStore {
         this.mlModelSizeProvider = mlModelSizeProvider;
         this.sidecarProvider = sidecarProvider;
         this.additionalContent = additionalContent;
-        this.requiresTritonForLlamacpp = requiresTritonForLlamacpp;
+        this.requiresGgufModels = requiresGgufModels;
 
         boolean isBootstrap = properties != null && properties.isBootstrap();
         var builder = new ProvisionContext.Builder(!isBootstrap);
@@ -363,7 +363,7 @@ public class DeployState implements ConfigDefinitionStore {
      * Returns whether container clusters must run llama.cpp in Triton when Triton is enabled,
      * because GGUF embedders are added to them after they are built.
      */
-    public boolean requiresTritonForLlamacpp() { return requiresTritonForLlamacpp; }
+    public boolean requiresGgufModels() { return requiresGgufModels; }
 
     public boolean isHostedTenantApplication(ApplicationType type) {
         boolean isTesterApplication = getProperties().applicationId().instance().isTester();
@@ -403,7 +403,7 @@ public class DeployState implements ConfigDefinitionStore {
         private Optional<MlModelSizeProvider> mlModelSizeProvider = Optional.empty();
         private Optional<SidecarProvider> sidecarProvider = Optional.empty();
         private AdditionalContent additionalContent = AdditionalContent.none();
-        private boolean requiresTritonForLlamacpp = false;
+        private boolean requiresGgufModels = false;
 
         public Builder() {}
 
@@ -550,8 +550,8 @@ public class DeployState implements ConfigDefinitionStore {
             return additionalContent(AdditionalContent.from(content));
         }
 
-        public Builder requiresTritonForLlamacpp(boolean requiresTritonForLlamacpp) {
-            this.requiresTritonForLlamacpp = requiresTritonForLlamacpp;
+        public Builder requiresGgufModels(boolean requiresGgufModels) {
+            this.requiresGgufModels = requiresGgufModels;
             return this;
         }
 
@@ -594,7 +594,7 @@ public class DeployState implements ConfigDefinitionStore {
                                    mlModelSizeProvider,
                                    sidecarProvider,
                                    additionalContent,
-                                   requiresTritonForLlamacpp);
+                                   requiresGgufModels);
         }
 
     }
