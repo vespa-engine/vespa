@@ -75,7 +75,7 @@ std::unique_ptr<DocsumFieldWriter> DocsumFieldWriterFactory::create_docsum_field
         }
     } else if (command == command::tokens) {
         if (!source.empty()) {
-            fieldWriter = std::make_unique<TokensDFW>(source);
+            fieldWriter = std::make_unique<TokensDFW>(source, struct_fields);
         } else {
             throw_missing_source(command);
         }
