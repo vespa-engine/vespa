@@ -241,7 +241,10 @@ template <HnswIndexType type> void HnswIndex<type>::shrink_if_needed(uint32_t no
             double dist = calc_distance(*df, neighbor_nodeid);
             neighbors.emplace_back(neighbor_nodeid, dist);
         }
-        auto      split = select_neighbors(neighbors, max_links);
+        // Prune to 5% below the maximum, so that the next few links can be added without pruning again. Otherwise
+        // a full list is pruned again on every link added to it, which is a large part of the write thread's work.
+        // More headroom saves more work, but at 10% recall with a small search beam drops measurably at m=16.
+        auto      split = select_neighbors(neighbors, max_links - max_links / 20);
         LinkArray new_links;
         new_links.reserve(split.used.size());
         for (const auto& neighbor : split.used) {

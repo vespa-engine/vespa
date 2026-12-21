@@ -197,11 +197,11 @@ public:
 
     auto dff() { return std::make_unique<MyDistanceFunctionFactory>(dff_real()); }
 
-    void init(bool heuristic_select_neighbors) {
+    void init(bool heuristic_select_neighbors, uint32_t max_links_at_level_0 = 5) {
         auto generator = std::make_unique<LevelGenerator>();
         level_generator = generator.get();
         index = std::make_unique<IndexType>(vectors, dff(), std::move(generator),
-                                            HnswIndexConfig(5, 2, 10, 0, heuristic_select_neighbors));
+                                            HnswIndexConfig(max_links_at_level_0, 2, 10, 0, heuristic_select_neighbors));
     }
     void add_document(uint32_t docid, uint32_t max_level = 0) {
         level_generator->level = max_level;
@@ -915,6 +915,32 @@ TYPED_TEST(HnswIndexTest, shrink_called_simple) {
     this->expect_level_0(7, {1});
     this->expect_level_0(8, {1});
     this->expect_level_0(9, {});
+    EXPECT_TRUE(this->index->check_link_symmetry());
+}
+
+TYPED_TEST(HnswIndexTest, shrink_leaves_headroom) {
+    // with max 20 links at level 0, an overflowing list is pruned to 19
+    this->init(false, 20);
+    for (uint32_t docid = 10; docid <= 22; ++docid) {
+        this->vectors.set(docid, {2, float(2 + docid)}); // farther from 1 the higher the docid
+    }
+    this->vectors.set(23, {2, 1.5});
+    HnswTestNode empty{std::vector<uint32_t>()};
+    this->index->set_node(1, empty);
+    HnswTestNode nb1{std::vector<uint32_t>(1, 1)};
+    for (uint32_t docid = 2; docid <= 21; ++docid) {
+        this->index->set_node(docid, nb1);
+    }
+    this->expect_level_0(1, {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21});
+    // the 21st link overflows: the two farthest (22 and 21) are dropped
+    this->index->set_node(22, nb1);
+    this->expect_level_0(1, {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20});
+    this->expect_level_0(21, {});
+    this->expect_level_0(22, {});
+    // the next link fits without pruning
+    this->index->set_node(23, nb1);
+    this->expect_level_0(1, {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 23});
+    this->expect_level_0(23, {1});
     EXPECT_TRUE(this->index->check_link_symmetry());
 }
 
