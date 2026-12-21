@@ -108,10 +108,11 @@ template <typename GraphType> struct NeighborLinkMeta {
 
 namespace internal {
 
-PreparedAddNode::PreparedAddNode() noexcept : connections() {
+PreparedAddNode::PreparedAddNode() noexcept : levels() {
 }
-PreparedAddNode::PreparedAddNode(std::vector<Links>&& connections_in) noexcept
-    : connections(std::move(connections_in)) {
+PreparedAddNode::PreparedAddNode(std::vector<LevelData>&& levels_in,
+                                 InsertionGenerationType  prepared_at_generation_in) noexcept
+    : levels(std::move(levels_in)), prepared_at_generation(prepared_at_generation_in) {
 }
 PreparedAddNode::~PreparedAddNode() = default;
 PreparedAddNode::PreparedAddNode(PreparedAddNode&& other) noexcept = default;
@@ -127,27 +128,6 @@ PreparedAddDoc::PreparedAddDoc(uint32_t docid_in, ReadGuard read_guard_in,
 PreparedAddDoc::~PreparedAddDoc() = default;
 
 PreparedAddDoc::PreparedAddDoc(PreparedAddDoc&& other) noexcept = default;
-
-PreparedFixAndAddNode::PreparedFixAndAddNode() noexcept : levels() {
-}
-PreparedFixAndAddNode::PreparedFixAndAddNode(std::vector<LevelData>&& levels_in,
-                                             InsertionGenerationType  prepared_at_generation_in) noexcept
-    : levels(std::move(levels_in)), prepared_at_generation(prepared_at_generation_in) {
-}
-PreparedFixAndAddNode::~PreparedFixAndAddNode() = default;
-PreparedFixAndAddNode::PreparedFixAndAddNode(PreparedFixAndAddNode&& other) noexcept = default;
-
-PreparedFixAndAddDoc::PreparedFixAndAddDoc(uint32_t docid_in, ReadGuard read_guard_in,
-                                           ReadGuard hnsw_graph_read_guard_in) noexcept
-    : docid(docid_in),
-      read_guard(std::move(read_guard_in)),
-      hnsw_graph_read_guard(std::move(hnsw_graph_read_guard_in)),
-      nodes() {
-}
-
-PreparedFixAndAddDoc::~PreparedFixAndAddDoc() = default;
-
-PreparedFixAndAddDoc::PreparedFixAndAddDoc(PreparedFixAndAddDoc&& other) noexcept = default;
 } // namespace internal
 
 SelectResult::SelectResult() noexcept = default;
@@ -699,39 +679,20 @@ template <HnswIndexType type> HnswIndex<type>::~HnswIndex() = default;
 using internal::PreparedAddDoc;
 using internal::PreparedAddNode;
 using internal::PreparedFirstAddDoc;
-using internal::PreparedFixAndAddDoc;
-using internal::PreparedFixAndAddNode;
 
 template <HnswIndexType type> void HnswIndex<type>::add_document(uint32_t docid) {
-    if constexpr (insertion_strategy == InsertionStrategy::PARALLEL_FIX_AND_ADD) {
-        // TODO Avoid duplication
-        GenerationGuard      no_guard_needed;
-        GenerationGuard      no_hnsw_graph_guard_needed;
-        PreparedFixAndAddDoc op(docid, std::move(no_guard_needed), std::move(no_hnsw_graph_guard_needed));
-        auto                 input_vectors = get_vectors(docid);
-        auto                 subspaces = input_vectors.subspaces();
-        op.nodes.reserve(subspaces);
-        auto nodeids = _id_mapping.allocate_ids(docid, subspaces);
-        CHECK(nodeids.size() == subspaces);
-        for (uint32_t subspace = 0; subspace < subspaces; ++subspace) {
-            auto entry = _graph.get_entry_node();
-            internal_prepare_fix_and_add_node(op, input_vectors.cells(subspace), entry);
-            internal_complete_fix_and_add_node(nodeids[subspace], docid, subspace, op.nodes.back());
-        }
-    } else {
-        GenerationGuard no_guard_needed;
-        GenerationGuard no_hnsw_graph_guard_needed;
-        PreparedAddDoc  op(docid, std::move(no_guard_needed), std::move(no_hnsw_graph_guard_needed));
-        auto            input_vectors = get_vectors(docid);
-        auto            subspaces = input_vectors.subspaces();
-        op.nodes.reserve(subspaces);
-        auto nodeids = _id_mapping.allocate_ids(docid, subspaces);
-        CHECK(nodeids.size() == subspaces);
-        for (uint32_t subspace = 0; subspace < subspaces; ++subspace) {
-            auto entry = _graph.get_entry_node();
-            internal_prepare_add_node(op, input_vectors.cells(subspace), entry);
-            internal_complete_add_node(nodeids[subspace], docid, subspace, op.nodes.back());
-        }
+    GenerationGuard no_guard_needed;
+    GenerationGuard no_hnsw_graph_guard_needed;
+    PreparedAddDoc  op(docid, std::move(no_guard_needed), std::move(no_hnsw_graph_guard_needed));
+    auto            input_vectors = get_vectors(docid);
+    auto            subspaces = input_vectors.subspaces();
+    op.nodes.reserve(subspaces);
+    auto nodeids = _id_mapping.allocate_ids(docid, subspaces);
+    CHECK(nodeids.size() == subspaces);
+    for (uint32_t subspace = 0; subspace < subspaces; ++subspace) {
+        auto entry = _graph.get_entry_node();
+        internal_prepare_add_node(op, input_vectors.cells(subspace), entry);
+        internal_complete_add_node(nodeids[subspace], docid, subspace, op.nodes.back());
     }
 }
 
@@ -749,72 +710,13 @@ PreparedAddDoc HnswIndex<type>::internal_prepare_add(uint32_t docid, VectorBundl
 }
 
 template <HnswIndexType type>
-PreparedFixAndAddDoc HnswIndex<type>::internal_prepare_fix_and_add(uint32_t docid, VectorBundle input_vectors,
-                                                                   GenerationGuard read_guard) const {
-    PreparedFixAndAddDoc op(docid, std::move(read_guard), _graph.make_guard());
-    auto                 entry = _graph.get_entry_node();
-    auto                 subspaces = input_vectors.subspaces();
-    op.nodes.reserve(subspaces);
-    for (uint32_t subspace = 0; subspace < subspaces; ++subspace) {
-        internal_prepare_fix_and_add_node(op, input_vectors.cells(subspace), entry);
-    }
-    return op;
-}
-
-template <HnswIndexType type>
 void HnswIndex<type>::internal_prepare_add_node(PreparedAddDoc& op, TypedCells input_vector,
                                                 const typename GraphType::EntryNode& entry) const {
-    Stats stats; // Not used for now. Wire this in to all places where distances are computed if to be used.
-    int   node_max_level = std::min(_level_generator->max_level(), max_max_level);
-    std::vector<PreparedAddNode::Links> connections(node_max_level + 1);
-    if (entry.nodeid == 0) {
-        // graph has no entry point
-        op.nodes.emplace_back(std::move(connections));
-        return;
-    }
-    int      search_level = entry.level;
-    auto     df = _distance_ff->for_insertion_vector(input_vector);
-    double   entry_dist = calc_distance(*df, entry.nodeid);
-    uint32_t entry_docid = get_docid(entry.nodeid);
-    // TODO: check if entry nodeid/levels_ref is still valid here
-    HnswCandidate entry_point(entry.nodeid, entry_docid, entry.levels_ref, entry_dist);
-    while (search_level > node_max_level) {
-        entry_point = find_nearest_in_layer(stats, *df, entry_point, search_level);
-        --search_level;
-    }
-
-    FurthestPriQ best_neighbors;
-    best_neighbors.push(entry_point);
-    search_level = std::min(node_max_level, search_level);
-    // Find neighbors of the added document in each level it should exist in.
-    while (search_level >= 0) {
-        search_layer(stats, *df, _cfg.neighbors_to_explore_at_construction(), 0.0, false, best_neighbors,
-                     search_level, nullptr);
-        auto  neighbors = select_neighbors(best_neighbors.peek(), _cfg.max_links_on_inserts());
-        auto& links = connections[search_level];
-        links.reserve(neighbors.used.size());
-        for (const auto& neighbor : neighbors.used) {
-            auto neighbor_levels = _graph.get_level_array(neighbor.levels_ref);
-            if (size_t(search_level) < neighbor_levels.size()) {
-                links.emplace_back(neighbor.nodeid, neighbor.levels_ref);
-            } else {
-                LOGF(warning, "in prepare_add({}), selected neighbor {} is missing level {} (has {} levels)",
-                     op.docid, neighbor.nodeid, search_level, neighbor_levels.size());
-            }
-        }
-        --search_level;
-    }
-    op.nodes.emplace_back(std::move(connections));
-}
-
-template <HnswIndexType type>
-void HnswIndex<type>::internal_prepare_fix_and_add_node(PreparedFixAndAddDoc& op, TypedCells input_vector,
-                                                        const typename GraphType::EntryNode& entry) const {
     Stats stats; // Not used for now. Wire this in to all places where distances are computed if to be used.
     internal::InsertionGenerationType prepared_at_generation(
         _current_generation_atomic.load(std::memory_order_acquire));
     int node_max_level = std::min(_level_generator->max_level(), max_max_level);
-    std::vector<internal::PreparedFixAndAddNode::LevelData> level_data(node_max_level + 1);
+    std::vector<internal::PreparedAddNode::LevelData> level_data(node_max_level + 1);
     if (entry.nodeid == 0) {
         // graph has no entry point
         op.nodes.emplace_back(std::move(level_data), prepared_at_generation);
@@ -892,40 +794,15 @@ template <HnswIndexType type> void HnswIndex<type>::internal_complete_add(uint32
     }
 }
 
-template <HnswIndexType type> void HnswIndex<type>::internal_complete_fix_and_add(uint32_t              docid,
-                                                                                  PreparedFixAndAddDoc& op) {
-    auto nodeids = _id_mapping.allocate_ids(docid, op.nodes.size());
-    CHECK(nodeids.size() == op.nodes.size());
-    uint32_t subspace = 0;
-    for (auto nodeid : nodeids) {
-        internal_complete_fix_and_add_node(nodeid, docid, subspace, op.nodes[subspace]);
-        ++subspace;
-    }
-}
-
 template <HnswIndexType type>
 void HnswIndex<type>::internal_complete_add_node(uint32_t nodeid, uint32_t docid, uint32_t subspace,
                                                  PreparedAddNode& prepared_node) {
-    int32_t num_levels = prepared_node.connections.size();
-    auto    levels_ref = _graph.make_node(nodeid, docid, subspace, num_levels);
-    for (int level = 0; level < num_levels; ++level) {
-        auto neighbors = filter_valid_nodeids(level, prepared_node.connections[level], nodeid);
-        connect_new_node(nodeid, neighbors, level);
-    }
-    if (num_levels - 1 > get_entry_level()) {
-        _graph.set_entry_node({nodeid, levels_ref, num_levels - 1});
-    }
-}
-
-template <HnswIndexType type>
-void HnswIndex<type>::internal_complete_fix_and_add_node(uint32_t nodeid, uint32_t docid, uint32_t subspace,
-                                                         PreparedFixAndAddNode& prepared_node) {
     int32_t num_levels = prepared_node.levels.size();
 
     // Find recently inserted nodes that were (possibly) missed during the prepare step
     // because they were not part of the graph yet
     size_t check_last_inserted_nodes_from = 0;
-    // The generations in last_inserted are sequentally increassing, not need for binary search or anything
+    // The generations in _last_inserted_nodes are sequentially increasing, so no search is needed
     if (!_last_inserted_nodes.empty()) {
         internal::InsertionGenerationType earliest_generation = _last_inserted_nodes.front().generation;
         internal::InsertionGenerationType prepared_at_generation = prepared_node.prepared_at_generation;
@@ -940,16 +817,21 @@ void HnswIndex<type>::internal_complete_fix_and_add_node(uint32_t nodeid, uint32
         }
     }
 
-    // Compute distances to all missed nodes that still exist
+    // Compute distances to all missed nodes that still exist.
+    // These are compared with distances from the prepare step. With the dotproduct metric, a distance depends on the
+    // largest vector norm seen so far, so the two can differ slightly for the same pair; this only makes the choice
+    // between candidates a little less precise.
     std::vector<double> distances;
     size_t              nodes_to_check = _last_inserted_nodes.size() - check_last_inserted_nodes_from;
-    distances.reserve(nodes_to_check);
-    auto df = _distance_ff->for_insertion_vector(get_vectors(docid).cells(subspace));
-    for (size_t t = 0; t < nodes_to_check; ++t) {
-        auto& node = _last_inserted_nodes[check_last_inserted_nodes_from + t];
-        distances.push_back(_graph.still_valid(node.nodeid, node.levels_ref)
-                                ? calc_distance(*df, node.nodeid)
-                                : std::numeric_limits<double>::infinity());
+    if (nodes_to_check > 0) {
+        distances.reserve(nodes_to_check);
+        auto df = _distance_ff->for_insertion_vector(get_vectors(docid).cells(subspace));
+        for (size_t t = 0; t < nodes_to_check; ++t) {
+            auto& node = _last_inserted_nodes[check_last_inserted_nodes_from + t];
+            distances.push_back(_graph.still_valid(node.nodeid, node.levels_ref)
+                                    ? calc_distance(*df, node.nodeid)
+                                    : std::numeric_limits<double>::infinity());
+        }
     }
 
     // Check if the missed nodes would have been included in the set from which neighbors were selected
@@ -969,7 +851,7 @@ void HnswIndex<type>::internal_complete_fix_and_add_node(uint32_t nodeid, uint32
                     uint32_t nodeid_to_check = node_info.nodeid;
 
                     // Check if this node is already included in the set of selected neighbors
-                    // TODO Faster de-duplication via binary search?
+                    // There are few selected neighbors, so a linear search is fine
                     bool already_present = false;
                     for (auto& candidate : selected_neighbors) {
                         if (candidate.nodeid == nodeid_to_check &&
@@ -1020,7 +902,7 @@ void HnswIndex<type>::internal_complete_fix_and_add_node(uint32_t nodeid, uint32
     // Add new node
     auto levels_ref = _graph.make_node(nodeid, docid, subspace, num_levels);
     for (int level = 0; level < num_levels; ++level) {
-        // TODO The filtering is only needed if we did not re-select nodes
+        // Neighbors selected again above are already known to be valid; the others are filtered here
         auto neighbors = filter_valid_nodeids(level, prepared_node.levels[level].connections, nodeid);
         connect_new_node(nodeid, neighbors, level);
     }
@@ -1044,55 +926,29 @@ void HnswIndex<type>::internal_complete_fix_and_add_node(uint32_t nodeid, uint32
 template <HnswIndexType type>
 std::unique_ptr<PrepareResult> HnswIndex<type>::prepare_add_document(uint32_t docid, VectorBundle vectors,
                                                                      GenerationGuard read_guard) const {
-    if constexpr (insertion_strategy == InsertionStrategy::PARALLEL_FIX_AND_ADD) {
-        uint32_t active_nodes = _graph.get_active_nodes();
-        if (active_nodes < _cfg.min_size_before_two_phase()) {
-            // the first documents added will do all work in write thread
-            // to ensure they are linked together:
-            return std::make_unique<PreparedFirstAddDoc>();
-        }
-        PreparedFixAndAddDoc op = internal_prepare_fix_and_add(docid, vectors, std::move(read_guard));
-        return std::make_unique<PreparedFixAndAddDoc>(std::move(op));
-    } else {
-        uint32_t active_nodes = _graph.get_active_nodes();
-        if (active_nodes < _cfg.min_size_before_two_phase()) {
-            // the first documents added will do all work in write thread
-            // to ensure they are linked together:
-            return std::make_unique<PreparedFirstAddDoc>();
-        }
-        PreparedAddDoc op = internal_prepare_add(docid, vectors, std::move(read_guard));
-        return std::make_unique<PreparedAddDoc>(std::move(op));
+    uint32_t active_nodes = _graph.get_active_nodes();
+    if (active_nodes < _cfg.min_size_before_two_phase()) {
+        // the first documents added will do all work in write thread
+        // to ensure they are linked together:
+        return std::make_unique<PreparedFirstAddDoc>();
     }
+    PreparedAddDoc op = internal_prepare_add(docid, vectors, std::move(read_guard));
+    return std::make_unique<PreparedAddDoc>(std::move(op));
 }
 
 template <HnswIndexType type>
 void HnswIndex<type>::complete_add_document(uint32_t docid, std::unique_ptr<PrepareResult> prepare_result) {
-    if constexpr (insertion_strategy == InsertionStrategy::PARALLEL_FIX_AND_ADD) {
-        auto prepared = dynamic_cast<PreparedFixAndAddDoc*>(prepare_result.get());
-        if (prepared && (prepared->docid == docid)) {
-            internal_complete_fix_and_add(docid, *prepared);
-        } else {
-            // we expect this for the first documents added, so no warning for them
-            if (_graph.get_active_nodes() > 1.25 * _cfg.min_size_before_two_phase()) {
-                LOGF(warning, "complete_add_document({}) called with invalid prepare_result {}/{}", docid,
-                     (prepared ? "valid ptr" : "nullptr"), (prepared ? prepared->docid : 0u));
-            }
-            // fallback to normal add
-            add_document(docid);
-        }
+    auto prepared = dynamic_cast<PreparedAddDoc*>(prepare_result.get());
+    if (prepared && (prepared->docid == docid)) {
+        internal_complete_add(docid, *prepared);
     } else {
-        auto prepared = dynamic_cast<PreparedAddDoc*>(prepare_result.get());
-        if (prepared && (prepared->docid == docid)) {
-            internal_complete_add(docid, *prepared);
-        } else {
-            // we expect this for the first documents added, so no warning for them
-            if (_graph.get_active_nodes() > 1.25 * _cfg.min_size_before_two_phase()) {
-                LOGF(warning, "complete_add_document({}) called with invalid prepare_result {}/{}", docid,
-                     (prepared ? "valid ptr" : "nullptr"), (prepared ? prepared->docid : 0u));
-            }
-            // fallback to normal add
-            add_document(docid);
+        // we expect this for the first documents added, so no warning for them
+        if (_graph.get_active_nodes() > 1.25 * _cfg.min_size_before_two_phase()) {
+            LOGF(warning, "complete_add_document({}) called with invalid prepare_result {}/{}", docid,
+                 (prepared ? "valid ptr" : "nullptr"), (prepared ? prepared->docid : 0u));
         }
+        // fallback to normal add
+        add_document(docid);
     }
 }
 
