@@ -25,6 +25,9 @@
 #include <vespa/vespalib/datastore/entryref.h>
 #include <vespa/vespalib/stllike/allocator.h>
 
+#include <atomic>
+#include <deque>
+
 namespace search::tensor {
 
 /**
@@ -86,11 +89,10 @@ struct PreparedAddNode {
         HnswTraversalCandidateVector selected_neighbors;
     };
     std::vector<LevelData>  levels;
-    InsertionGenerationType prepared_at_generation;
+    InsertionGenerationType prepared_at_generation = 0;
 
     PreparedAddNode() noexcept;
-    explicit PreparedAddNode(std::vector<LevelData>&& levels_in,
-                             InsertionGenerationType  prepared_at_generation_in) noexcept;
+    PreparedAddNode(std::vector<LevelData>&& levels_in, InsertionGenerationType prepared_at_generation_in) noexcept;
     ~PreparedAddNode();
     PreparedAddNode(PreparedAddNode&& other) noexcept;
 };
@@ -293,7 +295,8 @@ protected:
     internal::PreparedAddDoc internal_prepare_add(uint32_t docid, VectorBundle input_vectors,
                                                   vespalib::GenerationGuard read_guard) const;
     void internal_prepare_add_node(internal::PreparedAddDoc& op, TypedCells input_vector,
-                                   const typename GraphType::EntryNode& entry) const;
+                                   const typename GraphType::EntryNode& entry,
+                                   internal::InsertionGenerationType    prepared_at_generation) const;
     LinkArray filter_valid_nodeids(uint32_t level, const internal::PreparedAddNode::Links& neighbors,
                                    uint32_t self_nodeid);
     void internal_complete_add(uint32_t docid, internal::PreparedAddDoc& op);

@@ -1378,6 +1378,26 @@ TYPED_TEST(TwoPhaseTest, two_phase_add_with_prepare_older_than_kept_nodes) {
     EXPECT_TRUE(this->index->check_link_symmetry());
 }
 
+TYPED_TEST(TwoPhaseTest, two_phase_add_skips_node_removed_while_in_progress) {
+    for (uint32_t docid = 1; docid <= 6; ++docid) {
+        this->add_document(docid);
+    }
+    auto up = this->prepare_add(7);
+    // 8 is added and removed again while 7 is in progress: it is a recently inserted node that is no longer valid
+    this->add_document(8);
+    uint32_t nodeid_8 = this->index->get_id_mapping().get_ids(8)[0];
+    this->remove_document(8);
+    this->complete_add(7, std::move(up));
+    EXPECT_EQ(7, this->get_active_nodes());
+    uint32_t nodeid_7 = this->index->get_id_mapping().get_ids(7)[0];
+    auto     links = this->index->get_node(nodeid_7).level(0);
+    EXPECT_FALSE(links.empty());
+    if (nodeid_8 != nodeid_7) {
+        EXPECT_TRUE(std::find(links.begin(), links.end(), nodeid_8) == links.end());
+    }
+    EXPECT_TRUE(this->index->check_link_symmetry());
+}
+
 using TwoPhaseMultiTest = TwoPhaseTest<HnswIndex<HnswIndexType::MULTI>>;
 
 TEST_F(TwoPhaseMultiTest, two_phase_add_links_subspaces_of_same_document) {

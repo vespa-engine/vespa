@@ -241,9 +241,10 @@ template <HnswIndexType type> void HnswIndex<type>::shrink_if_needed(uint32_t no
             double dist = calc_distance(*df, neighbor_nodeid);
             neighbors.emplace_back(neighbor_nodeid, dist);
         }
-        // Prune to 5% below the maximum, so that the next few links can be added without pruning again. Otherwise
-        // a full list is pruned again on every link added to it, which is a large part of the write thread's work.
-        // More headroom saves more work, but at 10% recall with a small search beam drops measurably at m=16.
+        // Prune to 5% below the maximum (rounded down), so that the next link or links can be added without pruning
+        // again. Otherwise a full list is pruned again on every link added to it, which is a large part of the write
+        // thread's work. At m=16 this is one link at level 0 (32 -> 31) and none above. More headroom saves more
+        // work, but at 10% recall with a small search beam drops measurably at m=16.
         auto      split = select_neighbors(neighbors, max_links - max_links / 20);
         LinkArray new_links;
         new_links.reserve(split.used.size());
@@ -691,7 +692,7 @@ template <HnswIndexType type> void HnswIndex<type>::add_document(uint32_t docid)
     CHECK(nodeids.size() == subspaces);
     for (uint32_t subspace = 0; subspace < subspaces; ++subspace) {
         auto entry = _graph.get_entry_node();
-        internal_prepare_add_node(op, input_vectors.cells(subspace), entry);
+        internal_prepare_add_node(op, input_vectors.cells(subspace), entry, _current_generation);
         internal_complete_add_node(nodeids[subspace], docid, subspace, op.nodes.back());
     }
 }
@@ -700,21 +701,24 @@ template <HnswIndexType type>
 PreparedAddDoc HnswIndex<type>::internal_prepare_add(uint32_t docid, VectorBundle input_vectors,
                                                      GenerationGuard read_guard) const {
     PreparedAddDoc op(docid, std::move(read_guard), _graph.make_guard());
+    // Read the generation before the entry node: nodes completed after this are checked when completing, and all
+    // nodes completed before it are already in the graph when the prepare searches it.
+    internal::InsertionGenerationType prepared_at_generation(
+        _current_generation_atomic.load(std::memory_order_acquire));
     auto           entry = _graph.get_entry_node();
     auto           subspaces = input_vectors.subspaces();
     op.nodes.reserve(subspaces);
     for (uint32_t subspace = 0; subspace < subspaces; ++subspace) {
-        internal_prepare_add_node(op, input_vectors.cells(subspace), entry);
+        internal_prepare_add_node(op, input_vectors.cells(subspace), entry, prepared_at_generation);
     }
     return op;
 }
 
 template <HnswIndexType type>
 void HnswIndex<type>::internal_prepare_add_node(PreparedAddDoc& op, TypedCells input_vector,
-                                                const typename GraphType::EntryNode& entry) const {
+                                                const typename GraphType::EntryNode& entry,
+                                                internal::InsertionGenerationType    prepared_at_generation) const {
     Stats stats; // Not used for now. Wire this in to all places where distances are computed if to be used.
-    internal::InsertionGenerationType prepared_at_generation(
-        _current_generation_atomic.load(std::memory_order_acquire));
     int node_max_level = std::min(_level_generator->max_level(), max_max_level);
     std::vector<internal::PreparedAddNode::LevelData> level_data(node_max_level + 1);
     if (entry.nodeid == 0) {
@@ -902,7 +906,7 @@ void HnswIndex<type>::internal_complete_add_node(uint32_t nodeid, uint32_t docid
     // Add new node
     auto levels_ref = _graph.make_node(nodeid, docid, subspace, num_levels);
     for (int level = 0; level < num_levels; ++level) {
-        // Neighbors selected again above are already known to be valid; the others are filtered here
+        // Filter out neighbors that are no longer valid
         auto neighbors = filter_valid_nodeids(level, prepared_node.levels[level].connections, nodeid);
         connect_new_node(nodeid, neighbors, level);
     }
