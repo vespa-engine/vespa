@@ -25,6 +25,7 @@
 
 #include <vespa/searchlib/tensor/hnsw_index_loader.hpp>
 
+#include <algorithm>
 #include <type_traits>
 #include <vector>
 
@@ -1350,9 +1351,53 @@ TYPED_TEST(TwoPhaseTest, two_phase_add) {
     auto& id_mapping = this->index->get_id_mapping();
     auto  nodeids = id_mapping.get_ids(7);
     EXPECT_EQ(1, nodeids.size());
+    uint32_t nodeid_7 = nodeids[0]; // before get_ids is called again, which can reuse the returned span
     // 1 filtered out because it was removed
     // 5 filtered out because it was updated
-    this->expect_levels(nodeids[0], {{2}, {4}});
+    // 8 and 9 were added while 7 was in progress, and are closer to 7 than its prepared neighbors 2 and 4, so
+    // completing 7 selects neighbors again: 8 and 9 at level 0, and 9 next to 4 at level 1 (8 has no level 1)
+    auto nodeid_8 = id_mapping.get_ids(8)[0];
+    auto nodeid_9 = id_mapping.get_ids(9)[0];
+    this->expect_levels(nodeid_7, {{nodeid_8, nodeid_9}, {4, nodeid_9}});
+}
+
+TYPED_TEST(TwoPhaseTest, two_phase_add_with_prepare_older_than_kept_nodes) {
+    for (uint32_t docid = 1; docid <= 6; ++docid) {
+        this->add_document(docid);
+    }
+    auto up = this->prepare_add(7);
+    // More nodes are added while 7 is in progress than complete keeps track of; it uses the most recent ones
+    for (uint32_t docid = 10; docid < 60; ++docid) {
+        this->vectors.set(docid, {float(docid % 7), float(docid / 7)});
+        this->add_document(docid);
+    }
+    this->complete_add(7, std::move(up));
+    EXPECT_EQ(57, this->get_active_nodes());
+    auto nodeid_7 = this->index->get_id_mapping().get_ids(7)[0];
+    EXPECT_FALSE(this->index->get_node(nodeid_7).level(0).empty());
+    EXPECT_TRUE(this->index->check_link_symmetry());
+}
+
+using TwoPhaseMultiTest = TwoPhaseTest<HnswIndex<HnswIndexType::MULTI>>;
+
+TEST_F(TwoPhaseMultiTest, two_phase_add_links_subspaces_of_same_document) {
+    for (uint32_t docid = 1; docid <= 6; ++docid) {
+        this->add_document(docid);
+    }
+    // Both subspaces of document 10 are prepared together, before either is in the graph, and are each other's
+    // nearest neighbors
+    this->vectors.set(10, {20, 20, 20, 21});
+    auto up = this->prepare_add(10);
+    this->complete_add(10, std::move(up));
+    auto nodeids = this->index->get_id_mapping().get_ids(10);
+    ASSERT_EQ(2, nodeids.size());
+    uint32_t first = nodeids[0];
+    uint32_t second = nodeids[1];
+    auto     first_links = this->index->get_node(first).level(0);
+    auto     second_links = this->index->get_node(second).level(0);
+    EXPECT_TRUE(std::find(first_links.begin(), first_links.end(), second) != first_links.end());
+    EXPECT_TRUE(std::find(second_links.begin(), second_links.end(), first) != second_links.end());
+    EXPECT_TRUE(this->index->check_link_symmetry());
 }
 
 TYPED_TEST(TwoPhaseTest, prepare_insert_during_remove_simple_select_neighbors) {
