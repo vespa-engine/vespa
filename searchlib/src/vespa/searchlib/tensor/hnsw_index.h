@@ -220,7 +220,9 @@ protected:
     IdMapping                                _id_mapping; // mapping from docid to nodeid vector
     HnswIndexConfig                          _cfg;
 
-    static constexpr size_t                NODES_TO_KEEP_FOR_FIX_AND_ADD = 512;
+    // Only the most recently completed nodes are considered: they are the ones most likely to be near a new node
+    // when similar documents are fed together, and each one considered costs the write thread a distance computation.
+    static constexpr size_t                NODES_TO_KEEP_FOR_FIX_AND_ADD = 32;
     std::deque<internal::InsertedNodeInfo> _last_inserted_nodes;
     uint64_t                               _current_generation; // read and written to by writer thread
     std::atomic_uint64_t _current_generation_atomic;            // written to by writer thread, read by reader threads

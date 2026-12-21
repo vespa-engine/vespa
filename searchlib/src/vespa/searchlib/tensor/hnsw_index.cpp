@@ -930,18 +930,13 @@ void HnswIndex<type>::internal_complete_fix_and_add_node(uint32_t nodeid, uint32
         internal::InsertionGenerationType earliest_generation = _last_inserted_nodes.front().generation;
         internal::InsertionGenerationType prepared_at_generation = prepared_node.prepared_at_generation;
 
-        // If the preparation happened before the earliest generation we have, then we have lost something
-        // Print warning?
+        // If the preparation happened before the earliest generation we have, all the kept nodes are checked. Nodes
+        // completed before those are not: only the most recent are kept (see NODES_TO_KEEP_FOR_FIX_AND_ADD).
         if (earliest_generation <= prepared_at_generation) {
             // If the preparation happened at generation n,
             // then a node prepared at n might not have been in the graph at that point
             check_last_inserted_nodes_from = prepared_at_generation - earliest_generation;
             CHECK(check_last_inserted_nodes_from <= _last_inserted_nodes.size());
-        } else {
-            LOGF(warning,
-                 "HNSW insertion preparation happened before earliest kept generation: earliest_generation = {} > "
-                 "prepared_at_generation = {}",
-                 earliest_generation, prepared_at_generation);
         }
     }
 
