@@ -303,7 +303,7 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void gguf_embedder_in_triton_with_context_size_0_has_a_kv_cache_of_the_trained_context_for_each_parallel_sequence(@TempDir Path appDir) {
+    void gguf_embedder_in_triton_has_the_trained_context_for_each_sequence(@TempDir Path appDir) {
         writeComponents(appDir, ggufEmbedder("embedder", "<parallel>2</parallel>"));
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
@@ -312,7 +312,7 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void gguf_embedder_in_triton_has_a_kv_cache_of_the_context_of_each_parallel_sequence_rounded_up_to_256_tokens(@TempDir Path appDir) {
+    void gguf_embedder_in_triton_rounds_up_the_context_of_each_sequence(@TempDir Path appDir) {
         writeComponents(appDir, ggufEmbedder("embedder", "<parallel>4</parallel><context-size>512</context-size>"));
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
@@ -322,7 +322,7 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void gguf_embedder_in_triton_with_a_context_size_has_a_kv_cache_of_the_context_size(@TempDir Path appDir) {
+    void gguf_embedder_in_triton_has_a_kv_cache_of_its_context_size(@TempDir Path appDir) {
         writeComponents(appDir, ggufEmbedder("embedder", "<parallel>2</parallel><context-size>512</context-size>"));
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
@@ -331,7 +331,7 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void gguf_embedder_in_jllama_with_context_size_0_shares_the_trained_context_among_parallel_sequences(@TempDir Path appDir) {
+    void gguf_embedder_in_jllama_shares_the_trained_context(@TempDir Path appDir) {
         writeComponents(appDir, ggufEmbedder("embedder", "<parallel>2</parallel>"));
 
         var cluster = build(appDir, false, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
@@ -340,7 +340,7 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void gguf_embedder_in_jllama_has_the_logits_of_one_logical_and_one_physical_batch(@TempDir Path appDir) {
+    void gguf_embedder_in_jllama_has_logits_of_a_logical_and_a_physical_batch(@TempDir Path appDir) {
         writeComponents(appDir, ggufEmbedder("embedder", "<physical-max-batch-size>256</physical-max-batch-size>"));
 
         var cluster = build(appDir, false, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
@@ -369,7 +369,7 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void gguf_model_of_an_architecture_without_a_kv_cache_has_no_kv_cache_and_no_logits(@TempDir Path appDir) {
+    void gguf_architecture_without_a_kv_cache_has_no_kv_cache_or_logits(@TempDir Path appDir) {
         writeComponents(appDir, ggufEmbedder("embedder", ""));
         var metadata = new GgufMetadata("nomic-bert", 2048, 18432, 30522);
 
@@ -392,7 +392,7 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void gguf_embedder_with_a_model_in_the_application_package_is_estimated_from_its_metadata(@TempDir Path appDir) throws IOException {
+    void gguf_embedder_with_a_package_model_uses_its_metadata(@TempDir Path appDir) throws IOException {
         writeServices(appDir, """
                 <transformer-model path="models/model.gguf"/>
                 """);
@@ -425,7 +425,7 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void gguf_embedder_does_not_look_up_the_metadata_of_its_model_when_the_flag_is_off(@TempDir Path appDir) {
+    void gguf_embedder_looks_up_no_metadata_when_the_flag_is_off(@TempDir Path appDir) {
         writeComponents(appDir, ggufEmbedder("embedder", ""));
         var lookups = new AtomicInteger();
         var sizeProvider = new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> {
@@ -535,7 +535,7 @@ public class InferenceMemoryEstimateTest {
 
     // {@code TritonLlamacppRuntime} leaves {@code normalize} out of the name of the model in Triton.
     @Test
-    void gguf_model_of_two_embedders_in_triton_which_differ_only_in_normalize_is_counted_once(@TempDir Path appDir) {
+    void gguf_embedders_in_triton_differing_only_in_normalize_share_a_copy(@TempDir Path appDir) {
         writeComponents(appDir, ggufEmbedder("embedder0", "<normalize>true</normalize>") +
                                 ggufEmbedder("embedder1", "<normalize>false</normalize>"));
 
@@ -593,7 +593,7 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void local_llm_model_has_a_kv_cache_and_logits_of_its_default_context_size_of_4096_tokens(@TempDir Path appDir) {
+    void local_llm_has_a_kv_cache_of_its_default_context_size(@TempDir Path appDir) {
         writeComponents(appDir, localLlm("llm"));
         var metadata = new GgufMetadata("llama", 131072, 1000, 100);
 
@@ -603,7 +603,7 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void local_llm_model_has_a_kv_cache_of_the_context_size_of_a_config_with_dashed_names_and_unknown_fields(@TempDir Path appDir) {
+    void local_llm_reads_a_config_with_dashed_names_and_unknown_fields(@TempDir Path appDir) {
         writeComponents(appDir, """
                 <component id="llm" class="ai.vespa.llm.clients.LocalLLM">
                   <config name="ai.vespa.llm.clients.llm-local-client">
@@ -637,7 +637,7 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void local_llm_model_has_a_kv_cache_of_the_context_of_each_parallel_request_rounded_up_to_256_tokens(@TempDir Path appDir) {
+    void local_llm_rounds_up_the_context_of_each_parallel_request(@TempDir Path appDir) {
         writeComponents(appDir, """
                 <component id="llm" class="ai.vespa.llm.clients.LocalLLM">
                   <config name="ai.vespa.llm.clients.llm-local-client">
@@ -673,7 +673,7 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void local_llm_model_without_attention_heads_has_no_kv_cache_and_the_logits_of_one_physical_batch(@TempDir Path appDir) {
+    void local_llm_without_attention_heads_has_no_kv_cache(@TempDir Path appDir) {
         writeComponents(appDir, localLlm("llm"));
         var metadata = new GgufMetadata("mamba", 1048576, 0, 100);
 
@@ -723,7 +723,7 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void local_llm_does_not_look_up_the_metadata_of_its_model_when_the_flag_is_off(@TempDir Path appDir) {
+    void local_llm_looks_up_no_metadata_when_the_flag_is_off(@TempDir Path appDir) {
         writeComponents(appDir, localLlm("llm"));
         var lookups = new AtomicInteger();
         var sizeProvider = new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> {

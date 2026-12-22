@@ -54,7 +54,7 @@ public class MlModelSizeProviderDeployTest {
     public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     @Test
-    public void activated_model_gets_the_size_and_the_gguf_metadata_of_a_package_file_stored_when_the_application_was_prepared() throws IOException {
+    public void activated_model_gets_the_stored_size_and_gguf_metadata() throws IOException {
         var appDir = temporaryFolder.newFolder("app").toPath();
         Files.writeString(appDir.resolve("services.xml"), SERVICES);
         Files.createDirectories(appDir.resolve("models"));

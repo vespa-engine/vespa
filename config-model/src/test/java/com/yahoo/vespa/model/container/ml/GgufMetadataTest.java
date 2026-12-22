@@ -42,7 +42,7 @@ class GgufMetadataTest {
     }
 
     @Test
-    void key_and_value_lengths_default_to_the_embedding_length_divided_by_the_number_of_heads() throws IOException {
+    void key_and_value_lengths_default_to_the_embedding_length_per_head() throws IOException {
         var file = new GgufWriter()
                 .string("general.architecture", "nomic-bert")
                 .uint32("nomic-bert.block_count", 12)
@@ -180,7 +180,7 @@ class GgufMetadataTest {
     }
 
     @Test
-    void metadata_with_a_number_outside_the_range_of_a_32_bit_unsigned_integer_is_unknown() throws IOException {
+    void metadata_with_a_number_outside_uint32_is_unknown() throws IOException {
         var file = new GgufWriter()
                 .string("general.architecture", "llama")
                 .uint32("llama.block_count", 2)
@@ -203,7 +203,7 @@ class GgufMetadataTest {
     }
 
     @Test
-    void a_skipped_string_longer_than_the_metadata_limit_is_unknown_without_reading_it() {
+    void a_skipped_string_longer_than_the_metadata_limit_is_unknown() {
         var header = new GgufWriter()
                 .string("general.architecture", "llama")
                 .stringArrayHeader("general.tags", Long.MAX_VALUE)

@@ -56,7 +56,7 @@ class GgufMetadataLookupTest {
     }
 
     @Test
-    void reads_a_file_in_the_application_package_directly_and_not_through_the_provider(@TempDir File appDir) throws IOException {
+    void reads_a_package_file_directly_and_not_through_the_provider(@TempDir File appDir) throws IOException {
         writeModel(appDir, GgufWriter.bytesOf(METADATA));
         var applicationPackage = applicationPackage(appDir);
 
@@ -67,7 +67,7 @@ class GgufMetadataLookupTest {
     }
 
     @Test
-    void gives_the_stored_metadata_of_a_file_which_is_missing_from_the_application_package(@TempDir File appDir) throws IOException {
+    void gives_the_stored_metadata_of_a_missing_package_file(@TempDir File appDir) throws IOException {
         writeModel(appDir, GgufWriter.bytesOf(METADATA));
         GgufMetadataLookup.lookUp(applicationPackage(appDir), provider(new byte[0]), packageFile(applicationPackage(appDir)));
         // A package in ZooKeeper holds the stored metadata, but not the model files.
@@ -81,7 +81,7 @@ class GgufMetadataLookupTest {
     }
 
     @Test
-    void stores_unknown_metadata_so_that_later_lookups_do_not_read_the_file_again(@TempDir File appDir) {
+    void stores_unknown_metadata_and_does_not_read_the_file_again(@TempDir File appDir) {
         var unknown = GgufMetadataLookup.lookUp(applicationPackage(appDir), provider("not a GGUF file".getBytes(StandardCharsets.UTF_8)), urlFile());
         reads.clear();
 
