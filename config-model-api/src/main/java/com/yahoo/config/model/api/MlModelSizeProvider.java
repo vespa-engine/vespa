@@ -38,8 +38,8 @@ public interface MlModelSizeProvider {
      * Returns at most {@code length} bytes, and fewer if the file ends earlier.
      * Returns empty if the bytes are unknown.
      * The config model asks only for the part of the file which holds the metadata of the model.
+     * The default returns empty, so that an implementation which reads no bytes need not implement this method.
      */
-    // Has a default, so that implementations which read no bytes need not implement this method.
     default Optional<byte[]> readBytes(ApplicationPackage applicationPackage, URI uri, long offset, int length) {
         return Optional.empty();
     }
