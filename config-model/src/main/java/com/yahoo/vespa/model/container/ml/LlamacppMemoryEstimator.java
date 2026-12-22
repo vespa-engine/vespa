@@ -65,8 +65,11 @@ final class LlamacppMemoryEstimator {
     /**
      * Returns the estimated inference memory of a GGUF embedding model in Triton's llama.cpp backend, in bytes.
      * Triton's llama.cpp backend gives each of the parallel sequences an equal part of the context size.
-     * With a context size of 0, each parallel sequence gets the trained context length of the model.
-     * Triton's llama.cpp backend keeps no logits for embeddings, unlike llama.cpp in jllama.
+     * With a context size of 0, llama.cpp b12563 gives each parallel sequence the trained context length of the model.
+     * llama.cpp sets this context in {@code common_fit_params}, unless the KV cache is unified.
+     * On a host with too little memory, {@code common_fit_params} may shrink the context, but the estimate counts the whole context.
+     * llama.cpp b12563 keeps no logits for pooled embeddings, unlike llama.cpp b8194 in jllama.
+     * The estimate leaves out the logits of embeddings with pooling type NONE, which llama.cpp b12563 computes.
      * Without metadata, the estimate leaves out the KV cache.
      */
     static long estimateEmbedderInTriton(OptionalLong fileSize, Optional<GgufMetadata> metadata, int contextSize, int parallel) {
@@ -110,7 +113,8 @@ final class LlamacppMemoryEstimator {
      * The logits hold one value for each token of a batch and each token of the vocabulary.
      * llama.cpp limits the logical batch of a causal model to the context, and the physical batch to the logical batch.
      * llama.cpp limits the batches before it rounds the context, so the limit is the context without rounding.
-     * BERT models have no KV cache in llama.cpp, and compute no logits.
+     * llama.cpp b8194 also reserves logits for models without a KV cache, such as BERT models.
+     * BERT models write no logits, so the pages of the reserved logits never become resident.
      * The estimate also leaves out the logits of the other architectures without a KV cache, such as diffusion models.
      * Without metadata, the estimate leaves out the KV cache and the logits.
      */

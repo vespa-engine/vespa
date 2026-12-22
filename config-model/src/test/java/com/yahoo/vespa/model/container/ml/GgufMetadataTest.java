@@ -76,6 +76,7 @@ class GgufMetadataTest {
                 .uint32("mamba.block_count", 24)
                 .uint32("mamba.context_length", 1048576)
                 .uint32("mamba.embedding_length", 768)
+                .uint32("mamba.attention.head_count", 0)
                 .tokens(50280);
 
         assertEquals(Optional.of(new GgufMetadata("mamba", 1048576, 0, 50280)), file.read());
@@ -137,6 +138,20 @@ class GgufMetadataTest {
                 .tokens(32000);
 
         assertEquals(Optional.empty(), file.read());
+    }
+
+    @Test
+    void reads_on_after_the_tokens_when_the_head_count_comes_after_them() throws IOException {
+        var file = new GgufWriter()
+                .string("general.architecture", "llama")
+                .uint32("llama.block_count", 2)
+                .uint32("llama.context_length", 4096)
+                .uint32("llama.embedding_length", 64)
+                .tokens("<unk>", "<s>", "</s>")
+                .uint32("llama.attention.head_count", 4)
+                .end();
+
+        assertEquals(Optional.of(new GgufMetadata("llama", 4096, 2 * 4 * (16 + 16), 3)), file.read());
     }
 
     @Test

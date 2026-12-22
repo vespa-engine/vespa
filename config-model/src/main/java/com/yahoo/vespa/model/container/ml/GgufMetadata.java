@@ -10,10 +10,12 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Values from the metadata of a GGUF model file.
@@ -23,8 +25,8 @@ import java.util.Optional;
  * @param contextLength the context length which the model was trained with, from {architecture}.context_length
  * @param keyValueElementsPerToken the number of key and value elements which a KV cache holds for one token, in all layers.
  *                                 It is 0 for a model without attention heads in its first layer.
- *                                 It is an upper bound for models with sliding-window or recurrent layers,
- *                                 since llama.cpp keeps fewer elements for those.
+ *                                 It is an upper bound for models with sliding-window or recurrent layers.
+ *                                 llama.cpp keeps fewer tokens for a sliding-window layer, and no KV cache for a recurrent layer.
  * @param vocabularySize the number of tokens of the tokenizer, or 0 if the metadata has no tokens
  * @author glebashnik
  */
@@ -54,7 +56,7 @@ public record GgufMetadata(String architecture, long contextLength, long keyValu
      * Also returns empty if the stream ends before the metadata which this method needs.
      * Also returns empty if the metadata lacks the architecture, its block count or its context length.
      * This method stops at the tokens of the tokenizer, which take megabytes, so that it reads only the first kilobytes.
-     * llama.cpp's converters write the architecture, its block count and its context length before the tokens.
+     * llama.cpp's converters write the architecture, its block count, context length and head count before the tokens.
      * If a file has the tokens first, this method reads on after them.
      */
     static Optional<GgufMetadata> read(InputStream in) throws IOException {
@@ -76,14 +78,16 @@ public record GgufMetadata(String architecture, long contextLength, long keyValu
         long metadataKvCount = reader.int64();
         var strings = new HashMap<String, String>();
         var numbers = new HashMap<String, long[]>();
+        var keys = new HashSet<String>();
         long vocabularySize = 0;
         for (long i = 0; i < metadataKvCount; i++) {
             var key = reader.string();
+            keys.add(key);
             int type = reader.int32();
             if (key.equals(TOKENS_KEY) && type == ARRAY) {
                 int elementType = reader.int32();
                 vocabularySize = reader.length();
-                if (hasArchitecture(strings, numbers)) break;
+                if (canStopAtTokens(strings, numbers, keys)) break;
 
                 for (long token = 0; token < vocabularySize; token++)
                     skipValue(reader, elementType);
@@ -95,11 +99,14 @@ public record GgufMetadata(String architecture, long contextLength, long keyValu
         return metadata(strings, numbers, vocabularySize);
     }
 
-    private static boolean hasArchitecture(Map<String, String> strings, Map<String, long[]> numbers) {
+    // A missing head count stands for a model without attention heads, which has no KV cache.
+    // So the reader needs the key of the head count before it stops at the tokens.
+    private static boolean canStopAtTokens(Map<String, String> strings, Map<String, long[]> numbers, Set<String> keys) {
         var architecture = strings.get("general.architecture");
         return architecture != null
                && numbers.containsKey(architecture + ".block_count")
-               && numbers.containsKey(architecture + ".context_length");
+               && numbers.containsKey(architecture + ".context_length")
+               && keys.contains(architecture + ".attention.head_count");
     }
 
     private static void readValue(LittleEndianReader reader, String key, int type,
@@ -225,8 +232,8 @@ public record GgufMetadata(String architecture, long contextLength, long keyValu
             return buffer.clear().put(bytes(8)).flip().getLong();
         }
 
-        // A long holds every integer type of GGUF, but a UINT64 value of 2^63 or more becomes negative.
-        // {@code GgufMetadata.metadata} rejects negative values.
+        // A long holds every integer type of GGUF, except a UINT64 value of 2^63 or more, which becomes negative.
+        // A value of 2^63 or more is larger than any valid count or length in the metadata.
         long integer(int type) throws IOException {
             return switch (type) {
                 case UINT8 -> bytes(1)[0] & 0xff;

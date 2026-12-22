@@ -75,6 +75,11 @@ public record GgufEmbedderSpec(MlModelFile file, Optional<MlModelFile> projector
                                    .toList();
     }
 
+    @Override
+    public List<MlModelFile> filesOfUnknownMetadata() {
+        return metadata.isEmpty() ? List.of(file) : List.of();
+    }
+
     // Holds the options which {@code TritonLlamacppRuntime} hashes into the name of the model in Triton.
     // Embedders with configs which differ only in other options, such as {@code normalize}, share a model in Triton.
     private record Identity(List<String> fileIdentities, int parallel, int contextSize, int logicalMaxBatchSize, int physicalMaxBatchSize,

@@ -59,6 +59,10 @@ public record OnnxModelSpec(MlModelFile file, OnnxModelOptions options) implemen
         return OnnxMemoryEstimator.usesDefaultEstimate(fileProperties.sizeInBytes(), fileProperties.memoryStats()) ? List.of(file) : List.of();
     }
 
+    // The estimate of an ONNX model needs no metadata of the model file.
+    @Override
+    public List<MlModelFile> filesOfUnknownMetadata() { return List.of(); }
+
     private record Identity(String fileIdentity, OnnxModelOptions options) {}
 
 }

@@ -42,4 +42,10 @@ public sealed interface MlModelSpec permits OnnxModelSpec, GgufEmbedderSpec, Loc
     /** Returns the loaded files whose size the estimate needs but does not know, so that it uses a default size for them. */
     List<MlModelFile> filesOfUnknownSize(ApplicationContainerCluster cluster, Function<MlModelFile, MlModelFileProperties> properties);
 
+    /**
+     * Returns the files whose metadata the estimate needs but does not know.
+     * The estimate leaves out the memory which depends on the unknown metadata.
+     */
+    List<MlModelFile> filesOfUnknownMetadata();
+
 }

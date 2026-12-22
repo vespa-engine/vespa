@@ -56,7 +56,7 @@ class GgufMetadataLookupTest {
     }
 
     @Test
-    void reads_a_file_in_the_application_package_without_the_provider(@TempDir File appDir) throws IOException {
+    void reads_a_file_in_the_application_package_directly_and_not_through_the_provider(@TempDir File appDir) throws IOException {
         writeModel(appDir, GgufWriter.bytesOf(METADATA));
         var applicationPackage = applicationPackage(appDir);
 

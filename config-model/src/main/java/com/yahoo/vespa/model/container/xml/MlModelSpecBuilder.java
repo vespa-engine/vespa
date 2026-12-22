@@ -63,8 +63,9 @@ public final class MlModelSpecBuilder {
         return List.of();
     }
 
-    // Builds the config as {@code UserConfigBuilder} builds it for the component.
+    // Builds the config of the given element as {@code UserConfigBuilder} builds it for the component.
     // So the config has the defaults of llm-local-client.def for the fields which services.xml leaves out.
+    // {@code UserConfigBuilder} merges several elements of the same config, but this method reads only the given one.
     // An invalid value fails the deployment, since the component cannot get its config at runtime either.
     // The message leaves out the exceptions of the config code, since their messages hold the whole config.
     private static LlmLocalClientConfig localLlmConfig(DeployState state, Element component, Element config) {

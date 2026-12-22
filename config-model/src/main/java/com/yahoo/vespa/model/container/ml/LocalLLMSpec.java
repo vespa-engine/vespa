@@ -38,7 +38,7 @@ public record LocalLLMSpec(MlModelFile file, LlmLocalClientConfig config, Option
 
     @Override
     public Record identity(ApplicationContainerCluster cluster, Function<MlModelFile, MlModelFileProperties> properties) {
-        return new Identity(properties.apply(file).identity(), config.contextSize(), config.parallelRequests());
+        return new Identity(properties.apply(file).identity(), config);
     }
 
     @Override
@@ -52,6 +52,11 @@ public record LocalLLMSpec(MlModelFile file, LlmLocalClientConfig config, Option
         return properties.apply(file).sizeInBytes().isEmpty() ? List.of(file) : List.of();
     }
 
-    private record Identity(String fileIdentity, int contextSize, int parallelRequests) {}
+    @Override
+    public List<MlModelFile> filesOfUnknownMetadata() {
+        return metadata.isEmpty() ? List.of(file) : List.of();
+    }
+
+    private record Identity(String fileIdentity, LlmLocalClientConfig config) {}
 
 }
