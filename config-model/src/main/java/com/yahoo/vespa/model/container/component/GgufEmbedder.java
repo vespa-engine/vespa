@@ -6,8 +6,7 @@ import com.yahoo.config.ModelReference;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.language.process.Embedder;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
-import com.yahoo.vespa.model.container.ml.GgufModelSpec;
-import com.yahoo.vespa.model.container.ml.LlamacppModelOptions;
+import com.yahoo.vespa.model.container.ml.GgufEmbedderSpec;
 import org.w3c.dom.Element;
 
 import java.util.Locale;
@@ -72,14 +71,14 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         threads = getChildValue(xml, "threads").map(Double::parseDouble).orElse(null);
         batchThreads = getChildValue(xml, "batch-threads").map(Double::parseDouble).orElse(null);
 
-        cluster.registerMlModel(new GgufModelSpec(model.mlModelFile(), projector.map(Model::mlModelFile), llamacppModelOptions()));
+        cluster.registerMlModel(new GgufEmbedderSpec(model.mlModelFile(), projector.map(Model::mlModelFile), config()));
     }
 
     // The config has the defaults of the options which services.xml leaves out.
-    private LlamacppModelOptions llamacppModelOptions() {
+    private GgufEmbedderConfig config() {
         var builder = new GgufEmbedderConfig.Builder();
         getConfig(builder);
-        return LlamacppModelOptions.of(new GgufEmbedderConfig(builder));
+        return new GgufEmbedderConfig(builder);
     }
 
     @Override

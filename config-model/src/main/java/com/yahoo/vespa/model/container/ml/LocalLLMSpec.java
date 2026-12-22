@@ -12,9 +12,9 @@ import java.util.function.Function;
  *
  * @author glebashnik
  */
-public record LocalLLMModelSpec(MlModelFile file) implements MlModelSpec {
+public record LocalLLMSpec(MlModelFile file) implements MlModelSpec {
 
-    public LocalLLMModelSpec {
+    public LocalLLMSpec {
         Objects.requireNonNull(file);
     }
 
@@ -38,7 +38,7 @@ public record LocalLLMModelSpec(MlModelFile file) implements MlModelSpec {
 
     @Override
     public long estimatedInferenceMemoryInBytes(ApplicationContainerCluster cluster, Function<MlModelFile, MlModelFileProperties> properties) {
-        return GgufModelSpec.estimatedInferenceMemoryInBytes(properties.apply(file).sizeInBytes());
+        return LlamacppMemoryEstimator.estimate(properties.apply(file).sizeInBytes());
     }
 
     @Override

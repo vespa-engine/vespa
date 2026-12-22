@@ -11,7 +11,7 @@ import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.path.Path;
 import com.yahoo.text.XML;
 import com.yahoo.vespa.model.builder.xml.dom.DomConfigPayloadBuilder;
-import com.yahoo.vespa.model.container.ml.LocalLLMModelSpec;
+import com.yahoo.vespa.model.container.ml.LocalLLMSpec;
 import com.yahoo.vespa.model.container.ml.MlModelFile;
 import com.yahoo.vespa.model.container.ml.MlModelSpec;
 import com.yahoo.vespa.model.container.ml.OnnxModelSpec;
@@ -41,7 +41,7 @@ public final class MlModelSpecBuilder {
     public static List<MlModelSpec> build(DeployState state, String className, Element component) {
         if (className.equals(LocalLLM.class.getName())) {
             var file = config(component, LOCAL_LLM_CONFIG).flatMap(config -> modelFile(state, config, "model"));
-            return file.<MlModelSpec>map(LocalLLMModelSpec::new).stream().toList();
+            return file.<MlModelSpec>map(LocalLLMSpec::new).stream().toList();
         }
 
         if (className.equals(OnnxEncoderDecoder.class.getName())) {

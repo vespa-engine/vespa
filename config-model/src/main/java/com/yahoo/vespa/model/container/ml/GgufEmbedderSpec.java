@@ -1,12 +1,12 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package com.yahoo.vespa.model.container.ml;
 
+import ai.vespa.embedding.config.GgufEmbedderConfig;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
 
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.OptionalLong;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -16,14 +16,12 @@ import java.util.stream.Stream;
  *
  * @author glebashnik
  */
-public record GgufModelSpec(MlModelFile file, Optional<MlModelFile> projectorFile, LlamacppModelOptions options) implements MlModelSpec {
+public record GgufEmbedderSpec(MlModelFile file, Optional<MlModelFile> projectorFile, GgufEmbedderConfig config) implements MlModelSpec {
 
-    private static final long DEFAULT_FILE_SIZE = 300L * 1024 * 1024;
-
-    public GgufModelSpec {
+    public GgufEmbedderSpec {
         Objects.requireNonNull(file);
         Objects.requireNonNull(projectorFile);
-        Objects.requireNonNull(options);
+        Objects.requireNonNull(config);
     }
 
     @Override
@@ -47,13 +45,16 @@ public record GgufModelSpec(MlModelFile file, Optional<MlModelFile> projectorFil
 
     @Override
     public Record identity(ApplicationContainerCluster cluster, Function<MlModelFile, MlModelFileProperties> properties) {
-        return new Identity(loadedFiles(cluster).stream().map(loadedFile -> properties.apply(loadedFile).identity()).toList(), options);
+        var fileIdentities = loadedFiles(cluster).stream().map(loadedFile -> properties.apply(loadedFile).identity()).toList();
+        return new Identity(fileIdentities, config.parallel(), config.contextSize(), config.logicalMaxBatchSize(), config.physicalMaxBatchSize(),
+                            config.gpuLayers(), config.poolingType(), config.seed(), config.threads(), config.batchThreads(),
+                            config.imageMinTokens(), config.imageMaxTokens());
     }
 
     @Override
     public long estimatedInferenceMemoryInBytes(ApplicationContainerCluster cluster, Function<MlModelFile, MlModelFileProperties> properties) {
         return loadedFiles(cluster).stream()
-                                   .mapToLong(loadedFile -> estimatedInferenceMemoryInBytes(properties.apply(loadedFile).sizeInBytes()))
+                                   .mapToLong(loadedFile -> LlamacppMemoryEstimator.estimate(properties.apply(loadedFile).sizeInBytes()))
                                    .sum();
     }
 
@@ -64,19 +65,10 @@ public record GgufModelSpec(MlModelFile file, Optional<MlModelFile> projectorFil
                                    .toList();
     }
 
-    /**
-     * Returns the estimated inference memory of a GGUF file with the given size in llama.cpp, in bytes.
-     * llama.cpp loads the weights of the file into memory, so the estimate is the file size.
-     * With layers offloaded to a GPU, part of the weights is in GPU memory instead, so the estimate can be too high on GPU nodes.
-     * The estimate leaves out the KV cache.
-     * The size of the KV cache depends on the context size and the number of parallel sequences,
-     * and on the numbers of layers and heads in the GGUF header, which the config model does not read.
-     * A file of unknown size is estimated as a file of 300 MiB.
-     */
-    static long estimatedInferenceMemoryInBytes(OptionalLong fileSize) {
-        return fileSize.orElse(DEFAULT_FILE_SIZE);
-    }
-
-    private record Identity(List<String> fileIdentities, LlamacppModelOptions options) {}
+    // Holds the options which {@code TritonLlamacppRuntime} hashes into the name of the model in Triton.
+    // Embedders with configs which differ only in other options, such as {@code normalize}, share a model in Triton.
+    private record Identity(List<String> fileIdentities, int parallel, int contextSize, int logicalMaxBatchSize, int physicalMaxBatchSize,
+                            int gpuLayers, GgufEmbedderConfig.PoolingType.Enum poolingType, int seed, double threads, double batchThreads,
+                            int imageMinTokens, int imageMaxTokens) {}
 
 }

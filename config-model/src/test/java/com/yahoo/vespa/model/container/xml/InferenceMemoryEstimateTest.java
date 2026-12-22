@@ -394,6 +394,17 @@ public class InferenceMemoryEstimateTest {
         assertEquals(2000, cluster.estimatedInferenceMemoryInBytes());
     }
 
+    // {@code TritonLlamacppRuntime} leaves {@code normalize} out of the name of the model in Triton.
+    @Test
+    void gguf_model_of_two_embedders_in_triton_which_differ_only_in_normalize_is_counted_once(@TempDir Path appDir) {
+        writeComponents(appDir, ggufEmbedder("embedder0", "<normalize>true</normalize>") +
+                                ggufEmbedder("embedder1", "<normalize>false</normalize>"));
+
+        var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
+
+        assertEquals(2000, cluster.estimatedInferenceMemoryInBytes());
+    }
+
     @Test
     void gguf_model_of_two_embedders_in_triton_with_different_options_is_counted_twice(@TempDir Path appDir) {
         writeComponents(appDir, ggufEmbedder("embedder0", "<context-size>512</context-size>") +

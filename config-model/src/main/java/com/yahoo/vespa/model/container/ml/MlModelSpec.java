@@ -12,7 +12,7 @@ import java.util.function.Function;
  *
  * @author glebashnik
  */
-public sealed interface MlModelSpec permits OnnxModelSpec, GgufModelSpec, LocalLLMModelSpec {
+public sealed interface MlModelSpec permits OnnxModelSpec, GgufEmbedderSpec, LocalLLMSpec {
 
     /** Returns the redacted id of the main file of this model, which names the model in messages, see {@link MlModelFile#redactedId()}. */
     String redactedId();
