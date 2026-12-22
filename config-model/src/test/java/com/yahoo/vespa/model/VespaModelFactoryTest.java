@@ -233,7 +233,8 @@ public class VespaModelFactoryTest {
 
         var model = (VespaModel) factory.createModel(context);
 
-        assertEquals(2000, model.getContainerClusters().get("container").estimatedInferenceMemoryInBytes());
+        // The estimate of a GGUF model is the file size plus 128 MiB for the compute buffers of llama.cpp.
+        assertEquals(2000 + 128L * 1024 * 1024, model.getContainerClusters().get("container").estimatedInferenceMemoryInBytes());
     }
 
     @Test

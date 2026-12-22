@@ -18,8 +18,11 @@ import com.yahoo.config.provision.Zone;
 import com.yahoo.vespa.model.VespaModel;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
 import com.yahoo.vespa.model.container.ml.MlModelSpec;
+import com.yahoo.vespa.model.container.ml.GgufMetadata;
+import com.yahoo.vespa.model.container.ml.GgufWriter;
 import com.yahoo.vespa.model.container.ml.MockMlModelSizeProvider;
 import com.yahoo.vespa.model.ml.ImportedModelTester;
+import com.yahoo.yolean.Exceptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -34,9 +37,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -50,6 +55,14 @@ public class InferenceMemoryEstimateTest {
     private static final NodeResources RESOURCES = new NodeResources(4, 16, 125, 1);
 
     private static final long MIB = 1024L * 1024;
+
+    // The estimate of the compute buffers of a GGUF model in llama.cpp.
+    private static final long COMPUTE_BUFFERS = 128 * MIB;
+
+    // 1000 key and value elements per token take 2000 bytes of KV cache per token in f16.
+    // A vocabulary of 100 tokens takes 400 bytes of logits per token.
+    private static final GgufMetadata QWEN3_METADATA = new GgufMetadata("qwen3", 1024, 1000, 100);
+    private static final byte[] QWEN3_GGUF = GgufWriter.bytesOf(QWEN3_METADATA);
 
     private static final String CONTAINER_SERVICES = """
             <services version="1.0">
@@ -149,7 +162,7 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
 
-        assertEquals(3000, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(1000 + COMPUTE_BUFFERS + 2000, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
@@ -162,7 +175,7 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, false, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
 
-        assertEquals(1000, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(1000 + COMPUTE_BUFFERS, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
@@ -199,7 +212,7 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.empty()));
 
-        assertEquals(300 * MIB, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(300 * MIB + COMPUTE_BUFFERS, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
@@ -222,7 +235,7 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(0)));
 
-        assertEquals(300 * MIB, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(300 * MIB + COMPUTE_BUFFERS, cluster.estimatedInferenceMemoryInBytes());
         assertTrue(usesDefaultFileSize(cluster));
     }
 
@@ -247,7 +260,7 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> { lookedUp.add(uri); return OptionalLong.of(2000); }));
 
-        assertEquals(2000, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(2000 + COMPUTE_BUFFERS, cluster.estimatedInferenceMemoryInBytes());
         assertEquals(List.of(URI.create("https://data.vespa-cloud.com/gguf_models/llama-3.2-1b-instruct-q8_0.gguf")), lookedUp);
     }
 
@@ -260,7 +273,7 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
 
-        assertEquals(2000, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(2000 + COMPUTE_BUFFERS, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
@@ -272,7 +285,7 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
 
-        assertEquals(2000, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(2000 + COMPUTE_BUFFERS, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
@@ -290,6 +303,118 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
+    void gguf_embedder_in_triton_with_context_size_0_has_a_kv_cache_of_the_trained_context_for_each_parallel_sequence(@TempDir Path appDir) {
+        writeComponents(appDir, ggufEmbedder("embedder", "<parallel>2</parallel>"));
+
+        var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
+
+        assertEquals(2000 + COMPUTE_BUFFERS + 1024 * 2 * 2000, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void gguf_embedder_in_triton_has_a_kv_cache_of_the_context_of_each_parallel_sequence_rounded_up_to_256_tokens(@TempDir Path appDir) {
+        writeComponents(appDir, ggufEmbedder("embedder", "<parallel>4</parallel><context-size>512</context-size>"));
+
+        var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
+
+        // Each of the 4 sequences gets 512 / 4 = 128 tokens, which llama.cpp rounds up to 256.
+        assertEquals(2000 + COMPUTE_BUFFERS + 4 * 256 * 2000, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void gguf_embedder_in_triton_with_a_context_size_has_a_kv_cache_of_the_context_size(@TempDir Path appDir) {
+        writeComponents(appDir, ggufEmbedder("embedder", "<parallel>2</parallel><context-size>512</context-size>"));
+
+        var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
+
+        assertEquals(2000 + COMPUTE_BUFFERS + 512 * 2000, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void gguf_embedder_in_jllama_with_context_size_0_shares_the_trained_context_among_parallel_sequences(@TempDir Path appDir) {
+        writeComponents(appDir, ggufEmbedder("embedder", "<parallel>2</parallel>"));
+
+        var cluster = build(appDir, false, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
+
+        assertEquals(2000 + COMPUTE_BUFFERS + 1024 * 2000 + (1024 + 512) * 400, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void gguf_embedder_in_jllama_has_the_logits_of_one_logical_and_one_physical_batch(@TempDir Path appDir) {
+        writeComponents(appDir, ggufEmbedder("embedder", "<physical-max-batch-size>256</physical-max-batch-size>"));
+
+        var cluster = build(appDir, false, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
+
+        assertEquals(2000 + COMPUTE_BUFFERS + 1024 * 2000 + (1024 + 256) * 400, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void gguf_embedder_in_jllama_has_the_logits_of_its_logical_batch_size(@TempDir Path appDir) {
+        writeComponents(appDir, ggufEmbedder("embedder", "<logical-max-batch-size>256</logical-max-batch-size>"));
+
+        var cluster = build(appDir, false, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
+
+        assertEquals(2000 + COMPUTE_BUFFERS + 1024 * 2000 + (256 + 256) * 400, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void gguf_embedder_in_jllama_has_the_logits_of_at_most_its_context_size(@TempDir Path appDir) {
+        writeComponents(appDir, ggufEmbedder("embedder", "<context-size>128</context-size>"));
+
+        var cluster = build(appDir, false, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
+
+        // llama.cpp limits the batches to the context of 128 tokens.
+        // Then it rounds the context of the KV cache up to 256 tokens.
+        assertEquals(2000 + COMPUTE_BUFFERS + 256 * 2000 + (128 + 128) * 400, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void gguf_model_of_an_architecture_without_a_kv_cache_has_no_kv_cache_and_no_logits(@TempDir Path appDir) {
+        writeComponents(appDir, ggufEmbedder("embedder", ""));
+        var metadata = new GgufMetadata("nomic-bert", 2048, 18432, 30522);
+
+        var cluster = build(appDir, false, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(GgufWriter.bytesOf(metadata))));
+
+        assertEquals(2000 + COMPUTE_BUFFERS, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void gguf_embedder_gets_the_metadata_of_its_model_and_not_of_its_projector(@TempDir Path appDir) {
+        writeServices(appDir, """
+                <transformer-model url="https://example.invalid/model.gguf"/>
+                <multimodal-projector url="https://example.invalid/mmproj.gguf"/>
+                """);
+        var lookedUp = new ArrayList<URI>();
+
+        build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> { lookedUp.add(uri); return Optional.empty(); }));
+
+        assertEquals(List.of(URI.create("https://example.invalid/model.gguf")), lookedUp);
+    }
+
+    @Test
+    void gguf_embedder_with_a_model_in_the_application_package_is_estimated_from_its_metadata(@TempDir Path appDir) throws IOException {
+        writeServices(appDir, """
+                <transformer-model path="models/model.gguf"/>
+                """);
+        var file = appDir.resolve("models/model.gguf");
+        Files.createDirectories(file.getParent());
+        // The model has 2 layers with 4 heads of 16 key and 16 value elements.
+        // That gives 2 * 4 * (16 + 16) elements per token.
+        Files.write(file, new GgufWriter()
+                .string("general.architecture", "llama")
+                .uint32("llama.context_length", 4096)
+                .uint32("llama.block_count", 2)
+                .uint32("llama.embedding_length", 64)
+                .uint32("llama.attention.head_count", 4)
+                .end()
+                .bytes());
+
+        var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.empty()));
+
+        assertEquals(Files.size(file) + COMPUTE_BUFFERS + 4096 * 2 * 4 * (16 + 16) * 2, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
     void onnx_model_is_estimated_by_the_ml_model_registry_when_the_flag_is_on(@TempDir Path appDir) {
         writeOnnxEmbedders(appDir, "url=\"https://example.invalid/model.onnx\"");
 
@@ -297,6 +422,20 @@ public class InferenceMemoryEstimateTest {
                             new MockMlModelSizeProvider(uri -> OptionalLong.of(500 * MIB)));
 
         assertEquals(1000 * MIB, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void gguf_embedder_does_not_look_up_the_metadata_of_its_model_when_the_flag_is_off(@TempDir Path appDir) {
+        writeComponents(appDir, ggufEmbedder("embedder", ""));
+        var lookups = new AtomicInteger();
+        var sizeProvider = new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> {
+            lookups.incrementAndGet();
+            return Optional.of(QWEN3_GGUF);
+        });
+
+        build(appDir, properties(false).setUseMlModelRegistry(false), sizeProvider);
+
+        assertEquals(0, lookups.get());
     }
 
     @Test
@@ -382,7 +521,7 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, false, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
 
-        assertEquals(4000, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(2 * (2000 + COMPUTE_BUFFERS), cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
@@ -391,7 +530,7 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
 
-        assertEquals(2000, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(2000 + COMPUTE_BUFFERS, cluster.estimatedInferenceMemoryInBytes());
     }
 
     // {@code TritonLlamacppRuntime} leaves {@code normalize} out of the name of the model in Triton.
@@ -402,7 +541,7 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
 
-        assertEquals(2000, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(2000 + COMPUTE_BUFFERS, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
@@ -412,7 +551,7 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
 
-        assertEquals(4000, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(2 * (2000 + COMPUTE_BUFFERS), cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
@@ -450,7 +589,97 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, properties(false), new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
 
-        assertEquals(2000, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(2000 + COMPUTE_BUFFERS, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void local_llm_model_has_a_kv_cache_and_logits_of_its_default_context_size_of_4096_tokens(@TempDir Path appDir) {
+        writeComponents(appDir, localLlm("llm"));
+        var metadata = new GgufMetadata("llama", 131072, 1000, 100);
+
+        var cluster = build(appDir, properties(false), new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(GgufWriter.bytesOf(metadata))));
+
+        assertEquals(2000 + COMPUTE_BUFFERS + 4096 * 2000 + 512 * 400, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void local_llm_model_has_a_kv_cache_of_the_context_size_of_a_config_with_dashed_names_and_unknown_fields(@TempDir Path appDir) {
+        writeComponents(appDir, """
+                <component id="llm" class="ai.vespa.llm.clients.LocalLLM">
+                  <config name="ai.vespa.llm.clients.llm-local-client">
+                    <model url="https://example.invalid/llm.gguf"/>
+                    <context-size>2048</context-size>
+                    <unknownField>1</unknownField>
+                  </config>
+                </component>
+                """);
+        var metadata = new GgufMetadata("llama", 131072, 1000, 100);
+
+        var cluster = build(appDir, properties(false), new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(GgufWriter.bytesOf(metadata))));
+
+        assertEquals(2000 + COMPUTE_BUFFERS + 2048 * 2000 + 512 * 400, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void local_llm_with_an_invalid_config_value_fails_the_deployment(@TempDir Path appDir) {
+        writeComponents(appDir, """
+                <component id="llm" class="ai.vespa.llm.clients.LocalLLM">
+                  <config name="ai.vespa.llm.clients.llm-local-client">
+                    <model url="https://example.invalid/llm.gguf"/>
+                    <maxTokens>abc</maxTokens>
+                  </config>
+                </component>
+                """);
+
+        var e = assertThrows(RuntimeException.class, () -> build(appDir, properties(false), new MockMlModelSizeProvider(uri -> OptionalLong.of(2000))));
+
+        assertEquals("Invalid config 'ai.vespa.llm.clients.llm-local-client' of component 'llm': For input string: \"abc\"", Exceptions.toMessageString(e));
+    }
+
+    @Test
+    void local_llm_model_has_a_kv_cache_of_the_context_of_each_parallel_request_rounded_up_to_256_tokens(@TempDir Path appDir) {
+        writeComponents(appDir, """
+                <component id="llm" class="ai.vespa.llm.clients.LocalLLM">
+                  <config name="ai.vespa.llm.clients.llm-local-client">
+                    <model url="https://example.invalid/llm.gguf"/>
+                    <parallelRequests>3</parallelRequests>
+                  </config>
+                </component>
+                """);
+        var metadata = new GgufMetadata("llama", 131072, 1000, 100);
+
+        var cluster = build(appDir, properties(false), new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(GgufWriter.bytesOf(metadata))));
+
+        // Each of the 3 requests gets 4096 / 3 = 1365 tokens of the default context.
+        // llama.cpp rounds 1365 up to 1536.
+        assertEquals(2000 + COMPUTE_BUFFERS + 3 * 1536 * 2000 + 512 * 400, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void local_llm_model_has_a_kv_cache_of_its_context_size(@TempDir Path appDir) {
+        writeComponents(appDir, """
+                <component id="llm" class="ai.vespa.llm.clients.LocalLLM">
+                  <config name="ai.vespa.llm.clients.llm-local-client">
+                    <model url="https://example.invalid/llm.gguf"/>
+                    <contextSize>2048</contextSize>
+                  </config>
+                </component>
+                """);
+        var metadata = new GgufMetadata("llama", 131072, 1000, 100);
+
+        var cluster = build(appDir, properties(false), new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(GgufWriter.bytesOf(metadata))));
+
+        assertEquals(2000 + COMPUTE_BUFFERS + 2048 * 2000 + 512 * 400, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void local_llm_model_without_attention_heads_has_no_kv_cache_and_the_logits_of_one_physical_batch(@TempDir Path appDir) {
+        writeComponents(appDir, localLlm("llm"));
+        var metadata = new GgufMetadata("mamba", 1048576, 0, 100);
+
+        var cluster = build(appDir, properties(false), new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(GgufWriter.bytesOf(metadata))));
+
+        assertEquals(2000 + COMPUTE_BUFFERS + 512 * 400, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
@@ -469,7 +698,7 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, properties(false), new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
 
-        assertEquals(4000, cluster.estimatedInferenceMemoryInBytes());
+        assertEquals(2 * (2000 + COMPUTE_BUFFERS), cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
@@ -491,6 +720,20 @@ public class InferenceMemoryEstimateTest {
 
         assertEquals(List.of("https://example.invalid/encoder.onnx", "https://example.invalid/decoder.onnx"), registeredModelIds(cluster));
         assertEquals(2000 * MIB, cluster.estimatedInferenceMemoryInBytes());
+    }
+
+    @Test
+    void local_llm_does_not_look_up_the_metadata_of_its_model_when_the_flag_is_off(@TempDir Path appDir) {
+        writeComponents(appDir, localLlm("llm"));
+        var lookups = new AtomicInteger();
+        var sizeProvider = new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> {
+            lookups.incrementAndGet();
+            return Optional.of(QWEN3_GGUF);
+        });
+
+        build(appDir, properties(false).setUseMlModelRegistry(false), sizeProvider);
+
+        assertEquals(0, lookups.get());
     }
 
     @Test

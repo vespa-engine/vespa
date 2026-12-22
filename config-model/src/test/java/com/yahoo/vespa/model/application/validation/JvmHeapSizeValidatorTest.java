@@ -73,7 +73,7 @@ class JvmHeapSizeValidatorTest {
                 .build();
         var model = new VespaModel(new NullConfigModelRegistry(), deployState);
         ValidationTester.expect(new JvmHeapSizeValidator(), model, deployState,
-                                "Allocated percentage of memory of JVM in cluster 'container' is too low (12% < 15%). Estimated inference memory is 7.00GB");
+                                "Allocated percentage of memory of JVM in cluster 'container' is too low (11% < 15%). Estimated inference memory is 7.13GB");
     }
 
     @Test

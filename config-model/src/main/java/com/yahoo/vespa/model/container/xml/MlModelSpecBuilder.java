@@ -10,11 +10,14 @@ import com.yahoo.config.model.builder.xml.XmlHelper;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.path.Path;
 import com.yahoo.text.XML;
+import com.yahoo.vespa.config.ConfigPayload;
 import com.yahoo.vespa.model.builder.xml.dom.DomConfigPayloadBuilder;
+import com.yahoo.vespa.model.container.ml.GgufMetadataLookup;
 import com.yahoo.vespa.model.container.ml.LocalLLMSpec;
 import com.yahoo.vespa.model.container.ml.MlModelFile;
 import com.yahoo.vespa.model.container.ml.MlModelSpec;
 import com.yahoo.vespa.model.container.ml.OnnxModelSpec;
+import com.yahoo.yolean.Exceptions;
 import org.w3c.dom.Element;
 
 import java.net.URI;
@@ -40,8 +43,11 @@ public final class MlModelSpecBuilder {
     /** Returns the specs of the models of the given component element, which declares a component of the given class. */
     public static List<MlModelSpec> build(DeployState state, String className, Element component) {
         if (className.equals(LocalLLM.class.getName())) {
-            var file = config(component, LOCAL_LLM_CONFIG).flatMap(config -> modelFile(state, config, "model"));
-            return file.<MlModelSpec>map(LocalLLMSpec::new).stream().toList();
+            var config = config(component, LOCAL_LLM_CONFIG);
+            var file = config.flatMap(c -> modelFile(state, c, "model"));
+            if (file.isEmpty()) return List.of();
+
+            return List.of(new LocalLLMSpec(file.get(), localLlmConfig(state, component, config.get()), GgufMetadataLookup.lookUp(state, file.get())));
         }
 
         if (className.equals(OnnxEncoderDecoder.class.getName())) {
@@ -55,6 +61,22 @@ public final class MlModelSpecBuilder {
         }
 
         return List.of();
+    }
+
+    // Builds the config as {@code UserConfigBuilder} builds it for the component.
+    // So the config has the defaults of llm-local-client.def for the fields which services.xml leaves out.
+    // An invalid value fails the deployment, since the component cannot get its config at runtime either.
+    // The message leaves out the exceptions of the config code, since their messages hold the whole config.
+    private static LlmLocalClientConfig localLlmConfig(DeployState state, Element component, Element config) {
+        var definition = state.getConfigDefinition(DomConfigPayloadBuilder.parseConfigName(config));
+        var payload = new DomConfigPayloadBuilder(definition.orElse(null)).build(config);
+        try {
+            return ConfigPayload.fromBuilder(payload).toInstance(LlmLocalClientConfig.class, "");
+        } catch (RuntimeException e) {
+            var cause = Exceptions.findRootCause(e, Throwable.class).orElse(e);
+            throw new IllegalArgumentException("Invalid config '" + LOCAL_LLM_CONFIG + "' of component '" + component.getAttribute("id") + "': " +
+                                               cause.getMessage());
+        }
     }
 
     private static Optional<MlModelSpec> onnxModelSpec(DeployState state, Element config, String prefix) {

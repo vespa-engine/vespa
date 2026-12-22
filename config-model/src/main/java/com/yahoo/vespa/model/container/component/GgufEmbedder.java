@@ -7,6 +7,8 @@ import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.language.process.Embedder;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
 import com.yahoo.vespa.model.container.ml.GgufEmbedderSpec;
+import com.yahoo.vespa.model.container.ml.GgufMetadata;
+import com.yahoo.vespa.model.container.ml.GgufMetadataLookup;
 import org.w3c.dom.Element;
 
 import java.util.Locale;
@@ -71,7 +73,10 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         threads = getChildValue(xml, "threads").map(Double::parseDouble).orElse(null);
         batchThreads = getChildValue(xml, "batch-threads").map(Double::parseDouble).orElse(null);
 
-        cluster.registerMlModel(new GgufEmbedderSpec(model.mlModelFile(), projector.map(Model::mlModelFile), config()));
+        // Looks up the metadata only for {@code MlModelRegistry}, the only user of the metadata.
+        // A lookup for a model at a URL costs a request.
+        var metadata = cluster.usesMlModelRegistry() ? GgufMetadataLookup.lookUp(state, model.mlModelFile()) : Optional.<GgufMetadata>empty();
+        cluster.registerMlModel(new GgufEmbedderSpec(model.mlModelFile(), projector.map(Model::mlModelFile), config(), metadata));
     }
 
     // The config has the defaults of the options which services.xml leaves out.

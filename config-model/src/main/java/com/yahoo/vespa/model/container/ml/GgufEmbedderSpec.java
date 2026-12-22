@@ -14,14 +14,17 @@ import java.util.stream.Stream;
  * The spec of a GGUF model of a {@code GgufEmbedder}, with its multimodal projector, if any.
  * llama.cpp loads it in the container or in Triton's llama.cpp backend, as the cluster decides.
  *
+ * @param metadata the GGUF metadata of {@code file}, or empty if it is unknown
  * @author glebashnik
  */
-public record GgufEmbedderSpec(MlModelFile file, Optional<MlModelFile> projectorFile, GgufEmbedderConfig config) implements MlModelSpec {
+public record GgufEmbedderSpec(MlModelFile file, Optional<MlModelFile> projectorFile, GgufEmbedderConfig config,
+                               Optional<GgufMetadata> metadata) implements MlModelSpec {
 
     public GgufEmbedderSpec {
         Objects.requireNonNull(file);
         Objects.requireNonNull(projectorFile);
         Objects.requireNonNull(config);
+        Objects.requireNonNull(metadata);
     }
 
     @Override
@@ -51,11 +54,18 @@ public record GgufEmbedderSpec(MlModelFile file, Optional<MlModelFile> projector
                             config.imageMinTokens(), config.imageMaxTokens());
     }
 
+    // Estimates the projector by its weights only, since it has no KV cache.
+    // The estimate leaves out the compute buffer of its image encoder.
     @Override
     public long estimatedInferenceMemoryInBytes(ApplicationContainerCluster cluster, Function<MlModelFile, MlModelFileProperties> properties) {
-        return loadedFiles(cluster).stream()
-                                   .mapToLong(loadedFile -> LlamacppMemoryEstimator.estimate(properties.apply(loadedFile).sizeInBytes()))
-                                   .sum();
+        var fileSize = properties.apply(file).sizeInBytes();
+        if ( ! cluster.usesTritonForLlamacpp())
+            return LlamacppMemoryEstimator.estimateEmbedderInJllama(fileSize, metadata, config.contextSize(), config.parallel(),
+                                                                    config.logicalMaxBatchSize(), config.physicalMaxBatchSize());
+
+        long projectorMemory = projectorFile.map(projector -> LlamacppMemoryEstimator.estimateWeights(properties.apply(projector).sizeInBytes()))
+                                            .orElse(0L);
+        return LlamacppMemoryEstimator.estimateEmbedderInTriton(fileSize, metadata, config.contextSize(), config.parallel()) + projectorMemory;
     }
 
     @Override
