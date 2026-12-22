@@ -1,7 +1,7 @@
 GEM
   remote: https://rubygems.org/
   specs:
-    Ascii85 (2.0.2)
+    Ascii85 (3.0.0)
     addressable (2.10.0)
       public_suffix (>= 2.0.2, < 8.0)
     afm (1.0.1)
@@ -18,7 +18,7 @@ GEM
       fiber-annotation
       fiber-local (~> 1.1)
       json
-    csv (3.3.7)
+    csv (3.3.8)
     em-websocket (0.5.3)
       eventmachine (>= 0.12.9)
       http_parser.rb (~> 0)
@@ -32,8 +32,7 @@ GEM
       fiber-storage
     fiber-storage (1.0.1)
     forwardable-extended (2.6.0)
-    google-protobuf (4.36.2-x86_64-linux-gnu)
-      bigdecimal
+    google-protobuf (4.37.1-x86_64-linux-gnu)
       rake (~> 13.3)
     hashery (2.2.2)
     html-proofer (5.2.3)
@@ -99,8 +98,8 @@ GEM
       racc (~> 1.4)
     pathutil (0.16.2)
       forwardable-extended (~> 2.6)
-    pdf-reader (2.16.0)
-      Ascii85 (>= 1.0, < 3.0, != 2.0.0)
+    pdf-reader (2.17.0)
+      Ascii85 (>= 1.0, < 4.0, != 2.0.0)
       afm (>= 0.2.1, < 2)
       hashery (~> 2.0)
       ttfunk
@@ -111,10 +110,10 @@ GEM
     rb-fsevent (0.11.2)
     rb-inotify (0.11.1)
       ffi (~> 1.0)
-    rexml (3.4.4)
+    rexml (3.5.1)
     rouge (4.7.0)
     safe_yaml (1.0.5)
-    sass-embedded (1.108.2-x86_64-linux-gnu)
+    sass-embedded (1.109.0-x86_64-linux-gnu)
       google-protobuf (~> 4.31)
     terminal-table (3.0.2)
       unicode-display_width (>= 1.1.1, < 3)
