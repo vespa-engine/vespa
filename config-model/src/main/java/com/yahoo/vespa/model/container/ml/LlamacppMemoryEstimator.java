@@ -69,7 +69,9 @@ final class LlamacppMemoryEstimator {
      * llama.cpp sets this context in {@code common_fit_params}, unless the KV cache is unified.
      * On a host with too little memory, {@code common_fit_params} may shrink the context, but the estimate counts the whole context.
      * llama.cpp b12563 keeps no logits for pooled embeddings, unlike llama.cpp b8194 in jllama.
-     * The estimate leaves out the logits of embeddings with pooling type NONE, which llama.cpp b12563 computes.
+     * With pooling type NONE, llama.cpp b12563 reserves a compute buffer for the logits, which the estimate leaves out.
+     * llama-server in Triton's llama.cpp backend rejects OpenAI embedding requests with pooling type NONE.
+     * So the pages of this compute buffer never become resident.
      * Without metadata, the estimate leaves out the KV cache.
      */
     static long estimateEmbedderInTriton(OptionalLong fileSize, Optional<GgufMetadata> metadata, int contextSize, int parallel) {
