@@ -108,11 +108,10 @@ template <typename GraphType> struct NeighborLinkMeta {
 
 namespace internal {
 
-PreparedAddNode::PreparedAddNode() noexcept : levels() {
+PreparedAddNode::PreparedAddNode() noexcept : connections() {
 }
-PreparedAddNode::PreparedAddNode(std::vector<LevelData>&& levels_in,
-                                 InsertionGenerationType  prepared_at_generation_in) noexcept
-    : levels(std::move(levels_in)), prepared_at_generation(prepared_at_generation_in) {
+PreparedAddNode::PreparedAddNode(std::vector<Links>&& connections_in) noexcept
+    : connections(std::move(connections_in)) {
 }
 PreparedAddNode::~PreparedAddNode() = default;
 PreparedAddNode::PreparedAddNode(PreparedAddNode&& other) noexcept = default;
@@ -128,6 +127,7 @@ PreparedAddDoc::PreparedAddDoc(uint32_t docid_in, ReadGuard read_guard_in,
 PreparedAddDoc::~PreparedAddDoc() = default;
 
 PreparedAddDoc::PreparedAddDoc(PreparedAddDoc&& other) noexcept = default;
+
 } // namespace internal
 
 SelectResult::SelectResult() noexcept = default;
@@ -241,11 +241,7 @@ template <HnswIndexType type> void HnswIndex<type>::shrink_if_needed(uint32_t no
             double dist = calc_distance(*df, neighbor_nodeid);
             neighbors.emplace_back(neighbor_nodeid, dist);
         }
-        // Prune to 5% below the maximum (rounded down), so that the next link or links can be added without pruning
-        // again. Otherwise a full list is pruned again on every link added to it, which is a large part of the write
-        // thread's work. At m=16 this is one link at level 0 (32 -> 31) and none above. More headroom saves more
-        // work, but at 10% recall with a small search beam drops measurably at m=16.
-        auto      split = select_neighbors(neighbors, max_links - max_links / 20);
+        auto      split = select_neighbors(neighbors, max_links);
         LinkArray new_links;
         new_links.reserve(split.used.size());
         for (const auto& neighbor : split.used) {
@@ -668,10 +664,7 @@ HnswIndex<type>::HnswIndex(const DocVectorAccess& vectors, DistanceFunctionFacto
       _distance_ff(std::move(distance_ff)),
       _level_generator(std::move(level_generator)),
       _id_mapping(),
-      _cfg(cfg),
-      _last_inserted_nodes(),
-      _current_generation(0),
-      _current_generation_atomic(0) {
+      _cfg(cfg) {
     CHECK(_distance_ff);
 }
 
@@ -692,7 +685,7 @@ template <HnswIndexType type> void HnswIndex<type>::add_document(uint32_t docid)
     CHECK(nodeids.size() == subspaces);
     for (uint32_t subspace = 0; subspace < subspaces; ++subspace) {
         auto entry = _graph.get_entry_node();
-        internal_prepare_add_node(op, input_vectors.cells(subspace), entry, _current_generation);
+        internal_prepare_add_node(op, input_vectors.cells(subspace), entry);
         internal_complete_add_node(nodeids[subspace], docid, subspace, op.nodes.back());
     }
 }
@@ -701,29 +694,24 @@ template <HnswIndexType type>
 PreparedAddDoc HnswIndex<type>::internal_prepare_add(uint32_t docid, VectorBundle input_vectors,
                                                      GenerationGuard read_guard) const {
     PreparedAddDoc op(docid, std::move(read_guard), _graph.make_guard());
-    // Read the generation before the entry node: nodes completed after this are checked when completing, and all
-    // nodes completed before it are already in the graph when the prepare searches it.
-    internal::InsertionGenerationType prepared_at_generation(
-        _current_generation_atomic.load(std::memory_order_acquire));
     auto           entry = _graph.get_entry_node();
     auto           subspaces = input_vectors.subspaces();
     op.nodes.reserve(subspaces);
     for (uint32_t subspace = 0; subspace < subspaces; ++subspace) {
-        internal_prepare_add_node(op, input_vectors.cells(subspace), entry, prepared_at_generation);
+        internal_prepare_add_node(op, input_vectors.cells(subspace), entry);
     }
     return op;
 }
 
 template <HnswIndexType type>
 void HnswIndex<type>::internal_prepare_add_node(PreparedAddDoc& op, TypedCells input_vector,
-                                                const typename GraphType::EntryNode& entry,
-                                                internal::InsertionGenerationType    prepared_at_generation) const {
+                                                const typename GraphType::EntryNode& entry) const {
     Stats stats; // Not used for now. Wire this in to all places where distances are computed if to be used.
-    int node_max_level = std::min(_level_generator->max_level(), max_max_level);
-    std::vector<internal::PreparedAddNode::LevelData> level_data(node_max_level + 1);
+    int   node_max_level = std::min(_level_generator->max_level(), max_max_level);
+    std::vector<PreparedAddNode::Links> connections(node_max_level + 1);
     if (entry.nodeid == 0) {
         // graph has no entry point
-        op.nodes.emplace_back(std::move(level_data), prepared_at_generation);
+        op.nodes.emplace_back(std::move(connections));
         return;
     }
     int      search_level = entry.level;
@@ -744,13 +732,8 @@ void HnswIndex<type>::internal_prepare_add_node(PreparedAddDoc& op, TypedCells i
     while (search_level >= 0) {
         search_layer(stats, *df, _cfg.neighbors_to_explore_at_construction(), 0.0, false, best_neighbors,
                      search_level, nullptr);
-        // Remember the distances up to which we considered nodes
-        // The completion step uses this to decide whether to re-select neighbors with recently added nodes included
-        if (best_neighbors.size() >= _cfg.neighbors_to_explore_at_construction()) {
-            level_data[search_level].max_distance_considered = best_neighbors.top().distance;
-        }
         auto  neighbors = select_neighbors(best_neighbors.peek(), _cfg.max_links_on_inserts());
-        auto& links = level_data[search_level].connections;
+        auto& links = connections[search_level];
         links.reserve(neighbors.used.size());
         for (const auto& neighbor : neighbors.used) {
             auto neighbor_levels = _graph.get_level_array(neighbor.levels_ref);
@@ -761,12 +744,9 @@ void HnswIndex<type>::internal_prepare_add_node(PreparedAddDoc& op, TypedCells i
                      op.docid, neighbor.nodeid, search_level, neighbor_levels.size());
             }
         }
-        // Also save the candidate set, not just the links
-        // The completion step can decide to re-select neighbors with recently added nodes included
-        level_data[search_level].selected_neighbors = std::move(neighbors.used);
         --search_level;
     }
-    op.nodes.emplace_back(std::move(level_data), prepared_at_generation);
+    op.nodes.emplace_back(std::move(connections));
 }
 
 template <HnswIndexType type>
@@ -801,130 +781,15 @@ template <HnswIndexType type> void HnswIndex<type>::internal_complete_add(uint32
 template <HnswIndexType type>
 void HnswIndex<type>::internal_complete_add_node(uint32_t nodeid, uint32_t docid, uint32_t subspace,
                                                  PreparedAddNode& prepared_node) {
-    int32_t num_levels = prepared_node.levels.size();
-
-    // Find recently inserted nodes that were (possibly) missed during the prepare step
-    // because they were not part of the graph yet
-    size_t check_last_inserted_nodes_from = 0;
-    // The generations in _last_inserted_nodes are sequentially increasing, so no search is needed
-    if (!_last_inserted_nodes.empty()) {
-        internal::InsertionGenerationType earliest_generation = _last_inserted_nodes.front().generation;
-        internal::InsertionGenerationType prepared_at_generation = prepared_node.prepared_at_generation;
-
-        // If the preparation happened before the earliest generation we have, all the kept nodes are checked. Nodes
-        // completed before those are not: only the most recent are kept (see NODES_TO_KEEP_FOR_FIX_AND_ADD).
-        if (earliest_generation <= prepared_at_generation) {
-            // If the preparation happened at generation n,
-            // then a node prepared at n might not have been in the graph at that point
-            check_last_inserted_nodes_from = prepared_at_generation - earliest_generation;
-            CHECK(check_last_inserted_nodes_from <= _last_inserted_nodes.size());
-        }
-    }
-
-    // Compute distances to all missed nodes that still exist.
-    // These are compared with distances from the prepare step. With the dotproduct metric, a distance depends on the
-    // largest vector norm seen so far, so the two can differ slightly for the same pair; this only makes the choice
-    // between candidates a little less precise.
-    std::vector<double> distances;
-    size_t              nodes_to_check = _last_inserted_nodes.size() - check_last_inserted_nodes_from;
-    if (nodes_to_check > 0) {
-        distances.reserve(nodes_to_check);
-        auto df = _distance_ff->for_insertion_vector(get_vectors(docid).cells(subspace));
-        for (size_t t = 0; t < nodes_to_check; ++t) {
-            auto& node = _last_inserted_nodes[check_last_inserted_nodes_from + t];
-            distances.push_back(_graph.still_valid(node.nodeid, node.levels_ref)
-                                    ? calc_distance(*df, node.nodeid)
-                                    : std::numeric_limits<double>::infinity());
-        }
-    }
-
-    // Check if the missed nodes would have been included in the set from which neighbors were selected
+    int32_t num_levels = prepared_node.connections.size();
+    auto    levels_ref = _graph.make_node(nodeid, docid, subspace, num_levels);
     for (int level = 0; level < num_levels; ++level) {
-        auto& level_data = prepared_node.levels[level];
-        auto& selected_neighbors = level_data.selected_neighbors;
-
-        bool selected_neighbors_updated = false;
-        for (size_t t = 0; t < nodes_to_check; ++t) {
-            double distance = distances[t];
-            // Would the node have been used in select_neighbors (and still valid levels_ref)?
-            if (distance < level_data.max_distance_considered) {
-                auto& node_info = _last_inserted_nodes[check_last_inserted_nodes_from + t];
-                auto  levels = _graph.get_level_array(node_info.levels_ref);
-                // Is the node present on this level?
-                if (size_t(level) < levels.size()) {
-                    uint32_t nodeid_to_check = node_info.nodeid;
-
-                    // Check if this node is already included in the set of selected neighbors
-                    // There are few selected neighbors, so a linear search is fine
-                    bool already_present = false;
-                    for (auto& candidate : selected_neighbors) {
-                        if (candidate.nodeid == nodeid_to_check &&
-                            _graph.still_valid(candidate.nodeid, candidate.levels_ref))
-                        {
-                            already_present = true;
-                            break;
-                        }
-                    }
-
-                    if (!already_present) {
-                        // Add to set of selected neighbors for later re-selection
-                        selected_neighbors.emplace_back(nodeid_to_check, node_info.levels_ref, distance);
-                        selected_neighbors_updated = true;
-                    }
-                }
-            }
-        }
-
-        // Possibly re-select neighbors
-        if (selected_neighbors_updated) {
-            // Remove no-longer-valid neighbors before using select_neighbors
-            size_t to = 0;
-            for (size_t from = 0; from < selected_neighbors.size(); ++from) {
-                auto& node_to = selected_neighbors[to];
-                auto& node_from = selected_neighbors[from];
-
-                if (_graph.still_valid(node_from.nodeid, node_from.levels_ref)) {
-                    node_to = node_from;
-                    ++to;
-                }
-            }
-            selected_neighbors.resize(to, {0, 0.0});
-
-            // Re-select neighbors
-            auto  neighbors = select_neighbors(selected_neighbors, _cfg.max_links_on_inserts());
-            auto& links = level_data.connections;
-            links.clear();
-            for (const auto& neighbor : neighbors.used) {
-                auto neighbor_levels = _graph.get_level_array(neighbor.levels_ref);
-                if (size_t(level) < neighbor_levels.size()) {
-                    links.emplace_back(neighbor.nodeid, neighbor.levels_ref);
-                }
-            }
-        }
-    }
-
-    // Add new node
-    auto levels_ref = _graph.make_node(nodeid, docid, subspace, num_levels);
-    for (int level = 0; level < num_levels; ++level) {
-        // Filter out neighbors that are no longer valid
-        auto neighbors = filter_valid_nodeids(level, prepared_node.levels[level].connections, nodeid);
+        auto neighbors = filter_valid_nodeids(level, prepared_node.connections[level], nodeid);
         connect_new_node(nodeid, neighbors, level);
     }
     if (num_levels - 1 > get_entry_level()) {
         _graph.set_entry_node({nodeid, levels_ref, num_levels - 1});
     }
-
-    // Update the queue of last inserted nodes
-    if (_last_inserted_nodes.size() >= NODES_TO_KEEP_FOR_FIX_AND_ADD) {
-        _last_inserted_nodes.pop_front();
-    }
-    _last_inserted_nodes.emplace_back(nodeid, _current_generation, levels_ref);
-
-    // Increase the generation
-    // A prepare step with the new generation will have had the chance to visit this node
-    // We then do not have to consider the just-inserted node in the complete step
-    ++_current_generation;
-    _current_generation_atomic.store(_current_generation, std::memory_order_release);
 }
 
 template <HnswIndexType type>
