@@ -25,9 +25,6 @@
 #include <vespa/vespalib/datastore/entryref.h>
 #include <vespa/vespalib/stllike/allocator.h>
 
-#include <atomic>
-#include <deque>
-
 namespace search::tensor {
 
 /**
@@ -65,37 +62,17 @@ struct ReachabilityResult {
 };
 
 namespace internal {
-struct PreparedFirstAddDoc : public PrepareResult {};
-
-using InsertionGenerationType = uint64_t;
-
-struct InsertedNodeInfo {
-    uint32_t nodeid;
-
-    // Sequentially increasing number to remember when the node was added.
-    // Will be compared with the number that is taken in internal_prepare_add.
-    internal::InsertionGenerationType generation;
-
-    // levels_ref allows to verify if this node still exists in the graph
-    // The nodeid could have been reused!
-    vespalib::datastore::EntryRef levels_ref;
-};
-
 struct PreparedAddNode {
     using Links = std::vector<std::pair<uint32_t, vespalib::datastore::EntryRef>>;
-    struct LevelData {
-        Links                        connections;
-        double                       max_distance_considered = std::numeric_limits<double>::infinity();
-        HnswTraversalCandidateVector selected_neighbors;
-    };
-    std::vector<LevelData>  levels;
-    InsertionGenerationType prepared_at_generation = 0;
+    std::vector<Links> connections;
 
     PreparedAddNode() noexcept;
-    PreparedAddNode(std::vector<LevelData>&& levels_in, InsertionGenerationType prepared_at_generation_in) noexcept;
+    explicit PreparedAddNode(std::vector<Links>&& connections_in) noexcept;
     ~PreparedAddNode();
     PreparedAddNode(PreparedAddNode&& other) noexcept;
 };
+
+struct PreparedFirstAddDoc : public PrepareResult {};
 
 struct PreparedAddDoc final : public PrepareResult {
     using ReadGuard = vespalib::GenerationGuard;
@@ -198,13 +175,6 @@ protected:
     IdMapping                                _id_mapping; // mapping from docid to nodeid vector
     HnswIndexConfig                          _cfg;
 
-    // Only the most recently completed nodes are considered: they are the ones most likely to be near a new node
-    // when similar documents are fed together, and each one considered costs the write thread a distance computation.
-    static constexpr size_t                NODES_TO_KEEP_FOR_FIX_AND_ADD = 32;
-    std::deque<internal::InsertedNodeInfo> _last_inserted_nodes;
-    uint64_t                               _current_generation; // read and written to by writer thread
-    std::atomic_uint64_t _current_generation_atomic;            // written to by writer thread, read by reader threads
-
     uint32_t max_links_for_level(uint32_t level) const;
     void add_link_to(uint32_t nodeid, uint32_t level, const LinkArrayRef& old_links, uint32_t new_link) {
         LinkArray new_links(old_links.begin(), old_links.end());
@@ -295,8 +265,7 @@ protected:
     internal::PreparedAddDoc internal_prepare_add(uint32_t docid, VectorBundle input_vectors,
                                                   vespalib::GenerationGuard read_guard) const;
     void internal_prepare_add_node(internal::PreparedAddDoc& op, TypedCells input_vector,
-                                   const typename GraphType::EntryNode& entry,
-                                   internal::InsertionGenerationType    prepared_at_generation) const;
+                                   const typename GraphType::EntryNode& entry) const;
     LinkArray filter_valid_nodeids(uint32_t level, const internal::PreparedAddNode::Links& neighbors,
                                    uint32_t self_nodeid);
     void internal_complete_add(uint32_t docid, internal::PreparedAddDoc& op);
