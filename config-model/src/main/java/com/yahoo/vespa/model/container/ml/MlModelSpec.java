@@ -12,7 +12,7 @@ import java.util.function.Function;
  *
  * @author glebashnik
  */
-public sealed interface MlModelSpec permits OnnxModelSpec, GgufModelSpec, LocalLLMModelSpec {
+public sealed interface MlModelSpec permits OnnxModelSpec, GgufEmbedderSpec, LocalLLMSpec {
 
     /** Returns the redacted id of the main file of this model, which names the model in messages, see {@link MlModelFile#redactedId()}. */
     String redactedId();
@@ -41,5 +41,11 @@ public sealed interface MlModelSpec permits OnnxModelSpec, GgufModelSpec, LocalL
 
     /** Returns the loaded files whose size the estimate needs but does not know, so that it uses a default size for them. */
     List<MlModelFile> filesOfUnknownSize(ApplicationContainerCluster cluster, Function<MlModelFile, MlModelFileProperties> properties);
+
+    /**
+     * Returns the files whose metadata the estimate needs but does not know.
+     * The estimate leaves out the memory which depends on the unknown metadata.
+     */
+    List<MlModelFile> filesOfUnknownMetadata();
 
 }
