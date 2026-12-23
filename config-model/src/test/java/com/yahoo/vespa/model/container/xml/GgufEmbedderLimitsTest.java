@@ -171,6 +171,26 @@ public class GgufEmbedderLimitsTest {
     }
 
     @Test
+    void given_logical_batch_lowers_max_tokens() {
+        var config = config("<logical-max-batch-size>1024</logical-max-batch-size><context-size>8192</context-size>");
+
+        assertEquals(1024, config.maxPromptTokens());
+        assertEquals(1024, config.physicalMaxBatchSize());
+        assertEquals(1024, config.logicalMaxBatchSize());
+    }
+
+    @Test
+    void context_without_room_for_text_next_to_a_given_image_fails() {
+        var e = assertThrows(IllegalArgumentException.class,
+                             () -> config(PROJECTOR + "<image-max-tokens>990</image-max-tokens><context-size>1024</context-size>"));
+
+        assertEquals("GGUF embedder 'gguf' in cluster 'container': context-size 1024 gives 1024 per parallel sequence " +
+                     "(parallel 1), which is below the 1534 tokens of an input with an image (max-tokens 512, " +
+                     "image-max-tokens 990 and up to 32 image marker tokens): llama.cpp rejects an input which does not fit in its sequence",
+                     e.getMessage());
+    }
+
+    @Test
     void given_physical_batch_lowers_max_tokens() {
         var config = config("<physical-max-batch-size>256</physical-max-batch-size>");
 
