@@ -364,7 +364,7 @@ public class EmbedderTestCase {
         assertEquals(0, config.multimodalProjector().size());
         assertEquals(0, config.imageMinTokens());
         assertEquals(0, config.imageMaxTokens());
-        assertEquals(512, config.maxPromptTokens());
+        assertEquals(511, config.maxPromptTokens());
         assertFalse(config.normalize());
         assertEquals(GgufEmbedderConfig.PoolingType.Enum.UNSPECIFIED, config.poolingType());
         assertEquals(List.of(), config.promptTemplateQuery());

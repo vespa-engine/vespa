@@ -23,7 +23,7 @@ public class GgufEmbedderLimitsTest {
     void text_embedder_has_a_context_of_512_tokens() {
         var config = config("");
 
-        assertEquals(512, config.maxPromptTokens());
+        assertEquals(511, config.maxPromptTokens());
         assertEquals(512, config.physicalMaxBatchSize());
         assertEquals(-1, config.logicalMaxBatchSize());
         assertEquals(512, config.contextSize());
@@ -31,11 +31,11 @@ public class GgufEmbedderLimitsTest {
     }
 
     @Test
-    void context_holds_max_tokens_for_each_parallel_sequence() {
+    void context_holds_max_tokens_and_one_more_token_for_each_parallel_sequence() {
         var config = config("<max-tokens>1000</max-tokens><parallel>4</parallel>");
 
         assertEquals(1000, config.physicalMaxBatchSize());
-        assertEquals(4000, config.contextSize());
+        assertEquals(4004, config.contextSize());
     }
 
     @Test
@@ -60,7 +60,7 @@ public class GgufEmbedderLimitsTest {
 
         assertEquals(4096, config.physicalMaxBatchSize());
         assertEquals(4096, config.logicalMaxBatchSize());
-        assertEquals(4096, config.contextSize());
+        assertEquals(4097, config.contextSize());
     }
 
     @Test
@@ -69,7 +69,7 @@ public class GgufEmbedderLimitsTest {
 
         assertEquals(512, config.imageMaxTokens());
         assertEquals(1056, config.physicalMaxBatchSize());
-        assertEquals(1056, config.contextSize());
+        assertEquals(1057, config.contextSize());
     }
 
     @Test
@@ -119,7 +119,7 @@ public class GgufEmbedderLimitsTest {
     void given_context_raises_max_tokens_to_fill_a_sequence() {
         var config = config("<context-size>8192</context-size><parallel>2</parallel>");
 
-        assertEquals(4096, config.maxPromptTokens());
+        assertEquals(4095, config.maxPromptTokens());
         assertEquals(4096, config.physicalMaxBatchSize());
         assertEquals(4096, config.logicalMaxBatchSize());
         assertEquals(8192, config.contextSize());
@@ -129,7 +129,7 @@ public class GgufEmbedderLimitsTest {
     void given_context_lowers_max_tokens_to_fit_a_sequence() {
         var config = config("<context-size>1024</context-size><parallel>4</parallel>");
 
-        assertEquals(256, config.maxPromptTokens());
+        assertEquals(255, config.maxPromptTokens());
         assertEquals(256, config.physicalMaxBatchSize());
         assertEquals(1024, config.contextSize());
     }
@@ -138,7 +138,7 @@ public class GgufEmbedderLimitsTest {
     void given_context_lowers_max_tokens_to_a_physical_batch_that_parallel_divides() {
         var config = config("<context-size>1536</context-size><parallel>3</parallel>");
 
-        assertEquals(510, config.maxPromptTokens());
+        assertEquals(509, config.maxPromptTokens());
         assertEquals(510, config.physicalMaxBatchSize());
         assertEquals(1536, config.contextSize());
     }
@@ -189,30 +189,103 @@ public class GgufEmbedderLimitsTest {
     }
 
     @Test
+    void image_gets_the_rest_of_a_given_context_below_256_tokens() {
+        var config = config(PROJECTOR + "<max-tokens>800</max-tokens><context-size>1024</context-size>");
+
+        assertEquals(800, config.maxPromptTokens());
+        assertEquals(192, config.imageMaxTokens());
+        assertEquals(1024, config.physicalMaxBatchSize());
+    }
+
+    @Test
+    void text_and_image_share_a_sequence_below_twice_256_tokens() {
+        var config = config(PROJECTOR + "<context-size>1024</context-size><parallel>4</parallel>");
+
+        assertEquals(112, config.maxPromptTokens());
+        assertEquals(112, config.imageMaxTokens());
+        assertEquals(256, config.physicalMaxBatchSize());
+    }
+
+    @Test
+    void image_gets_at_most_half_of_a_given_sequence() {
+        var config = config(PROJECTOR + "<context-size>1536</context-size><parallel>4</parallel>");
+
+        assertEquals(176, config.maxPromptTokens());
+        assertEquals(176, config.imageMaxTokens());
+        assertEquals(384, config.physicalMaxBatchSize());
+    }
+
+    @Test
+    void image_next_to_a_given_max_tokens_gets_at_most_half_of_a_given_sequence() {
+        var config = config(PROJECTOR + "<max-tokens>8</max-tokens><context-size>8192</context-size>");
+
+        assertEquals(4096, config.imageMaxTokens());
+        assertEquals(8192, config.physicalMaxBatchSize());
+    }
+
+    @Test
+    void image_below_64_tokens_in_a_given_context_keeps_the_defaults() {
+        var config = config(PROJECTOR + "<max-tokens>1000</max-tokens><context-size>1034</context-size>");
+
+        assertEquals(1000, config.maxPromptTokens());
+        assertEquals(512, config.imageMaxTokens());
+    }
+
+    @Test
+    void image_below_64_tokens_keeps_its_default_next_to_a_derived_max_tokens() {
+        var config = config(PROJECTOR + "<context-size>1024</context-size><parallel>8</parallel>");
+
+        assertEquals(48, config.maxPromptTokens());
+        assertEquals(512, config.imageMaxTokens());
+    }
+
+    @Test
+    void given_physical_batch_of_0_lowers_max_tokens_to_the_default_physical_batch() {
+        var config = config("<physical-max-batch-size>0</physical-max-batch-size><context-size>8192</context-size>");
+
+        assertEquals(511, config.maxPromptTokens());
+    }
+
+    @Test
+    void image_gets_at_most_512_tokens_next_to_a_long_given_max_tokens() {
+        var config = config(PROJECTOR + "<max-tokens>8192</max-tokens>");
+
+        assertEquals(512, config.imageMaxTokens());
+        assertEquals(8736, config.physicalMaxBatchSize());
+        assertEquals(8737, config.contextSize());
+    }
+
+    @Test
+    void given_logical_batch_lowers_the_physical_batch_to_a_multiple_of_parallel() {
+        var config = config("<logical-max-batch-size>256</logical-max-batch-size><parallel>3</parallel>");
+
+        assertEquals(254, config.maxPromptTokens());
+        assertEquals(255, config.physicalMaxBatchSize());
+        assertEquals(765, config.contextSize());
+    }
+
+    @Test
     void given_logical_batch_lowers_max_tokens() {
         var config = config("<logical-max-batch-size>1024</logical-max-batch-size><context-size>8192</context-size>");
 
-        assertEquals(1024, config.maxPromptTokens());
-        assertEquals(1024, config.physicalMaxBatchSize());
+        assertEquals(1023, config.maxPromptTokens());
+        assertEquals(1023, config.physicalMaxBatchSize());
         assertEquals(1024, config.logicalMaxBatchSize());
     }
 
     @Test
-    void context_without_room_for_text_next_to_a_given_image_fails() {
-        var e = assertThrows(IllegalArgumentException.class,
-                             () -> config(PROJECTOR + "<image-max-tokens>990</image-max-tokens><context-size>1024</context-size>"));
+    void context_without_room_for_text_next_to_a_given_image_keeps_the_defaults() {
+        var config = config(PROJECTOR + "<image-max-tokens>990</image-max-tokens><context-size>1024</context-size>");
 
-        assertEquals("GGUF embedder 'gguf' in cluster 'container': context-size 1024 gives 1024 per parallel sequence " +
-                     "(parallel 1), which is below the 1534 tokens of an input with an image (max-tokens 512, " +
-                     "image-max-tokens 990 and up to 32 image marker tokens): llama.cpp rejects an input which does not fit in its sequence",
-                     e.getMessage());
+        assertEquals(512, config.maxPromptTokens());
+        assertEquals(990, config.imageMaxTokens());
     }
 
     @Test
     void given_physical_batch_lowers_max_tokens() {
         var config = config("<physical-max-batch-size>256</physical-max-batch-size>");
 
-        assertEquals(256, config.maxPromptTokens());
+        assertEquals(255, config.maxPromptTokens());
         assertEquals(256, config.contextSize());
     }
 

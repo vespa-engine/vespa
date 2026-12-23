@@ -41,15 +41,15 @@ public class GgufEmbedderValidator implements Validator {
                 if (config.multimodalProjector().size() > 1)
                     context.illegal(embedder + " takes at most one multimodal projector, but has " +
                                     config.multimodalProjector().size());
+                boolean takesImages = ! config.multimodalProjector().isEmpty() && cluster.usesTritonForLlamacpp();
                 invalidImageTokens(config).ifPresent(problem -> context.illegal(embedder + ": " + problem));
-                tooSmallContext(config).ifPresent(problem -> context.illegal(embedder + ": " + problem));
+                tooSmallContext(config, takesImages).ifPresent(problem -> context.illegal(embedder + ": " + problem));
 
                 for (var problem : invalidPromptOptions(config))
                     context.illegal(embedder + ": " + problem);
 
                 unusedImageOptions(config).ifPresent(warning -> logger.logApplicationPackage(Level.WARNING, embedder + ": " + warning));
 
-                boolean takesImages = ! config.multimodalProjector().isEmpty() && cluster.usesTritonForLlamacpp();
                 inputsWithoutPromptTemplate(config, takesImages)
                         .ifPresent(warning -> logger.logApplicationPackage(Level.WARNING, embedder + " " + warning));
 
@@ -75,13 +75,16 @@ public class GgufEmbedderValidator implements Validator {
         });
     }
 
-    /** Returns the problem with the context size, or empty if each parallel sequence holds the longest input. */
-    static Optional<String> tooSmallContext(GgufEmbedderConfig config) {
+    /**
+     * Returns the problem with the context size, or empty if each parallel sequence holds the longest input.
+     * The longest input has an image only when the embedder takes images.
+     */
+    static Optional<String> tooSmallContext(GgufEmbedderConfig config, boolean takesImages) {
         if (config.contextSize() <= 0 || config.maxPromptTokens() <= 0) return Optional.empty();
 
         int parallel = Math.max(1, config.parallel());
         int sequenceTokens = config.contextSize() / parallel;
-        int inputTokens = GgufEmbedder.maxInputTokens(config);
+        int inputTokens = takesImages ? GgufEmbedder.maxInputTokens(config) : config.maxPromptTokens();
         if (sequenceTokens >= inputTokens) return Optional.empty();
 
         var input = inputTokens == config.maxPromptTokens()

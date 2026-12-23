@@ -226,8 +226,6 @@ class GgufEmbedderTest {
 
     @Nested
     class LargePrompts {
-        // The default max-tokens of 512 truncates this prompt to 815 UTF-16 characters.
-        // The truncated prompt still has more tokens than the context of the model.
         private static final String LARGE_PROMPT = "This is a test. ".repeat(100);
 
         @Test
@@ -247,7 +245,7 @@ class GgufEmbedderTest {
                 var exception = assertThrows(IllegalArgumentException.class, () ->
                     embedder.embed(LARGE_PROMPT, DUMMY_CONTEXT, TensorType.fromSpec("tensor<float>(x[1024])")));
                 assertEquals(
-                        "Input text is too large (prompt UTF-16 length: 815). Either set max prompt tokens or adjust batch/context size.",
+                        "Input text is too large (prompt UTF-16 length: 1600). Either set max prompt tokens or adjust batch/context size.",
                         exception.getMessage());
                 assertTrue(exception.getCause().getMessage().contains("larger than the max context size"));
             } finally {
@@ -288,7 +286,7 @@ class GgufEmbedderTest {
                 var message = assertThrows(IllegalArgumentException.class, () ->
                                            embedder.embed(LARGE_PROMPT, DUMMY_CONTEXT, TensorType.fromSpec("tensor<float>(x[1024])")));
                 assertEquals(
-                        "Input text is too large (prompt UTF-16 length: 815). Either set max prompt tokens or adjust batch/context size.",
+                        "Input text is too large (prompt UTF-16 length: 1600). Either set max prompt tokens or adjust batch/context size.",
                         message.getMessage());
             } finally {
                 assertDoesNotThrow(embedder::deconstruct);
