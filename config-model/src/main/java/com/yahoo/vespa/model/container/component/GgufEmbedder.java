@@ -52,6 +52,14 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
     /** {@code ai.vespa.embedding.GgufEmbedder} reserves 2 tokens of max-tokens for the start and end tokens, and the text needs 1. */
     private static final int MIN_MAX_TOKENS = 3;
 
+    /**
+     * The fewest tokens which a derived image-max-tokens gives an image.
+     * llama.cpp fails to load a projector with an image-max-tokens below the projector's minimum.
+     * The largest minimum which llama.cpp b12563 sets for a projector is 256, for HunyuanVL.
+     * Some projectors read their minimum from the model file, and it can be larger.
+     */
+    private static final int MIN_DERIVED_IMAGE_TOKENS = 256;
+
     private final ApplicationContainerCluster cluster;
     private final ModelReference embeddingModel;
     private final Optional<ModelReference> multimodalProjector;
@@ -166,7 +174,8 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         // Triton's llama.cpp backend also requires that each sequence holds a physical batch.
         // Limitation: llama-server rejects an input which fills its whole sequence, when it can split the input.
         // llama-server can split the input of a model with last-token pooling.
-        // An input reaches max-tokens only when the model adds both a start and an end token.
+        // A truncated input fills the sequence when the model adds both a start and an end token.
+        // So llama-server rejects each truncated input of such a model.
         if (contextSize == null)
             b.contextSize(Math.max(ubatchSize, inputTokens) * parallel);
     }
@@ -182,13 +191,14 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
      * The default input fills the sequence of a given context size, so that a larger context gives longer inputs.
      * Without a context size, the default input has the default max-tokens, and an image of as many tokens.
      * A given physical or logical batch also limits the default input.
-     * The prompt and the image share the input equally, but the image gets at least image-min-tokens.
+     * The prompt and the image share the input equally, but the image gets at least image-min-tokens and 256 tokens.
      */
     private InputLimits inputLimits(GgufEmbedderConfig withDefaults, int parallel) {
         boolean hasProjector = multimodalProjector.isPresent();
         int prompt = withDefaults.maxPromptTokens();
+        int minImage = Math.max(MIN_DERIVED_IMAGE_TOKENS, withDefaults.imageMinTokens());
         // Limits an image like the prompt, since a projector's default maximum can be thousands of tokens per image
-        int image = ! hasProjector ? 0 : imageMaxTokens != null ? imageMaxTokens : Math.max(prompt, withDefaults.imageMinTokens());
+        int image = ! hasProjector ? 0 : imageMaxTokens != null ? imageMaxTokens : Math.max(prompt, minImage);
         if (maxPromptTokens != null && ( ! hasProjector || imageMaxTokens != null)) return new InputLimits(prompt, image);
 
         int markers = hasProjector ? IMAGE_MARKER_TOKEN_ALLOWANCE : 0;
@@ -199,18 +209,19 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         int fittedPrompt = prompt;
         int fittedImage = image;
         if (maxPromptTokens == null && hasProjector && imageMaxTokens == null) {
-            fittedImage = Math.max(withDefaults.imageMinTokens(), free / 2);
+            fittedImage = Math.max(minImage, free / 2);
             fittedPrompt = free - fittedImage;
         }
         else if (maxPromptTokens == null) {
             fittedPrompt = free;
         }
         else {
-            fittedImage = Math.max(withDefaults.imageMinTokens(), free);
+            fittedImage = Math.max(minImage, free);
         }
 
-        // Keeps the defaults when no usable input fits, so that validation reports the context
-        if (fittedPrompt < MIN_MAX_TOKENS || (hasProjector && fittedImage < 1)) return new InputLimits(prompt, image);
+        // Keeps the defaults when the room leaves no usable prompt.
+        // Validation then rejects a given context size, since the defaults do not fit in its sequences.
+        if (fittedPrompt < MIN_MAX_TOKENS) return new InputLimits(prompt, image);
         return new InputLimits(fittedPrompt, fittedImage);
     }
 

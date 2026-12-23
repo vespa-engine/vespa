@@ -171,6 +171,24 @@ public class GgufEmbedderLimitsTest {
     }
 
     @Test
+    void image_gets_at_least_256_tokens_next_to_a_short_prompt() {
+        var config = config(PROJECTOR + "<max-tokens>64</max-tokens>");
+
+        assertEquals(256, config.imageMaxTokens());
+        assertEquals(512, config.physicalMaxBatchSize());
+        assertEquals(512, config.contextSize());
+    }
+
+    @Test
+    void image_gets_at_least_256_tokens_in_a_small_context() {
+        var config = config(PROJECTOR + "<context-size>1024</context-size><parallel>2</parallel>");
+
+        assertEquals(224, config.maxPromptTokens());
+        assertEquals(256, config.imageMaxTokens());
+        assertEquals(512, config.physicalMaxBatchSize());
+    }
+
+    @Test
     void given_logical_batch_lowers_max_tokens() {
         var config = config("<logical-max-batch-size>1024</logical-max-batch-size><context-size>8192</context-size>");
 
