@@ -157,8 +157,9 @@ void DocumentStore::visit(const LidVector& lids, const DocumentTypeRepo& repo, I
 std::unique_ptr<document::Document> DocumentStore::read(DocumentIdT lid, const DocumentTypeRepo& repo,
                                                         bool allowCache) const {
     Value value;
-    if (allowCache && useCache()) {
-        value = _cache->read(lid);
+    if (useCache()) {
+        // When the cache is not allowed, still serve hits from it, but do not populate it on a miss.
+        value = allowCache ? _cache->read(lid) : _cache->read_no_populate(lid);
         if (value.empty()) {
             return std::unique_ptr<document::Document>();
         }
@@ -216,11 +217,14 @@ void DocumentStore::remove(uint64_t syncToken, DocumentIdT lid) {
     }
 }
 
-void DocumentStore::move(uint64_t syncToken, [[maybe_unused]] DocumentIdT fromLid, DocumentIdT toLid,
-                         const document::Document& doc) {
+void DocumentStore::move(uint64_t syncToken, DocumentIdT fromLid, DocumentIdT toLid, const document::Document& doc) {
     write(syncToken, toLid, doc);
+    // Internal reads done before a move (lid space compaction) do not populate the cache, so a
+    // cached entry under fromLid means the document is hot: keep it hot under toLid as well.
     // The cached copy at fromLid is invalidated when fromLid is removed.
-    // fromLid will always be freshly read, so we don't know if toLid should be hot in the cache.
+    if (useCache() && _cache->hasKey(fromLid)) {
+        [[maybe_unused]] Value value = _cache->read(toLid);
+    }
 }
 
 void DocumentStore::compactBloat(uint64_t syncToken) {
