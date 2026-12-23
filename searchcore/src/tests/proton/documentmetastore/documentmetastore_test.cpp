@@ -35,7 +35,7 @@
 #include <format>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("documentmetastore_test");
 
 using namespace document;
@@ -629,7 +629,7 @@ TEST(DocumentMetaStoreTest, gids_can_be_saved_and_loaded) {
             assertGid(gid, lid, dms2, bucketId, Timestamp(lid + timestampBias));
             assertLid(lid, gid, dms2);
         } else {
-            LOG(info, "Lid %u was removed before saving", lid);
+            LOGF(info, "Lid {} was removed before saving", lid);
             uint32_t myLid;
             GlobalId myGid;
             EXPECT_TRUE(!dms2.getGid(lid, myGid));
@@ -638,7 +638,7 @@ TEST(DocumentMetaStoreTest, gids_can_be_saved_and_loaded) {
     }
     // check we can re-use from free list after load
     for (size_t i = 0; i < removeLids.size(); ++i) {
-        LOG(info, "Re-use remove lid %u", removeLids[i]);
+        LOGF(info, "Re-use remove lid {}", removeLids[i]);
         const auto docid = createDocId(removeLids[i]);
         auto&      gid = docid.getGlobalId();
         BucketId   bucketId(numBucketBits, gid.convertToBucketId().getRawId());
@@ -709,9 +709,9 @@ TEST(DocumentMetaStore, stats_are_updated) {
     EXPECT_GE(dms.getStatus().getAllocated(), lastUsed);
     EXPECT_GT(dms.getStatus().getUsed(), lastUsed);
     EXPECT_GT(dms.getStatus().getUsed(), 3 * perGidUsed);
-    LOG(info, "stats after 2 gids added: allocated %d, used is %d > %d (3 * %d)",
-        static_cast<int>(dms.getStatus().getAllocated()), static_cast<int>(dms.getStatus().getUsed()),
-        static_cast<int>(3 * perGidUsed), static_cast<int>(perGidUsed));
+    LOGF(info, "stats after 2 gids added: allocated {}, used is {} > {} (3 * {})",
+         static_cast<int>(dms.getStatus().getAllocated()), static_cast<int>(dms.getStatus().getUsed()),
+         static_cast<int>(3 * perGidUsed), static_cast<int>(perGidUsed));
 }
 
 TEST(DocumentMetaStoreTest, can_put_and_remove_before_free_list_construct) {
@@ -815,7 +815,7 @@ void requireThatBasicBucketInfoWorks() {
     BucketInfo bi = bucketDB->get(prevBucket);
     EXPECT_EQ(cnt, bi.getDocumentCount());
     EXPECT_EQ(cksum.getChecksum(), bi.getChecksum());
-    LOG(info, "Largest bucket: %u elements", maxcnt);
+    LOGF(info, "Largest bucket: {} elements", maxcnt);
 }
 
 TEST(DocumentMetaStoreTest, basic_bucket_info_works) {
@@ -849,7 +849,7 @@ TEST(DocumentMetaStoreTest, can_retrieve_list_of_lids_from_bucket_id) {
     for (const auto& e : m) {
         const BucketId&  bucketId = e.first;
         const LidVector& expLids = e.second;
-        LOG(info, "Verify that bucket id '%s' has %zu lids", bucketId.toString().c_str(), expLids.size());
+        LOGF(info, "Verify that bucket id '{}' has {} lids", bucketId.toString(), expLids.size());
         LidVector actLids;
         dms.getLids(bucketId, actLids);
         EXPECT_EQ(expLids.size(), actLids.size());
@@ -866,7 +866,7 @@ TEST(DocumentMetaStoreTest, can_retrieve_list_of_lids_from_bucket_id) {
             EXPECT_TRUE(dms.remove(lid, 0u));
             dms.removes_complete({lid});
         }
-        LOG(info, "Verify that bucket id '%s' has 0 lids", bucketId.toString().c_str());
+        LOGF(info, "Verify that bucket id '{}' has 0 lids", bucketId.toString());
         LidVector actLids;
         dms.getLids(bucketId, actLids);
         EXPECT_TRUE(actLids.empty());
@@ -1295,8 +1295,8 @@ TEST(DocumentMetaStoreTest, bucket_info_is_correct_after_split) {
     f.insertGids1();
     BucketInfo bi10 = f.getInfo(f.bid10);
     BucketInfo bi11 = f.getInfo(f.bid11);
-    LOG(info, "%s: %s", f.bid10.toString().c_str(), bi10.toString().c_str());
-    LOG(info, "%s: %s", f.bid11.toString().c_str(), bi11.toString().c_str());
+    LOGF(info, "{}: {}", f.bid10.toString(), bi10.toString());
+    LOGF(info, "{}: {}", f.bid11.toString(), bi11.toString());
     assertBucketInfo(f.bid10Gids->size(), f.bid10Gids->size(), bi10);
     assertBucketInfo(f.bid11Gids->size(), f.bid11Gids->size(), bi11);
     EXPECT_NE(bi10.getEntryCount(), bi11.getEntryCount());
@@ -1308,10 +1308,10 @@ TEST(DocumentMetaStoreTest, bucket_info_is_correct_after_split) {
     BucketInfo nbi11 = f.getInfo(f.bid11);
     BucketInfo bi21 = f.getInfo(f.bid21);
     BucketInfo bi23 = f.getInfo(f.bid23);
-    LOG(info, "%s: %s", f.bid10.toString().c_str(), nbi10.toString().c_str());
-    LOG(info, "%s: %s", f.bid11.toString().c_str(), nbi11.toString().c_str());
-    LOG(info, "%s: %s", f.bid21.toString().c_str(), bi21.toString().c_str());
-    LOG(info, "%s: %s", f.bid23.toString().c_str(), bi23.toString().c_str());
+    LOGF(info, "{}: {}", f.bid10.toString(), nbi10.toString());
+    LOGF(info, "{}: {}", f.bid11.toString(), nbi11.toString());
+    LOGF(info, "{}: {}", f.bid21.toString(), bi21.toString());
+    LOGF(info, "{}: {}", f.bid23.toString(), bi23.toString());
     assertBucketInfo(f.bid10Gids->size(), f.bid10Gids->size(), nbi10);
     assertBucketInfo(0u, 0u, nbi11);
     assertBucketInfo(f.bid21Gids->size(), f.bid21Gids->size(), bi21);
@@ -1436,8 +1436,8 @@ TEST(DocumentMetaStoreTest, bucket_info_is_correct_after_join) {
     f.insertGids2();
     BucketInfo bi21 = f.getInfo(f.bid21);
     BucketInfo bi23 = f.getInfo(f.bid23);
-    LOG(info, "%s: %s", f.bid21.toString().c_str(), bi21.toString().c_str());
-    LOG(info, "%s: %s", f.bid23.toString().c_str(), bi23.toString().c_str());
+    LOGF(info, "{}: {}", f.bid21.toString(), bi21.toString());
+    LOGF(info, "{}: {}", f.bid23.toString(), bi23.toString());
     assertBucketInfo(f.bid21Gids->size(), f.bid21Gids->size(), bi21);
     assertBucketInfo(f.bid23Gids->size(), f.bid23Gids->size(), bi23);
     EXPECT_NE(bi21.getEntryCount(), bi23.getEntryCount());
@@ -1447,9 +1447,9 @@ TEST(DocumentMetaStoreTest, bucket_info_is_correct_after_join) {
     BucketInfo bi11 = f.getInfo(f.bid11);
     BucketInfo nbi21 = f.getInfo(f.bid21);
     BucketInfo nbi23 = f.getInfo(f.bid23);
-    LOG(info, "%s: %s", f.bid11.toString().c_str(), bi11.toString().c_str());
-    LOG(info, "%s: %s", f.bid21.toString().c_str(), nbi21.toString().c_str());
-    LOG(info, "%s: %s", f.bid23.toString().c_str(), nbi23.toString().c_str());
+    LOGF(info, "{}: {}", f.bid11.toString(), bi11.toString());
+    LOGF(info, "{}: {}", f.bid21.toString(), nbi21.toString());
+    LOGF(info, "{}: {}", f.bid23.toString(), nbi23.toString());
     assertBucketInfo(f.bid11Gids->size(), f.bid11Gids->size(), bi11);
     assertBucketInfo(0u, 0u, nbi21);
     assertBucketInfo(0u, 0u, nbi23);

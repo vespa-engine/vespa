@@ -30,7 +30,7 @@
 #include <vespa/searchlib/attribute/singleenumattribute.hpp>
 #include <vespa/searchlib/attribute/singlenumericenumattribute.hpp>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".cachedselect_test");
 
 using document::DataType;
@@ -150,7 +150,7 @@ bool checkSelect(const NodeUP& sel, const Context& ctx, const Result& exp) {
     }
     std::ostringstream os;
     EXPECT_TRUE(sel->trace(ctx, os) == exp);
-    LOG(info, "trace output: '%s'", os.str().c_str());
+    LOGF(info, "trace output: '{}'", os.str());
     return false;
 }
 
@@ -736,7 +736,7 @@ TEST(CachedSelectTest, Test_performance_when_using_attributes) {
     const NodeUP&  sel(cs->preDocOnlySelect());
     uint32_t       i;
     const uint32_t loopcnt = 30000;
-    LOG(info, "Starting minibm loop, %u ierations of 4 docs each", loopcnt);
+    LOGF(info, "Starting minibm loop, {} ierations of 4 docs each", loopcnt);
     vespalib::Timer sw;
     for (i = 0; i < loopcnt; ++i) {
         ctx._lid = 1u;
@@ -758,8 +758,8 @@ TEST(CachedSelectTest, Test_performance_when_using_attributes) {
     }
     vespalib::duration elapsed = sw.elapsed();
     EXPECT_EQ(loopcnt, i);
-    LOG(info, "Elapsed time for %u iterations of 4 docs each: %" PRId64 " ns, %8.4f ns/doc", i,
-        vespalib::count_ns(elapsed), static_cast<double>(vespalib::count_ns(elapsed)) / (4 * i));
+    LOGF(info, "Elapsed time for {} iterations of 4 docs each: {} ns, {:8.4f} ns/doc", i, vespalib::count_ns(elapsed),
+         static_cast<double>(vespalib::count_ns(elapsed)) / (4 * i));
 }
 
 TEST(CachedSelectTest, can_check_for_pre_doc_only_attribute_tensor_presence_in_selections) {
