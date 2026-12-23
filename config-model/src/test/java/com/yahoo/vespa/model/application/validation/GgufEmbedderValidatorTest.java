@@ -104,6 +104,29 @@ class GgufEmbedderValidatorTest {
     }
 
     @Test
+    void context_below_max_tokens_per_sequence_is_invalid() {
+        assertEquals(Optional.of("context-size 1024 gives 256 per parallel sequence (parallel 4), which is below max-tokens 512: " +
+                                 "llama.cpp rejects an input which does not fit in its sequence"),
+                     GgufEmbedderValidator.tooSmallContext(config().contextSize(1024).parallel(4).build()));
+
+        assertEquals(Optional.empty(), GgufEmbedderValidator.tooSmallContext(config().contextSize(2048).parallel(4).build()));
+        assertEquals(Optional.empty(), GgufEmbedderValidator.tooSmallContext(config().build()));
+        assertEquals(Optional.empty(), GgufEmbedderValidator.tooSmallContext(config().contextSize(1024).maxPromptTokens(0).build()));
+    }
+
+    @Test
+    void context_below_an_input_with_an_image_is_invalid() {
+        assertEquals(Optional.of("context-size 1024 gives 1024 per parallel sequence (parallel 1), which is below the 1056 tokens " +
+                                 "of an input with an image (max-tokens 512, image-max-tokens 512 and 32 image marker tokens): " +
+                                 "llama.cpp rejects an input which does not fit in its sequence"),
+                     GgufEmbedderValidator.tooSmallContext(withMultimodalProjector().imageMaxTokens(512).contextSize(1024).build()));
+
+        assertEquals(Optional.empty(), GgufEmbedderValidator.tooSmallContext(
+                withMultimodalProjector().imageMaxTokens(512).contextSize(1056).build()));
+        assertEquals(Optional.empty(), GgufEmbedderValidator.tooSmallContext(withMultimodalProjector().contextSize(1024).build()));
+    }
+
+    @Test
     void minimum_image_tokens_above_the_maximum_are_invalid() {
         assertEquals(Optional.of("image-min-tokens 300 is above image-max-tokens 200"),
                      GgufEmbedderValidator.invalidImageTokens(withMultimodalProjector().imageMinTokens(300).imageMaxTokens(200).build()));
@@ -165,6 +188,23 @@ class GgufEmbedderValidatorTest {
         var exception = assertThrows(IllegalArgumentException.class, () -> validate(services, true));
         assertEquals("GGUF embedder 'gguf' in cluster 'container' has options that Vespa Cloud does not support: " +
                      "parallel 3 must divide llama.cpp's default physical-max-batch-size 512",
+                     exception.getMessage());
+    }
+
+    @Test
+    void rejects_a_context_below_an_input_with_an_image_in_triton() {
+        var services = services("""
+                <component id="gguf" type="gguf-embedder">
+                  <transformer-model url="https://example.invalid/model.gguf"/>
+                  <multimodal-projector url="https://example.invalid/mmproj.gguf"/>
+                  <context-size>2048</context-size>
+                  <parallel>2</parallel>
+                </component>
+                """);
+        var exception = assertThrows(IllegalArgumentException.class, () -> validate(services, true));
+        assertEquals("GGUF embedder 'gguf' in cluster 'container': context-size 2048 gives 1024 per parallel sequence (parallel 2), " +
+                     "which is below the 1056 tokens of an input with an image (max-tokens 512, image-max-tokens 512 " +
+                     "and 32 image marker tokens): llama.cpp rejects an input which does not fit in its sequence",
                      exception.getMessage());
     }
 

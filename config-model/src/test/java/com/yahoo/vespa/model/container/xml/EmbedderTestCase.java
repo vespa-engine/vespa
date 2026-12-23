@@ -364,15 +364,15 @@ public class EmbedderTestCase {
         assertEquals(0, config.multimodalProjector().size());
         assertEquals(0, config.imageMinTokens());
         assertEquals(0, config.imageMaxTokens());
-        assertEquals(0, config.maxPromptTokens());
+        assertEquals(512, config.maxPromptTokens());
         assertFalse(config.normalize());
         assertEquals(GgufEmbedderConfig.PoolingType.Enum.UNSPECIFIED, config.poolingType());
         assertEquals(List.of(), config.promptTemplateQuery());
         assertEquals(List.of(), config.promptTemplateDocument());
         assertEquals(1, config.parallel());
-        assertEquals(0, config.contextSize());
+        assertEquals(512, config.contextSize());
         assertEquals(-1, config.logicalMaxBatchSize());
-        assertEquals(-1, config.physicalMaxBatchSize());
+        assertEquals(512, config.physicalMaxBatchSize());
         assertEquals(-1, config.gpuLayers());
         assertEquals(-1, config.seed());
         assertEquals(0.0, config.threads());

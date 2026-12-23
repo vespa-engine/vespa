@@ -35,6 +35,19 @@ import static com.yahoo.vespa.model.container.xml.ModelIdResolver.GGUF_MODEL;
  */
 public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.Producer, EmbedderComponent {
 
+    /** llama.cpp's default physical batch size (ubatch-size), in tokens. */
+    public static final int LLAMACPP_DEFAULT_UBATCH_SIZE = 512;
+
+    private static final int LLAMACPP_DEFAULT_BATCH_SIZE = 2048;
+
+    /**
+     * llama.cpp puts tokens around an image which mark its start and end, such as <|vision_start|> and <|vision_end|>.
+     * Neither max-tokens nor image-max-tokens counts them.
+     * Projectors such as those of Qwen-VL models put one token on each side.
+     * 32 leaves room for projectors with more.
+     */
+    public static final int IMAGE_MARKER_TOKENS = 32;
+
     private final ApplicationContainerCluster cluster;
     private final ModelReference embeddingModel;
     private final Optional<ModelReference> multimodalProjector;
@@ -97,8 +110,74 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         return LlamacppModelOptions.of(new GgufEmbedderConfig(builder));
     }
 
+    /**
+     * Sets the token limits which services.xml leaves out, so that each parallel sequence holds one input of max-tokens.
+     * Without a context size, llama.cpp sizes the KV cache for at least the trained context of the model.
+     * The KV cache of a trained context can take gigabytes.
+     */
     @Override
     public void getConfig(GgufEmbedderConfig.Builder b) {
+        setGivenOptions(b);
+        var withDefaults = new GgufEmbedderConfig(setGivenOptions(new GgufEmbedderConfig.Builder()));
+        int parallel = Math.max(1, withDefaults.parallel());
+        int maxTokens = withDefaults.maxPromptTokens();
+
+        // Limits an image like the text, since a projector's default maximum can be thousands of tokens per image
+        int imageTokens = 0;
+        if (multimodalProjector.isPresent()) {
+            imageTokens = imageMaxTokens != null ? imageMaxTokens : Math.max(maxTokens, withDefaults.imageMinTokens());
+            b.imageMaxTokens(imageTokens);
+        }
+        int inputTokens = maxInputTokens(maxTokens, imageTokens, multimodalProjector.isPresent());
+
+        int ubatchSize = withDefaults.physicalMaxBatchSize() > 0 ? withDefaults.physicalMaxBatchSize() : LLAMACPP_DEFAULT_UBATCH_SIZE;
+        if (physicalMaxBatchSize == null) {
+            // The physical batch is the smallest which is at least llama.cpp's default and meets two needs:
+            // - llama.cpp reads a whole input in one physical batch, except llama-server with some pooling types, such as last-token.
+            //   So the batch holds the longest input.
+            // - llama-server then lowers the image tokens to half of the physical batch.
+            //   So the batch holds twice the image tokens.
+            // Triton's llama.cpp backend also requires that parallel divides the physical batch.
+            ubatchSize = roundUp(Math.max(LLAMACPP_DEFAULT_UBATCH_SIZE, Math.max(inputTokens, 2 * imageTokens)), parallel);
+
+            // Triton's llama.cpp backend requires that each parallel sequence of a given context size holds a physical batch
+            if (withDefaults.contextSize() > 0)
+                ubatchSize = Math.min(ubatchSize, Math.max(parallel, roundDown(withDefaults.contextSize() / parallel, parallel)));
+
+            b.physicalMaxBatchSize(ubatchSize);
+        }
+
+        // llama.cpp lowers the physical batch to the logical batch
+        if (logicalMaxBatchSize == null && ubatchSize > LLAMACPP_DEFAULT_BATCH_SIZE)
+            b.logicalMaxBatchSize(ubatchSize);
+
+        // Triton's llama.cpp backend requires that each parallel sequence holds a physical batch
+        if (contextSize == null)
+            b.contextSize(Math.max(ubatchSize, inputTokens) * parallel);
+    }
+
+    /**
+     * Returns the most tokens which an input can have.
+     * An input has the tokens of its text.
+     * With a projector and image-max-tokens, an input also has the tokens of an image and its markers.
+     */
+    public static int maxInputTokens(GgufEmbedderConfig config) {
+        return maxInputTokens(config.maxPromptTokens(), config.imageMaxTokens(), ! config.multimodalProjector().isEmpty());
+    }
+
+    private static int maxInputTokens(int maxPromptTokens, int imageMaxTokens, boolean hasProjector) {
+        return hasProjector && imageMaxTokens > 0 ? maxPromptTokens + imageMaxTokens + IMAGE_MARKER_TOKENS : maxPromptTokens;
+    }
+
+    private static int roundUp(int value, int multiple) {
+        return (value + multiple - 1) / multiple * multiple;
+    }
+
+    private static int roundDown(int value, int multiple) {
+        return value / multiple * multiple;
+    }
+
+    private GgufEmbedderConfig.Builder setGivenOptions(GgufEmbedderConfig.Builder b) {
         b.embeddingModel(embeddingModel);
         multimodalProjector.ifPresent(reference -> b.multimodalProjector(new GgufEmbedderConfig.MultimodalProjector.Builder().model(reference)));
         if (imageMinTokens != null) b.imageMinTokens(imageMinTokens);
@@ -121,6 +200,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         if (seed != null) b.seed(seed);
         if (threads != null) b.threads(threads);
         if (batchThreads != null) b.batchThreads(batchThreads);
+        return b;
     }
 
     /**
