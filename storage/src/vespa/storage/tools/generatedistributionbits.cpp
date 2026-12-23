@@ -5,9 +5,9 @@
 #include <vespa/vdslib/distribution/distribution.h>
 #include <vespa/vdslib/state/clusterstate.h>
 #include <vespa/vespalib/util/programoptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <algorithm>
+#include <format>
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -51,7 +51,7 @@ struct Options : public vespalib::ProgramOptions {
 
 double generateSkew(uint32_t nodes, uint32_t distributionBits, uint16_t redundancy) {
     lib::Distribution distr(lib::Distribution::getDefaultDistributionConfig(redundancy, nodes));
-    lib::ClusterState state(vespalib::make_string("bits:%d storage:%d", distributionBits, nodes));
+    lib::ClusterState state(std::format("bits:{} storage:{}", distributionBits, nodes));
 
     std::vector<uint32_t> nodeList(nodes);
     uint32_t              lastbucket = (distributionBits == 32 ? 0xffffffff : (1u << distributionBits) - 1);

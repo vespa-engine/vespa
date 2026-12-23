@@ -19,16 +19,14 @@
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/string_escape.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/time.h>
 
+#include <format>
 #include <fstream>
 #include <ranges>
 
 #include <vespa/log/bufferedlogger.h>
 LOG_SETUP(".state.manager");
-
-using vespalib::make_string_short::fmt;
 
 namespace storage {
 
@@ -322,8 +320,8 @@ void considerInsertDerivedTransition(const lib::State& currentBaseline, const li
         ((currentDerived != newDerived) && ((currentDerived != currentBaseline) || (newDerived != newBaseline)));
     if (considerDerivedTransition && (transitions.find(bucketSpace) == transitions.end())) {
         transitions[bucketSpace] =
-            fmt("%s space: '%s' to '%s'", document::FixedBucketSpaces::to_string(bucketSpace).data(),
-                currentDerived.getName().c_str(), newDerived.getName().c_str());
+            std::format("{} space: '{}' to '{}'", document::FixedBucketSpaces::to_string(bucketSpace),
+                        currentDerived.getName(), newDerived.getName());
     }
 }
 
@@ -481,8 +479,8 @@ bool StateManager::onSetSystemState(const std::shared_ptr<api::SetSystemStateCom
     if (maybe_rejected_by_ver) {
         reply->setResult(api::ReturnCode(
             api::ReturnCode::REJECTED,
-            fmt("Cluster state version %u rejected; node already has a higher cluster state version (%u)",
-                cmd->getClusterStateBundle().getVersion(), *maybe_rejected_by_ver)));
+            std::format("Cluster state version {} rejected; node already has a higher cluster state version ({})",
+                        cmd->getClusterStateBundle().getVersion(), *maybe_rejected_by_ver)));
     }
     sendUp(reply);
     return true;

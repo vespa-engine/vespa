@@ -14,7 +14,6 @@
 #include <vespa/storage/common/statusmessages.h>
 #include <vespa/storageframework/generic/thread/thread.h>
 #include <vespa/vespalib/util/string_escape.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/config/helper/configfetcher.hpp>
 
@@ -159,7 +158,7 @@ void VisitorManager::on_configure(const vespa::config::content::core::StorVisito
         if (config.visitorthreads == 0) {
             throw config::InvalidConfigException("No visitor threads configured. If you don't want visitors "
                                                  "to run, don't use visitormanager.",
-                                                 VESPA_STRLOC);
+                                                 VESPA_STRLOC_F);
         }
         _metrics->initThreads(config.visitorthreads);
         for (int32_t i = 0; i < config.visitorthreads; ++i) {

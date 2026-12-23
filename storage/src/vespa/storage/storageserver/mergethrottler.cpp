@@ -15,9 +15,10 @@
 #include <vespa/vdslib/state/clusterstate.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/util/string_escape.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/config/helper/configfetcher.hpp>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".mergethrottler");
@@ -113,8 +114,8 @@ MergeThrottler::MergeFailureMetrics::MergeFailureMetrics(metrics::MetricSet* own
 MergeThrottler::MergeFailureMetrics::~MergeFailureMetrics() = default;
 
 MergeThrottler::MergeOperationMetrics::MergeOperationMetrics(const std::string& name, metrics::MetricSet* owner)
-    : metrics::MetricSet(name, {}, vespalib::make_string("Statistics for %s", name.c_str()), owner),
-      ok("ok", {}, vespalib::make_string("The number of successful merges for '%s'", name.c_str()), this),
+    : metrics::MetricSet(name, {}, std::format("Statistics for {}", name), owner),
+      ok("ok", {}, std::format("The number of successful merges for '{}'", name), this),
       failures(this) {
 }
 MergeThrottler::MergeOperationMetrics::~MergeOperationMetrics() = default;

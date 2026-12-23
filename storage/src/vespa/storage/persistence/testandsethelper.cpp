@@ -10,7 +10,8 @@
 #include <vespa/document/repo/documenttyperepo.h>
 #include <vespa/document/select/parser.h>
 #include <vespa/persistence/spi/persistenceprovider.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".storage.persistence.testandsethelper");
@@ -77,9 +78,9 @@ TestAndSetHelper::Result TestAndSetHelper::fetch_and_match_selection(spi::Contex
     } catch (const document::FieldNotFoundException& e) {
         throw TestAndSetException(
             api::ReturnCode(api::ReturnCode::ILLEGAL_PARAMETERS,
-                            vespalib::make_string("Condition field '%s' could not be found, or is an imported field. "
-                                                  "Imported fields are not supported in conditional mutations.",
-                                                  e.getFieldName().c_str())));
+                            std::format("Condition field '{}' could not be found, or is an imported field. "
+                                        "Imported fields are not supported in conditional mutations.",
+                                        e.getFieldName())));
     }
     auto result = fetch_document(fieldVisitor.steal_field_set(), context);
     // If document exists, match it with selection
@@ -99,14 +100,14 @@ api::ReturnCode TestAndSetHelper::to_api_return_code(const Result& result) const
     switch (result.condition_outcome) {
     case Result::ConditionOutcome::IsNotMatch:
         return {api::ReturnCode::TEST_AND_SET_CONDITION_FAILED,
-                vespalib::make_string("Condition did not match document nodeIndex=%d bucket=%" PRIx64,
-                                      _env._nodeIndex, _bucket.getBucketId().getRawId())};
+                std::format("Condition did not match document nodeIndex={} bucket={:x}", _env._nodeIndex,
+                            _bucket.getBucketId().getRawId())};
     case Result::ConditionOutcome::IsTombstone:
     case Result::ConditionOutcome::DocNotFound:
         if (!_missingDocumentImpliesMatch) {
             return {api::ReturnCode::TEST_AND_SET_CONDITION_FAILED,
-                    vespalib::make_string("Document does not exist nodeIndex=%d bucket=%" PRIx64, _env._nodeIndex,
-                                          _bucket.getBucketId().getRawId())};
+                    std::format("Document does not exist nodeIndex={} bucket={:x}", _env._nodeIndex,
+                                _bucket.getBucketId().getRawId())};
         }
         [[fallthrough]]; // as match
     case Result::ConditionOutcome::IsMatch:
