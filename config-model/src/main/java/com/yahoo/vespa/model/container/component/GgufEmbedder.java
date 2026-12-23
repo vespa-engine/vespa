@@ -41,12 +41,13 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
     private static final int LLAMACPP_DEFAULT_BATCH_SIZE = 2048;
 
     /**
-     * llama.cpp puts tokens around an image which mark its start and end, such as <|vision_start|> and <|vision_end|>.
-     * Neither max-tokens nor image-max-tokens counts them.
-     * Projectors such as those of Qwen-VL models put one token on each side.
-     * 32 leaves room for projectors with more.
+     * The tokens which an input may have around an image, in addition to max-tokens and image-max-tokens.
+     * llama.cpp puts tokens around an image which mark its start and end.
+     * Qwen-VL projectors put one token on each side: {@code <|vision_start|>} and {@code <|vision_end|>}.
+     * Projectors which slice an image, such as those of MiniCPM-V and Idefics3, put markers around each slice and row.
+     * Their markers can exceed this allowance.
      */
-    public static final int IMAGE_MARKER_TOKENS = 32;
+    public static final int IMAGE_MARKER_TOKEN_ALLOWANCE = 32;
 
     private final ApplicationContainerCluster cluster;
     private final ModelReference embeddingModel;
@@ -111,8 +112,9 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
     }
 
     /**
-     * Sets the token limits which services.xml leaves out, so that each parallel sequence holds one input of max-tokens.
-     * Without a context size, llama.cpp sizes the KV cache for at least the trained context of the model.
+     * Sets the token limits which services.xml leaves out, so that each parallel sequence holds one input.
+     * Without a context size, llama.cpp sizes the KV cache for the trained context of the model.
+     * llama-server lowers that context only when the model does not fit in device memory.
      * The KV cache of a trained context can take gigabytes.
      */
     @Override
@@ -120,14 +122,12 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         setGivenOptions(b);
         var withDefaults = new GgufEmbedderConfig(setGivenOptions(new GgufEmbedderConfig.Builder()));
         int parallel = Math.max(1, withDefaults.parallel());
-        int maxTokens = withDefaults.maxPromptTokens();
 
-        // Limits an image like the text, since a projector's default maximum can be thousands of tokens per image
-        int imageTokens = 0;
-        if (multimodalProjector.isPresent()) {
-            imageTokens = imageMaxTokens != null ? imageMaxTokens : Math.max(maxTokens, withDefaults.imageMinTokens());
-            b.imageMaxTokens(imageTokens);
-        }
+        var limits = inputLimits(withDefaults, parallel);
+        int maxTokens = limits.textTokens();
+        int imageTokens = limits.imageTokens();
+        if (maxPromptTokens == null) b.maxPromptTokens(maxTokens);
+        if (multimodalProjector.isPresent() && imageMaxTokens == null) b.imageMaxTokens(imageTokens);
         int inputTokens = maxInputTokens(maxTokens, imageTokens, multimodalProjector.isPresent());
 
         int ubatchSize = withDefaults.physicalMaxBatchSize() > 0 ? withDefaults.physicalMaxBatchSize() : LLAMACPP_DEFAULT_UBATCH_SIZE;
@@ -135,14 +135,21 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
             // The physical batch is the smallest which is at least llama.cpp's default and meets two needs:
             // - llama.cpp reads a whole input in one physical batch, except llama-server with some pooling types, such as last-token.
             //   So the batch holds the longest input.
-            // - llama-server then lowers the image tokens to half of the physical batch.
+            // - llama-server lowers the image tokens to half of the physical batch,
+            //   for a model with non-causal attention or without a KV cache.
             //   So the batch holds twice the image tokens.
             // Triton's llama.cpp backend also requires that parallel divides the physical batch.
             ubatchSize = roundUp(Math.max(LLAMACPP_DEFAULT_UBATCH_SIZE, Math.max(inputTokens, 2 * imageTokens)), parallel);
 
-            // Triton's llama.cpp backend requires that each parallel sequence of a given context size holds a physical batch
-            if (withDefaults.contextSize() > 0)
-                ubatchSize = Math.min(ubatchSize, Math.max(parallel, roundDown(withDefaults.contextSize() / parallel, parallel)));
+            // Triton's llama.cpp backend requires that each parallel sequence of a given context size holds a physical batch.
+            // So the context lowers the batch.
+            // If a sequence holds the longest input, the batch holds it too, since a smaller batch fails long inputs.
+            // Validation then rejects a sequence which holds the input, but no batch that parallel divides.
+            if (withDefaults.contextSize() > 0) {
+                int sequenceTokens = withDefaults.contextSize() / parallel;
+                int minUbatchSize = sequenceTokens >= inputTokens ? roundUp(inputTokens, parallel) : parallel;
+                ubatchSize = Math.min(ubatchSize, Math.max(minUbatchSize, roundDown(sequenceTokens, parallel)));
+            }
 
             b.physicalMaxBatchSize(ubatchSize);
         }
@@ -156,6 +163,60 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
             b.contextSize(Math.max(ubatchSize, inputTokens) * parallel);
     }
 
+    /** The most tokens of the text and of the image of an input, where imageTokens is 0 without a projector. */
+    private record InputLimits(int textTokens, int imageTokens) { }
+
+    /**
+     * Returns max-tokens and image-max-tokens, with defaults for those which services.xml leaves out.
+     * The default input fills the sequence of a given context size, so that a larger context gives longer inputs.
+     * Without a context size, the default input has the default max-tokens of text, and an image of as many tokens.
+     * A given physical batch also limits the default input.
+     * The text and the image share the input equally, but the image gets at least image-min-tokens.
+     */
+    private InputLimits inputLimits(GgufEmbedderConfig withDefaults, int parallel) {
+        boolean hasProjector = multimodalProjector.isPresent();
+        int text = withDefaults.maxPromptTokens();
+        // Limits an image like the text, since a projector's default maximum can be thousands of tokens per image
+        int image = ! hasProjector ? 0 : imageMaxTokens != null ? imageMaxTokens : Math.max(text, withDefaults.imageMinTokens());
+        if (maxPromptTokens != null && ( ! hasProjector || imageMaxTokens != null)) return new InputLimits(text, image);
+
+        int markers = hasProjector ? IMAGE_MARKER_TOKEN_ALLOWANCE : 0;
+        int room = inputRoom(parallel);
+        int input = contextSize != null && contextSize > 0 ? room : Math.min(room, text + image + markers);
+        int free = input - markers - (maxPromptTokens != null ? text : 0) - (imageMaxTokens != null ? image : 0);
+
+        int fittedText = text;
+        int fittedImage = image;
+        if (maxPromptTokens == null && hasProjector && imageMaxTokens == null) {
+            fittedImage = Math.max(withDefaults.imageMinTokens(), free / 2);
+            fittedText = free - fittedImage;
+        }
+        else if (maxPromptTokens == null) {
+            fittedText = free;
+        }
+        else {
+            fittedImage = Math.max(withDefaults.imageMinTokens(), free);
+        }
+
+        // Keeps the defaults when no input fits, so that validation reports the context
+        if (fittedText < 1 || (hasProjector && fittedImage < 1)) return new InputLimits(text, image);
+        return new InputLimits(fittedText, fittedImage);
+    }
+
+    /** Returns the most tokens of an input which a given context size and physical batch hold, or MAX_VALUE without them. */
+    private int inputRoom(int parallel) {
+        int room = Integer.MAX_VALUE;
+        if (contextSize != null && contextSize > 0) {
+            int sequenceTokens = contextSize / parallel;
+            // A derived physical batch holds the input, and Triton's llama.cpp backend requires that parallel divides it
+            room = physicalMaxBatchSize != null ? sequenceTokens : roundDown(sequenceTokens, parallel);
+        }
+
+        // llama.cpp reads a whole input in one physical batch, except llama-server with some pooling types
+        if (physicalMaxBatchSize != null && physicalMaxBatchSize > 0) room = Math.min(room, physicalMaxBatchSize);
+        return room;
+    }
+
     /**
      * Returns the most tokens which an input can have.
      * An input has the tokens of its text.
@@ -166,7 +227,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
     }
 
     private static int maxInputTokens(int maxPromptTokens, int imageMaxTokens, boolean hasProjector) {
-        return hasProjector && imageMaxTokens > 0 ? maxPromptTokens + imageMaxTokens + IMAGE_MARKER_TOKENS : maxPromptTokens;
+        return hasProjector && imageMaxTokens > 0 ? maxPromptTokens + imageMaxTokens + IMAGE_MARKER_TOKEN_ALLOWANCE : maxPromptTokens;
     }
 
     private static int roundUp(int value, int multiple) {

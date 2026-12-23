@@ -87,7 +87,8 @@ public class GgufEmbedderValidator implements Validator {
         var input = inputTokens == config.maxPromptTokens()
                     ? "max-tokens " + config.maxPromptTokens()
                     : "the " + inputTokens + " tokens of an input with an image (max-tokens " + config.maxPromptTokens() +
-                      ", image-max-tokens " + config.imageMaxTokens() + " and " + GgufEmbedder.IMAGE_MARKER_TOKENS + " image marker tokens)";
+                      ", image-max-tokens " + config.imageMaxTokens() +
+                      " and up to " + GgufEmbedder.IMAGE_MARKER_TOKEN_ALLOWANCE + " image marker tokens)";
         return Optional.of("context-size " + config.contextSize() + " gives " + sequenceTokens + " per parallel sequence " +
                            "(parallel " + parallel + "), which is below " + input +
                            ": llama.cpp rejects an input which does not fit in its sequence");

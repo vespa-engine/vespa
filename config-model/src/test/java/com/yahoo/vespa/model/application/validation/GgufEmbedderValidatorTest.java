@@ -117,7 +117,7 @@ class GgufEmbedderValidatorTest {
     @Test
     void context_below_an_input_with_an_image_is_invalid() {
         assertEquals(Optional.of("context-size 1024 gives 1024 per parallel sequence (parallel 1), which is below the 1056 tokens " +
-                                 "of an input with an image (max-tokens 512, image-max-tokens 512 and 32 image marker tokens): " +
+                                 "of an input with an image (max-tokens 512, image-max-tokens 512 and up to 32 image marker tokens): " +
                                  "llama.cpp rejects an input which does not fit in its sequence"),
                      GgufEmbedderValidator.tooSmallContext(withMultimodalProjector().imageMaxTokens(512).contextSize(1024).build()));
 
@@ -197,6 +197,8 @@ class GgufEmbedderValidatorTest {
                 <component id="gguf" type="gguf-embedder">
                   <transformer-model url="https://example.invalid/model.gguf"/>
                   <multimodal-projector url="https://example.invalid/mmproj.gguf"/>
+                  <max-tokens>512</max-tokens>
+                  <image-max-tokens>512</image-max-tokens>
                   <context-size>2048</context-size>
                   <parallel>2</parallel>
                 </component>
@@ -204,8 +206,44 @@ class GgufEmbedderValidatorTest {
         var exception = assertThrows(IllegalArgumentException.class, () -> validate(services, true));
         assertEquals("GGUF embedder 'gguf' in cluster 'container': context-size 2048 gives 1024 per parallel sequence (parallel 2), " +
                      "which is below the 1056 tokens of an input with an image (max-tokens 512, image-max-tokens 512 " +
-                     "and 32 image marker tokens): llama.cpp rejects an input which does not fit in its sequence",
+                     "and up to 32 image marker tokens): llama.cpp rejects an input which does not fit in its sequence",
                      exception.getMessage());
+    }
+
+    @Test
+    void rejects_a_context_without_a_physical_batch_for_the_longest_input_in_triton() {
+        var services = services("""
+                <component id="gguf" type="gguf-embedder">
+                  <transformer-model url="https://example.invalid/model.gguf"/>
+                  <max-tokens>512</max-tokens>
+                  <context-size>1536</context-size>
+                  <parallel>3</parallel>
+                </component>
+                """);
+        var exception = assertThrows(IllegalArgumentException.class, () -> validate(services, true));
+        assertEquals("GGUF embedder 'gguf' in cluster 'container' has options that Vespa Cloud does not support: " +
+                     "context-size 1536 gives 512 per parallel sequence (parallel 3), which is below physical-max-batch-size 513: " +
+                     "each sequence must hold a whole input",
+                     exception.getMessage());
+    }
+
+    @Test
+    void accepts_a_given_context_without_max_tokens_in_triton() {
+        validate(services("""
+                <component id="gguf" type="gguf-embedder">
+                  <transformer-model url="https://example.invalid/model.gguf"/>
+                  <context-size>1536</context-size>
+                  <parallel>3</parallel>
+                </component>
+                """), true);
+        validate(services("""
+                <component id="gguf" type="gguf-embedder">
+                  <transformer-model url="https://example.invalid/model.gguf"/>
+                  <multimodal-projector url="https://example.invalid/mmproj.gguf"/>
+                  <context-size>2048</context-size>
+                  <parallel>2</parallel>
+                </component>
+                """), true);
     }
 
     @Test
