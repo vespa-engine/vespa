@@ -14,9 +14,9 @@
 #include <vespa/vespalib/data/slime/slime.h>
 #include <vespa/vespalib/util/overload.h>
 #include <vespa/vespalib/util/require.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/visit_ranges.h>
 
+#include <format>
 #include <ostream>
 #include <ranges>
 
@@ -26,7 +26,7 @@ namespace {
 
 std::string number_to_expr(double value) {
     if (std::isfinite(value)) {
-        return make_string("%g", value);
+        return std::format("{:g}", value);
     } else if (std::isnan(value)) {
         return {"(0/0)"};
     } else { // -inf or inf
@@ -64,7 +64,7 @@ std::string addr_to_compact_string(const TensorSpec::Address& addr) {
         if (label.is_mapped()) {
             str.append(label.name);
         } else {
-            str.append(make_string("%zu", label.index));
+            str.append(std::format("{}", label.index));
         }
     }
     str.append("]");
@@ -72,7 +72,7 @@ std::string addr_to_compact_string(const TensorSpec::Address& addr) {
 }
 
 std::string value_to_verbose_string(const TensorSpec::Value& value) {
-    return make_string("%g (%a)", value.value, value.value);
+    return std::format("{:g} ({:a})", value.value, value.value);
 }
 
 struct DiffTable {
@@ -253,9 +253,9 @@ TensorSpec& TensorSpec::add(Address address, double value) {
 }
 
 std::string TensorSpec::to_string() const {
-    std::string out = make_string("spec(%s) {\n", _type.c_str());
+    auto out = std::format("spec({}) {{\n", _type);
     for (const auto& cell : _cells) {
-        out.append(make_string("  %s: %g\n", addr_to_compact_string(cell.first).c_str(), cell.second.value));
+        out.append(std::format("  {}: {:g}\n", addr_to_compact_string(cell.first), cell.second.value));
     }
     out.append("}");
     return out;
@@ -287,7 +287,7 @@ std::string TensorSpec::to_expr() const {
     CommaTracker cell_list;
     for (const auto& cell : _cells) {
         cell_list.maybe_add_comma(out);
-        out.append(make_string("%s:%s", as_string(cell.first).c_str(), number_to_expr(cell.second.value).c_str()));
+        out.append(std::format("{}:{}", as_string(cell.first), number_to_expr(cell.second.value)));
     }
     out.append("}");
     return out;
@@ -366,9 +366,9 @@ std::string as_string(const TensorSpec::Address& address) {
     for (const auto& label : address) {
         label_list.maybe_add_comma(str);
         if (label.second.is_mapped()) {
-            str += make_string("%s:%s", label.first.c_str(), as_quoted_string(label.second.name).c_str());
+            str += std::format("{}:{}", label.first, as_quoted_string(label.second.name));
         } else {
-            str += make_string("%s:%zu", label.first.c_str(), label.second.index);
+            str += std::format("{}:{}", label.first, label.second.index);
         }
     }
     str += "}";

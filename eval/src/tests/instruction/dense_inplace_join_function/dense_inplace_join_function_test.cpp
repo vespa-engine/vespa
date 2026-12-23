@@ -4,7 +4,8 @@
 #include <vespa/eval/eval/test/eval_fixture.h>
 #include <vespa/eval/eval/test/gen_spec.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using namespace vespalib;
 using namespace vespalib::eval;
@@ -37,7 +38,7 @@ void verify_optimized(const std::string& expr, size_t param_idx) {
     EvalFixture fixture(prod_factory, expr, param_repo, true, true);
     EXPECT_EQ(fixture.result(), EvalFixture::ref(expr, param_repo));
     for (size_t i = 0; i < fixture.num_params(); ++i) {
-        SCOPED_TRACE(vespalib::make_string("param %zu", i));
+        SCOPED_TRACE(std::format("param {}", i));
         if (i == param_idx) {
             EXPECT_EQ(fixture.param_value(i).cells().data, fixture.result_value().cells().data);
         } else {

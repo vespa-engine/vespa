@@ -10,7 +10,8 @@
 #include "simple_value.h"
 
 #include <vespa/check_require.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 namespace vespalib::eval::nodes {
 
@@ -27,7 +28,7 @@ struct Frame {
 } // namespace
 
 std::string Number::dump(DumpContext&) const {
-    return make_string("%g", _value);
+    return std::format("{:g}", _value);
 }
 
 std::string If::dump(DumpContext& ctx) const {
@@ -39,7 +40,7 @@ std::string If::dump(DumpContext& ctx) const {
     str += ",";
     str += _false_expr->dump(ctx);
     if (_p_true != 0.5) {
-        str += make_string(",%g", _p_true);
+        str += std::format(",{:g}", _p_true);
     }
     str += ")";
     return str;

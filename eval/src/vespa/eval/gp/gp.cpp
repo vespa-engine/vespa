@@ -3,9 +3,9 @@
 #include "gp.h"
 
 #include <vespa/check_require.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <algorithm>
+#include <format>
 #include <map>
 
 namespace vespalib::gp {
@@ -187,16 +187,15 @@ std::string Program::as_string(Ref ref) const {
     size_t expr_size = size_of(ref);
     if (expr_size > 9000) {
         // its over 9000!
-        return vespalib::make_string("expr(%zu nodes)", expr_size);
+        return std::format("expr({} nodes)", expr_size);
     } else if (ref.is_input()) {
-        return vespalib::make_string("i%zu", ref.in_idx());
+        return std::format("i{}", ref.in_idx());
     } else {
         const Op& my_op = _program[ref.op_idx()];
         if (my_op.code == 0) {
             return as_string(my_op.lhs); // forward
         } else {
-            return vespalib::make_string("%s(%s,%s)", _repo.name_of(my_op.code).c_str(), as_string(my_op.lhs).c_str(),
-                                         as_string(my_op.rhs).c_str());
+            return std::format("{}({},{})", _repo.name_of(my_op.code), as_string(my_op.lhs), as_string(my_op.rhs));
         }
     }
 }
