@@ -9,6 +9,7 @@
 #include <vespa/searchlib/queryeval/blueprint.h>
 #include <vespa/searchlib/queryeval/exact_nearest_neighbor_iterator.h>
 #include <vespa/searchlib/queryeval/global_filter.h>
+#include <vespa/searchlib/queryeval/leaf_blueprints.h>
 #include <vespa/searchlib/queryeval/matching_phase.h>
 #include <vespa/searchlib/queryeval/nns_index_iterator.h>
 #include <vespa/searchlib/queryeval/queryeval_stats.h>
@@ -18,6 +19,7 @@
 #include <vespa/searchlib/tensor/distance_function_factory.h>
 #include <vespa/searchlib/tensor/serialized_fast_value_attribute.h>
 #include <vespa/vespalib/gtest/gtest.h>
+#include <vespa/vespalib/util/thread_bundle.h>
 
 #define EPS 1.0e-6
 
@@ -425,6 +427,85 @@ TEST(NnsIndexIteratorTest, require_that_iterator_works_as_expected) {
     search->unpack(5);
     EXPECT_NEAR(1.0 / (1.0 + 1.0), tfmd.getRawScore().value(), EPS);
     expect_at_end(*search, 6);
+}
+
+TEST(ExactNearestNeighborFilterSkipTest, skips_non_passing_docs_across_parts_ranges_and_fallback) {
+    Fixture fixture(denseSpecFloat);
+    fixture.ensureSpace(200);
+    for (uint32_t d = 1; d <= 200; ++d) {
+        fixture.setTensor(d, double(201 - d), 0.0);
+    }
+    auto query = createTensor(denseSpecFloat, 0.0, 0.0);
+
+    std::vector<std::unique_ptr<BitVector>> parts;
+    parts.push_back(BitVector::create(1, 64));
+    parts.push_back(BitVector::create(64, 65));
+    parts.push_back(BitVector::create(65, 128));
+    parts.push_back(BitVector::create(128, 128));
+    parts.push_back(BitVector::create(128, 201));
+    for (uint32_t d : {1u, 63u, 64u, 65u, 127u, 128u, 200u}) {
+        size_t i = 0;
+        while (d >= parts[i]->size()) {
+            ++i;
+        }
+        parts[i]->setBitAndMaintainCount(d);
+    }
+    fixture._global_filter = GlobalFilter::create(std::move(parts));
+
+    auto stats = QueryEvalStats::create();
+    EXPECT_EQ(find_matches_impl<true>(stats, fixture, *query, std::numeric_limits<double>::max()),
+              SimpleResult({1, 63, 64, 65, 127, 128, 200}));
+    EXPECT_EQ(stats->exact_nns_distances_computed(), 7u);
+    EXPECT_EQ(find_matches<true>(fixture, *query), find_matches<false>(fixture, *query));
+
+    auto                        md = MatchData::makeTestInstance(2, 2);
+    auto&                       tfmd = *(md->resolveTermField(0));
+    NearestNeighborDistanceHeap dh(10);
+    auto                        search = ExactNearestNeighborIterator::create(
+        nullptr, true, tfmd, std::make_unique<DistanceCalculator>(*fixture._attr, *query), dh,
+        *fixture._global_filter, true);
+    auto seek_range = [&](uint32_t begin, uint32_t end) {
+        search->initRange(begin, end);
+        SimpleResult res;
+        for (uint32_t d = search->seekFirst(begin); !search->isAtEnd(d); d = search->seekNext(d + 1)) {
+            search->unpack(d);
+            res.addHit(d);
+        }
+        return res;
+    };
+    EXPECT_EQ(seek_range(64, 129), SimpleResult({64, 65, 127, 128}));
+    EXPECT_EQ(seek_range(1, 300), SimpleResult({1, 63, 64, 65, 127, 128, 200}));
+    EXPECT_EQ(seek_range(100, 201), SimpleResult({127, 128, 200}));
+    EXPECT_EQ(seek_range(1, 64), SimpleResult({1, 63}));
+    EXPECT_EQ(seek_range(64, 64), SimpleResult());
+
+    EmptyBlueprint empty_bp;
+    fixture._global_filter = GlobalFilter::create(empty_bp, 201, vespalib::ThreadBundle::trivial());
+    auto empty_stats = QueryEvalStats::create();
+    EXPECT_EQ(find_matches_impl<true>(empty_stats, fixture, *query, std::numeric_limits<double>::max()),
+              SimpleResult());
+    EXPECT_EQ(empty_stats->exact_nns_distances_computed(), 0u);
+
+    struct CountingFilter : GlobalFilter {
+        std::shared_ptr<GlobalFilter> inner;
+        mutable uint32_t              check_calls = 0;
+        explicit CountingFilter(std::shared_ptr<GlobalFilter> in) noexcept : inner(std::move(in)) {}
+        bool is_active() const override { return inner->is_active(); }
+        uint32_t size() const override { return inner->size(); }
+        uint32_t count() const override { return inner->count(); }
+        bool check(uint32_t docid) const override {
+            ++check_calls;
+            return inner->check(docid);
+        }
+    };
+    auto counting = std::make_shared<CountingFilter>(GlobalFilter::create({10, 50, 90}, 201));
+    EXPECT_FALSE(counting->bit_vectors().has_value());
+    fixture._global_filter = counting;
+    auto fallback_stats = QueryEvalStats::create();
+    EXPECT_EQ(find_matches_impl<true>(fallback_stats, fixture, *query, std::numeric_limits<double>::max()),
+              SimpleResult({10, 50, 90}));
+    EXPECT_EQ(fallback_stats->exact_nns_distances_computed(), 3u);
+    EXPECT_EQ(counting->check_calls, 200u);
 }
 
 GTEST_MAIN_RUN_ALL_TESTS()

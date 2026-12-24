@@ -4,6 +4,8 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
+#include <span>
 #include <vector>
 
 namespace vespalib {
@@ -31,6 +33,7 @@ class Blueprint;
 class GlobalFilter : public std::enable_shared_from_this<GlobalFilter> {
 public:
     using Trace = search::engine::Trace;
+    using BitVectorSpan = std::span<const std::unique_ptr<BitVector>>;
     GlobalFilter() noexcept;
     GlobalFilter(const GlobalFilter&) = delete;
     GlobalFilter(GlobalFilter&&) = delete;
@@ -38,6 +41,7 @@ public:
     virtual uint32_t size() const = 0;
     virtual uint32_t count() const = 0;
     virtual bool check(uint32_t docid) const = 0;
+    virtual std::optional<BitVectorSpan> bit_vectors() const noexcept { return std::nullopt; }
     virtual ~GlobalFilter();
 
     const GlobalFilter* ptr_if_active() const { return is_active() ? this : nullptr; }
