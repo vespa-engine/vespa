@@ -28,6 +28,9 @@ import static com.yahoo.language.process.Embedder.Modality.TEXT;
  */
 public class GgufEmbedderValidator implements Validator {
 
+    // llama.cpp's micro-batch size when none is given.
+    private static final int LLAMACPP_DEFAULT_UBATCH = 512;
+
     @Override
     public void validate(Validation.Context context) {
         var logger = context.deployState().getDeployLogger();
@@ -41,15 +44,14 @@ public class GgufEmbedderValidator implements Validator {
                 if (config.multimodalProjector().size() > 1)
                     context.illegal(embedder + " takes at most one multimodal projector, but has " +
                                     config.multimodalProjector().size());
-                boolean takesImages = ! config.multimodalProjector().isEmpty() && cluster.usesTritonForLlamacpp();
                 invalidImageTokens(config).ifPresent(problem -> context.illegal(embedder + ": " + problem));
-                tooSmallContext(config, takesImages).ifPresent(problem -> context.illegal(embedder + ": " + problem));
 
                 for (var problem : invalidPromptOptions(config))
                     context.illegal(embedder + ": " + problem);
 
                 unusedImageOptions(config).ifPresent(warning -> logger.logApplicationPackage(Level.WARNING, embedder + ": " + warning));
 
+                boolean takesImages = ! config.multimodalProjector().isEmpty() && cluster.usesTritonForLlamacpp();
                 inputsWithoutPromptTemplate(config, takesImages)
                         .ifPresent(warning -> logger.logApplicationPackage(Level.WARNING, embedder + " " + warning));
 
@@ -73,28 +75,6 @@ public class GgufEmbedderValidator implements Validator {
                 loweredImageTokens(config).ifPresent(warning -> logger.logApplicationPackage(Level.WARNING, embedder + ": " + warning));
             }
         });
-    }
-
-    /**
-     * Returns the problem with the context size, or empty if each parallel sequence holds the longest input.
-     * The longest input has an image only when the embedder takes images.
-     */
-    static Optional<String> tooSmallContext(GgufEmbedderConfig config, boolean takesImages) {
-        if (config.contextSize() <= 0 || config.maxPromptTokens() <= 0) return Optional.empty();
-
-        int parallel = Math.max(1, config.parallel());
-        int sequenceTokens = config.contextSize() / parallel;
-        int inputTokens = takesImages ? GgufEmbedder.maxInputTokens(config) : config.maxPromptTokens();
-        if (sequenceTokens >= inputTokens) return Optional.empty();
-
-        var input = inputTokens == config.maxPromptTokens()
-                    ? "max-tokens " + config.maxPromptTokens()
-                    : "the " + inputTokens + " tokens of an input with an image (max-tokens " + config.maxPromptTokens() +
-                      ", image-max-tokens " + config.imageMaxTokens() +
-                      " and up to " + GgufEmbedder.IMAGE_MARKER_TOKEN_ALLOWANCE + " image marker tokens)";
-        return Optional.of("context-size " + config.contextSize() + " gives " + sequenceTokens + " per parallel sequence " +
-                           "(parallel " + parallel + "), which is below " + input +
-                           ": llama.cpp rejects an input which does not fit in its sequence");
     }
 
     /** Returns the problem with the image token options, or empty if there is none. */
@@ -326,7 +306,7 @@ public class GgufEmbedderValidator implements Validator {
     }
 
     private static int ubatch(GgufEmbedderConfig config) {
-        return config.physicalMaxBatchSize() > 0 ? config.physicalMaxBatchSize() : GgufEmbedder.LLAMACPP_DEFAULT_UBATCH_SIZE;
+        return config.physicalMaxBatchSize() > 0 ? config.physicalMaxBatchSize() : LLAMACPP_DEFAULT_UBATCH;
     }
 
     private static String describeUbatch(GgufEmbedderConfig config) {

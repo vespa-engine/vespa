@@ -164,8 +164,8 @@ public class RestartOnDeployForMlModelChangesValidatorTest {
 
     @Test
     void validate_changed_gguf_options_with_ml_model_registry() {
-        VespaModel current = createModelWithMlModelRegistry(ggufServices("https://my/url/a.gguf", "<context-size>512</context-size>"), ggufModelSize);
-        VespaModel next = createModelWithMlModelRegistry(ggufServices("https://my/url/a.gguf", "<context-size>1024</context-size>"), ggufModelSize);
+        VespaModel current = createModelWithMlModelRegistry(ggufServices("https://my/url/a.gguf", "<max-tokens>511</max-tokens>"), ggufModelSize);
+        VespaModel next = createModelWithMlModelRegistry(ggufServices("https://my/url/a.gguf", "<max-tokens>1023</max-tokens>"), ggufModelSize);
 
         List<ConfigChangeAction> result = validateModel(current, next);
 
@@ -176,8 +176,8 @@ public class RestartOnDeployForMlModelChangesValidatorTest {
     @Test
     void validate_leaves_out_the_user_info_and_query_of_a_model_url_in_messages_with_ml_model_registry() {
         var url = "https://user:password@my/url/a.gguf?token=secret";
-        VespaModel current = createModelWithMlModelRegistry(ggufServices(url, "<context-size>512</context-size>"), ggufModelSize);
-        VespaModel next = createModelWithMlModelRegistry(ggufServices(url, "<context-size>1024</context-size>"), ggufModelSize);
+        VespaModel current = createModelWithMlModelRegistry(ggufServices(url, "<max-tokens>511</max-tokens>"), ggufModelSize);
+        VespaModel next = createModelWithMlModelRegistry(ggufServices(url, "<max-tokens>1023</max-tokens>"), ggufModelSize);
 
         List<ConfigChangeAction> result = validateModel(current, next);
 
