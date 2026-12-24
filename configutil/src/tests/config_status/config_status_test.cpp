@@ -116,6 +116,89 @@ TEST(ConfigStatusTest, http_failure) {
     ASSERT_EQ(1, f2.status->action());
 }
 
+TEST(ConfigStatusTest, config_must_be_an_object) {
+    for (const std::string reply : {"{}", "{\"config\":null}", "{\"config\":1}",
+                                    "{\"config\":\"metadata\"}", "{\"config\":[]}"}) {
+        SCOPED_TRACE(reply);
+        HTTPStatus server(reply);
+        Status status(server.getListenPort());
+        EXPECT_NE(0, status.status->action());
+    }
+}
+
+TEST(ConfigStatusTest, empty_and_aggregate_only_config_remain_valid) {
+    for (const std::string reply : {"{\"config\":{}}", "{\"config\":{\"generation\":1}}"}) {
+        SCOPED_TRACE(reply);
+        HTTPStatus server(reply);
+        Status status(server.getListenPort());
+        EXPECT_EQ(0, status.status->action());
+    }
+}
+
+TEST(ConfigStatusTest, current_component_does_not_mask_missing_sibling_generation) {
+    HTTPStatus server(std::string{R"({"config":{"current":{"generation":1},"missing":{}}})"});
+    Status status(server.getListenPort());
+    EXPECT_NE(0, status.status->action());
+}
+
+TEST(ConfigStatusTest, current_component_does_not_mask_invalid_sibling_generation) {
+    for (const std::string generation : {"\"1\"", "true", "null", "1.5", "1e309", "-1e309",
+                                         "9223372036854775808.0", "-9223372036854777856.0"}) {
+        SCOPED_TRACE(generation);
+        HTTPStatus server(std::string{R"({"config":{"current":{"generation":1},"invalid":{"generation":)"} +
+                          generation + "}}}");
+        Status status(server.getListenPort());
+        testing::internal::CaptureStderr();
+        const auto result = status.status->action();
+        const auto diagnostic = testing::internal::GetCapturedStderr();
+        EXPECT_NE(0, result);
+        EXPECT_NE(std::string::npos, diagnostic.find("Invalid generation"));
+    }
+}
+
+TEST(ConfigStatusTest, java_scalar_metadata_is_not_a_component) {
+    HTTPStatus server(std::string{R"({"config":{"generation":1,"applyOnRestart":false,"wantedGeneration":2,
+                                              "message":"pending","container":{"generation":1}}})"});
+    Status status(server.getListenPort());
+    EXPECT_EQ(0, status.status->action());
+}
+
+TEST(ConfigStatusTest, cpp_aggregate_and_all_component_generations_are_current) {
+    HTTPStatus server(std::string{R"({"config":{"generation":1,"first":{"generation":1},
+                                              "second":{"generation":1}}})"});
+    Status status(server.getListenPort());
+    EXPECT_EQ(0, status.status->action());
+}
+
+TEST(ConfigStatusTest, integral_double_component_generation_is_valid) {
+    HTTPStatus server(std::string{R"({"config":{"component":{"generation":1.0}}})"});
+    Status status(server.getListenPort());
+    EXPECT_EQ(0, status.status->action());
+}
+
+TEST(ConfigStatusTest, integral_double_boundaries_are_valid_but_stale) {
+    for (const std::string generation : {"-9223372036854775808.0", "9223372036854774784.0"}) {
+        SCOPED_TRACE(generation);
+        HTTPStatus server(std::string{R"({"config":{"component":{"generation":)"} + generation + "}}}");
+        Status status(server.getListenPort());
+        testing::internal::CaptureStdout();
+        testing::internal::CaptureStderr();
+        const auto result = status.status->action();
+        const auto diagnostic = testing::internal::GetCapturedStderr();
+        const auto output = testing::internal::GetCapturedStdout();
+        EXPECT_NE(0, result);
+        EXPECT_EQ(std::string::npos, diagnostic.find("Invalid generation"));
+        EXPECT_NE(std::string::npos, output.find(" has generation "));
+        EXPECT_NE(std::string::npos, output.find(" not 1"));
+    }
+}
+
+TEST(ConfigStatusTest, every_component_generation_must_be_current) {
+    HTTPStatus server(std::string{R"({"config":{"current":{"generation":1},"stale":{"generation":0}}})"});
+    Status status(server.getListenPort());
+    EXPECT_NE(0, status.status->action());
+}
+
 TEST(ConfigStatusTest, queried_host_set_can_be_constrained) {
     HTTPStatus               f1(ok_json_at_gen_1());
     HostFilter               filter({"localhost"});
