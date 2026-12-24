@@ -32,7 +32,7 @@ public enum SystemName {
 
     /**
      * MiniCloud: a personal Vespa Cloud system run by a developer in their own cloud account, like PublicCd but smaller.
-     * Its value is being changed from "devcloud" to "mini": {@link #from(String)} already accepts both, see {@link #aliases()}.
+     * Its value was "devcloud" before it was renamed, which {@link #from(String)} still accepts, see {@link #aliases()}.
      */
     Mini,
 
@@ -66,7 +66,7 @@ public enum SystemName {
             case main -> "main";
             case Public -> "public";
             case PublicCd -> "publiccd";
-            case Mini -> "devcloud"; // TODO: Change to "mini" when all readers accept it, and move "devcloud" to aliases()
+            case Mini -> "mini";
             case kubernetes -> "kubernetes";
             case kubernetesCd -> "kubernetescd";
             case Default -> "default";
@@ -80,7 +80,7 @@ public enum SystemName {
      */
     private Set<String> aliases() {
         return switch (this) {
-            case Mini -> Set.of("mini");
+            case Mini -> Set.of("devcloud"); // TODO: Remove when no system has resources named "devcloud"
             default -> Set.of();
         };
     }
