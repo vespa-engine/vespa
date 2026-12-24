@@ -242,6 +242,25 @@ public class DistributorTest {
     }
 
     @Test
+    void testGarbageCollectionSelectionWithNonAsciiCharacters() {
+        StorDistributormanagerConfig.Builder builder = new StorDistributormanagerConfig.Builder();
+        parse("<cluster id=\"foo\">\n" +
+                "  <redundancy>3</redundancy>" +
+                "  <documents garbage-collection=\"true\">" +
+                "    <document type=\"music\" selection=\"music.title == &quot;caf\u00e9&quot;\"/>\n" +
+                "  </documents>\n" +
+                "  <group>" +
+                "     <node distribution-key=\"0\" hostalias=\"mockhost\"/>" +
+                "  </group>" +
+                "</cluster>").getConfig(builder);
+
+        StorDistributormanagerConfig conf = new StorDistributormanagerConfig(builder);
+        // Non-ASCII characters must not be \\u-escaped, as the C++ selection parser does not support that
+        assertEquals("not ((music and (music.title == \"caf\u00e9\")))",
+                conf.garbagecollection().selectiontoremove());
+    }
+
+    @Test
     void testGarbageCollectionDisabledIfForced() {
         StorDistributormanagerConfig.Builder builder = new StorDistributormanagerConfig.Builder();
         parse("<cluster id=\"foo\">\n" +

@@ -17,8 +17,30 @@ public class SelectParserUtils {
         return Long.decode(str);
     }
 
+    /**
+     * Quotes a string so that it can be parsed by both the Java and the C++ document selection parsers.
+     * Only quote, backslash, tab, newline, form feed and carriage return are escaped; all other characters,
+     * including non-ASCII ones, are kept as-is, since the C++ parser does not support \\u escapes.
+     */
     public static String quote(String str, char quote) {
-        return UnicodeUtilities.quote(str, quote);
+        StringBuilder b = new StringBuilder(str.length() + 2);
+        b.append(quote);
+        for (int i = 0; i < str.length(); ++i) {
+            char c = str.charAt(i);
+            switch (c) {
+                case '\\' -> b.append("\\\\");
+                case '\t' -> b.append("\\t");
+                case '\n' -> b.append("\\n");
+                case '\f' -> b.append("\\f");
+                case '\r' -> b.append("\\r");
+                default -> {
+                    if (c == quote) b.append('\\');
+                    b.append(c);
+                }
+            }
+        }
+        b.append(quote);
+        return b.toString();
     }
 
     public static String unquote(String str) {
