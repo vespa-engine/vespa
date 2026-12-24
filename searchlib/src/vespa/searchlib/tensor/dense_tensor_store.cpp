@@ -46,18 +46,18 @@ size_t cap_max_entries(size_t max_entries, size_t max_buffer_size, size_t entry_
 } // namespace
 
 DenseTensorStore::TensorSizeCalc::TensorSizeCalc(const ValueType& type)
-    : _numCells(1u), _cell_type(type.cell_type()), _aligned_size(0u) {
+    : _numCells(1u), _buf_size(0u), _aligned_size(0u) {
     for (const auto& dim : type.dimensions()) {
         _numCells *= dim.size;
     }
-    auto   buf_size = bufSize();
+    _buf_size = vespalib::eval::CellTypeUtils::mem_size(type.cell_type(), _numCells);
     size_t alignment = DENSE_TENSOR_ALIGNMENT;
-    if (buf_size <= DENSE_TENSOR_ALIGNMENT_MIN) {
+    if (_buf_size <= DENSE_TENSOR_ALIGNMENT_MIN) {
         alignment = DENSE_TENSOR_ALIGNMENT_MIN;
-    } else if (buf_size <= DENSE_TENSOR_ALIGNMENT_SMALL) {
+    } else if (_buf_size <= DENSE_TENSOR_ALIGNMENT_SMALL) {
         alignment = DENSE_TENSOR_ALIGNMENT_SMALL;
     }
-    _aligned_size = my_align(buf_size, alignment);
+    _aligned_size = my_align(_buf_size, alignment);
 }
 
 DenseTensorStore::BufferType::BufferType(const TensorSizeCalc&                             tensorSizeCalc,

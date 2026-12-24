@@ -3,6 +3,7 @@
 #pragma once
 
 #include "large_subspaces_buffer_type.h"
+#include "prefetch_buffer.h"
 #include "small_subspaces_buffer_type.h"
 #include "tensor_buffer_operations.h"
 #include "tensor_buffer_type_mapper.h"
@@ -82,10 +83,9 @@ public:
             return;
         }
 
+        // Serialized tensor as bytes: labels and cells of all subspaces.
         const auto buf = _array_store.get(ref);
-        for (size_t i = 0; i < buf.size(); i += 64) {
-            __builtin_prefetch(buf.data() + i);
-        }
+        prefetch_buffer(buf.data(), buf.size());
     }
 
     // Used by unit test
