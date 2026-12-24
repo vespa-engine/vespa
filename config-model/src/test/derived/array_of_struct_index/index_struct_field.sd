@@ -169,6 +169,20 @@ schema index_struct_field {
         }
     }
 
+    # The tokens of struct field indexes, with the other struct fields left out
+    document-summary struct_field_tokens {
+        summary array_of_complex_tokens {
+            source: array_of_complex
+            tokens
+            struct-field: b, c
+        }
+        summary map_of_settings_tokens {
+            source: map_of_settings
+            tokens
+            struct-field: key, value.bm25
+        }
+    }
+
     # Struct field indexes are indexes also when used in a fieldset
     fieldset struct_values {
         fields: array_of_simple.myvalue, map_string_to_normal.value.myvalue

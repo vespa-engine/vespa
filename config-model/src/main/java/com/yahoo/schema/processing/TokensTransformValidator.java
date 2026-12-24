@@ -24,7 +24,8 @@ public class TokensTransformValidator extends Processor {
         }
         for (var summary : schema.getSummaries().values()) {
             for (var summaryField : summary.getSummaryFields().values()) {
-                if (summaryField.getTransform().isTokens()) {
+                // A struct field selection is validated in SummaryStructFieldSelectValidator
+                if (summaryField.getTransform().isTokens() && summaryField.getStructFields().isEmpty()) {
                     var source = summaryField.getSingleSource();
                     if (source != null) {
                         var field = schema.getField(source);

@@ -7,6 +7,7 @@ import com.yahoo.document.MapDataType;
 import com.yahoo.document.StructDataType;
 import com.yahoo.schema.RankProfileRegistry;
 import com.yahoo.schema.Schema;
+import com.yahoo.schema.document.ComplexIndexFieldUtils;
 import com.yahoo.schema.document.ImmutableSDField;
 import com.yahoo.vespa.documentmodel.DocumentSummary;
 import com.yahoo.vespa.documentmodel.SummaryField;
@@ -15,6 +16,7 @@ import com.yahoo.vespa.model.container.search.QueryProfiles;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.yahoo.schema.document.ComplexAttributeFieldUtils.localStructFieldName;
 
@@ -22,7 +24,8 @@ import static com.yahoo.schema.document.ComplexAttributeFieldUtils.localStructFi
  * Iterates all summary fields selecting a subset of the struct fields of their source ("struct-field" in a
  * document-summary) and validates that the source field type supports it, that the selection is not
  * combined with a summary transform which would ignore it, that the selected struct fields exist, and
- * that a selection from a map has a shape which is currently allowed.
+ * that a selection from a map has a shape which is currently allowed. A selection combined with the tokens
+ * transform must select struct field indexes, as their string values are the ones annotated with tokens.
  *
  * This is all the validation there is: a selection is applied in every mode, either by the attribute
  * combiner when the selected sub-fields are struct field attributes, or when the summary field is filled
@@ -89,12 +92,13 @@ public class SummaryStructFieldSelectValidator extends Processor {
                                  "Supported field types are: array of struct, map of primitive type to struct, " +
                                  "and map of primitive type to primitive type");
         }
-        // Only the attribute combiner transform makes use of the selection. It is added later (in
-        // ImplicitSummaries or AdjustSummaryTransforms), so the transform is still NONE here unless the
-        // user asked for one, or the field is already known to be an attribute combiner. Any other
-        // transform would silently ignore the selection.
+        // Only the attribute combiner and tokens transforms make use of the selection. The attribute
+        // combiner is added later (in ImplicitSummaries or AdjustSummaryTransforms), so the transform is
+        // still NONE here unless the user asked for one, or the field is already known to be an attribute
+        // combiner. Any other transform would silently ignore the selection.
         var transform = field.getTransform();
-        if (transform != SummaryTransform.NONE && transform != SummaryTransform.ATTRIBUTECOMBINER) {
+        if (transform != SummaryTransform.NONE && transform != SummaryTransform.ATTRIBUTECOMBINER &&
+            transform != SummaryTransform.TOKENS) {
             fail(summary, field, "'struct-field' cannot be combined with the '" + transform.getName() +
                                  "' summary transform");
         }
@@ -107,6 +111,29 @@ public class SummaryStructFieldSelectValidator extends Processor {
         }
         if (sourceField.getDataType() instanceof MapDataType mapType) {
             validateMapSelection(summary, field, validNames, mapType);
+        }
+        if (transform == SummaryTransform.TOKENS) {
+            validateTokensSelection(summary, field, sourceField);
+        }
+    }
+
+    /**
+     * Validates that the struct fields selected for the tokens transform are struct field indexes, since
+     * only their string values are annotated with the tokens in the stored document. The key of a map is
+     * always rendered as it is, so it need not be one.
+     */
+    private void validateTokensSelection(DocumentSummary summary, SummaryField field, ImmutableSDField sourceField) {
+        var mode = ComplexIndexFieldUtils.Mode.of(schema);
+        var indexedNames = ComplexIndexFieldUtils.supportedIndexedStructFields(sourceField, mode).stream()
+                                                 .map(structField -> localStructFieldName(sourceField, structField))
+                                                 .collect(Collectors.toCollection(LinkedHashSet::new));
+        for (String name : field.getStructFields()) {
+            if (sourceField.getDataType() instanceof MapDataType && name.equals(KEY)) continue;
+            if (!indexedNames.contains(name)) {
+                fail(summary, field, "struct-field '" + name + "' must be a string struct field with " +
+                                     "'indexing: index' to be used with the 'tokens' summary transform, " +
+                                     "expected one of " + indexedNames);
+            }
         }
     }
 
