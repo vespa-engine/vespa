@@ -133,13 +133,7 @@ GgufEmbedder =
         element document { text }?)
    }* &
    element parallel { xsd:positiveInteger }? &
-   element context-size { xsd:nonNegativeInteger }? &
-   element logical-max-batch-size { xsd:integer }? &
-   element physical-max-batch-size { xsd:integer }? &
-   element gpu-layers { xsd:integer }? &
-   element seed { xsd:integer }? &
-   element threads { xsd:double }? &
-   element batch-threads { xsd:double }?
+   element threads { xsd:double }?
 
 SpladeEmbedder =
    attribute type { "splade-embedder" } &

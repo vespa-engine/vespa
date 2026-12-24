@@ -396,8 +396,8 @@ public class InferenceMemoryEstimateTest {
 
     @Test
     void gguf_model_of_two_embedders_in_triton_with_different_options_is_counted_twice(@TempDir Path appDir) {
-        writeComponents(appDir, ggufEmbedder("embedder0", "<context-size>512</context-size>") +
-                                ggufEmbedder("embedder1", "<context-size>1024</context-size>"));
+        writeComponents(appDir, ggufEmbedder("embedder0", "<max-tokens>511</max-tokens>") +
+                                ggufEmbedder("embedder1", "<max-tokens>1023</max-tokens>"));
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
 

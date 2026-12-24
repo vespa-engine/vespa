@@ -333,13 +333,13 @@ public class EmbedderTestCase {
         assertEquals(List.of("Instruct: Find passages\nQuery: {text}"), config.promptTemplateQuery());
         assertEquals(List.of("passage: {text}"), config.promptTemplateDocument());
         assertEquals(4, config.parallel());
-        assertEquals(8192, config.contextSize());
-        assertEquals(2048, config.logicalMaxBatchSize());
-        assertEquals(1024, config.physicalMaxBatchSize());
-        assertEquals(99, config.gpuLayers());
-        assertEquals(42, config.seed());
+        assertEquals(3300, config.contextSize());
+        assertEquals(-1, config.logicalMaxBatchSize());
+        assertEquals(824, config.physicalMaxBatchSize());
+        assertEquals(-1, config.gpuLayers());
+        assertEquals(-1, config.seed());
         assertEquals(-0.5, config.threads());
-        assertEquals(6.0, config.batchThreads());
+        assertEquals(-0.5, config.batchThreads());
     }
 
     // Instructions such as Qwen3-Embedding's end with a newline, written as &#10; in services.xml, and the embedding
@@ -364,15 +364,15 @@ public class EmbedderTestCase {
         assertEquals(0, config.multimodalProjector().size());
         assertEquals(0, config.imageMinTokens());
         assertEquals(0, config.imageMaxTokens());
-        assertEquals(0, config.maxPromptTokens());
+        assertEquals(511, config.maxPromptTokens());
         assertFalse(config.normalize());
         assertEquals(GgufEmbedderConfig.PoolingType.Enum.UNSPECIFIED, config.poolingType());
         assertEquals(List.of(), config.promptTemplateQuery());
         assertEquals(List.of(), config.promptTemplateDocument());
         assertEquals(1, config.parallel());
-        assertEquals(0, config.contextSize());
+        assertEquals(512, config.contextSize());
         assertEquals(-1, config.logicalMaxBatchSize());
-        assertEquals(-1, config.physicalMaxBatchSize());
+        assertEquals(512, config.physicalMaxBatchSize());
         assertEquals(-1, config.gpuLayers());
         assertEquals(-1, config.seed());
         assertEquals(0.0, config.threads());
