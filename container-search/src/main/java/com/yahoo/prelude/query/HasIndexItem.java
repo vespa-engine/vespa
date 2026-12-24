@@ -12,7 +12,8 @@ public interface HasIndexItem {
 
     /**
      * Returns the field name searched by this item.
-     * This is the full name with parent field name prepended by a dot if this is a child of a SameElement item,
+     * This is the full name with the enclosing SameElement or MapMatch field name prepended by a dot
+     * (or just that field name if the index name is empty) if this is inside one,
      * and just the index name otherwise.
      * This should be used instead of getIndexName() when looking up field settings in index info.
      */
