@@ -14,6 +14,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.CharsetEncoder;
 import java.util.Arrays;
 import java.util.IdentityHashMap;
+import java.util.Random;
 
 import com.yahoo.text.Utf8;
 import com.yahoo.text.Utf8Array;
@@ -188,6 +189,9 @@ public class ByteWriterTestCase {
         byte[] c = new byte[] { 97, 98, 99 };
         ByteWriter bw = new ByteWriter(stream, encoder);
         bw.append(c);
+        assertEquals(c.length, bw.appended());
+        bw.flush();
+        assertEquals(c.length, bw.appended());
         bw.close();
         byte[] res = stream.toByteArray();
         assertTrue(Arrays.equals(new byte[] { 97, 98, 99 }, res));
@@ -207,10 +211,34 @@ public class ByteWriterTestCase {
         }
         ByteWriter bw = new ByteWriter(stream, encoder);
         bw.append(c, offset, length - offset);
+        assertEquals(length - offset, bw.appended());
+        bw.flush();
+        assertEquals(length - offset, bw.appended());
         bw.close();
         byte[] res = stream.toByteArray();
         assertEquals(length - offset, res.length);
-        assertEquals(valid, res[0]);
+        assertArrayEquals(Arrays.copyOfRange(c, offset, length), res);
+    }
+
+    @Test
+    public void testByteBufferWithNonzeroPositionCountsAppendedBytes() throws IOException {
+        stream.reset();
+        byte[] c = new byte[BufferChain.WATERMARK + 64];
+        new Random(150L).nextBytes(c);
+        ByteBuffer b = ByteBuffer.wrap(c);
+        b.position(7);
+        int limit = BufferChain.WATERMARK + 16;
+        b.limit(limit);
+        int position = b.position();
+        ByteWriter bw = new ByteWriter(stream, encoder);
+        bw.append(b);
+        assertEquals(limit - position, bw.appended());
+        assertEquals(position, b.position());
+        bw.flush();
+        assertEquals(limit - position, bw.appended());
+        assertEquals(position, b.position());
+        bw.close();
+        assertArrayEquals(Arrays.copyOfRange(c, position, limit), stream.toByteArray());
     }
 
     @Test
