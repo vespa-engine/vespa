@@ -88,7 +88,7 @@ public final class BufferChain {
     }
     private final void add(final ByteBuffer buf) {
         buffers.add(buf);
-        appended += buf.limit();
+        appended += buf.remaining();
     }
 
     public void append(final CharBuffer toEncode, final CharsetEncoder encoder)
