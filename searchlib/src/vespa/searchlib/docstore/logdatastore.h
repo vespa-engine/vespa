@@ -119,6 +119,7 @@ public:
     // Implements IDataStore API
     ssize_t read(uint32_t lid, vespalib::DataBuffer& buffer) const override;
     void read(const LidVector& lids, IBufferVisitor& visitor) const override;
+    void prefetch(const LidVector& lids) const override;
     void write(uint64_t serialNum, uint32_t lid, const void* buffer, size_t len) override;
     void remove(uint64_t serialNum, uint32_t lid) override;
     void flush(uint64_t syncToken) override;

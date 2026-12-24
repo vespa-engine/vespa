@@ -61,6 +61,7 @@ public:
     ~DocumentStore() override;
 
     DocumentUP read(DocumentIdT lid, const document::DocumentTypeRepo& repo, bool allowCache = true) const override;
+    void prefetch(const LidVector& lids) const override;
     void visit(const LidVector& lids, const document::DocumentTypeRepo& repo,
                IDocumentVisitor& visitor) const override;
     void write(uint64_t synkToken, DocumentIdT lid, const document::Document& doc) override;

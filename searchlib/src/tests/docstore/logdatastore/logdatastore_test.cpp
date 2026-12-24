@@ -27,6 +27,7 @@
 
 #include <filesystem>
 #include <iomanip>
+#include <limits>
 #include <random>
 
 using document::BucketId;
@@ -908,14 +909,15 @@ struct Fixture {
 
     uint64_t nextSerialNum() { return ++serialNum; }
 
-    Fixture(const std::string& dirName, bool dirCleanup = true, size_t maxFileSize = 4_Ki * 2)
+    Fixture(const std::string& dirName, bool dirCleanup = true, size_t maxFileSize = 4_Ki * 2,
+            const TuneFileSummary& tune = TuneFileSummary())
         : executor(1),
           dir(dirName),
           serialNum(0),
           fileHeaderCtx(),
           tlSyncer(),
-          store(executor, dirName, getBasicConfig(maxFileSize), GrowStrategy(), TuneFileSummary(), fileHeaderCtx,
-                tlSyncer, nullptr) {
+          store(executor, dirName, getBasicConfig(maxFileSize), GrowStrategy(), tune, fileHeaderCtx, tlSyncer,
+                nullptr) {
         dir.cleanup(dirCleanup);
         serialNum = store.lastSyncToken();
     }
@@ -1239,6 +1241,30 @@ TEST_F(LogDataStoreTest, fail_if_active_idx_files_disappears) {
     auto dir = build_testdata() + "/tmp10";
     VESPA_EXPECT_EXCEPTION(write_with_missing_idx_file(dir), SummaryException, "Failed opening idx file");
     std::filesystem::remove_all(dir);
+}
+
+TEST_F(LogDataStoreTest, prefetch_leaves_memory_mapped_file_chunks_readable) {
+    auto            dir = build_testdata() + "/tmp11";
+    TuneFileSummary tune;
+    tune._randRead.setWantMemoryMap();
+    std::set<uint32_t>    written;
+    IDataStore::LidVector prefetched{0};
+    {
+        Fixture  f(dir, false, 4_Ki * 2, tune);
+        uint32_t lastLid = f.writeUntilNewChunk(1);
+        f.flush();
+        for (uint32_t lid = 1; lid <= lastLid; ++lid) {
+            written.insert(lid);
+            prefetched.push_back(lid);
+        }
+        prefetched.push_back(lastLid + 1);
+        prefetched.push_back(std::numeric_limits<uint32_t>::max());
+        f.store.prefetch(prefetched);
+        f.assertContent(written, lastLid + 1, 1024, "frozen since startup");
+    }
+    Fixture f(dir, true, 4_Ki * 2, tune);
+    f.store.prefetch(prefetched);
+    f.assertContent(written, *written.rbegin() + 1, 1024, "after reload");
 }
 
 GTEST_MAIN_RUN_ALL_TESTS()
