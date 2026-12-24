@@ -277,8 +277,12 @@ class JettyConnectionLogger extends EventsHandler implements Connection.Listener
             return new ConnectionInfo(
                     UUID.randomUUID(),
                     endpoint.getCreatedTimeStamp(),
-                    endpoint.getLocalAddress(),
-                    endpoint.getRemoteAddress());
+                    toInetSocketAddress(endpoint.getLocalSocketAddress()),
+                    toInetSocketAddress(endpoint.getRemoteSocketAddress()));
+        }
+
+        private static InetSocketAddress toInetSocketAddress(SocketAddress address) {
+            return address instanceof InetSocketAddress isa ? isa : null;
         }
 
         synchronized UUID uuid() { return uuid; }

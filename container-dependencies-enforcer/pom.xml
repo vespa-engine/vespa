@@ -197,6 +197,8 @@
                                         <include>org.bouncycastle:bcpkix-jdk18on:${bouncycastle.vespa.version}:test</include>
                                         <include>org.bouncycastle:bcprov-jdk18on:${bouncycastle.bcprov.vespa.version}:test</include>
                                         <include>org.bouncycastle:bcutil-jdk18on:${bouncycastle.vespa.version}:test</include>
+                                        <include>org.eclipse.jetty.compression:jetty-compression-common:${jetty.vespa.version}:test</include>
+                                        <include>org.eclipse.jetty.compression:jetty-compression-gzip:${jetty.vespa.version}:test</include>
                                         <include>org.eclipse.jetty.http2:jetty-http2-common:${jetty.vespa.version}:test</include>
                                         <include>org.eclipse.jetty.http2:jetty-http2-hpack:${jetty.vespa.version}:test</include>
                                         <include>org.eclipse.jetty.http2:jetty-http2-server:${jetty.vespa.version}:test</include>

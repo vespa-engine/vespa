@@ -14,11 +14,11 @@ import org.eclipse.jetty.alpn.server.ALPNServerConnectionFactory;
 import org.eclipse.jetty.http.ComplianceViolation;
 import org.eclipse.jetty.http.HttpCompliance;
 import org.eclipse.jetty.http.UriCompliance;
-import org.eclipse.jetty.http2.RateControl;
-import org.eclipse.jetty.http2.WindowRateControl;
 import org.eclipse.jetty.http2.server.AbstractHTTP2ServerConnectionFactory;
 import org.eclipse.jetty.http2.server.HTTP2CServerConnectionFactory;
 import org.eclipse.jetty.http2.server.HTTP2ServerConnectionFactory;
+import org.eclipse.jetty.io.RateControl;
+import org.eclipse.jetty.io.WindowRateControl;
 import org.eclipse.jetty.server.ConnectionFactory;
 import org.eclipse.jetty.server.Connector;
 import org.eclipse.jetty.server.DetectorConnectionFactory;
@@ -28,6 +28,7 @@ import org.eclipse.jetty.server.ProxyConnectionFactory;
 import org.eclipse.jetty.server.SecureRequestCustomizer;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.SslConnectionFactory;
+import org.eclipse.jetty.util.Attributes;
 import org.eclipse.jetty.util.HostPort;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
 
@@ -35,6 +36,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 import static com.yahoo.security.tls.MixedMode.DISABLED;
@@ -150,6 +153,9 @@ public class ConnectorFactory {
         httpConfig.setUseOutputDirectByteBuffers(false);
 
         httpConfig.setHttpCompliance(newHttpCompliance(connectorConfig));
+
+        // Preserve the case of header values as received (e.g. 'charset=UTF-8') instead of using Jetty's cached values
+        httpConfig.setHeaderCacheCaseSensitive(true);
 
         // Sets the maximum amount of reads that can be done by the HttpStream.
         // if the content is not fully consumed by the application.
@@ -267,11 +273,31 @@ public class ConnectorFactory {
     }
 
     private record HttpComplianceViolationListener(Metric metric) implements ComplianceViolation.Listener {
+        // Jetty initializes one listener per channel (i.e. per HTTP/1 connection or HTTP/2 stream)
+        @Override public ComplianceViolation.Listener initialize() { return new PerRequestListener(metric); }
+
         @Override
-        public void onComplianceViolation(ComplianceViolation.Event e) {
+        public void onComplianceViolation(ComplianceViolation.Event e) { report(metric, e); }
+
+        private static void report(Metric metric, ComplianceViolation.Event e) {
             log.fine(() -> Text.format("Compliance violation: mode=%s, violation=%s", e.mode().getName(), e.violation().getName()));
             var ctx = metric.createContext(Map.of("mode", e.mode().getName(), "violation", e.violation().getName()));
             metric.add(ContainerMetrics.JETTY_HTTP_COMPLIANCE_VIOLATION.baseName(), 1L, ctx);
+        }
+
+        /** Jetty may report the same violation multiple times for a request, so report each violation only once per request. */
+        private static class PerRequestListener implements ComplianceViolation.Listener {
+            private final Metric metric;
+            private final Set<ComplianceViolation> reported = ConcurrentHashMap.newKeySet();
+
+            PerRequestListener(Metric metric) { this.metric = metric; }
+
+            @Override
+            public void onComplianceViolation(ComplianceViolation.Event e) {
+                if (reported.add(e.violation())) report(metric, e);
+            }
+
+            @Override public void onRequestEnd(Attributes request) { reported.clear(); }
         }
     }
 }
