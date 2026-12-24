@@ -132,7 +132,7 @@ GgufEmbedder =
        (element query { text }? &
         element document { text }?)
    }* &
-   element concurrency { xsd:positiveInteger }? &
+   element parallel { xsd:positiveInteger }? &
    element threads { xsd:double }?
 
 SpladeEmbedder =

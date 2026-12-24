@@ -35,11 +35,11 @@ import static com.yahoo.vespa.model.container.xml.ModelIdResolver.GGUF_MODEL;
  */
 public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.Producer, EmbedderComponent {
 
-    /** The tokens of a default prompt, as the default max-tokens of the Hugging Face embedder. */
-    private static final int DEFAULT_PROMPT_TOKENS = 512;
+    /** The default max-tokens with a multimodal projector, as the default max-tokens of the Hugging Face embedder. */
+    private static final int DEFAULT_MAX_PROMPT_TOKENS = 512;
 
     /** The default image-max-tokens, which limits each image like a default prompt. */
-    private static final int DEFAULT_IMAGE_TOKENS = 512;
+    private static final int DEFAULT_IMAGE_MAX_TOKENS = 512;
 
     /** llama.cpp's default physical batch size (ubatch-size), in tokens. */
     private static final int LLAMACPP_DEFAULT_UBATCH_SIZE = 512;
@@ -68,7 +68,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
     private final Boolean applyChatTemplate;
     private final String systemPromptQuery;
     private final String systemPromptDocument;
-    private final Integer concurrency;
+    private final Integer parallel;
     private final Double threads;
 
     public GgufEmbedder(ApplicationContainerCluster cluster, Element xml, DeployState state) {
@@ -93,7 +93,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         var systemPrompt = XML.getChild(xml, "system-prompt");
         systemPromptQuery = systemPrompt == null ? null : systemPromptText(systemPrompt, "query");
         systemPromptDocument = systemPrompt == null ? null : systemPromptText(systemPrompt, "document");
-        concurrency = getChildValue(xml, "concurrency").map(Integer::parseInt).orElse(null);
+        parallel = getChildValue(xml, "parallel").map(Integer::parseInt).orElse(null);
         threads = getChildValue(xml, "threads").map(Double::parseDouble).orElse(null);
 
         cluster.registerMlModel(new GgufModelSpec(model.mlModelFile(), projector.map(Model::mlModelFile), llamacppModelOptions()));
@@ -116,19 +116,21 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
     public void getConfig(GgufEmbedderConfig.Builder b) {
         setGivenOptions(b);
         var withDefaults = new GgufEmbedderConfig(setGivenOptions(new GgufEmbedderConfig.Builder()));
-        int parallel = Math.max(1, withDefaults.parallel());
+        int sequences = Math.max(1, withDefaults.parallel());
         boolean hasProjector = multimodalProjector.isPresent();
 
         // The default prompt of a text embedder leaves one token free.
-        // So the default input and one more token fill a sequence of 512 tokens, see the context size below.
+        // So the default input and one more token fill a sequence of 512 tokens, when parallel divides 512.
         // llama.cpp pads each sequence to a multiple of 256 tokens, so a sequence of 513 tokens would hold 768.
         // With an image, the sequence is longer than 512 tokens anyway, so the default prompt keeps all 512.
         int promptTokens = maxPromptTokens != null ? maxPromptTokens
-                                                   : hasProjector ? DEFAULT_PROMPT_TOKENS : DEFAULT_PROMPT_TOKENS - 1;
-        // A projector's default maximum can be thousands of tokens per image
+                                                   : hasProjector ? DEFAULT_MAX_PROMPT_TOKENS : DEFAULT_MAX_PROMPT_TOKENS - 1;
+        // A projector's default maximum can be thousands of tokens per image.
+        // llama.cpp applies image-max-tokens only to projectors with a dynamic resolution.
+        // Other projectors give each image a fixed number of tokens, which the sizes below count only up to image-max-tokens.
         int imageTokens = ! hasProjector ? 0
                           : imageMaxTokens != null ? imageMaxTokens
-                          : Math.max(DEFAULT_IMAGE_TOKENS, withDefaults.imageMinTokens());
+                          : Math.max(DEFAULT_IMAGE_MAX_TOKENS, withDefaults.imageMinTokens());
         if (maxPromptTokens == null) b.maxPromptTokens(promptTokens);
         if (hasProjector && imageMaxTokens == null) b.imageMaxTokens(imageTokens);
         int inputTokens = hasProjector ? promptTokens + imageTokens + IMAGE_MARKER_TOKEN_ALLOWANCE : promptTokens;
@@ -140,7 +142,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         //   The limit applies to models with non-causal attention or without a KV cache.
         //   So the batch holds twice the image tokens.
         // Triton's llama.cpp backend also requires that parallel divides the physical batch.
-        int ubatchSize = roundUp(Math.max(LLAMACPP_DEFAULT_UBATCH_SIZE, Math.max(inputTokens, 2 * imageTokens)), parallel);
+        int ubatchSize = roundUp(Math.max(LLAMACPP_DEFAULT_UBATCH_SIZE, Math.max(inputTokens, 2 * imageTokens)), sequences);
         b.physicalMaxBatchSize(ubatchSize);
 
         // llama.cpp lowers the physical batch to the logical batch
@@ -149,7 +151,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         // Each parallel sequence holds the longest input and one more token.
         // llama-server rejects an input which fills its whole sequence, when it can split the input, as with last-token pooling.
         // Triton's llama.cpp backend also requires that each sequence holds a physical batch.
-        b.contextSize(Math.max(ubatchSize, inputTokens + 1) * parallel);
+        b.contextSize(Math.max(ubatchSize, inputTokens + 1) * sequences);
     }
 
     private static int roundUp(int value, int multiple) {
@@ -171,7 +173,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         if (applyChatTemplate != null) b.applyChatTemplate(applyChatTemplate);
         if (systemPromptQuery != null) b.systemPromptQuery(systemPromptQuery);
         if (systemPromptDocument != null) b.systemPromptDocument(systemPromptDocument);
-        if (concurrency != null) b.parallel(concurrency);
+        if (parallel != null) b.parallel(parallel);
         // llama.cpp computes an input of one token with threads, and a longer input with batch threads
         if (threads != null) b.threads(threads).batchThreads(threads);
         return b;

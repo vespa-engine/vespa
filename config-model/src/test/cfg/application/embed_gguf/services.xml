@@ -15,7 +15,7 @@
                 <query>Instruct: Find passages&#10;Query: {text}</query>
                 <document>passage: {text}</document>
             </prompt-template>
-            <concurrency>4</concurrency>
+            <parallel>4</parallel>
             <threads>-0.5</threads>
         </component>
 

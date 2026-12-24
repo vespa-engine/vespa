@@ -31,7 +31,7 @@ public class GgufEmbedderLimitsTest {
 
     @Test
     void context_holds_max_tokens_and_one_more_token_for_each_parallel_sequence() {
-        var config = config("<max-tokens>1000</max-tokens><concurrency>4</concurrency>");
+        var config = config("<max-tokens>1000</max-tokens><parallel>4</parallel>");
 
         assertEquals(1000, config.physicalMaxBatchSize());
         assertEquals(4004, config.contextSize());
@@ -39,15 +39,15 @@ public class GgufEmbedderLimitsTest {
 
     @Test
     void physical_batch_is_at_least_512_tokens() {
-        var config = config("<max-tokens>100</max-tokens><concurrency>2</concurrency>");
+        var config = config("<max-tokens>100</max-tokens><parallel>2</parallel>");
 
         assertEquals(512, config.physicalMaxBatchSize());
         assertEquals(1024, config.contextSize());
     }
 
     @Test
-    void physical_batch_is_a_multiple_of_concurrency() {
-        var config = config("<max-tokens>1000</max-tokens><concurrency>3</concurrency>");
+    void physical_batch_is_a_multiple_of_parallel() {
+        var config = config("<max-tokens>1000</max-tokens><parallel>3</parallel>");
 
         assertEquals(1002, config.physicalMaxBatchSize());
         assertEquals(3006, config.contextSize());
@@ -82,7 +82,7 @@ public class GgufEmbedderLimitsTest {
 
     @Test
     void context_holds_the_text_and_the_given_image_tokens() {
-        var config = config(PROJECTOR + "<max-tokens>256</max-tokens><image-max-tokens>1024</image-max-tokens><concurrency>2</concurrency>");
+        var config = config(PROJECTOR + "<max-tokens>256</max-tokens><image-max-tokens>1024</image-max-tokens><parallel>2</parallel>");
 
         assertEquals(1024, config.imageMaxTokens());
         assertEquals(2048, config.physicalMaxBatchSize());
@@ -108,8 +108,8 @@ public class GgufEmbedderLimitsTest {
     }
 
     @Test
-    void concurrency_sets_the_parallel_sequences() {
-        var config = config("<concurrency>4</concurrency>");
+    void each_parallel_sequence_gets_512_tokens_by_default() {
+        var config = config("<parallel>4</parallel>");
 
         assertEquals(4, config.parallel());
         assertEquals(511, config.maxPromptTokens());

@@ -174,9 +174,30 @@ class GgufEmbedderValidatorTest {
                 <component id="gguf" type="gguf-embedder">
                   <transformer-model url="https://example.invalid/model.gguf"/>
                   <pooling-strategy>none</pooling-strategy>
+                  <parallel>3</parallel>
                 </component>
                 """);
         validate(services, false);
+    }
+
+    @Test
+    void accepts_the_derived_sizes_in_triton() {
+        var services = services("""
+                <component id="text" type="gguf-embedder">
+                  <transformer-model url="https://example.invalid/model.gguf"/>
+                  <parallel>3</parallel>
+                </component>
+                <component id="multimodal" type="gguf-embedder">
+                  <transformer-model url="https://example.invalid/model.gguf"/>
+                  <multimodal-projector url="https://example.invalid/mmproj.gguf"/>
+                  <parallel>5</parallel>
+                </component>
+                """);
+        var logger = new DeployLoggerStub();
+
+        validate(services, true, logger);
+
+        assertTrue(logger.entries.isEmpty(), logger.entries.toString());
     }
 
     @Test
