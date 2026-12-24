@@ -52,7 +52,7 @@ import static com.yahoo.config.model.api.ApplicationClusterEndpoint.Scope.applic
 import static com.yahoo.config.model.api.ApplicationClusterEndpoint.Scope.global;
 import static com.yahoo.config.model.api.ApplicationClusterEndpoint.Scope.zone;
 import static com.yahoo.config.provision.SystemName.main;
-import static com.yahoo.vespa.model.container.ApplicationContainerCluster.defaultHeapSizePercentageOfAvailableMemory;
+import static com.yahoo.vespa.model.container.ApplicationContainerCluster.defaultHeapSizePercentage;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -138,13 +138,13 @@ public class ContainerClusterTest {
         var containerId = "container1";
         // Various combinations of setting explicit memory (will take precedence over feature flag), setting
         // feature flag, setting none of those, and setting feature flag for another cluster.
-        verifyHeapSizeAsPercentageOfPhysicalMemory(createRoot(hosted), null, defaultHeapSizePercentageOfAvailableMemory);
+        verifyHeapSizeAsPercentageOfPhysicalMemory(createRoot(hosted), null, defaultHeapSizePercentage);
         verifyHeapSizeAsPercentageOfPhysicalMemory(createRoot(hosted, heapSizeInFlag, containerId), null, heapSizeInFlag);
-        verifyHeapSizeAsPercentageOfPhysicalMemory(createRoot(hosted, heapSizeInFlag, "unknownContainerId"), null, defaultHeapSizePercentageOfAvailableMemory);
+        verifyHeapSizeAsPercentageOfPhysicalMemory(createRoot(hosted, heapSizeInFlag, "unknownContainerId"), null, defaultHeapSizePercentage);
         verifyHeapSizeAsPercentageOfPhysicalMemory(createRoot(hosted), null, 85);
         verifyHeapSizeAsPercentageOfPhysicalMemory(createRoot(hosted, heapSizeInFlag, containerId), null, 89);
-        verifyHeapSizeAsPercentageOfPhysicalMemory(createRoot(!hosted),  null, 0);
-        verifyHeapSizeAsPercentageOfPhysicalMemory(createRoot(!hosted, heapSizeInFlag, containerId), null, 0);
+        verifyHeapSizeAsPercentageOfPhysicalMemory(createRoot(!hosted), null, defaultHeapSizePercentage);
+        verifyHeapSizeAsPercentageOfPhysicalMemory(createRoot(!hosted, heapSizeInFlag, containerId), null, defaultHeapSizePercentage);
 
         // Explicit value overrides all defaults
         verifyHeapSizeAsPercentageOfPhysicalMemory(createRoot(hosted, heapSizeInFlag, containerId),  67, 67);
