@@ -1,7 +1,7 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 #include "params.h"
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.fieldmatch.params");
 
 namespace search::features::fieldmatch {
@@ -26,10 +26,10 @@ Params::Params()
 
 bool Params::valid() {
     if (_proximityTable.size() != (_proximityLimit * 2 + 1)) {
-        LOG(error,
-            "Proximity table length is invalid. Proximity limit is %d, but table has only %zd elements "
-            "(must be proximityLimit * 2 + 1).",
-            _proximityLimit, _proximityTable.size());
+        LOGF(error,
+             "Proximity table length is invalid. Proximity limit is {}, but table has only {} elements "
+             "(must be proximityLimit * 2 + 1).",
+             _proximityLimit, _proximityTable.size());
         return false;
     }
     return true;

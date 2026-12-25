@@ -37,7 +37,7 @@ public class RankingExpressionShadowingTestCase extends AbstractSchemaTestCase {
                         "    \n" +
                         "    rank-profile test {\n" +
                         "        function sin(x) {\n" +
-                        "            expression: x * x\n" +
+                        "            x * x\n" +
                         "        }\n" +
                         "        first-phase {\n" +
                         "            expression: sin(2)\n" +
@@ -72,13 +72,13 @@ public class RankingExpressionShadowingTestCase extends AbstractSchemaTestCase {
                         "    \n" +
                         "    rank-profile test {\n" +
                         "        function tan(x) {\n" +
-                        "            expression: x * x\n" +
+                        "            x * x\n" +
                         "        }\n" +
                         "        function cos(x) {\n" +
-                        "            expression: tan(x)\n" +
+                        "            tan(x)\n" +
                         "        }\n" +
                         "        function sin(x) {\n" +
-                        "            expression: cos(x)\n" +
+                        "            cos(x)\n" +
                         "        }\n" +
                         "        first-phase {\n" +
                         "            expression: sin(2)\n" +
@@ -124,7 +124,7 @@ public class RankingExpressionShadowingTestCase extends AbstractSchemaTestCase {
                         "    \n" +
                         "    rank-profile test {\n" +
                         "        function sin(x) {\n" +
-                        "            expression: x * x\n" +
+                        "            x * x\n" +
                         "        }\n" +
                         "        first-phase {\n" +
                         "            expression: cos(sin(2*2)) + sin(cos(1+4))\n" +
@@ -164,13 +164,13 @@ public class RankingExpressionShadowingTestCase extends AbstractSchemaTestCase {
                         "    \n" +
                         "    rank-profile test {\n" +
                         "        function relu(x) {\n" + // relu is a built in function, redefined here
-                        "            expression: max(1.0, x)\n" +
+                        "            max(1.0, x)\n" +
                         "        }\n" +
                         "        function hidden_layer() {\n" +
-                        "            expression: relu(sum(query(q) * constant(W_hidden), input) + constant(b_input))\n" +
+                        "            relu(sum(query(q) * constant(W_hidden), input) + constant(b_input))\n" +
                         "        }\n" +
                         "        function final_layer() {\n" +
-                        "            expression: sigmoid(sum(hidden_layer * constant(W_final), hidden) + constant(b_final))\n" +
+                        "            sigmoid(sum(hidden_layer * constant(W_final), hidden) + constant(b_final))\n" +
                         "        }\n" +
                         "        second-phase {\n" +
                         "            expression: sum(final_layer)\n" +

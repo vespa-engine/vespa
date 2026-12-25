@@ -5,13 +5,13 @@
 #include "mapnames.h"
 
 #include <vespa/fnet/databuffer.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".searchlib.common.fs4packets");
 
 using std::string_view;
-using vespalib::make_string;
 
 namespace search::fs4transport {
 
@@ -76,17 +76,16 @@ std::string_view FS4Properties::value(uint32_t entry) const noexcept {
 
 std::string FS4Properties::toString(uint32_t indent) const {
     std::string s;
-    s += make_string("%*sProperties {\n", indent, "");
-    s += make_string("%*s  name: ", indent, "");
-    s += _name;
-    s += "\n";
+    std::string padding(indent, ' ');
+    s += std::format("{}Properties {{\n", padding);
+    s += std::format("{}  name: {}\n", padding, _name);
     for (uint32_t i = 0; i < size(); ++i) {
-        s += make_string("%*s  Entry[%d] {\n", indent, "", i);
-        s += make_string("%*s    key  : %s\n", indent, "", string(key(i)).c_str());
-        s += make_string("%*s    value: %s\n", indent, "", string(value(i)).c_str());
-        s += make_string("%*s  }\n", indent, "");
+        s += std::format("{}  Entry[{}] {{\n", padding, i);
+        s += std::format("{}    key  : {}\n", padding, key(i));
+        s += std::format("{}    value: {}\n", padding, value(i));
+        s += std::format("{}  }}\n", padding);
     }
-    s += make_string("%*s}\n", indent, "");
+    s += std::format("{}}}\n", padding);
     return s;
 }
 

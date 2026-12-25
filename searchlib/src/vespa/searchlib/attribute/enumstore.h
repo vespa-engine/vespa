@@ -20,7 +20,6 @@
 #include <vespa/vespalib/datastore/unique_store_string_allocator.h>
 #include <vespa/vespalib/stllike/allocator.h>
 #include <vespa/vespalib/util/buffer.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <cmath>
 
@@ -184,9 +183,9 @@ public:
 
     BatchUpdater make_batch_updater() { return BatchUpdater(*this); }
 
-    const EntryComparator& get_comparator() const noexcept { return _store.get_comparator(); }
+    const ComparatorType& get_comparator() const noexcept override { return _store.get_comparator(); }
 
-    ComparatorType make_comparator(const EntryType& lookup_value) const {
+    ComparatorType make_lookup_comparator(const EntryType& lookup_value) const {
         return _store.get_comparator().make_for_lookup(lookup_value);
     }
 
@@ -211,7 +210,6 @@ public:
     uint64_t get_compaction_count() const override { return _store.get_data_store().get_compaction_count(); }
     void inc_compaction_count() override { _store.get_allocator().get_data_store().inc_compaction_count(); }
     std::unique_ptr<Enumerator> make_enumerator() override;
-    std::unique_ptr<EntryComparator> allocate_comparator() const override;
 
     // Methods below are only relevant for strings, and are templated to only be instantiated on demand.
     template <typename Type> ComparatorType string_lookup_comparator(const Type& lookup_value) const {
@@ -246,7 +244,7 @@ extern template class DataStoreT<search::IEnumStore::Index>;
 
 namespace vespalib::btree {
 
-extern template class BTreeBuilder<search::IEnumStore::Index, BTreeNoLeafData, NoAggregated,
+extern template class BTreeBuilder<search::IEnumStore::Index, void, NoAggregated,
                                    search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;
 extern template class BTreeBuilder<search::IEnumStore::Index, vespalib::datastore::EntryRef, NoAggregated,
                                    search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;

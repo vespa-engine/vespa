@@ -17,7 +17,7 @@
 #include <vespa/searchlib/tensor/tensor_attribute.h>
 #include <vespa/vespalib/geo/zcurve.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.documentretriever");
 
 using document::Document;
@@ -108,15 +108,15 @@ DocumentRetriever::DocumentRetriever(const DocTypeName& docTypeName, const Docum
     const DocumentType* documentType = repo.getDocumentType(docTypeName.getName());
     Field::Set          fields = documentType->getFieldSet();
     int32_t             positionDataTypeId = PositionDataType::getInstance().getId();
-    LOG(debug, "checking document type '%s' for position fields", docTypeName.getName().c_str());
+    LOGF(debug, "checking document type '{}' for position fields", docTypeName.getName());
     Field::Set::Builder attrBuilder;
     for (const Field* field : fields) {
         if ((field->getDataType().getId() == positionDataTypeId) || is_array_of_position_type(field->getDataType())) {
-            LOG(debug, "Field '%s' is a position field", field->getName().c_str());
+            LOGF(debug, "Field '{}' is a position field", field->getName());
             const std::string& zcurve_name = PositionDataType::getZCurveFieldName(field->getName());
             AttributeGuard::UP attr = attr_manager.getAttribute(zcurve_name);
             if (attr && attr->valid()) {
-                LOG(debug, "Field '%s' is a registered attribute field", zcurve_name.c_str());
+                LOGF(debug, "Field '{}' is a registered attribute field", zcurve_name);
                 _possiblePositionFields.emplace_back(field, zcurve_name);
             } else {
                 _areAllFieldsAttributes = false;
@@ -244,8 +244,8 @@ private:
 
 } // namespace
 
-Document::UP DocumentRetriever::getFullDocument(DocumentIdT lid) const {
-    Document::UP doc = _doc_store.read(lid, getDocumentTypeRepo());
+Document::UP DocumentRetriever::getFullDocument(DocumentIdT lid, bool allowCache) const {
+    Document::UP doc = _doc_store.read(lid, getDocumentTypeRepo(), allowCache);
     if (doc) {
         populate(lid, *doc);
     }

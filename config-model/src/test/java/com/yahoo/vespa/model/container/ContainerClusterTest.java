@@ -388,7 +388,8 @@ public class ContainerClusterTest {
         TelemetryConfig config = builder.build();
 
         assertEquals("a1.i1.search-cluster", config.resourceAttribute("service.name"));
-        assertEquals(state.getWantedNodeVespaVersion().toFullString(), config.resourceAttribute("service.version"));
+        // The container sets service.version itself, from the version of the running binary.
+        assertFalse(config.resourceAttribute().containsKey("service.version"));
     }
 
     private void assertNames(SystemName systemName, ApplicationId appId, Set<ContainerEndpoint> globalEndpoints, List<String> expectedSharedL4Names) {

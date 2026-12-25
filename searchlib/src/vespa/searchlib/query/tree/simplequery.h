@@ -128,6 +128,10 @@ struct SimpleSparseTensorWandTerm : SparseTensorWandTerm {
     using SparseTensorWandTerm::SparseTensorWandTerm;
     ~SimpleSparseTensorWandTerm() override;
 };
+struct SimpleSparseTensorDotProductTerm : SparseTensorDotProductTerm {
+    using SparseTensorDotProductTerm::SparseTensorDotProductTerm;
+    ~SimpleSparseTensorDotProductTerm() override;
+};
 struct SimpleFuzzyTerm : FuzzyTerm {
     using FuzzyTerm::FuzzyTerm;
     ~SimpleFuzzyTerm() override;
@@ -162,6 +166,7 @@ struct SimpleQueryNodeTypes {
     using RegExpTerm = SimpleRegExpTerm;
     using NearestNeighborTerm = SimpleNearestNeighborTerm;
     using SparseTensorWandTerm = SimpleSparseTensorWandTerm;
+    using SparseTensorDotProductTerm = SimpleSparseTensorDotProductTerm;
     using FuzzyTerm = SimpleFuzzyTerm;
     using InTerm = SimpleInTerm;
     using WordAlternatives = SimpleWordAlternatives;

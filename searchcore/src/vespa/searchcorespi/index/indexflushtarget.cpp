@@ -4,9 +4,7 @@
 
 #include <vespa/vespalib/util/size_literals.h>
 
-#include <cinttypes>
-
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchcorespi.index.indexflushtarget");
 
 namespace searchcorespi::index {
@@ -41,8 +39,8 @@ bool IndexFlushTarget::needUrgentFlush() const {
     bool urgent = (_numFrozenMemoryIndexes > _maxFrozenMemoryIndexes) ||
                   (getApproxMemoryGain().gain() > ssize_t(16_Gi)) || _indexMaintainer.urgent_memory_index_flush();
     SerialNum flushedSerial = _indexMaintainer.getFlushedSerialNum();
-    LOG(debug, "Num frozen: %u Memory gain: %" PRId64 " Urgent: %d, flushedSerial=%" PRIu64, _numFrozenMemoryIndexes,
-        getApproxMemoryGain().gain(), static_cast<int>(urgent), flushedSerial);
+    LOGF(debug, "Num frozen: {} Memory gain: {} Urgent: {}, flushedSerial={}", _numFrozenMemoryIndexes,
+         getApproxMemoryGain().gain(), urgent, flushedSerial);
     return urgent;
 }
 
@@ -57,6 +55,7 @@ IFlushTarget::SerialNum IndexFlushTarget::getFlushedSerialNum() const {
 void IndexFlushTarget::init_flush(SerialNum   serialNum, std::shared_ptr<search::IFlushToken>,
                                   TaskPromise task_promise) {
     // the target must live until this task is done (handled by flush engine).
+    // Called by document db main executor
     task_promise.set_value(_indexMaintainer.initFlush(serialNum, &_lastStats));
 }
 

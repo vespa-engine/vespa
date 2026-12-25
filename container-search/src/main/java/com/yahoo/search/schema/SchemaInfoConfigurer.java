@@ -42,6 +42,9 @@ class SchemaInfoConfigurer {
                                                                             Field.Type.from(fastMapConfig.valueType())));
             for (var alias : fieldConfig.alias())
                 fieldBuilder.addAlias(alias);
+            if (Field.Type.from(fieldConfig.type()).kind() == Field.Type.Kind.PREDICATE) {
+                fieldBuilder.setPredicateBounds(fieldConfig.predicateLowerBound(), fieldConfig.predicateUpperBound());
+            }
             schemaBuilder.add(fieldBuilder.build());
         }
 
@@ -95,7 +98,9 @@ class SchemaInfoConfigurer {
             for (var field : summaryConfig.fields()) {
                 if (field.dynamic())
                     summaryBuilder.setDynamic(true);
-                summaryBuilder.add(new DocumentSummary.Field(field.name(), field.type()));
+                summaryBuilder.add(new DocumentSummary.Field.Builder(field.name(), field.type())
+                                           .setHighlight(field.highlight())
+                                           .build());
             }
             schemaBuilder.add(summaryBuilder.build());
         }

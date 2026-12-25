@@ -75,7 +75,7 @@
                         <dependency>
                             <groupId>biz.aQute.bnd</groupId>
                             <artifactId>biz.aQute.bndlib</artifactId>
-                            <version>7.4.0</version>
+                            <version>7.5.0</version>
                         </dependency>
                     </dependencies>
                 </plugin>
@@ -615,6 +615,11 @@
                 <groupId>ai.djl.huggingface</groupId>
                 <artifactId>tokenizers</artifactId>
                 <version>${huggingface.vespa.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ch.randelshofer</groupId>
+                <artifactId>fastdoubleparser</artifactId>
+                <version>${fastdoubleparser.vespa.version}</version>
             </dependency>
             <dependency>
                 <groupId>classworlds</groupId>

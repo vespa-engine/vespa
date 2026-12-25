@@ -12,6 +12,8 @@
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/util/exceptions.h>
 
+#include <format>
+
 namespace document::new_config_builder {
 
 using BDocType = ::document::config::DocumenttypesConfigBuilder::Doctype;
@@ -515,9 +517,9 @@ NewDocTypeRep& NewConfigBuilder::document(const std::string& name, int32_t inter
     // Check for ID collision with existing documents
     for (const auto& existing : _config.doctype) {
         if (existing.internalid == internalid && existing.name != name) {
-            throw vespalib::IllegalArgumentException(vespalib::make_string(
-                "Document type ID collision: ID %d is already used by document type '%s', cannot assign to '%s'",
-                internalid, existing.name.c_str(), name.c_str()));
+            throw vespalib::IllegalArgumentException(std::format(
+                "Document type ID collision: ID {} is already used by document type '{}', cannot assign to '{}'",
+                internalid, existing.name, name));
         }
     }
 

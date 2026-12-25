@@ -28,7 +28,7 @@
 #include <filesystem>
 #include <mutex>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.tensor.tensor_attribute_loader");
 
 using search::attribute::AttributeHeader;
@@ -70,7 +70,7 @@ const std::string  tensorTypeTag("tensortype");
 bool can_use_index_save_file(const std::string& attrName, const search::attribute::Config& config,
                              const AttributeHeader& header) {
     if (!config.hnsw_index_params().has_value() || !header.get_hnsw_index_params().has_value()) {
-        LOG(warning, "Attribute %s cannot use saved HNSW index for ANN (missing parameters)", attrName.c_str());
+        LOGF(warning, "Attribute {} cannot use saved HNSW index for ANN (missing parameters)", attrName);
         return false;
     }
     const auto& config_params = config.hnsw_index_params().value();
@@ -78,8 +78,7 @@ bool can_use_index_save_file(const std::string& attrName, const search::attribut
     if ((config_params.max_links_per_node() != header_params.max_links_per_node()) ||
         (config_params.distance_metric() != header_params.distance_metric()))
     {
-        LOG(warning, "Attribute %s cannot use saved HNSW index for ANN, index parameters have changed",
-            attrName.c_str());
+        LOGF(warning, "Attribute {} cannot use saved HNSW index for ANN, index parameters have changed", attrName);
         return false;
     }
     return true;
@@ -313,15 +312,15 @@ bool TensorAttributeLoader::load_index() {
         }
         _attr.commit();
     } catch (const std::runtime_error& ex) {
-        LOG(error, "Exception while loading nearest neighbor index for tensor attribute '%s': %s",
-            _attr.getName().c_str(), ex.what());
+        LOGF(error, "Exception while loading nearest neighbor index for tensor attribute '{}': {}", _attr.getName(),
+             ex.what());
         return false;
     }
     return true;
 }
 
 uint64_t TensorAttributeLoader::get_index_size_on_disk() {
-    auto name = _attr.getBaseFileName() + "." + TensorAttributeSaver::index_file_suffix();
+    auto name = _attr.getBaseFileName().full_path() + "." + TensorAttributeSaver::index_file_suffix();
     if (!std::filesystem::exists(name)) {
         return 0;
     }
@@ -351,7 +350,7 @@ bool TensorAttributeLoader::on_load(vespalib::Executor* executor) {
     if (_index != nullptr) {
         bool use_index_file = false;
         if (has_index_file(_attr)) {
-            auto header = AttributeHeader::extractTags(reader.getDatHeader(), _attr.getBaseFileName());
+            auto header = AttributeHeader::extractTags(reader.getDatHeader(), _attr.getBaseFileName().full_path());
             use_index_file = can_use_index_save_file(_attr.getName(), _attr.getConfig(), header);
         }
         if (use_index_file) {
@@ -377,8 +376,8 @@ void TensorAttributeLoader::check_consistency(uint32_t docid_limit) {
     uint32_t inconsistencies = _index->check_consistency(docid_limit);
     auto     after = vespalib::steady_clock::now();
     double   elapsed = vespalib::to_s(after - before);
-    LOG(info, "%u inconsistencies detected after loading index for attribute %s, (check used %6.3fs)",
-        inconsistencies, _attr.getName().c_str(), elapsed);
+    LOGF(info, "{} inconsistencies detected after loading index for attribute {}, (check used {}s)", inconsistencies,
+         _attr.getName(), elapsed);
 }
 
 } // namespace search::tensor

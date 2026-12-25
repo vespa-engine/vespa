@@ -29,9 +29,10 @@ using vespalib::Generation;
 using vespalib::datastore::CompactionStrategy;
 using vespalib::datastore::EntryComparator;
 
-std::unique_ptr<vespalib::datastore::IUniqueStoreDictionary>
-make_enum_store_dictionary(IEnumStore& store, bool has_postings, const search::DictionaryConfig& dict_cfg,
-                           std::unique_ptr<EntryComparator> compare, std::unique_ptr<EntryComparator> folded_compare);
+std::unique_ptr<IEnumStoreDictionary> make_enum_store_dictionary(IEnumStore& store, bool has_postings,
+                                                                 const search::DictionaryConfig&  dict_cfg,
+                                                                 std::unique_ptr<EntryComparator> compare,
+                                                                 std::unique_ptr<EntryComparator> folded_compare);
 
 template <typename EntryT> void EnumStoreT<EntryT>::free_value_if_unused(Index idx, IndexList& unused) {
     const auto& entry = get_entry_base(idx);
@@ -79,9 +80,11 @@ EnumStoreT<EntryT>::EnumStoreT(bool has_postings, const DictionaryConfig& dict_c
       _compaction_spec(),
       _default_value(default_value),
       _default_value_ref() {
-    _store.set_dictionary(make_enum_store_dictionary(*this, has_postings, dict_cfg, allocate_comparator(),
-                                                     optionally_allocate_folded_comparator()));
-    _dict = static_cast<IEnumStoreDictionary*>(&_store.get_dictionary());
+    auto dict =
+        make_enum_store_dictionary(*this, has_postings, dict_cfg, std::make_unique<ComparatorType>(get_comparator()),
+                                   optionally_allocate_folded_comparator());
+    _dict = dict.get();
+    _store.set_dictionary(std::move(dict));
     setup_default_value_ref();
 }
 
@@ -122,7 +125,7 @@ template <typename EntryT> bool EnumStoreT<EntryT>::get_value(Index idx, EntryT&
 template <typename EntryT> EnumStoreT<EntryT>::NonEnumeratedLoader::~NonEnumeratedLoader() = default;
 
 template <typename EntryT> IEnumStore::Index EnumStoreT<EntryT>::BatchUpdater::insert(EntryType value) {
-    auto cmp = _store.make_comparator(value);
+    auto cmp = _store.make_lookup_comparator(value);
     auto result = _store._dict->add(
         cmp, [this, &value]() -> EntryRef { return _store._store.get_allocator().allocate(value); });
     if (result.inserted()) {
@@ -142,7 +145,7 @@ template <class EntryT> bool EnumStoreT<EntryT>::is_folded_change(Index idx1, In
 }
 
 template <typename EntryT> bool EnumStoreT<EntryT>::find_enum(EntryType value, IEnumStore::EnumHandle& e) const {
-    auto  cmp = make_comparator(value);
+    auto  cmp = make_lookup_comparator(value);
     Index idx;
     if (_dict->find_frozen_index(cmp, idx)) {
         e = idx.ref();
@@ -152,7 +155,7 @@ template <typename EntryT> bool EnumStoreT<EntryT>::find_enum(EntryType value, I
 }
 
 template <typename EntryT> bool EnumStoreT<EntryT>::find_index(EntryType value, Index& idx) const {
-    auto cmp = make_comparator(value);
+    auto cmp = make_lookup_comparator(value);
     return _dict->find_index(cmp, idx);
 }
 
@@ -238,10 +241,6 @@ bool EnumStoreT<EntryT>::consider_compact_dictionary(const CompactionStrategy& c
 
 template <typename EntryT> std::unique_ptr<IEnumStore::Enumerator> EnumStoreT<EntryT>::make_enumerator() {
     return std::make_unique<Enumerator>(*_dict, _store.get_data_store(), false);
-}
-
-template <typename EntryT> std::unique_ptr<EntryComparator> EnumStoreT<EntryT>::allocate_comparator() const {
-    return std::make_unique<ComparatorType>(_store.get_comparator());
 }
 
 template <typename EntryT>

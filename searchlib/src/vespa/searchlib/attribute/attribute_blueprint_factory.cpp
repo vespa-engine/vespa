@@ -37,6 +37,7 @@
 #include <vespa/searchlib/queryeval/nearest_neighbor_blueprint.h>
 #include <vespa/searchlib/queryeval/orlikesearch.h>
 #include <vespa/searchlib/queryeval/predicate_blueprint.h>
+#include <vespa/searchlib/queryeval/sparse_tensor_dot_product_blueprint.h>
 #include <vespa/searchlib/queryeval/sparse_tensor_wand_blueprint.h>
 #include <vespa/searchlib/queryeval/wand/parallel_weak_and_blueprint.h>
 #include <vespa/searchlib/queryeval/wand/parallel_weak_and_search.h>
@@ -47,14 +48,13 @@
 #include <vespa/vespalib/util/issue.h>
 #include <vespa/vespalib/util/regexp.h>
 #include <vespa/vespalib/util/require.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/searchlib/queryeval/field_spec.hpp>
 
 #include <charconv>
 #include <limits>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.attribute.attribute_blueprint_factory");
 
 using search::attribute::BasicType;
@@ -114,7 +114,6 @@ using search::tensor::DenseTensorAttribute;
 using search::tensor::ITensorAttribute;
 using std::string;
 using vespalib::Issue;
-using vespalib::make_string;
 using vespalib::geo::ZCurve;
 
 namespace search {
@@ -261,7 +260,7 @@ public:
             _rangeSearches.push_back(attr.createSearchContext(std::move(term), scParams));
             _estimates.push_back(_rangeSearches.back()->calc_hit_estimate());
             estHits += _estimates.back().est_hits();
-            LOG(debug, "Range [%" PRId64 ",%" PRId64 "] estHits %" PRId64, r.min(), r.max(), estHits);
+            LOGF(debug, "Range [{},{}] estHits {}", r.min(), r.max(), estHits);
         }
         if (estHits > attr.getNumDocs()) {
             estHits = attr.getNumDocs();
@@ -353,7 +352,7 @@ public:
             _location.setVec(attribute);
             estHits = _attribute.getNumDocs();
         }
-        LOG(debug, "location %s in attribute with numdocs %u", loc.getOldFormatString().c_str(), estHits);
+        LOGF(debug, "location {} in attribute with numdocs {}", loc.getOldFormatString(), estHits);
         HitEstimate estimate(estHits, estHits == 0);
         setEstimate(estimate);
     }
@@ -377,7 +376,7 @@ public:
             fef::TermFieldMatchData& tfmd = *tfmda[0];
             return common::create_location_iterator(tfmd, _attribute.getNumDocs(), strict(), _location);
         } else {
-            LOG(debug, "wrong size tfmda: %zu (fallback to old location iterator)\n", tfmda.size());
+            LOGF(debug, "wrong size tfmda: {} (fallback to old location iterator)\n", tfmda.size());
         }
         return FastS_AllocLocationIterator(_attribute.getNumDocs(), strict(), _location);
     }
@@ -397,9 +396,9 @@ public:
 
 Blueprint::UP make_location_blueprint(const FieldSpec& field, const IAttributeVector& attribute, const Location& loc,
                                       const SearchContextParams& scParams) {
-    LOG(debug, "make_location_blueprint(fieldId[%u], p[%d,%d], r[%u], aspect[%u], bb[[%d,%d],[%d,%d]])",
-        field.getFieldId(), loc.point.x, loc.point.y, loc.radius, loc.x_aspect.multiplier, loc.bounding_box.x.low,
-        loc.bounding_box.x.high, loc.bounding_box.y.low, loc.bounding_box.y.high);
+    LOGF(debug, "make_location_blueprint(fieldId[{}], p[{},{}], r[{}], aspect[{}], bb[[{},{}],[{},{}]])",
+         field.getFieldId(), loc.point.x, loc.point.y, loc.radius, loc.x_aspect.multiplier, loc.bounding_box.x.low,
+         loc.bounding_box.x.high, loc.bounding_box.y.low, loc.bounding_box.y.high);
     auto                    post_filter = std::make_unique<LocationPostFilterBlueprint>(field, attribute, loc);
     const common::Location& location = post_filter->location();
     if (location.bounding_box.x.low > location.bounding_box.x.high ||
@@ -412,7 +411,7 @@ Blueprint::UP make_location_blueprint(const FieldSpec& field, const IAttributeVe
     auto pre_filter = std::make_unique<LocationPreFilterBlueprint>(field, attribute, rangeVector, scParams);
     post_filter->set_pre_filter_estimate(pre_filter->getState().estimate());
     if (!pre_filter->should_use()) {
-        LOG(debug, "only use post filter");
+        LOGF(debug, "only use post filter");
         return post_filter;
     }
     auto root = std::make_unique<AndBlueprint>();
@@ -620,8 +619,15 @@ public:
     template <class TermNode> void visitTerm(TermNode& n) {
         SearchContextParams scParams = createContextParams(_field.isFilter());
         scParams.fuzzy_matching_algorithm(getRequestContext().get_create_blueprint_params().fuzzy_matching_algorithm);
-        const string stack = StackDumpCreator::create(n);
-        setResult(std::make_unique<AttributeFieldBlueprint>(_field, _attr, stack, scParams));
+        try {
+            const string stack = StackDumpCreator::create(n);
+            setResult(std::make_unique<AttributeFieldBlueprint>(_field, _attr, stack, scParams));
+        } catch (const vespalib::IllegalArgumentException& ex) {
+            Issue::report(
+                "Failed to create blueprint for term in attribute field '%s': %s. Returning empty blueprint",
+                _field.getName().c_str(), ex.getMessage().c_str());
+            setResult(std::make_unique<queryeval::EmptyBlueprint>(_field));
+        }
     }
 
     void visitLocation(LocationTerm& node) {
@@ -768,8 +774,9 @@ public:
             return fail_nearest_neighbor_term(n, "Query tensor was not found in request context");
         }
         try {
-            auto        calc = tensor::DistanceCalculator::make_with_validation(_attr, *query_tensor);
             const auto& params = getRequestContext().get_create_blueprint_params();
+            const bool  quantize_query = n.get_quantize_query().value_or(params.quantize_query);
+            auto        calc = tensor::DistanceCalculator::make_with_validation(_attr, *query_tensor, quantize_query);
             const auto& hnsw_params = n.get_hnsw_params();
             queryeval::NearestNeighborBlueprint::HnswParams blueprint_hnsw_params{
                 .explore_additional_hits = n.get_explore_additional_hits(),
@@ -787,7 +794,8 @@ public:
                 .target_hits_max_adjustment_factor =
                     hnsw_params.target_hits_max_adjustment_factor.value_or(params.target_hits_max_adjustment_factor)};
             setResult(std::make_unique<queryeval::NearestNeighborBlueprint>(
-                _field, std::move(calc), n.get_target_num_hits(), n.get_allow_approximate(), blueprint_hnsw_params));
+                _field, std::move(calc), n.get_target_num_hits(), n.get_allow_approximate(), quantize_query,
+                blueprint_hnsw_params));
         } catch (const vespalib::IllegalArgumentException& ex) {
             return fail_nearest_neighbor_term(n, ex.getMessage());
         }
@@ -802,12 +810,25 @@ public:
             return setResult(std::make_unique<queryeval::EmptyBlueprint>(_field));
         }
         try {
-            const auto& attr_tensor = queryeval::SparseTensorWandBlueprint::validate(_attr, *query_tensor);
+            const auto& attr_tensor =
+                queryeval::SparseTensorWandBlueprint::validate(_attr, *query_tensor, n.get_score_threshold());
             setResult(std::make_unique<queryeval::SparseTensorWandBlueprint>(
                 _field, attr_tensor, *query_tensor, n.get_target_num_hits(), n.get_score_threshold()));
         } catch (const vespalib::IllegalArgumentException& ex) {
             Issue::report("SparseTensorWandTerm(%s, %s): %s. Returning empty blueprint", _field.getName().c_str(),
                           n.get_query_tensor_name().c_str(), ex.getMessage().c_str());
+            setResult(std::make_unique<queryeval::EmptyBlueprint>(_field));
+        }
+    }
+
+    void visit(query::SparseTensorDotProductTerm& n) override {
+        try {
+            const auto& attr_tensor = queryeval::SparseTensorDotProductBlueprint::validate(_attr);
+            setResult(
+                std::make_unique<queryeval::SparseTensorDotProductBlueprint>(_field, attr_tensor, n.get_labels()));
+        } catch (const vespalib::IllegalArgumentException& ex) {
+            Issue::report("SparseTensorDotProductTerm(%s): %s. Returning empty blueprint", _field.getName().c_str(),
+                          ex.getMessage().c_str());
             setResult(std::make_unique<queryeval::EmptyBlueprint>(_field));
         }
     }

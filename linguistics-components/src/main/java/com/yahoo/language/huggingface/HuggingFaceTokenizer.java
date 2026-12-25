@@ -40,6 +40,7 @@ public class HuggingFaceTokenizer extends AbstractComponent implements Embedder,
 
     private final Path tmpDirectory = uncheck(() -> Files.createTempDirectory("hf-tokenizer-"));
     private final Map<Language, ai.djl.huggingface.tokenizers.HuggingFaceTokenizer> models;
+    private final boolean addSpecialTokens;
 
     @Inject
     public HuggingFaceTokenizer(HuggingFaceTokenizerConfig cfg) { this(new Builder(cfg)); }
@@ -53,6 +54,7 @@ public class HuggingFaceTokenizer extends AbstractComponent implements Embedder,
     }
 
     private HuggingFaceTokenizer(Builder b) {
+        this.addSpecialTokens = b.addSpecialTokens != null ? b.addSpecialTokens : true;
         this.models = withContextClassloader(() -> {
             var models = new EnumMap<Language, ai.djl.huggingface.tokenizers.HuggingFaceTokenizer>(Language.class);
             b.models.forEach((language, path) -> {
@@ -69,8 +71,7 @@ public class HuggingFaceTokenizer extends AbstractComponent implements Embedder,
 
                                var hfb = ai.djl.huggingface.tokenizers.HuggingFaceTokenizer.builder()
                                        .optTokenizerPath(tokenizerDir)
-                                       .optWithOverflowingTokens(true)  // workaround for memory leak in ai.djl.huggingface from version 0.26.0
-                                       .optAddSpecialTokens(b.addSpecialTokens != null ? b.addSpecialTokens : true);
+                                       .optAddSpecialTokens(addSpecialTokens);
                                if (b.maxLength != null) {
                                    hfb.optMaxLength(b.maxLength);
                                    // Override modelMaxLength to workaround HF tokenizer limiting maxLength to 512
@@ -89,8 +90,14 @@ public class HuggingFaceTokenizer extends AbstractComponent implements Embedder,
 
     @Override
     public List<Integer> embed(String text, Context ctx) {
-        var encoding = resolve(ctx.getLanguage()).encode(text);
-        return Arrays.stream(encoding.getIds()).mapToInt(Math::toIntExact).boxed().toList();
+        // Get just the ids, as there may be a lot of tokens
+        long encoding = TokenizersLibrary.LIB.encode(resolve(ctx.getLanguage()).getHandle(), text, addSpecialTokens);
+        try {
+            long[] ids = TokenizersLibrary.LIB.getTokenIds(encoding);
+            return Arrays.stream(ids).mapToInt(Math::toIntExact).boxed().toList();
+        } finally {
+            TokenizersLibrary.LIB.deleteEncoding(encoding);
+        }
     }
 
     @Override
@@ -100,7 +107,7 @@ public class HuggingFaceTokenizer extends AbstractComponent implements Embedder,
 
     @Override
     public List<String> segment(String input, LinguisticsParameters parameters) {
-        return List.of(resolve(parameters.language()).encode(input).getTokens());
+        return List.of(resolve(parameters.language()).encode(input, addSpecialTokens, false).getTokens());
     }
 
     @Override
@@ -109,7 +116,14 @@ public class HuggingFaceTokenizer extends AbstractComponent implements Embedder,
     }
 
     public Encoding encode(String text) { return encode(text, Language.UNKNOWN); }
-    public Encoding encode(String text, Language language) { return Encoding.from(resolve(language).encode(text)); }
+    public Encoding encode(String text, Language language) {
+        return Encoding.from(resolve(language).encode(text, addSpecialTokens, true));
+    }
+
+    /** Returns the encoding of the given text without {@link Encoding#overflowing() what overflows} when truncating. */
+    public Encoding encodeWithoutOverflow(String text, Language language) {
+        return Encoding.from(resolve(language).encode(text, addSpecialTokens, false));
+    }
 
     public String decode(long [] tokens) { return decode(tokens, Language.UNKNOWN); }
     public String decode(long [] tokens, Language language) { return resolve(language).decode(tokens); }

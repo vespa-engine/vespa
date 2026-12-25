@@ -5,7 +5,7 @@
 #include <vespa/check_require.h>
 #include <vespa/vespalib/util/classname.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.query.tree.term");
 
 namespace search::query {
@@ -28,7 +28,7 @@ void Term::setStateFrom(const Term& other) {
 
 queryeval::FieldSpec Term::inner_field_spec(const queryeval::FieldSpec& parentSpec) const {
     auto me = vespalib::getClassName(*this);
-    LOG(debug, "fallback inner_field_spec called for %s", me.c_str());
+    LOGF(debug, "fallback inner_field_spec called for {}", me);
     // should mostly not be called, always returns spec with invalid handle
     const std::string&   name = parentSpec.getName();
     uint32_t             fieldId = parentSpec.getFieldId();

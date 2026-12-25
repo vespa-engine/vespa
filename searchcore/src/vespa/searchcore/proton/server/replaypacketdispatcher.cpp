@@ -5,8 +5,9 @@
 #include <vespa/document/util/serializableexceptions.h>
 #include <vespa/searchcore/proton/feedoperation/operations.h>
 
+#include <format>
+
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -91,11 +92,11 @@ void ReplayPacketDispatcher::replayEntry(const Packet::Entry& entry) {
         break;
     }
     default:
-        throw IllegalStateException(make_string("Got packet entry with unknown type id '%u' from TLS", entry.type()));
+        throw IllegalStateException(std::format("Got packet entry with unknown type id '{}' from TLS", entry.type()));
     }
     if (!is.empty()) {
         throw document::DeserializeException(
-            make_string("Too much data in packet entry (type id '%u', %ld bytes)", entry.type(), is.size()));
+            std::format("Too much data in packet entry (type id '{}', {} bytes)", entry.type(), is.size()));
     }
 }
 

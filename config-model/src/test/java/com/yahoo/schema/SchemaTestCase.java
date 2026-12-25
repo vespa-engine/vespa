@@ -504,12 +504,12 @@ public class SchemaTestCase {
                             "  }" +
                             "  rank-profile r1 {" +
                             "    function f1() {" +
-                            "      expression: fieldMatch(title)" +
+                            "      fieldMatch(title)" +
                             "    }" +
                             "  }" +
                             "  rank-profile r2 {" +
                             "    function f1() {" +
-                            "      expression: fieldMatch(title)" +
+                            "      fieldMatch(title)" +
                             "    }" +
                             "  }" +
                             "  rank-profile r3 inherits r1, r2 {" +
@@ -1194,7 +1194,7 @@ public class SchemaTestCase {
                     rank-profile my_profile inherits default {
 
                         function numerical_1() {
-                            expression: attribute(numerical_1)
+                            attribute(numerical_1)
                         }
 
                         first-phase {
@@ -1366,7 +1366,7 @@ public class SchemaTestCase {
                             rerank-count: 43
                         }
                         function foo() {
-                            expression: attribute(test)
+                            attribute(test)
                         }
                         sort-features {
                             foo

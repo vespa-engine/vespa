@@ -96,7 +96,7 @@ void BTreeInserter<KeyT, DataT, AggrT, CompareT, TraitsT, AggrCalcT>::insert(BTr
     }
     uint32_t       idx = itr.getLeafNodeIdx() + (inRange ? 0 : 1);
     BTreeNode::Ref splitNodeRef;
-    const KeyT*    splitLastKey = nullptr;
+    const KeyType* splitLastKey = nullptr;
     bool           inRightSplit = false;
     AggrT          oldca(AggrCalcT::hasAggregated() ? lnode->getAggregated() : AggrT());
     AggrT          ca;
@@ -121,9 +121,9 @@ void BTreeInserter<KeyT, DataT, AggrT, CompareT, TraitsT, AggrCalcT>::insert(BTr
             ca = lnode->getAggregated();
         }
     }
-    const KeyT* lastKey = &lnode->getLastKey();
-    uint32_t    level = 0;
-    uint32_t    levels = itr.getPathSize();
+    const KeyType* lastKey = &lnode->getLastKey();
+    uint32_t       level = 0;
+    uint32_t       levels = itr.getPathSize();
     for (; level < levels; ++level) {
         typename Iterator::PathElement& pe = itr.getPath(level);
         InternalNodeType*               node(pe.getWNode());

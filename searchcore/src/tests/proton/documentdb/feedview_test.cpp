@@ -223,7 +223,7 @@ struct MyDocumentStore : public test::DummyDocumentStore {
     MyDocumentStore(const document::DocumentTypeRepo& repo) noexcept
         : test::DummyDocumentStore("."), _repo(repo), _docs(), _lastSyncToken(0), _compactLidSpaceLidLimit(0) {}
     ~MyDocumentStore() override;
-    Document::UP read(DocumentIdT lid, const document::DocumentTypeRepo&) const override {
+    Document::UP read(DocumentIdT lid, const document::DocumentTypeRepo&, bool = true) const override {
         auto itr = _docs.find(lid);
         if (itr != _docs.end()) {
             Document::UP retval(itr->second->clone());
@@ -283,8 +283,9 @@ struct MySummaryAdapter : public test::MockSummaryAdapter {
         _removes.push_back(lid);
     }
     const search::IDocumentStore& getDocumentStore() const override { return _store; }
-    std::unique_ptr<Document> get(const DocumentIdT lid, const DocumentTypeRepo& repo) override {
-        return _store.read(lid, repo);
+    std::unique_ptr<Document> get(const DocumentIdT lid, const DocumentTypeRepo& repo,
+                                  bool allowCache = true) override {
+        return _store.read(lid, repo, allowCache);
     }
     void compactLidSpace(uint32_t wantedDocIdLimit) override { _store.compactLidSpace(wantedDocIdLimit); }
 };
@@ -439,8 +440,7 @@ struct SchemaContext {
 Schema make_schema(const DocBuilder& builder) {
     using search::index::schema::CollectionType;
     using search::index::schema::DataType;
-    auto schema =
-        SchemaBuilder(builder).add_indexes({"i1", "url"}).add_attributes({"a1", "a2", "a3", "a4"}).build();
+    auto schema = SchemaBuilder(builder).add_indexes({"i1", "url"}).add_attributes({"a1", "a2", "a3", "a4"}).build();
     // Struct field indexes for the struct field 'name' in the array of struct field 'sa', the key and value of
     // the map of string field 'sm', and the struct field 'name' in the value of the map of struct field 'pm'.
     schema.addIndexField({"sa.name", DataType::STRING, CollectionType::ARRAY});
@@ -536,7 +536,9 @@ struct FixtureBase {
 
     const test::ThreadingServiceObserver& writeServiceObserver() { return _writeService; }
 
-    template <typename FunctionType> void runInMaster(FunctionType func) { test::runInMaster(_writeService, func); }
+    template <typename FunctionType> void run_in_main_thread_service(FunctionType func) {
+        test::run_in_main_thread_service(_writeService, func);
+    }
 
     virtual IFeedView& getFeedView() = 0;
 
@@ -572,7 +574,8 @@ struct FixtureBase {
     void putAndWait(const DocumentContext& docCtx) {
         FeedTokenContext token(_tracer);
         PutOperation     op(docCtx.bid, docCtx.ts, docCtx.doc);
-        runInMaster([this, ft = std::move(token.ft), &op]() mutable { performPut(std::move(ft), op); });
+        run_in_main_thread_service(
+            [this, ft = std::move(token.ft), &op]() mutable { performPut(std::move(ft), op); });
         token.mt.await();
     }
 
@@ -585,7 +588,8 @@ struct FixtureBase {
     void updateAndWait(const DocumentContext& docCtx) {
         FeedTokenContext token(_tracer);
         UpdateOperation  op(docCtx.bid, docCtx.ts, docCtx.upd);
-        runInMaster([this, ft = std::move(token.ft), &op]() mutable { performUpdate(std::move(ft), op); });
+        run_in_main_thread_service(
+            [this, ft = std::move(token.ft), &op]() mutable { performUpdate(std::move(ft), op); });
         token.mt.await();
     }
 
@@ -600,7 +604,8 @@ struct FixtureBase {
     void removeAndWait(const DocumentContext& docCtx) {
         FeedTokenContext         token(_tracer);
         RemoveOperationWithDocId op(docCtx.bid, docCtx.ts, docCtx.doc->getId());
-        runInMaster([this, ft = std::move(token.ft), &op]() mutable { performRemove(std::move(ft), op); });
+        run_in_main_thread_service(
+            [this, ft = std::move(token.ft), &op]() mutable { performRemove(std::move(ft), op); });
         token.mt.await();
     }
 
@@ -620,7 +625,8 @@ struct FixtureBase {
                          pc._params._subDbId);
         op.setTargetLid(toLid);
         Gate gate;
-        runInMaster([&, onDone = std::make_shared<GateCallback>(gate)]() { performMove(op, std::move(onDone)); });
+        run_in_main_thread_service(
+            [&, onDone = std::make_shared<GateCallback>(gate)]() { performMove(op, std::move(onDone)); });
         gate.await();
     }
 
@@ -636,10 +642,10 @@ struct FixtureBase {
     }
     void forceCommitAndWait() {
         Gate gate;
-        runInMaster(
+        run_in_main_thread_service(
             [this, onDone = std::make_shared<GateCallback>(gate)]() { performForceCommit(std::move(onDone)); });
         gate.await();
-        _writeService.master().sync();
+        _writeService.main().sync();
     }
 
     std::string get_trace() { return _tracer._os.str(); }
@@ -654,9 +660,10 @@ struct FixtureBase {
     }
     void compactLidSpaceAndWait(uint32_t wantedLidLimit) {
         Gate gate;
-        runInMaster([&]() { performCompactLidSpace(wantedLidLimit, std::make_shared<GateCallback>(gate)); });
+        run_in_main_thread_service(
+            [&]() { performCompactLidSpace(wantedLidLimit, std::make_shared<GateCallback>(gate)); });
         gate.await();
-        _writeService.master().sync();
+        _writeService.main().sync();
     }
     LastChange get_last_change() { return _gidToLidChangeHandler->get_last_change(); }
     uint32_t get_change_handler_count() { return _gidToLidChangeHandler->get_num_changes(); }
@@ -746,9 +753,9 @@ FastAccessFeedViewFixture::~FastAccessFeedViewFixture() {
 
 // Constructs a feed view with a schema that has the given index in addition to the plain index 'i1'.
 // The struct field indexes of the fixture schema are left out, so that the given index is the only one checked.
-void make_feed_view_with_index(FixtureBase& f, const std::string& index_name,
-                               search::index::schema::CollectionType collection_type =
-                                   search::index::schema::CollectionType::SINGLE) {
+void make_feed_view_with_index(
+    FixtureBase& f, const std::string& index_name,
+    search::index::schema::CollectionType collection_type = search::index::schema::CollectionType::SINGLE) {
     auto schema = std::make_shared<Schema>(SchemaBuilder(f.sc._builder).add_indexes({"i1"}).build());
     schema->addIndexField(Schema::IndexField(index_name, search::index::schema::DataType::STRING, collection_type));
     StoreOnlyFeedView fv(StoreOnlyFeedView::Context(f.sa, std::move(schema), f._dmsc, f.sc.getRepo(),
@@ -897,8 +904,8 @@ TEST(FeedViewTest, require_that_remove_notifies_gid_to_lid_change_handler) {
 namespace {
 
 std::tuple<uint32_t, uint32_t, uint32_t> get_execute_counts(const test::ThreadingServiceObserver& observer) {
-    return std::make_tuple(observer.masterObserver().getExecuteCnt(), observer.indexObserver().getExecuteCnt(),
-                           observer.summaryObserver().getExecuteCnt());
+    return std::make_tuple(observer.main_observer().getExecuteCnt(), observer.index_observer().getExecuteCnt(),
+                           observer.summary_observer().getExecuteCnt());
 }
 
 } // namespace
@@ -908,12 +915,12 @@ TEST(FeedViewTest, require_that_remove_calls_removes_complete_via_delayed_thread
     EXPECT_EQ(std::make_tuple(0u, 0u, 0u), get_execute_counts(f.writeServiceObserver()));
     f.putAndWait(f.doc1(10));
     f.forceCommitAndWait();
-    // put index fields handled in index thread
+    // put index fields handled in document db index thread
     EXPECT_EQ(std::make_tuple(2u, 2u, 2u), get_execute_counts(f.writeServiceObserver()));
     f.removeAndWait(f.doc1(20));
     f.forceCommitAndWait();
-    // remove index fields handled in index thread
-    // delayed remove complete handled in same index thread, then master thread
+    // remove index fields handled in document db index thread
+    // delayed remove complete handled in same document db index thread, then document db main thread
     EXPECT_EQ(std::make_tuple(5u, 4u, 4u), get_execute_counts(f.writeServiceObserver()));
     EXPECT_EQ(1u, f.metaStoreObserver()._removes_complete_cnt);
     ASSERT_FALSE(f.metaStoreObserver()._removes_complete_lids.empty());
@@ -949,7 +956,7 @@ TEST(FeedViewTest, require_that_handleDeleteBucket_removes_documents) {
     // delete bucket for user 1
     DeleteBucketOperation op(docs[0].bid);
     vespalib::Gate        gate;
-    f.runInMaster(
+    f.run_in_main_thread_service(
         [&, onDone = std::make_shared<GateCallback>(gate)]() { f.performDeleteBucket(op, std::move(onDone)); });
     gate.await();
     f.dms_commit();
@@ -1049,7 +1056,7 @@ TEST(FeedViewTest, require_that_removes_are_not_remembered) {
 TEST(FeedViewTest, require_that_heartbeat_propagates_to_index_and_attribute_adapter) {
     SearchableFeedViewFixture f;
     vespalib::Gate            gate;
-    f.runInMaster(
+    f.run_in_main_thread_service(
         [&, onDone = std::make_shared<vespalib::GateCallback>(gate)]() { f.fv.heartBeat(2, std::move(onDone)); });
     gate.await();
     EXPECT_EQ(1, f.miw._heartBeatCount);
@@ -1220,14 +1227,14 @@ TEST(FeedViewTest, update_to_non_indexed_field_does_not_update_index) {
 
 TEST(FeedViewTest, field_path_update_to_indexed_field_updates_index) {
     SearchableFeedViewFixture f;
-    auto trace = put_document_and_assign_by_field_path(f, "i1");
+    auto                      trace = put_document_and_assign_by_field_path(f, "i1");
     EXPECT_NE(std::string::npos, trace.find("put(adapter=index,serialNum=2,lid=1)")) << trace;
     EXPECT_EQ(2u, f.msa._store._lastSyncToken); // document store updated
 }
 
 TEST(FeedViewTest, field_path_update_to_field_with_struct_field_index_updates_index) {
     SearchableFeedViewFixture f;
-    auto trace = put_document_and_assign_by_field_path(f, "sa[0].name");
+    auto                      trace = put_document_and_assign_by_field_path(f, "sa[0].name");
     EXPECT_NE(std::string::npos, trace.find("put(adapter=index,serialNum=2,lid=1)")) << trace;
     EXPECT_EQ(2u, f.msa._store._lastSyncToken); // document store updated
 }
@@ -1236,7 +1243,7 @@ TEST(FeedViewTest, field_path_update_to_field_with_struct_field_indexes_in_map_u
     for (const auto* field_path : {"sm{foo}", "pm{foo}.name"}) {
         SCOPED_TRACE(field_path);
         SearchableFeedViewFixture f;
-        auto trace = put_document_and_assign_by_field_path(f, field_path);
+        auto                      trace = put_document_and_assign_by_field_path(f, field_path);
         EXPECT_NE(std::string::npos, trace.find("put(adapter=index,serialNum=2,lid=1)")) << trace;
         EXPECT_EQ(2u, f.msa._store._lastSyncToken); // document store updated
     }
@@ -1244,7 +1251,7 @@ TEST(FeedViewTest, field_path_update_to_field_with_struct_field_indexes_in_map_u
 
 TEST(FeedViewTest, field_path_update_to_non_indexed_field_does_not_update_index) {
     SearchableFeedViewFixture f;
-    auto trace = put_document_and_assign_by_field_path(f, "s1");
+    auto                      trace = put_document_and_assign_by_field_path(f, "s1");
     EXPECT_EQ(std::string::npos, trace.find("put(adapter=index,serialNum=2")) << trace;
     EXPECT_EQ(2u, f.msa._store._lastSyncToken); // document store updated
 }
@@ -1266,8 +1273,8 @@ TEST(FeedViewTest, index_that_is_not_a_valid_struct_field_index_is_rejected) {
                "struct or map field";
     };
     auto not_valid = [](const std::string& index_name, const std::string& problem) {
-        return "Index '" + index_name + "' in document type 'searchdocument' is not a valid struct field index: " +
-               problem;
+        return "Index '" + index_name +
+               "' in document type 'searchdocument' is not a valid struct field index: " + problem;
     };
     // Not a complex field
     VESPA_EXPECT_EXCEPTION(make_feed_view_with_index(f, "s1.name", CollectionType::ARRAY),
@@ -1300,8 +1307,8 @@ TEST(
     f.populateBeforeCompactLidSpace();
     EXPECT_EQ(std::make_tuple(5u, 4u, 4u), get_execute_counts(f.writeServiceObserver()));
     f.compactLidSpaceAndWait(2);
-    // performIndexForceCommit in index thread, then completion callback
-    // in master thread.
+    // performIndexForceCommit in document db index thread, then completion callback
+    // in document db main thread.
     EXPECT_EQ(std::make_tuple(7u, 7u, 7u), get_execute_counts(f.writeServiceObserver()));
     EXPECT_EQ(2u, f.metaStoreObserver()._compactLidSpaceLidLimit);
     EXPECT_EQ(2u, f.getDocumentStore()._compactLidSpaceLidLimit);
@@ -1318,11 +1325,11 @@ TEST(
     CompactLidSpaceOperation op(0, 2);
     op.setSerialNum(0);
     Gate gate;
-    f.runInMaster(
+    f.run_in_main_thread_service(
         [&, onDone = std::make_shared<GateCallback>(gate)]() { f.fv.handleCompactLidSpace(op, std::move(onDone)); });
     gate.await();
-    f._writeService.master().sync();
-    // Delayed holdUnblockShrinkLidSpace() in index thread, then master thread
+    f._writeService.main().sync();
+    // Delayed holdUnblockShrinkLidSpace() in document db index thread, then document db main thread
     EXPECT_EQ(std::make_tuple(6u, 6u, 5u), get_execute_counts(f.writeServiceObserver()));
     EXPECT_EQ(0u, f.metaStoreObserver()._compactLidSpaceLidLimit);
     EXPECT_EQ(0u, f.getDocumentStore()._compactLidSpaceLidLimit);

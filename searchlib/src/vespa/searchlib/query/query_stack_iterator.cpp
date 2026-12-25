@@ -29,6 +29,14 @@ std::unique_ptr<query::TermVector> QueryStackIterator::get_terms() {
 std::unique_ptr<StringRangeSpec> QueryStackIterator::get_string_range_spec() {
     return std::move(_d.string_range_spec);
 }
+std::vector<std::pair<std::string, double>> QueryStackIterator::get_weighted_labels() {
+    if (!_d.weighted_labels) {
+        return {};
+    }
+    auto result = std::move(*_d.weighted_labels);
+    _d.weighted_labels.reset();
+    return result;
+}
 
 std::string_view QueryStackIterator::DEFAULT_INDEX = "default";
 
@@ -73,6 +81,7 @@ void QueryStackIterator::Data::clear() {
     exploreAdditionalHits = 0;
     fuzzy_max_edit_distance = 0;
     fuzzy_prefix_lock_length = 0;
+    weighted_labels.reset();
 }
 
 } // namespace search

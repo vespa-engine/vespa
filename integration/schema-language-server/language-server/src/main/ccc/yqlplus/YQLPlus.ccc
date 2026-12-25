@@ -330,6 +330,7 @@ select_source:
     (
         <FROM> (
             select_source_sources
+            | select_source_all
             | select_source_from
         )
     )

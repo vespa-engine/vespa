@@ -6,7 +6,7 @@
 
 #include <vespa/check_require.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.memoryconfigstore");
 
 namespace proton {
@@ -60,7 +60,7 @@ void MemoryConfigStore::prune(SerialNum serial) {
 }
 
 void MemoryConfigStore::serializeConfig(SerialNum, vespalib::nbostream&) {
-    LOG(info, "Serialization of config not implemented.");
+    LOGF(info, "Serialization of config not implemented.");
 }
 void MemoryConfigStore::deserializeConfig(SerialNum, vespalib::nbostream&) {
     CHECK(!"Not implemented");

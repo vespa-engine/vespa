@@ -137,6 +137,7 @@ class ValueNode;
 #include <vespa/document/select/valuenodes.h>
 #include <vespa/document/util/stringutil.h>
 #include <vespa/vespalib/util/exceptions.h>
+#include <format>
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -212,7 +213,7 @@ string
 doc_type
     : ident {
           if (doc_type_repo.getDocumentType(*$1) == nullptr) {
-              throw syntax_error(@$, vespalib::make_string("Document type '%s' not found", $1->c_str()));
+              throw syntax_error(@$, std::format("Document type '{}' not found", *$1));
           }
           $$ = new DocType(*steal<string>($1));
       }
@@ -278,7 +279,7 @@ mangled_ident
 field_spec
     : ident "." mangled_ident {
           if (doc_type_repo.getDocumentType(*$1) == nullptr) {
-              throw syntax_error(@$, vespalib::make_string("Document type '%s' not found", $1->c_str()));
+              throw syntax_error(@$, std::format("Document type '{}' not found", *$1));
           }
           $$ = new FieldExprNode(std::make_unique<FieldExprNode>(*steal<string>($1)), *steal<string>($3));
       }

@@ -47,13 +47,13 @@ class SortFeaturesTest {
             }
             rank-profile parent {
                 function key() {
-                    expression: 1.0
+                    1.0
                 }
                 function with_arg(x) {
-                    expression: x
+                    x
                 }
                 function title_bm25() {
-                    expression: bm25(title)
+                    bm25(title)
                 }
             }
             rank-profile child inherits parent {
@@ -105,7 +105,7 @@ class SortFeaturesTest {
 
         Fixture overridden = new Fixture(PROFILE.formatted("""
             function key(x) {
-                expression: x
+                x
             }
             sort-features: §
             """));
@@ -141,7 +141,7 @@ class SortFeaturesTest {
                 }
                 rank-profile p {
                     function key() {
-                        expression: 1.0
+                        1.0
                     }
                     match-features { attribute(price) }
                     summary-features { attribute(price) }

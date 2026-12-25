@@ -3,23 +3,29 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 
 namespace search::attribute {
 
-class BaseName : public std::string {
+/**
+ * Holds the path of an attribute on disk and its name.
+ */
+class BaseName {
+    std::string _full_path{};
+    std::string _attribute_name{};
+    size_t      _dir_path_len{};
+
 public:
-    using string = std::string;
-    BaseName(std::string_view s);
-    BaseName(std::string_view base, std::string_view name);
+    BaseName(std::string_view path);
+    BaseName(std::string_view dir_path, std::string_view name);
     BaseName& operator=(std::string_view s);
     ~BaseName();
 
-    const string& getAttributeName() const { return _name; }
-    string getDirName() const;
+    // only used by tests
+    [[nodiscard]] std::string_view getDirName() const noexcept;
 
-private:
-    static string createAttributeName(std::string_view s);
-    string _name;
+    [[nodiscard]] const std::string& getAttributeName() const noexcept { return _attribute_name; }
+    [[nodiscard]] const std::string& full_path() const noexcept { return _full_path; }
 };
 
 } // namespace search::attribute

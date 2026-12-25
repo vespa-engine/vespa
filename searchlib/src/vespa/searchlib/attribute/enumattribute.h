@@ -12,23 +12,23 @@ namespace search {
 template <typename B> class EnumAttribute : public B {
 protected:
     using BaseClass = B;
-    using Change = typename B::Change;
-    using ChangeVector = typename B::ChangeVector;
-    using DocId = typename B::DocId;
-    using EnumEntryType = typename B::EnumEntryType; // Template argument for enum store
-    using EnumHandle = typename B::EnumHandle;
-    using ValueModifier = typename B::ValueModifier;
+    using Change = B::Change;
+    using ChangeVector = B::ChangeVector;
+    using DocId = B::DocId;
+    using EnumEntryType = B::EnumEntryType; // Template argument for enum store
+    using EnumHandle = B::EnumHandle;
+    using ValueModifier = B::ValueModifier;
 
 public:
-    using EnumVector = typename B::EnumVector;
-    using LoadedVector = typename B::LoadedVector;
+    using EnumVector = B::EnumVector;
+    using LoadedVector = B::LoadedVector;
 
 protected:
     using B::getGenerationHolder;
 
 public:
     using EnumStore = EnumStoreT<EnumEntryType>;
-    using EnumStoreBatchUpdater = typename EnumStore::BatchUpdater;
+    using EnumStoreBatchUpdater = EnumStore::BatchUpdater;
 
 protected:
     using EnumIndex = IEnumStore::Index;

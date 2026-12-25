@@ -12,6 +12,7 @@
 #include <vespa/check_require.h>
 #include <vespa/config-bucketspaces.h>
 #include <vespa/document/bucket/fixed_bucket_spaces.h>
+#include <vespa/searchcorespi/common/tracing.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/lambdatask.h>
@@ -20,9 +21,10 @@
 
 #include <future>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.proton_configurer");
 
+using searchcorespi::common::get_tracer;
 using vespa::config::search::core::ProtonConfig;
 using vespalib::makeLambdaTask;
 
@@ -41,6 +43,25 @@ document::BucketSpace getBucketSpace(const BootstrapConfig& bootstrapConfig, con
     ost << "Could not map from document type name '" << name.getName() << "' to bucket space name";
     throw vespalib::IllegalStateException(ost.view(), VESPA_STRLOC);
 }
+
+class DocTypeNameAndDirHolder {
+    DocTypeName                              _doc_type_name;
+    std::weak_ptr<DocumentDBDirectoryHolder> _dir_holder;
+
+public:
+    DocTypeNameAndDirHolder(DocTypeName                              doc_type_name_in,
+                            std::weak_ptr<DocumentDBDirectoryHolder> _dir_holder_in) noexcept;
+    ~DocTypeNameAndDirHolder();
+    [[nodiscard]] const DocTypeName& doc_type_name() const noexcept { return _doc_type_name; }
+    [[nodiscard]] const std::weak_ptr<DocumentDBDirectoryHolder>& dir_holder() const noexcept { return _dir_holder; }
+};
+
+DocTypeNameAndDirHolder::DocTypeNameAndDirHolder(DocTypeName                              doc_type_name_in,
+                                                 std::weak_ptr<DocumentDBDirectoryHolder> dir_holder_in) noexcept
+    : _doc_type_name(std::move(doc_type_name_in)), _dir_holder(std::move(dir_holder_in)) {
+}
+
+DocTypeNameAndDirHolder::~DocTypeNameAndDirHolder() = default;
 
 } // namespace
 
@@ -113,7 +134,13 @@ void ProtonConfigurer::performReconfigure() {
     // called by proton executor thread
     CHECK(_executor.isCurrentThread());
     auto configSnapshot(getPendingConfigSnapshot());
+    auto tracer = get_tracer();
+    auto span = tracer->StartSpan("reconfigure");
+    span->AddEvent("Start reconfigure");
+    auto scope = tracer->WithActiveSpan(span);
     applyConfig(configSnapshot, InitializeThreads(), false);
+    span->AddEvent("Done reconfigure");
+    span->End();
 }
 
 bool ProtonConfigurer::skipConfig(const ProtonConfigSnapshot* configSnapshot, bool initialConfig) {
@@ -179,10 +206,10 @@ void ProtonConfigurer::configureDocumentDB(const ProtonConfigSnapshot& configSna
         if (bucketSpace != old_bucket_space) {
             const std::string& old_bucket_space_name(document::FixedBucketSpaces::to_string(old_bucket_space));
             const std::string& bucket_space_name(document::FixedBucketSpaces::to_string(bucketSpace));
-            LOG(fatal,
-                "Bucket space for document type %s changed from %s to %s. This triggers undefined behavior on a "
-                "running system. Restarting process immediately to fix it.",
-                docTypeName.getName().c_str(), old_bucket_space_name.c_str(), bucket_space_name.c_str());
+            LOGF(fatal,
+                 "Bucket space for document type {} changed from {} to {}. This triggers undefined behavior on a "
+                 "running system. Restarting process immediately to fix it.",
+                 docTypeName.getName(), old_bucket_space_name, bucket_space_name);
             std::_Exit(1);
         }
         documentDB->reconfigure(documentDBConfig);
@@ -209,26 +236,38 @@ void ProtonConfigurer::pruneDocumentDBs(const ProtonConfigSnapshot& configSnapsh
         DocTypeName docTypeName(ddbConfig.inputdoctypename);
         newDocTypes.insert(docTypeName);
     }
-    auto dbitr = _documentDBs.begin();
+    std::vector<DocTypeName>             removed_doc_type_names;
+    std::vector<DocTypeNameAndDirHolder> removed_doc_type_name_and_dirholders;
+    auto                                 dbitr = _documentDBs.begin();
     while (dbitr != _documentDBs.end()) {
         auto found(newDocTypes.find(dbitr->first));
         if (found == newDocTypes.end()) {
-            _owner.removeDocumentDB(dbitr->first);
-            DocumentDBDirectoryHolder::waitUntilDestroyed(dbitr->second.second);
-            _diskLayout->remove(dbitr->first);
+            removed_doc_type_names.emplace_back(dbitr->first);
+            removed_doc_type_name_and_dirholders.emplace_back(dbitr->first, dbitr->second.second);
             dbitr = _documentDBs.erase(dbitr);
         } else {
             ++dbitr;
         }
+    }
+    if (!removed_doc_type_names.empty()) {
+        _owner.remove_document_dbs(removed_doc_type_names);
+    }
+    for (const auto& removed_doc_type_name_and_dirholder : removed_doc_type_name_and_dirholders) {
+        DocumentDBDirectoryHolder::waitUntilDestroyed(removed_doc_type_name_and_dirholder.dir_holder());
+        _diskLayout->remove(removed_doc_type_name_and_dirholder.doc_type_name());
     }
 }
 
 void ProtonConfigurer::applyInitialConfig(InitializeThreads initializeThreads) {
     // called by proton app main thread
     CHECK(!_executor.isCurrentThread());
+    auto               tracer = get_tracer();
+    auto               span = tracer->GetCurrentSpan();
     std::promise<void> promise;
     auto               future = promise.get_future();
-    _executor.execute(makeLambdaTask([this, executor = std::move(initializeThreads), &promise]() mutable {
+    _executor.execute(makeLambdaTask([this, executor = std::move(initializeThreads), &promise,
+                                      tracer(std::move(tracer)), span(std::move(span))]() mutable {
+        auto scope = tracer->WithActiveSpan(span);
         applyConfig(getPendingConfigSnapshot(), std::move(executor), true);
         promise.set_value();
     }));

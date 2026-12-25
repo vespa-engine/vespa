@@ -2,7 +2,7 @@
 
 #include "arrayoperationnode.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
+#include <format>
 
 namespace search {
 namespace expression {
@@ -31,8 +31,7 @@ ArrayOperationNode& ArrayOperationNode::operator=(const ArrayOperationNode& rhs)
 void ArrayOperationNode::wireAttributes(const IAttributeContext& attrCtx) {
     _attribute = attrCtx.getAttribute(_attributeName);
     if (_attribute == nullptr) {
-        throw std::runtime_error(
-            vespalib::make_string("Failed locating attribute vector '%s'", _attributeName.c_str()));
+        throw std::runtime_error(std::format("Failed locating attribute vector '{}'", _attributeName.c_str()));
     }
 }
 

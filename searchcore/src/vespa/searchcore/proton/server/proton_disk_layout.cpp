@@ -8,7 +8,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.proton_disk_layout");
 
 using search::transactionlog::client::TransLogClient;
@@ -78,7 +78,7 @@ void ProtonDiskLayout::remove(const DocTypeName& docTypeName) {
     vespalib::File::sync(documentsDir);
     TransLogClient tlc(_transport, _tlsSpec);
     if (!tlc.remove(name)) {
-        LOG(fatal, "Failed to remove tls domain %s", name.c_str());
+        LOGF(fatal, "Failed to remove tls domain {}", name);
         LOG_ABORT("Failed to remove tls domain");
     }
     std::filesystem::remove_all(std::filesystem::path(removedDir));

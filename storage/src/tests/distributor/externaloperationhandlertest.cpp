@@ -26,6 +26,8 @@
 
 #include <tests/distributor/distributor_stripe_test_util.h>
 
+#include <format>
+
 using document::AssignValueUpdate;
 using document::DocumentId;
 using document::FieldUpdate;
@@ -104,8 +106,7 @@ struct ExternalOperationHandlerTest : Test, DistributorStripeTestUtil {
     void do_test_tas_condition_no_rewrite(std::shared_ptr<api::TestAndSetCommand> cmd);
 
     static documentapi::TestAndSetCondition bucket_lock_bypass_tas_condition(const std::string& token) {
-        return documentapi::TestAndSetCondition(
-            vespalib::make_string("%s=%s", reindexing_bucket_lock_bypass_prefix(), token.c_str()));
+        return documentapi::TestAndSetCondition(std::format("{}={}", reindexing_bucket_lock_bypass_prefix(), token));
     }
 };
 
@@ -116,19 +117,19 @@ TEST_F(ExternalOperationHandlerTest, bucket_split_mask) {
 
         EXPECT_EQ(document::BucketId(16, 0xffff), operation_context()
                                                       .make_split_bit_constrained_bucket_id(document::DocumentId(
-                                                          vespalib::make_string("id:ns:test:n=%d::", 0xffff)))
+                                                          std::format("id:ns:test:n={}::", 0xffff)))
                                                       .stripUnused());
         EXPECT_EQ(document::BucketId(16, 0), operation_context()
-                                                 .make_split_bit_constrained_bucket_id(document::DocumentId(
-                                                     vespalib::make_string("id:ns:test:n=%d::", 0x10000)))
+                                                 .make_split_bit_constrained_bucket_id(
+                                                     document::DocumentId(std::format("id:ns:test:n={}::", 0x10000)))
                                                  .stripUnused());
         EXPECT_EQ(document::BucketId(16, 0xffff), operation_context()
                                                       .make_split_bit_constrained_bucket_id(document::DocumentId(
-                                                          vespalib::make_string("id:ns:test:n=%d::", 0xffff)))
+                                                          std::format("id:ns:test:n={}::", 0xffff)))
                                                       .stripUnused());
         EXPECT_EQ(document::BucketId(16, 0x100), operation_context()
                                                      .make_split_bit_constrained_bucket_id(document::DocumentId(
-                                                         vespalib::make_string("id:ns:test:n=%d::", 0x100)))
+                                                         std::format("id:ns:test:n={}::", 0x100)))
                                                      .stripUnused());
         close();
     }
@@ -137,11 +138,11 @@ TEST_F(ExternalOperationHandlerTest, bucket_split_mask) {
         createLinks();
         EXPECT_EQ(document::BucketId(20, 0x11111), operation_context()
                                                        .make_split_bit_constrained_bucket_id(document::DocumentId(
-                                                           vespalib::make_string("id:ns:test:n=%d::", 0x111111)))
+                                                           std::format("id:ns:test:n={}::", 0x111111)))
                                                        .stripUnused());
         EXPECT_EQ(document::BucketId(20, 0x22222), operation_context()
                                                        .make_split_bit_constrained_bucket_id(document::DocumentId(
-                                                           vespalib::make_string("id:ns:test:n=%d::", 0x222222)))
+                                                           std::format("id:ns:test:n={}::", 0x222222)))
                                                        .stripUnused());
     }
 }
@@ -178,7 +179,7 @@ std::shared_ptr<api::GetCommand> ExternalOperationHandlerTest::makeGetCommand(co
 }
 
 std::shared_ptr<api::GetCommand> ExternalOperationHandlerTest::makeGetCommandForUser(uint64_t id) const {
-    DocumentId docId(vespalib::make_string("id:foo:test:n=%" PRIu64 ":bar", id));
+    DocumentId docId(std::format("id:foo:test:n={}:bar", id));
     return std::make_shared<api::GetCommand>(makeDocumentBucket(document::BucketId(0)), docId,
                                              document::AllFields::NAME);
 }
@@ -196,7 +197,7 @@ std::shared_ptr<api::UpdateCommand> ExternalOperationHandlerTest::makeUpdateComm
 }
 
 std::shared_ptr<api::UpdateCommand> ExternalOperationHandlerTest::makeUpdateCommandForUser(uint64_t id) const {
-    return makeUpdateCommand("testdoctype1", vespalib::make_string("id::testdoctype1:n=%" PRIu64 ":bar", id));
+    return makeUpdateCommand("testdoctype1", std::format("id::testdoctype1:n={}:bar", id));
 }
 
 std::shared_ptr<api::PutCommand> ExternalOperationHandlerTest::makePutCommand(const std::string& doc_type,
@@ -400,9 +401,9 @@ void ExternalOperationHandlerTest::assert_second_command_rejected_due_to_concurr
     ASSERT_NO_FATAL_FAILURE(start_operation_verify_rejected(std::move(cmd2)));
 
     // TODO reconsider BUSY return code. Need something transient and non-noisy
-    EXPECT_EQ(vespalib::make_string("ReturnCode(BUSY, A mutating operation for document "
-                                    "'%s' is already in progress)",
-                                    expected_id_in_message.c_str()),
+    EXPECT_EQ(std::format("ReturnCode(BUSY, A mutating operation for document "
+                          "'{}' is already in progress)",
+                          expected_id_in_message),
               _sender.reply(0)->getResult().toString());
 }
 
@@ -541,9 +542,9 @@ TEST_F(ExternalOperationHandlerTest, bucket_level_lock_rejection_includes_reason
     // A put towards a bucket that is covered (exactly or transitively) by a locked bucket must be rejected.
     ASSERT_NO_FATAL_FAILURE(start_operation_verify_rejected(std::move(put)));
 
-    EXPECT_EQ(vespalib::make_string("ReturnCode(BUSY, A reindexing operation is in progress for "
-                                    "the data bucket containing '%s')",
-                                    _dummy_id.c_str()),
+    EXPECT_EQ(std::format("ReturnCode(BUSY, A reindexing operation is in progress for "
+                          "the data bucket containing '{}')",
+                          _dummy_id),
               _sender.reply(0)->getResult().toString());
 }
 

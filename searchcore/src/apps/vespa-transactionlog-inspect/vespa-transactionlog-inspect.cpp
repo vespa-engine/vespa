@@ -20,6 +20,7 @@
 
 #include <vespa/config/helper/configgetter.hpp>
 
+#include <format>
 #include <iostream>
 #include <stdexcept>
 #include <thread>
@@ -293,8 +294,7 @@ public:
     void usage() { _opts.writeSyntaxPage(std::cout); }
     virtual void parse() { _opts.parse(); }
     virtual std::string toString() const {
-        return vespalib::make_string("tlsdir=%s, tlsname=%s, listenport=%d", tlsDir.c_str(), tlsName.c_str(),
-                                     listenPort);
+        return std::format("tlsdir={}, tlsname={}, listenport={}", tlsDir, tlsName, listenPort);
     }
     virtual Utility::UP createUtility() const = 0;
 };
@@ -323,7 +323,7 @@ public:
           _fileHeader(),
           _transport(),
           _server(_transport, _bopts.tlsName, _bopts.listenPort, _bopts.tlsDir, _fileHeader),
-          _client(_transport, vespalib::make_string("tcp/localhost:%d", _bopts.listenPort)) {
+          _client(_transport, std::format("tcp/localhost:{}", _bopts.listenPort)) {
         _transport.Start();
     }
     ~BaseUtility() override { _transport.ShutDown(true); }
@@ -382,9 +382,8 @@ struct DumpOperationsOptions : public BaseOptions {
     ~DumpOperationsOptions() override;
     static std::string command() { return "dumpoperations"; }
     std::string toString() const override {
-        return vespalib::make_string("%s, domain=%s, first=%" PRIu64 ", last=%" PRIu64 ", configdir=%s",
-                                     BaseOptions::toString().c_str(), domainName.c_str(), firstSerialNum,
-                                     lastSerialNum, configDir.c_str());
+        return std::format("{}, domain={}, first={}, last={}, configdir={}", BaseOptions::toString(), domainName,
+                           firstSerialNum, lastSerialNum, configDir);
     }
     Utility::UP createUtility() const override;
 };
@@ -454,8 +453,8 @@ struct DumpDocumentsOptions : public DumpOperationsOptions {
         }
     }
     std::string toString() const override {
-        return vespalib::make_string("%s, format=%s, verbose=%s", DumpOperationsOptions::toString().c_str(),
-                                     format.c_str(), (verbose ? "true" : "false"));
+        return std::format("{}, format={}, verbose={}", DumpOperationsOptions::toString(), format,
+                           (verbose ? "true" : "false"));
     }
     Utility::UP createUtility() const override;
 };
@@ -500,11 +499,11 @@ private:
     std::string _tmpArg;
 
     void combineFirstArgs(char** argv) {
-        _tmpArg = vespalib::make_string("%s %s", argv[0], argv[1]).c_str();
+        _tmpArg = std::format("{} {}", argv[0], argv[1]).c_str();
         argv[1] = &_tmpArg[0];
     }
     void replaceFirstArg(char** argv, const std::string& replace) {
-        _tmpArg = vespalib::make_string("%s %s", _programName.c_str(), replace.c_str()).c_str();
+        _tmpArg = std::format("{} {}", _programName, replace).c_str();
         argv[0] = &_tmpArg[0];
     }
     void usageHeader() { std::cout << _programName << " version 0.0\n"; }

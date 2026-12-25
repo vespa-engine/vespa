@@ -10,37 +10,26 @@ import java.util.Objects;
  */
 public class ProvisionContext {
 
+    private final boolean canFail;
     private final ProvisionLogger provisionLogger;
     private final ValidationOverrides validationOverrides;
 
     private ProvisionContext(Builder builder) {
+        this.canFail = builder.canFail;
         this.provisionLogger = Objects.requireNonNull(builder.provisionLogger, "provisionLogger must be set");
         this.validationOverrides = builder.validationOverrides().build();
     }
+
+    /**
+     * Returns true if it's acceptable to throw an exception (we're in a context where provisioning can fail).
+     * Provisioning cannot fail on config server bootstrap.
+     */
+    public boolean canFail() { return canFail; }
 
     /** Returns the logger which receives messages which are returned to the requestor. */
     public ProvisionLogger provisionLogger() { return provisionLogger; }
 
     public ValidationOverrides validationOverrides() { return validationOverrides; }
-
-    public static class Builder {
-
-        private ProvisionLogger provisionLogger;
-
-        private final ValidationOverrides.Builder validationOverrides = new ValidationOverrides.Builder();
-
-        public Builder setLogger(ProvisionLogger provisionLogger) {
-            this.provisionLogger = provisionLogger;
-            return this;
-        }
-
-        public ValidationOverrides.Builder validationOverrides() { return validationOverrides; }
-
-        public ProvisionContext build() {
-            return new ProvisionContext(this);
-        }
-
-    }
 
     /**
      * Validation overrides available in provisioning.
@@ -84,6 +73,35 @@ public class ProvisionContext {
                 return new ValidationOverrides(this);
             }
 
+        }
+
+    }
+
+    public static class Builder {
+
+        private final boolean canFail;
+        private ProvisionLogger provisionLogger;
+
+        private final ValidationOverrides.Builder validationOverrides = new ValidationOverrides.Builder();
+
+        // TODO: Remove after December 2026
+        public Builder() {
+            this.canFail = true;
+        }
+
+        public Builder(boolean canFail) {
+            this.canFail = canFail;
+        }
+
+        public Builder setLogger(ProvisionLogger provisionLogger) {
+            this.provisionLogger = provisionLogger;
+            return this;
+        }
+
+        public ValidationOverrides.Builder validationOverrides() { return validationOverrides; }
+
+        public ProvisionContext build() {
+            return new ProvisionContext(this);
         }
 
     }

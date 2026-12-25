@@ -49,6 +49,15 @@
             <version>${project.version}</version>
             <scope>provided</scope>
         </dependency>
+        <dependency>
+            <!-- Vtag: the Vespa version of the running binary, for the service.version resource attribute.
+                 Must stay provided: with compile scope component.jar is embedded, and this bundle gets its
+                 own copy of com.yahoo.component. -->
+            <groupId>com.yahoo.vespa</groupId>
+            <artifactId>component</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+        </dependency>
 
         <!-- compile => embedded into the bundle; versions managed by container-dependency-versions (opentelemetry-bom).
              Every module is declared directly (not via transitive resolution): the maven-bundle-plugin does not
@@ -136,6 +145,15 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- Vtag's static initializer builds a com.yahoo.component.Version, which uses com.yahoo.text.
+                 component has vespajlib in provided scope, so it does not come with component. At runtime
+                 Vtag is loaded by the container-disc bundle, which gets com.yahoo.text from jdisc_core. -->
+            <groupId>com.yahoo.vespa</groupId>
+            <artifactId>vespajlib</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <!-- InMemorySpanExporter for asserting on emitted spans -->
             <groupId>io.opentelemetry</groupId>
             <artifactId>opentelemetry-sdk-testing</artifactId>
@@ -180,7 +198,7 @@
                         </Export-Package>
                         <!-- Removing io.opentelemetry.sdk.* from Export-Package is NOT enough. opentelemetry-sdk-trace
                              ships 7 shaded-jctools package-info.class files annotated @org.osgi.annotation.bundle.Export;
-                             Embed-Dependency inline=true makes them our content, and bnd's Analyzer.getExportedByAnnotation()
+                             Embed-Dependency puts that jar on the Bundle-ClassPath, so they are bundle content, and bnd's Analyzer.getExportedByAnnotation()
                              re-exports them regardless of Export-Package. Listing all 7 EXPLICITLY here strips them from the
                              annotation-derived export set (Analyzer removeAll, before the export filter is built) without
                              changing bundle content. The wildcard form (...jctools.*) SILENTLY no-ops (string set-difference
@@ -196,8 +214,13 @@
                             io.opentelemetry.sdk.trace.internal.shaded.jctools.util
                         </Private-Package>
                         <!-- compile|runtime: exporter-otlp-common/exporter-common/sdk-common arrive as
-                             runtime transitives; they must be embedded (and thus made private) too. -->
-                        <Embed-Dependency>*;scope=compile|runtime;type=!pom;inline=true</Embed-Dependency>
+                             runtime transitives; they must be embedded (and thus made private) too.
+                             The jars are embedded as jar files under dependencies/ (the same layout as the bundles
+                             built by the bundle-plugin), not unpacked. This plugin only writes the manifest
+                             (Bundle-ClassPath); src/main/assembly/jar-with-dependencies.xml must put the jars at
+                             the same paths. -->
+                        <Embed-Dependency>*;scope=compile|runtime;type=!pom</Embed-Dependency>
+                        <Embed-Directory>dependencies</Embed-Directory>
                         <Embed-Transitive>true</Embed-Transitive>
                         <!-- bnd does NOT auto-mark these optional. Everything we actually use at runtime is
                              embedded (private) above. The only mandatory external package is jackson.core,
@@ -210,10 +233,13 @@
                              ai.vespa.telemetry <- configdefinitions bundle (TelemetryConfig; preinstalled)
                              com.yahoo.security, com.yahoo.security.tls <- security-utils bundle (preinstalled);
                                  these are two SEPARATE OSGi packages, listing the first does not cover the second
-                             com.yahoo.vespa.defaults <- jdisc_core system packages (Defaults) -->
+                             com.yahoo.vespa.defaults <- jdisc_core system packages (Defaults)
+                             com.yahoo.component <- container-disc bundle (Vtag; container-disc embeds component.jar
+                                 and pre-installs this bundle, so the two bundles import from each other) -->
                         <Import-Package>
                             ai.vespa.telemetry,
                             com.fasterxml.jackson.core,
+                            com.yahoo.component,
                             com.yahoo.security,
                             com.yahoo.security.tls,
                             com.yahoo.vespa.defaults,

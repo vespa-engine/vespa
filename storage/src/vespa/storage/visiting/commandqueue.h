@@ -24,7 +24,7 @@ namespace storage {
 template <class Command> class CommandQueue : public vespalib::Printable {
 public:
     struct CommandEntry {
-        using PriorityType = typename Command::Priority;
+        using PriorityType = Command::Priority;
 
         std::shared_ptr<Command> _command;
         vespalib::steady_time    _deadline;

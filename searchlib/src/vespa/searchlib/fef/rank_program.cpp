@@ -18,7 +18,7 @@
 
 #include <algorithm>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".fef.rankprogram");
 
 using vespalib::ExecutionProfiler;
@@ -257,8 +257,8 @@ void RankProgram::setup(const MatchData& md, const IQueryEnvironment& queryEnv, 
         }
     }
     CHECK(_executors.size() == specs.size());
-    LOG(debug, "Num executors = %ld, hot stash = %ld, cold stash = %ld, match data fields = %d", _executors.size(),
-        _hot_stash.count_used(), _cold_stash.count_used(), md.getNumTermFields());
+    LOGF(debug, "Num executors = {}, hot stash = {}, cold stash = {}, match data fields = {}", _executors.size(),
+         _hot_stash.count_used(), _cold_stash.count_used(), md.getNumTermFields());
     if (LOG_WOULD_LOG(debug)) {
         vespalib::hash_map<std::string, size_t> executorStats;
         for (const FeatureExecutor* executor : _executors) {
@@ -270,7 +270,7 @@ void RankProgram::setup(const MatchData& md, const IQueryEnvironment& queryEnv, 
             }
         }
         for (const auto& stat : executorStats) {
-            LOG(debug, "There are %ld executors of type %s", stat.second, stat.first.c_str());
+            LOGF(debug, "There are {} executors of type {}", stat.second, stat.first);
         }
     }
 }

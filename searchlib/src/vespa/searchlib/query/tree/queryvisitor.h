@@ -30,6 +30,7 @@ class RegExpTerm;
 class SameElement;
 class NearestNeighborTerm;
 class SparseTensorWandTerm;
+class SparseTensorDotProductTerm;
 class TrueQueryNode;
 class FalseQueryNode;
 class FuzzyTerm;
@@ -65,6 +66,7 @@ struct QueryVisitor {
     virtual void visit(RegExpTerm&) = 0;
     virtual void visit(NearestNeighborTerm&) = 0;
     virtual void visit(SparseTensorWandTerm&) = 0;
+    virtual void visit(SparseTensorDotProductTerm&) = 0;
     virtual void visit(TrueQueryNode&) = 0;
     virtual void visit(FalseQueryNode&) = 0;
     virtual void visit(FuzzyTerm&) = 0;

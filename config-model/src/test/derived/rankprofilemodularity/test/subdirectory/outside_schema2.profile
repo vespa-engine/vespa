@@ -1,7 +1,7 @@
 rank-profile outside_schema2 {
 
     function fo2() {
-        expression: random
+        random
     }
 
     first-phase {

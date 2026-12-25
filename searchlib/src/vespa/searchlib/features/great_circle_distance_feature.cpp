@@ -15,7 +15,7 @@
 #include <cmath>
 #include <limits>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.great_circle_distance_feature");
 
 using namespace search::fef;
@@ -101,11 +101,11 @@ bool GreatCircleDistanceBlueprint::setup(const IIndexEnvironment& env, const Par
         if (params[0].getValue() == "field") {
             _field_name = params[1].getValue();
         } else {
-            LOG(error, "first argument must be 'field' but was '%s'", params[0].getValue().c_str());
+            LOGF(error, "first argument must be 'field' but was '{}'", params[0].getValue());
             return false;
         }
     } else {
-        LOG(error, "Wants 2 parameters, but got %zd", params.size());
+        LOGF(error, "Wants 2 parameters, but got {}", params.size());
         return false;
     }
     std::string z = document::PositionDataType::getZCurveFieldName(_field_name);
@@ -113,9 +113,9 @@ bool GreatCircleDistanceBlueprint::setup(const IIndexEnvironment& env, const Par
     if (fi != nullptr && fi->hasAttribute()) {
         auto dt = fi->get_data_type();
         auto ct = fi->collection();
-        LOG(spam, "index env has attribute for field '%s' which is: %s%s", z.c_str(),
-            (ct == CollectionType::SINGLE ? "" : (ct == CollectionType::ARRAY ? "array of " : "collection of ")),
-            (dt == DataType::INT64 ? "int64" : (dt == DataType::DOUBLE ? "double" : "something")));
+        LOGF(spam, "index env has attribute for field '{}' which is: {}{}", z,
+             (ct == CollectionType::SINGLE ? "" : (ct == CollectionType::ARRAY ? "array of " : "collection of ")),
+             (dt == DataType::INT64 ? "int64" : (dt == DataType::DOUBLE ? "double" : "something")));
         /* we can't check these because streaming has wrong information
         if (dt == DataType::INT64) {
             if (ct == CollectionType::SINGLE || ct == CollectionType::ARRAY) {
@@ -126,10 +126,9 @@ bool GreatCircleDistanceBlueprint::setup(const IIndexEnvironment& env, const Par
         return setup_geopos(z);
     }
     if (env.getFieldByName(_field_name) == nullptr && fi == nullptr) {
-        LOG(error, "unknown field '%s' for rank feature %s\n", _field_name.c_str(), getName().c_str());
+        LOGF(error, "unknown field '{}' for rank feature {}\n", _field_name, getName());
     } else {
-        LOG(error, "field '%s' must be type position and attribute for rank feature %s\n", _field_name.c_str(),
-            getName().c_str());
+        LOGF(error, "field '{}' must be type position and attribute for rank feature {}\n", _field_name, getName());
     }
     return false;
 }
@@ -144,20 +143,19 @@ FeatureExecutor& GreatCircleDistanceBlueprint::createExecutor(const IQueryEnviro
     for (auto loc_ptr : env.getAllLocations()) {
         if (loc_ptr && loc_ptr->location.valid()) {
             if (loc_ptr->field_name == _attr_name || loc_ptr->field_name == _field_name) {
-                LOG(debug, "found loc from query env matching '%s'", _attr_name.c_str());
+                LOGF(debug, "found loc from query env matching '{}'", _attr_name);
                 matching_locs.push_back(loc_ptr);
             } else {
-                LOG(debug, "found loc(%s) from query env not matching arg(%s)", loc_ptr->field_name.c_str(),
-                    _attr_name.c_str());
+                LOGF(debug, "found loc({}) from query env not matching arg({})", loc_ptr->field_name, _attr_name);
                 other_locs.push_back(loc_ptr);
             }
         }
     }
     if (matching_locs.empty() && other_locs.empty()) {
-        LOG(debug, "createExecutor: no valid locations");
+        LOGF(debug, "createExecutor: no valid locations");
         return stash.create<GCDExecutor>(matching_locs, nullptr);
     }
-    LOG(debug, "createExecutor: valid location, attribute='%s'", _attr_name.c_str());
+    LOGF(debug, "createExecutor: valid location, attribute='{}'", _attr_name);
     pos = env.getAttributeContext().getAttribute(_attr_name);
     if (pos != nullptr) {
         if (!pos->isIntegerType()) {
@@ -172,7 +170,8 @@ FeatureExecutor& GreatCircleDistanceBlueprint::createExecutor(const IQueryEnviro
     } else {
         Issue::report("distance feature: The position attribute '%s' was not found.", _attr_name.c_str());
     }
-    LOG(debug, "use '%s' locations with pos=%p", matching_locs.empty() ? "other" : "matching", pos);
+    LOGF(debug, "use '{}' locations with pos={}", matching_locs.empty() ? "other" : "matching",
+         static_cast<const void*>(pos));
     return stash.create<GCDExecutor>(matching_locs.empty() ? other_locs : matching_locs, pos);
 }
 

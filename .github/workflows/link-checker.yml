@@ -2,15 +2,12 @@ name: Link checker
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - master
+  schedule:
+    - cron: "0 2 * * 1-5"
   pull_request:
     branches:
       - master
     types: [opened, synchronize, reopened, labeled]
-  schedule:
-    - cron: "0 2 * * 1-5"
 
 defaults:
   run:
@@ -21,9 +18,11 @@ permissions:
 
 jobs:
   test:
+    # Run on PRs with run-link-check. Adding another label does not start a check.
     if: >-
       github.event_name != 'pull_request' ||
-      contains(github.event.pull_request.labels.*.name, 'run-link-check')
+      (contains(github.event.pull_request.labels.*.name, 'run-link-check') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'run-link-check'))
     name: htmlproofer
     runs-on: ubuntu-latest
 
@@ -35,7 +34,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 4.0.9
+          ruby-version: 4.0.10
 
       - name: bundle install
         run: |
@@ -77,7 +76,7 @@ jobs:
             --typhoeus '{"connecttimeout": 10, "timeout": 30, "accept_encoding": "zstd,br,gzip,deflate"}' \
             _site
 
-      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         id: app-token
         continue-on-error: true
         with:

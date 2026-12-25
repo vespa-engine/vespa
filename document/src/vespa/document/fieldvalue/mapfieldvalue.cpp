@@ -15,7 +15,7 @@
 #include <algorithm>
 #include <ostream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".document.fieldvalue.map");
 
 using vespalib::Identifiable;
@@ -341,7 +341,7 @@ ssize_t MapFieldValue::findIndex(const FieldValue& key) const {
 bool MapFieldValue::checkAndRemove(const FieldValue& key, ModificationStatus status, bool wasModified,
                                    std::vector<const FieldValue*>& keysToRemove) const {
     if (status == ModificationStatus::REMOVED) {
-        LOG(spam, "will remove: %s", key.toString().c_str());
+        LOGF(spam, "will remove: {}", key.toString());
         keysToRemove.push_back(&key);
         return true;
     } else if (status == ModificationStatus::MODIFIED) {
@@ -360,17 +360,17 @@ ModificationStatus MapFieldValue::iterateNestedImpl(PathRange nested, IteratorHa
 
     uint32_t index(0);
     if (!nested.atEnd()) {
-        LOG(spam, "not yet at end of field path");
+        LOGF(spam, "not yet at end of field path");
         const FieldPathEntry& fpe = nested.cur();
         switch (fpe.getType()) {
         case FieldPathEntry::MAP_KEY: {
-            LOG(spam, "MAP_KEY");
+            LOGF(spam, "MAP_KEY");
             const_iterator iter = find(fpe.getLookupKey());
             if (iter != end()) {
                 wasModified = checkAndRemove(fpe.getLookupKey(), iter->second->iterateNested(nested.next(), handler),
                                              wasModified, keysToRemove);
             } else if (handler.createMissingPath()) {
-                LOG(spam, "creating missing path");
+                LOGF(spam, "creating missing path");
                 FieldValue::UP     val = getMapType().getValueType().createFieldValue();
                 ModificationStatus status = val->iterateNested(nested.next(), handler);
                 if (status == ModificationStatus::MODIFIED) {
@@ -381,7 +381,7 @@ ModificationStatus MapFieldValue::iterateNestedImpl(PathRange nested, IteratorHa
             break;
         }
         case FieldPathEntry::MAP_ALL_KEYS:
-            LOG(spam, "MAP_ALL_KEYS");
+            LOGF(spam, "MAP_ALL_KEYS");
             for (const auto& entry : *this) {
                 handler.setArrayIndex(index++);
                 if (isWSet) {
@@ -392,7 +392,7 @@ ModificationStatus MapFieldValue::iterateNestedImpl(PathRange nested, IteratorHa
             }
             break;
         case FieldPathEntry::MAP_ALL_VALUES:
-            LOG(spam, "MAP_ALL_VALUES");
+            LOGF(spam, "MAP_ALL_VALUES");
             for (const auto& entry : *this) {
                 handler.setArrayIndex(index++);
                 wasModified = checkAndRemove(*entry.second, entry.second->iterateNested(nested.next(), handler),
@@ -400,10 +400,10 @@ ModificationStatus MapFieldValue::iterateNestedImpl(PathRange nested, IteratorHa
             }
             break;
         case FieldPathEntry::VARIABLE: {
-            LOG(spam, "VARIABLE");
+            LOGF(spam, "VARIABLE");
             VariableMap::iterator iter = handler.getVariables().find(fpe.getVariableName());
             if (iter != handler.getVariables().end()) {
-                LOG(spam, "variable key = %s", iter->second.key->toString().c_str());
+                LOGF(spam, "variable key = {}", iter->second.key->toString());
                 const_iterator found = find(*iter->second.key);
                 if (found != end()) {
                     wasModified =
@@ -414,9 +414,10 @@ ModificationStatus MapFieldValue::iterateNestedImpl(PathRange nested, IteratorHa
                 PathRange next = nested.next();
                 for (const auto& entry : *this) {
                     handler.setArrayIndex(index++);
-                    LOG(spam, "key is '%s'", entry.first->toString().c_str());
+                    LOGF(spam, "key is '{}'", entry.first->toString());
                     handler.getVariables()[fpe.getVariableName()] = IndexValue(*entry.first);
-                    LOG(spam, "vars at this time = %s", handler.getVariables().toString().c_str());
+                    LOGF(spam, "vars at this time = {}", handler.getVariables().toString());
+                    ;
                     wasModified = checkAndRemove(*entry.first, entry.second->iterateNested(next, handler),
                                                  wasModified, keysToRemove);
                 }
@@ -425,7 +426,7 @@ ModificationStatus MapFieldValue::iterateNestedImpl(PathRange nested, IteratorHa
             break;
         }
         default:
-            LOG(spam, "default");
+            LOGF(spam, "default");
             for (const auto& entry : *this) {
                 handler.setArrayIndex(index++);
                 if (isWSet) {
@@ -441,19 +442,19 @@ ModificationStatus MapFieldValue::iterateNestedImpl(PathRange nested, IteratorHa
             break;
         }
     } else {
-        LOG(spam, "at end of field path");
+        LOGF(spam, "at end of field path");
         ModificationStatus status = handler.modify(const_cast<FieldValue&>(complexFieldValue));
 
         if (status == ModificationStatus::REMOVED) {
-            LOG(spam, "status = REMOVED");
+            LOGF(spam, "status = REMOVED");
             return status;
         } else if (status == ModificationStatus::MODIFIED) {
-            LOG(spam, "status = MODIFIED");
+            LOGF(spam, "status = MODIFIED");
             wasModified = true;
         }
 
         if (handler.handleComplex(complexFieldValue)) {
-            LOG(spam, "calling handler.handleComplex for all map keys");
+            LOGF(spam, "calling handler.handleComplex for all map keys");
             for (const auto& entry : *this) {
                 handler.setArrayIndex(index++);
                 if (isWSet) {
@@ -471,14 +472,14 @@ ModificationStatus MapFieldValue::iterateNestedImpl(PathRange nested, IteratorHa
     }
     handler.setWeight(1);
     for (const FieldValue* key : keysToRemove) {
-        LOG(spam, "erasing map entry with key %s", key->toString().c_str());
+        LOGF(spam, "erasing map entry with key {}", key->toString());
         const_cast<MapFieldValue&>(*this).erase(*key);
     }
     return wasModified ? ModificationStatus::MODIFIED : ModificationStatus::NOT_MODIFIED;
 }
 
 ModificationStatus MapFieldValue::onIterateNested(PathRange nested, IteratorHandler& handler) const {
-    LOG(spam, "iterating over MapFieldValue");
+    LOGF(spam, "iterating over MapFieldValue");
     return iterateNestedImpl(nested, handler, *this);
 }
 

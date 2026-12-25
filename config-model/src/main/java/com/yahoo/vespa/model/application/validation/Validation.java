@@ -20,10 +20,10 @@ import com.yahoo.vespa.model.application.validation.change.IndexedSearchClusterC
 import com.yahoo.vespa.model.application.validation.change.IndexingModeChangeValidator;
 import com.yahoo.vespa.model.application.validation.change.NodeResourceChangeValidator;
 import com.yahoo.vespa.model.application.validation.change.RestartOnDeployForLocalLLMValidator;
+import com.yahoo.vespa.model.application.validation.change.RestartOnDeployForMlModelChangesValidator;
 import com.yahoo.vespa.model.application.validation.change.RestartOnDeployForContainerThreadpoolChangeValidator;
-import com.yahoo.vespa.model.application.validation.change.RestartOnDeployForOnnxModelChangesValidator;
 import com.yahoo.vespa.model.application.validation.change.RestartOnDeployForSidecarValidator;
-import com.yahoo.vespa.model.application.validation.change.RestartOnDeployForTritonOnnxRuntimeValidator;
+import com.yahoo.vespa.model.application.validation.change.RestartOnDeployForTritonRuntimeValidator;
 import com.yahoo.vespa.model.application.validation.change.StartupCommandChangeValidator;
 import com.yahoo.vespa.model.application.validation.change.StreamingSearchClusterChangeValidator;
 import com.yahoo.vespa.model.application.validation.change.VespaRestartAction;
@@ -124,6 +124,7 @@ public class Validation {
         new MaxDocumentSizeValidator().validate(execution);
         new QuantizedTensorValidator().validate(execution);
         new PaddingBucketsValidator().validate(execution);
+        new GgufEmbedderValidator().validate(execution);
     }
 
     private static void validateFirstTimeDeployment(Execution execution) {
@@ -145,9 +146,9 @@ public class Validation {
         new CertificateRemovalChangeValidator().validate(execution);
         new RedundancyValidator().validate(execution);
         new MinimumNodeCountValidator().validate(execution);
-        new RestartOnDeployForOnnxModelChangesValidator().validate(execution);
+        new RestartOnDeployForMlModelChangesValidator().validate(execution);
         new RestartOnDeployForLocalLLMValidator().validate(execution);
-        new RestartOnDeployForTritonOnnxRuntimeValidator().validate(execution);
+        new RestartOnDeployForTritonRuntimeValidator().validate(execution);
         new DataplaneTokenRemovalValidator().validate(execution);
         new DataplaneProxyChangeValidator().validate(execution);
         new RestartOnDeployForSidecarValidator().validate(execution);
@@ -155,26 +156,35 @@ public class Validation {
     }
 
     public interface Context {
+
         /** Auxiliary deploy state of the application. */
         DeployState deployState();
+
         /** The model to validate. */
         VespaModel model();
+
         /** Report a failed validation which cannot be overridden; this results in an {@link IllegalArgumentException}. */
         default void illegal(String message) { illegal(message, null); }
+
         /** Report a failed validation which cannot be overridden; this results in an {@link IllegalArgumentException}. */
         void illegal(String message, Throwable cause);
+
         /** Report a failed validation which can be overridden; this results in a {@link ValidationException}. */
         void invalid(ValidationId id, String message);
+
     }
 
     public interface ChangeContext extends Context {
+
         /** The previous model, if any. */
         VespaModel previousModel();
+
         /**
          * Report an action the user must take to change to the new configuration.
          * If the action has a {@link ValidationId}, {@link #invalid} is also called for this id, and the action's message.
          */
         void require(ConfigChangeAction action);
+
     }
 
     public static class Execution implements ChangeContext {
@@ -185,7 +195,7 @@ public class Validation {
         private final DeployState deployState;
         private final List<ConfigChangeAction> actions = new ArrayList<>();
 
-        Execution(VespaModel model, DeployState deployState) {
+        public Execution(VespaModel model, DeployState deployState) {
             this.model = model;
             this.deployState = deployState;
         }

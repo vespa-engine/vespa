@@ -18,10 +18,9 @@
 
 namespace search::attribute {
 
-using vespalib::btree::BTreeNoLeafData;
 using vespalib::datastore::EntryRefFilter;
 
-PostingStoreBase2::PostingStoreBase2(IEnumStoreDictionary& dictionary, Status& status, const Config& config)
+PostingStoreBase2::PostingStoreBase2(IPostingListRefs& dictionary, Status& status, const Config& config)
     : _bvSize(64u),
       _bvCapacity(128u),
       _minBvDocFreq(64),
@@ -58,7 +57,7 @@ bool PostingStoreBase2::resizeBitVectors(uint32_t newSize, uint32_t newCapacity)
 }
 
 template <typename DataT>
-PostingStore<DataT>::PostingStore(IEnumStoreDictionary& dictionary, Status& status, const Config& config)
+PostingStore<DataT>::PostingStore(IPostingListRefs& dictionary, Status& status, const Config& config)
     : Parent(false), PostingStoreBase2(dictionary, status, config), _bvType(1, 1024u, RefType::offsetSize()) {
     // TODO: Add type for bitvector
     _store.addType(&_bvType);
@@ -492,7 +491,12 @@ typename PostingStore<DataT>::AggregatedType PostingStore<DataT>::getAggregated(
                 const BTreeType* tree = getTreeEntry(iRef2);
                 return tree->getAggregated(_allocator);
             }
-            return AggregatedType();
+            if constexpr (AggrCalcType::hasAggregated()) {
+                // Bitvector without btree: all postings implicitly have bitVectorWeight()
+                return AggregatedType(bitVectorWeight(), bitVectorWeight());
+            } else {
+                return AggregatedType();
+            }
         }
         const BTreeType* tree = getTreeEntry(iRef);
         return tree->getAggregated(_allocator);
@@ -705,7 +709,8 @@ PostingStore<DataT>::make_bitvector_iterator(RefType ref, uint32_t doc_id_limit,
     return BitVectorIterator::create(&bv, std::min(bv.size(), doc_id_limit), match_data, strict, false);
 }
 
-template class PostingStore<BTreeNoLeafData>;
+template class PostingStore<void>;
 template class PostingStore<int32_t>;
+template class PostingStore<float>;
 
 } // namespace search::attribute

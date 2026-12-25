@@ -1544,6 +1544,7 @@
       "public static com.yahoo.tensor.TensorType$Value valueOf(java.lang.String)",
       "public java.lang.String id()",
       "public boolean isEqualOrLargerThan(com.yahoo.tensor.TensorType$Value)",
+      "public boolean isAutocastableTo(com.yahoo.tensor.TensorType$Value)",
       "public static com.yahoo.tensor.TensorType$Value largestOf(java.util.List)",
       "public static com.yahoo.tensor.TensorType$Value largestOf(com.yahoo.tensor.TensorType$Value, com.yahoo.tensor.TensorType$Value)",
       "public java.lang.String toString()",
@@ -1580,7 +1581,9 @@
       "public int indexOfDimensionAsInt(java.lang.String)",
       "public java.util.Optional sizeOfDimension(java.lang.String)",
       "public boolean isAssignableTo(com.yahoo.tensor.TensorType)",
+      "public boolean isAssignableTo(com.yahoo.tensor.TensorType, boolean)",
       "public boolean isConvertibleTo(com.yahoo.tensor.TensorType)",
+      "public boolean isConvertibleTo(com.yahoo.tensor.TensorType, boolean)",
       "public boolean isRenamableTo(com.yahoo.tensor.TensorType)",
       "public java.lang.String toString()",
       "public boolean equals(java.lang.Object)",
@@ -3190,7 +3193,10 @@
       "public void <init>(java.lang.String)",
       "public void <init>(java.lang.String, java.lang.String)",
       "public boolean matches(java.lang.String)",
-      "public static java.lang.String charsAndNumbers()"
+      "public static java.lang.String asciiLetters()",
+      "public static java.lang.String charsAndUnderscore()",
+      "public static java.lang.String charsAndNumbers()",
+      "public static java.lang.String charsNumbersAndUnderscore()"
     ],
     "fields" : [ ]
   },

@@ -502,6 +502,16 @@ public class QueryTestCase {
     }
 
     @Test
+    void testExcludedSourcesAreNotInYqlRepresentation() {
+        Query q = new Query("?query=test&type=all&model.sources=-cluster2");
+        assertEquals("select * from sources * where default contains \"test\"", q.yqlRepresentation());
+        assertTrue(q.toDetailString().contains("excludedSources=[cluster2]"), q.toDetailString());
+
+        q = new Query("?query=test&type=all&model.sources=cluster1,-cluster2");
+        assertEquals("select * from cluster1 where default contains \"test\"", q.yqlRepresentation());
+    }
+
+    @Test
     void testDefaultIndexAlias() {
         SearchDefinition test = new SearchDefinition("test");
         Index year = new Index("year");
@@ -1090,7 +1100,7 @@ public class QueryTestCase {
             fail("Expected exception");
         }
         catch (IllegalArgumentException e) {
-            assertEquals("Cannot add 'OR (AND )' to '(AND )' as it would create a cycle", e.getMessage());
+            assertEquals("Cannot add 'OR (AND)' to '(AND)' as it would create a cycle", e.getMessage());
         }
 
         try {
@@ -1100,7 +1110,7 @@ public class QueryTestCase {
             fail("Expected exception");
         }
         catch (IllegalArgumentException e) {
-            assertEquals("Cannot add '(AND (OR ))' to '(OR )' as it would create a cycle", e.getMessage());
+            assertEquals("Cannot add '(AND (OR))' to '(OR)' as it would create a cycle", e.getMessage());
         }
     }
 
@@ -1404,7 +1414,7 @@ public class QueryTestCase {
         var profile = new QueryProfile("test");
         profile.set("model.type", "any", null);
         profile.set("model.type.isYqlDefault", "true", null);
-        var query = new Query(httpEncode("?yql=select * from sources * where userInput(@q)" +
+        var query = new Query(httpEncode("?yql=select * from * where userInput(@q)" +
                                          "&q=a b"),
                               profile.compile(null));
         Result r = new Execution(new Chain<>(new MinimalQueryInserter()), Execution.Context.createContextStub()).search(query);
@@ -1416,7 +1426,7 @@ public class QueryTestCase {
         var profile = new QueryProfile("test");
         profile.set("model.type", "linguistics", null);
         profile.set("model.type.isYqlDefault", "true", null);
-        var query = new Query(httpEncode("?yql=select * from sources * where default contains 'Cars'"),
+        var query = new Query(httpEncode("?yql=select * where default contains 'Cars'"),
                               profile.compile(null));
         Result r = new Execution(new Chain<>(new MinimalQueryInserter()), Execution.Context.createContextStub()).search(query);
         assertEquals("select * from sources * where default contains ({stem: false, normalizeCase: false, accentDrop: false}\"car\")",
@@ -1438,7 +1448,7 @@ public class QueryTestCase {
         profile.set("model.type.isYqlDefault", "true", null);
 
         {
-            String parsedYql = parse("select * from sources * where default contains 'color'",
+            String parsedYql = parse("select * where default contains 'color'",
                                      mockLinguistics,
                                      profile);
             assertEquals("select * from sources * where default contains ({origin: {original: \"color\", offset: 0, length: 5}, id: 1, normalizeCase: false, accentDrop: false}alternatives({\"color\": 1.0, \"colour\": 1.0}))",
@@ -1448,7 +1458,7 @@ public class QueryTestCase {
         }
 
         {
-            String parsedYql = parse("select * from sources * where default contains near('color', 'red')",
+            String parsedYql = parse("select * where default contains near('color', 'red')",
                                      mockLinguistics,
                                      profile);
             assertEquals("select * from sources * where default contains near(({origin: {original: \"color\", offset: 0, length: 5}, id: 1, normalizeCase: false, accentDrop: false}alternatives({\"color\": 1.0, \"colour\": 1.0})), ({stem: false, normalizeCase: false, accentDrop: false, id: 2}\"red\"))",
@@ -1458,7 +1468,7 @@ public class QueryTestCase {
         }
 
         {
-            String parsedYql = parse("select * from sources * where default contains 'color-red'",
+            String parsedYql = parse("select * where default contains 'color-red'",
                                      mockLinguistics,
                                      profile);
             assertEquals("select * from sources * where default contains " +
@@ -1471,7 +1481,7 @@ public class QueryTestCase {
         }
 
         {
-            String parsedYql = parse("select * from sources * where default contains near('my', 'color-red')",
+            String parsedYql = parse("select * where default contains near('my', 'color-red')",
                                      mockLinguistics,
                                      profile);
             assertEquals("select * from sources * where default contains " +
@@ -1493,7 +1503,7 @@ public class QueryTestCase {
         profile.set("model.type", "linguistics", null); // disables further processing
         profile.set("model.type.isYqlDefault", "true", null);
         {
-            String parsedYql = parse("select * from sources * where userInput('color')",
+            String parsedYql = parse("select * where userInput('color')",
                                      mockLinguistics,
                                      profile);
             assertEquals("select * from sources * where weakAnd(default contains ({origin: {original: \"color\", offset: 0, length: 5}, id: 1, normalizeCase: false, accentDrop: false}alternatives({\"color\": 1.0, \"colour\": 1.0})))",
@@ -1503,7 +1513,7 @@ public class QueryTestCase {
         }
 
         {
-            String parsedYql = parse("select * from sources * where ({grammar.composite:'near'}userInput('color red'))",
+            String parsedYql = parse("select * where ({grammar.composite:'near'}userInput('color red'))",
                                      mockLinguistics,
                                      profile);
             assertEquals("select * from sources * where default contains near(({origin: {original: \"color\", offset: 0, length: 5}, id: 1, normalizeCase: false, accentDrop: false}alternatives({\"color\": 1.0, \"colour\": 1.0})), ({stem: false, normalizeCase: false, accentDrop: false, implicitTransforms: false, id: 2}\"red\"))",
@@ -1535,7 +1545,7 @@ public class QueryTestCase {
         var profile = new QueryProfile("test");
         profile.set("model.type", "linguistics", null);
         profile.set("model.type.isYqlDefault", "true", null);
-        var query = new Query(httpEncode("?yql=select * from sources * where default contains '10,000'"),
+        var query = new Query(httpEncode("?yql=select * where default contains '10,000'"),
                               profile.compile(null));
         Result r = new Execution(new Chain<>(new MinimalQueryInserter()), Execution.Context.createContextStub()).search(query);
         assertEquals("select * from sources * where default contains ({origin: {original: \"10,000\", offset: 0, length: 6}, stem: false}phrase(\"10\", \"000\"))",
@@ -1548,7 +1558,7 @@ public class QueryTestCase {
 
     @Test
     void testMainQueryTypeDefaultsWithAlias() {
-        var query = new Query(httpEncode("?yql=select * from sources * where userInput(@q)" +
+        var query = new Query(httpEncode("?yql=select * where userInput(@q)" +
                                          "&q=a b&type=any&model.type.isYqlDefault=true"), null);
         Result r = new Execution(new Chain<>(new MinimalQueryInserter()), Execution.Context.createContextStub()).search(query);
         assertEquals("OR default:a default:b", query.getModel().getQueryTree().toString());
@@ -1559,7 +1569,7 @@ public class QueryTestCase {
         var profile = new QueryProfile("test");
         profile.set("model.type", "linguistics", null);
         profile.set("model.type.isYqlDefault", "true", null);
-        var query = new Query(httpEncode("?yql=select * from sources * where default contains 'a' and default contains 'b'"),
+        var query = new Query(httpEncode("?yql=select * where default contains 'a' and default contains 'b'"),
                               profile.compile(null));
         Result r = new Execution(new Chain<>(new MinimalQueryInserter()), Execution.Context.createContextStub()).search(query);
         assertEquals("AND default:a default:b", query.getModel().getQueryTree().toString());
@@ -1577,7 +1587,7 @@ public class QueryTestCase {
         var profile = new QueryProfile("test");
         profile.set("model.type.composite", "or", null);
         profile.set("model.type.isYqlDefault", "true", null);
-        var query = new Query(httpEncode("?yql=select * from sources * where userInput(@q)" +
+        var query = new Query(httpEncode("?yql=select * where userInput(@q)" +
                                          "&q=a b"),
                               profile.compile(null));
         Result r = new Execution(new Chain<>(new MinimalQueryInserter()), Execution.Context.createContextStub()).search(query);
@@ -1625,13 +1635,13 @@ public class QueryTestCase {
     void testLinguisticsProfiles() {
         var mockLinguistics = new MockTokenizerLinguistics();
 
-        parse("select * from sources * where {grammar.profile:'p1'}userInput('hello world')", mockLinguistics);
+        parse("select * where {grammar.profile:'p1'}userInput('hello world')", mockLinguistics);
         assertEquals("p1", mockLinguistics.lastLinguisticsProfile);
 
         var profile = new QueryProfile("test");
         profile.set("model.type.isYqlDefault", true, null);
         profile.set("model.type.profile", "p2", null);
-        parse("select * from sources * where userInput('hello world')", mockLinguistics, profile);
+        parse("select * where userInput('hello world')", mockLinguistics, profile);
         assertEquals("p2", mockLinguistics.lastLinguisticsProfile);
 
     }
@@ -1647,7 +1657,7 @@ public class QueryTestCase {
         schema.addIndex(index);
         var indexModel = new IndexModel(schema);
 
-        parse("select * from sources * where {defaultIndex:'testField', grammar:'linguistics'}userInput('hello world')",
+        parse("select * where {defaultIndex:'testField', grammar:'linguistics'}userInput('hello world')",
               mockLinguistics, new QueryProfile("test"), indexModel);
         assertEquals("p1", mockLinguistics.lastLinguisticsProfile);
     }

@@ -34,7 +34,7 @@
 
 #include <unordered_set>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("field_index_test");
 
 using namespace vespalib::btree;
@@ -922,13 +922,11 @@ TEST_F(BasicInverterTest, require_that_inversion_is_working) {
     }
 
     auto beforeStats = getFeatureStoreMemStats(_fic);
-    LOG(info,
-        "Before feature compaction: alloc_entries=%zu, used_entries=%zu"
-        ", dead_entries=%zu, hold_entries=%zu"
-        ", freeBuffers=%u, activeBuffers=%u"
-        ", holdBuffers=%u",
-        beforeStats._alloc_entries, beforeStats._used_entries, beforeStats._dead_entries, beforeStats._hold_entries,
-        beforeStats._freeBuffers, beforeStats._activeBuffers, beforeStats._holdBuffers);
+    LOGF(info,
+         "Before feature compaction: alloc_entries={}, used_entries={}, dead_entries={}, hold_entries={}, "
+         "freeBuffers={}, activeBuffers={}, holdBuffers={}",
+         beforeStats._alloc_entries, beforeStats._used_entries, beforeStats._dead_entries, beforeStats._hold_entries,
+         beforeStats._freeBuffers, beforeStats._activeBuffers, beforeStats._holdBuffers);
     myCompactFeatures(_fic, *_pushThreads);
     std::vector<std::unique_ptr<GenerationGuard>> guards;
     for (auto& fieldIndex : _fic.getFieldIndexes()) {
@@ -936,23 +934,19 @@ TEST_F(BasicInverterTest, require_that_inversion_is_working) {
     }
     myCommit(_fic, *_pushThreads);
     auto duringStats = getFeatureStoreMemStats(_fic);
-    LOG(info,
-        "During feature compaction: alloc_entries=%zu, used_entries=%zu"
-        ", dead_entries=%zu, hold_entries=%zu"
-        ", freeBuffers=%u, activeBuffers=%u"
-        ", holdBuffers=%u",
-        duringStats._alloc_entries, duringStats._used_entries, duringStats._dead_entries, duringStats._hold_entries,
-        duringStats._freeBuffers, duringStats._activeBuffers, duringStats._holdBuffers);
+    LOGF(info,
+         "During feature compaction: alloc_entries={}, used_entries={}, dead_entries={}, hold_entries={}, "
+         "freeBuffers={}, activeBuffers={}, holdBuffers={}",
+         duringStats._alloc_entries, duringStats._used_entries, duringStats._dead_entries, duringStats._hold_entries,
+         duringStats._freeBuffers, duringStats._activeBuffers, duringStats._holdBuffers);
     guards.clear();
     myCommit(_fic, *_pushThreads);
     auto afterStats = getFeatureStoreMemStats(_fic);
-    LOG(info,
-        "After feature compaction: alloc_entries=%zu, used_entries=%zu"
-        ", dead_entries=%zu, hold_entries=%zu"
-        ", freeBuffers=%u, activeBuffers=%u"
-        ", holdBuffers=%u",
-        afterStats._alloc_entries, afterStats._used_entries, afterStats._dead_entries, afterStats._hold_entries,
-        afterStats._freeBuffers, afterStats._activeBuffers, afterStats._holdBuffers);
+    LOGF(info,
+         "After feature compaction: alloc_entries={}, used_entries={}, dead_entries={}, hold_entries={}, "
+         "freeBuffers={}, activeBuffers={}, holdBuffers={}",
+         afterStats._alloc_entries, afterStats._used_entries, afterStats._dead_entries, afterStats._hold_entries,
+         afterStats._freeBuffers, afterStats._activeBuffers, afterStats._holdBuffers);
 
     SimpleMatchData match_data;
     {

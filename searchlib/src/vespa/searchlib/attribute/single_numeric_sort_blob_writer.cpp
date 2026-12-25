@@ -41,7 +41,7 @@ template <typename AttrType>
 std::unique_ptr<attribute::ISortBlobWriter> make_single_numeric_sort_blob_writer(const AttrType& attr, bool ascending,
                                                                                  MissingPolicy    policy,
                                                                                  std::string_view missing_value) {
-    using T = typename AttrType::BaseType;
+    using T = AttrType::BaseType;
     if (ascending) {
         if (policy == MissingPolicy::DEFAULT) {
             return std::make_unique<SingleNumericSortBlobWriter<AttrType, true>>(attr);

@@ -6,11 +6,10 @@
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
 #include <algorithm>
-#include <cinttypes>
 #include <cstring>
 #include <mutex>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.common.bitvectorcache");
 
 namespace search {
@@ -137,10 +136,10 @@ void BitVectorCache::populate(Key2Index& newKeys, CondensedBitVector& chunk, con
             accum += percentage;
             m.chunkId(0);
             m.chunkIndex(index);
-            LOG(debug,
-                "Populating bitvector %2d with feature %" PRIu64
-                " and %ld bits set. Cost is %8f = %2.2f%%, accumulated cost is %2.2f%%",
-                index, e.first, m.bitCount(), m.cost(), percentage, accum);
+            LOGF(debug,
+                 "Populating bitvector {:2d} with feature {} and {} bits set. Cost is {} = {:.2f}%, "
+                 "accumulated cost is {:.2f}%",
+                 index, e.first, m.bitCount(), m.cost(), percentage, accum);
             CHECK(m.isCached());
             CHECK(newKeys[e.first].isCached());
             CHECK(&m == &newKeys[e.first]);
@@ -150,10 +149,10 @@ void BitVectorCache::populate(Key2Index& newKeys, CondensedBitVector& chunk, con
                     chunk.set(m.chunkIndex(), docId, true);
                 }
             } else {
-                LOG(error,
-                    "Unable to to find a valid iterator for feature %" PRIu64
-                    " (and %ld bits set) while populating bitvector %2d. This should in theory be impossible.",
-                    e.first, m.bitCount(), index);
+                LOGF(error,
+                     "Unable to to find a valid iterator for feature {} (and {} bits set) while populating bitvector "
+                     "{:2d}. This should in theory be impossible.",
+                     e.first, m.bitCount(), index);
             }
             index++;
         }

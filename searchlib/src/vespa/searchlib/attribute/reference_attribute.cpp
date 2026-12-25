@@ -127,7 +127,7 @@ void ReferenceAttribute::buildReverseMapping() {
             }
             prevRef = elem.first;
         }
-        adds.emplace_back(elem.second, vespalib::btree::BTreeNoLeafData());
+        adds.emplace_back(elem.second);
     }
     if (prevRef.valid()) {
         buildReverseMapping(prevRef, adds);

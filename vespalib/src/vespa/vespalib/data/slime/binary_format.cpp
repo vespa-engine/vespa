@@ -123,7 +123,7 @@ struct MappedSymbols {
 };
 
 template <bool remap_symbols> struct SymbolHandler {
-    using type = typename std::conditional<remap_symbols, MappedSymbols, DirectSymbols>::type;
+    using type = std::conditional<remap_symbols, MappedSymbols, DirectSymbols>::type;
 };
 
 template <bool remap_symbols> struct BinaryDecoder : SymbolHandler<remap_symbols>::type {

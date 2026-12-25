@@ -14,6 +14,7 @@
 #include <vespa/storage/storageserver/storagemetricsset.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 
+#include <format>
 #include <optional>
 #include <sstream>
 
@@ -164,9 +165,8 @@ void VisitorOperation::markCompleted(const document::BucketId& bid, const api::R
 
 void VisitorOperation::markOperationAsFailedDueToNodeError(const api::ReturnCode& result,
                                                            uint16_t               fromFailingNodeIndex) {
-    _storageError =
-        api::ReturnCode(result.getResult(), vespalib::make_string("[from content node %u] %s", fromFailingNodeIndex,
-                                                                  std::string(result.getMessage()).c_str()));
+    _storageError = api::ReturnCode(
+        result.getResult(), std::format("[from content node {}] {}", fromFailingNodeIndex, result.getMessage()));
 }
 
 void VisitorOperation::onReceive(DistributorStripeMessageSender& sender, const api::StorageReply::SP& r) {
@@ -220,8 +220,7 @@ private:
 void VisitorOperation::verifyDistributorsAreAvailable() {
     const lib::ClusterState& clusterState = _bucketSpace.getClusterState();
     if (clusterState.getNodeCount(lib::NodeType::DISTRIBUTOR) == 0) {
-        std::string err(vespalib::make_string("No distributors available when processing visitor '%s'",
-                                              _msg->getInstanceId().c_str()));
+        std::string err(std::format("No distributors available when processing visitor '{}'", _msg->getInstanceId()));
         LOG(debug, "%s", err.c_str());
         throw VisitorVerificationException(api::ReturnCode::NOT_READY, err);
     }
@@ -263,8 +262,8 @@ void VisitorOperation::verifyDistributorOwnsBucket(const document::BucketId& bid
 void VisitorOperation::verifyOperationContainsBuckets() {
     size_t bucketCount = _msg->getBuckets().size();
     if (bucketCount == 0) {
-        std::string errorMsg = vespalib::make_string("No buckets in CreateVisitorCommand for visitor '%s'",
-                                                     _msg->getInstanceId().c_str());
+        std::string errorMsg =
+            std::format("No buckets in CreateVisitorCommand for visitor '{}'", _msg->getInstanceId());
         throw VisitorVerificationException(api::ReturnCode::ILLEGAL_PARAMETERS, errorMsg);
     }
 }
@@ -272,8 +271,8 @@ void VisitorOperation::verifyOperationContainsBuckets() {
 void VisitorOperation::verifyOperationHasSuperbucketAndProgress() {
     size_t bucketCount = _msg->getBuckets().size();
     if (bucketCount != 2) {
-        std::string errorMsg = vespalib::make_string(
-            "CreateVisitorCommand does not contain 2 buckets for visitor '%s'", _msg->getInstanceId().c_str());
+        std::string errorMsg =
+            std::format("CreateVisitorCommand does not contain 2 buckets for visitor '{}'", _msg->getInstanceId());
         throw VisitorVerificationException(api::ReturnCode::ILLEGAL_PARAMETERS, errorMsg);
     }
 }
@@ -302,8 +301,8 @@ bool VisitorOperation::verifyCreateVisitorCommand(DistributorStripeMessageSender
         if (is_read_for_write() && (_msg->getMaxBucketsPerVisitor() != 1)) {
             throw VisitorVerificationException(
                 api::ReturnCode::ILLEGAL_PARAMETERS,
-                vespalib::make_string("Read-for-write visitors can only have 1 max pending bucket, was %u",
-                                      _msg->getMaxBucketsPerVisitor()));
+                std::format("Read-for-write visitors can only have 1 max pending bucket, was {}",
+                            _msg->getMaxBucketsPerVisitor()));
         }
         return true;
     } catch (const VisitorVerificationException& e) {
@@ -539,9 +538,9 @@ void VisitorOperation::startNewVisitors(DistributorStripeMessageSender& sender) 
         markOperationAsFailed(api::ReturnCode(api::ReturnCode::BUCKET_NOT_FOUND));
     }
     if (shouldAbortDueToTimeout()) {
-        markOperationAsFailed(api::ReturnCode(api::ReturnCode::ABORTED,
-                                              vespalib::make_string("Timeout of %" PRId64 " ms is running out",
-                                                                    vespalib::count_ms(_msg->getTimeout()))));
+        markOperationAsFailed(
+            api::ReturnCode(api::ReturnCode::ABORTED,
+                            std::format("Timeout of {} ms is running out", vespalib::count_ms(_msg->getTimeout()))));
     }
 
     if (maySendNewStorageVisitors()) {

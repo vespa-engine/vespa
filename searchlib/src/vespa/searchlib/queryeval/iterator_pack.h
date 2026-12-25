@@ -15,6 +15,7 @@ private:
     std::vector<SearchIterator::UP>       _children;
     std::vector<fef::TermFieldMatchData*> _childMatch;
     MatchDataUP                           _md;
+    uint32_t                              _end_id = endDocId; // docids at or after this are reported as endDocId
 
 public:
     SearchIteratorPack();
@@ -29,11 +30,19 @@ public:
     // TODO: use MultiSearch::Children to pass ownership
     SearchIteratorPack(const std::vector<SearchIterator*>& children, MatchDataUP md);
 
-    uint32_t get_docid(uint32_t ref) const { return _children[ref]->getDocId(); }
+    // docids at or after the end of the range are reported as endDocId, so users like the
+    // WAND algorithm do not look for candidates outside the range.
+    uint32_t get_docid(uint32_t ref) const {
+        uint32_t docid = _children[ref]->getDocId();
+        if (docid < _end_id) [[likely]] {
+            return docid;
+        }
+        return endDocId;
+    }
 
     uint32_t seek(uint32_t ref, uint32_t docid) {
         _children[ref]->seek(docid);
-        return _children[ref]->getDocId();
+        return get_docid(ref);
     }
 
     int32_t get_weight(uint32_t ref, uint32_t docid) {
@@ -45,6 +54,7 @@ public:
 
     uint32_t size() const { return _children.size(); }
     void initRange(uint32_t begin, uint32_t end) {
+        _end_id = end;
         for (auto& child : _children) {
             child->initRange(begin, end);
         }

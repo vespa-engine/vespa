@@ -3,11 +3,11 @@
 #include "deletebucketoperation.h"
 
 #include <vespa/check_require.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using document::BucketId;
 using document::DocumentTypeRepo;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -30,7 +30,7 @@ void DeleteBucketOperation::deserialize(vespalib::nbostream& is, const DocumentT
 }
 
 std::string DeleteBucketOperation::toString() const {
-    return make_string("DeleteBucket(%s, serialNum=%" PRIu64 ")", _bucketId.toString().c_str(), getSerialNum());
+    return std::format("DeleteBucket({}, serialNum={})", _bucketId.toString(), getSerialNum());
 }
 
 } // namespace proton

@@ -7,7 +7,7 @@
 #include <vespa/vespalib/data/fileheader.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.pagedict4randread");
 
 namespace {
@@ -194,15 +194,15 @@ bool PageDict4RandRead::open(const std::string& name, const TuneFileRandRead& tu
     _pfile->setFAdviseOptions(fadvise);
 
     if (!_ssfile->OpenReadOnly(ssname.c_str())) {
-        LOG(error, "could not open %s: %s", _ssfile->GetFileName(), getLastErrorString().c_str());
+        LOGF(error, "could not open {}: {}", _ssfile->GetFileName(), getLastErrorString());
         return false;
     }
     if (!_spfile->OpenReadOnly(spname.c_str())) {
-        LOG(error, "could not open %s: %s", _spfile->GetFileName(), getLastErrorString().c_str());
+        LOGF(error, "could not open {}: {}", _spfile->GetFileName(), getLastErrorString());
         return false;
     }
     if (!_pfile->OpenReadOnly(pname.c_str())) {
-        LOG(error, "could not open %s: %s", _pfile->GetFileName(), getLastErrorString().c_str());
+        LOGF(error, "could not open {}: {}", _pfile->GetFileName(), getLastErrorString());
         return false;
     }
 

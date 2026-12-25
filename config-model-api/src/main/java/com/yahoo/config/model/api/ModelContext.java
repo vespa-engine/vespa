@@ -130,14 +130,20 @@ public interface ModelContext {
         @ModelFeatureFlag(owners = {"glebashnik"}) default FeatureFlag<Boolean> useTritonFlag() { return () -> false; }
         @ModelFeatureFlag(owners = {"glebashnik"}) default FeatureFlag<Boolean> tritonShareOnnxSessionFlag() { return () -> false; }
         @ModelFeatureFlag(owners = {"glebashnik"}) default FeatureFlag<Boolean> tritonOnnxPoolingFlag() { return () -> false; }
+        @ModelFeatureFlag(owners = {"glebashnik"}) default FeatureFlag<Double> tritonOnnxModelCostFactorFlag() { return () -> 1.5; }
+        @ModelFeatureFlag(owners = {"glebashnik"}) default FeatureFlag<Boolean> useMlModelRegistryFlag() { return () -> false; }
         @ModelFeatureFlag(owners = {"arnej"}) default boolean ignoreConnectivityChecksAtStartup() { return false; }
+        @ModelFeatureFlag(owners = {"arnej"}) default boolean skipConnectivityChecksAtStartup() { return false; }
         @ModelFeatureFlag(owners = {"hmusum"}) default boolean requireExplicitDocprocCluster() { return false; }
         @ModelFeatureFlag(owners = {"hmusum"}) default FeatureFlag<Integer> metricsProxyHeapSizeInMibFlag() { return () -> 0; }
         @ModelFeatureFlag(owners = {"hmusum"}) default OptionalInt metricsProxyAdminNodeHeapSizeInMib() { return OptionalInt.empty(); }
         @ModelFeatureFlag(owners = {"toregge"}) default double searchNodeReservedMemoryFactor() { return 0.0; }
+        @ModelFeatureFlag(owners = {"hmusum", "toregge"}) default int searchNodeReplayConcurrency() { return 1000; }
+        @ModelFeatureFlag(owners = {"hmusum"}) default int clusterControllerHeapManyNodesThreshold() { return 300; }
+        @ModelFeatureFlag(owners = {"hmusum"}) default double clusterControllerHeapAdjustmentFactorManyNodes() { return 0.75; }
         @ModelFeatureFlag(owners = {"arnej"}) default boolean forceDisableOnnxModelOptimization() { return false; }
-        @ModelFeatureFlag(owners = {"hmusum"}) default boolean failWhenConfiguringIndexedMapOfArray() { return true; }
-        @ModelFeatureFlag(owners = {"arnej"}) default String allowStructFieldIndex() { return "disallow"; }
+        @ModelFeatureFlag(owners = {"hmusum"}, unusedSince = "8.796") default boolean failWhenConfiguringIndexedMapOfArray() { return true; }
+        @ModelFeatureFlag(owners = {"arnej"}) default String allowStructFieldIndex() { return "allow_alone"; }
         @ModelFeatureFlag(owners = {"johsol"}, unusedSince = "8.740") default boolean protonLogWarningOnDiskCapacityChange() { return true; }
         @ModelFeatureFlag(owners = {"johsol"}, unusedSince = "8.740") default boolean protonResampleDiskCapacity() { return true; }
         @ModelFeatureFlag(owners = {"johsol", "boeker", "arnej"}, unusedSince = "8.778") default boolean fastMapSearch() { return true; }
@@ -147,7 +153,10 @@ public interface ModelContext {
         @ModelFeatureFlag(owners = {"hmusum", "vekterli"}) default boolean enableLandlock() { return false; }
         @ModelFeatureFlag(owners = {"hmusum"}) default boolean enableLegacyFeedHandler() { return true; }
         @ModelFeatureFlag(owners = {"sebasabe"}) default boolean productDiscovery() { return false; }
-        @ModelFeatureFlag(owners = {"hmusum"}) default boolean useMlModelImportCache() { return false; }
+        @ModelFeatureFlag(owners = {"bragehk"}) default boolean rejectPredicateFeedOutsideBounds() { return false; }
+        @ModelFeatureFlag(owners = {"hmusum"}) default boolean useMlModelImportCache() { return true; }
+        @ModelFeatureFlag(owners = {"hmusum"}) default boolean summaryCacheSizePerDocumentType() { return false; }
+        @ModelFeatureFlag(owners = {"andreer"}) default boolean hostedEndpointTls13() { return false; }
     }
 
     /** Warning: As elsewhere in this package, do not make backwards incompatible changes that will break old config models! */
@@ -210,7 +219,7 @@ public interface ModelContext {
 
         default List<X509Certificate> operatorCertificates() { return List.of(); }
 
-        default List<String> tlsCiphersOverride() { return List.of(); }
+        @ModelFeatureFlag(owners = {"andreer"}, unusedSince = "8.790") default List<String> tlsCiphersOverride() { return List.of(); }
 
         List<String> environmentVariables();
 
@@ -232,6 +241,9 @@ public interface ModelContext {
         default List<String> requestPrefixForLoggingContent() { return List.of(); }
 
         default List<String> jdiscHttpComplianceViolations() { return List.of(); }
+
+        default boolean earlyProvisioning() { return false; }
+
     }
 
     /** A flag value that can be refined with additional dimensions before resolving. */

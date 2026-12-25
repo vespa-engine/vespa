@@ -22,7 +22,7 @@ template <HnswIndexType type> struct HnswGraph;
  **/
 template <typename ReaderType, HnswIndexType type> class HnswIndexLoader : public NearestNeighborIndexLoader {
 private:
-    using IdMapping = typename HnswIndexTraits<type>::IdMapping;
+    using IdMapping = HnswIndexTraits<type>::IdMapping;
 
     HnswGraph<type>&            _graph;
     std::unique_ptr<ReaderType> _reader;

@@ -7,9 +7,10 @@
 #include <vespa/searchlib/query/tree/termnodes.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
-#include <vespa/log/log.h>
+#include <format>
+
+#include <vespa/log/logf.h>
 
 LOG_SETUP(".termasstring");
 
@@ -36,6 +37,7 @@ using search::query::RangeTerm;
 using search::query::Rank;
 using search::query::RegExpTerm;
 using search::query::SameElement;
+using search::query::SparseTensorDotProductTerm;
 using search::query::SparseTensorWandTerm;
 using search::query::StringRangeTerm;
 using search::query::StringTerm;
@@ -116,6 +118,7 @@ struct TermAsStringVisitor : public QueryVisitor {
     void visit(PredicateQuery&) override { illegalVisit(); }
     void visit(NearestNeighborTerm&) override { illegalVisit(); }
     void visit(SparseTensorWandTerm&) override { illegalVisit(); }
+    void visit(SparseTensorDotProductTerm&) override { illegalVisit(); }
     void visit(TrueQueryNode&) override { illegalVisit(); }
     void visit(FalseQueryNode&) override { illegalVisit(); }
 };
@@ -123,9 +126,8 @@ struct TermAsStringVisitor : public QueryVisitor {
 void throwFailure(const search::query::Node& term_node) __attribute((noinline));
 
 void throwFailure(const search::query::Node& term_node) {
-    string err(vespalib::make_string("Trying to convert a non-term node ('%s') to a term string.",
-                                     typeid(term_node).name()));
-    LOG(warning, "%s", err.c_str());
+    string err(std::format("Trying to convert a non-term node ('{}') to a term string.", typeid(term_node).name()));
+    LOGF(warning, "{}", err);
     throw vespalib::IllegalArgumentException(err, VESPA_STRLOC);
 }
 

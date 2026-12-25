@@ -44,26 +44,53 @@ template <typename P> bool cache<P>::SizeConstrainedLru::try_replace_and_update_
     auto* maybe_existing = Lru::find_and_ref(key); // Bump to LRU head iff already existing
     if (maybe_existing) {
         const auto new_kv_size = _owner.calcSize(key, value);
-        sub_size_bytes(_owner.calcSize(key, *maybe_existing));
+        const auto old_kv_size = _owner.calcSize(key, *maybe_existing);
+        sub_size_bytes(old_kv_size);
         add_size_bytes(new_kv_size);
         *maybe_existing = std::move(value);
+        if (new_kv_size > old_kv_size) {
+            // Growing an entry may push the segment beyond its byte capacity. Evict from
+            // the LRU tail until we're within limits.
+            // For the protected segment, evicted entries are demoted to the probationary segment.
+            Lru::trim();
+        }
+        return true;
+    }
+    return false;
+}
+
+template <typename P> bool cache<P>::SizeConstrainedLru::try_update(const KeyT& key, ValueT& value) {
+    // Updates are not considered evidence of future reads, so replacing an existing
+    // entry deliberately does _not_ bump it to the LRU head.
+    auto* maybe_val = Lru::find_no_ref(key);
+    if (maybe_val) {
+        const auto new_kv_size = _owner.calcSize(key, value);
+        const auto old_kv_size = _owner.calcSize(key, *maybe_val);
+        sub_size_bytes(old_kv_size);
+        add_size_bytes(new_kv_size);
+        *maybe_val = std::move(value);
+        if (new_kv_size > old_kv_size) {
+            // Growing an entry may push the segment beyond its byte capacity. Evict from
+            // the LRU tail (which may be the replaced entry itself) until we're within limits.
+            // For the protected segment, evicted entries are demoted to the probationary segment.
+            Lru::trim();
+        }
         return true;
     }
     return false;
 }
 
 template <typename P> bool cache<P>::SizeConstrainedLru::try_erase_and_update_size(const KeyT& key) {
-    auto iter = Lru::find_no_ref(key);
-    if (iter != Lru::end()) {
-        sub_size_bytes(_owner.calcSize(key, *iter)); // Must be prior to erase()!
-        Lru::erase(iter);
+    return Lru::erase_if_present(key, [&](const ValueT& val) { sub_size_bytes(_owner.calcSize(key, val)); });
+}
+
+template <typename P> bool cache<P>::SizeConstrainedLru::try_get_no_ref(const KeyT& key, ValueT& val_out) const {
+    const auto* maybe_val = Lru::find_no_ref(key);
+    if (maybe_val) {
+        val_out = *maybe_val;
         return true;
     }
     return false;
-}
-
-template <typename P> const typename P::Value& cache<P>::SizeConstrainedLru::get_existing(const KeyT& key) const {
-    return Lru::get(key);
 }
 
 template <typename P> const typename P::Key* cache<P>::SizeConstrainedLru::last_key_or_nullptr() const noexcept {
@@ -269,6 +296,29 @@ template <typename P> std::unique_lock<std::mutex> cache<P>::getGuard() const {
 
 template <typename P>
 template <typename... BackingStoreArgs>
+typename P::Value cache<P>::read_no_populate(const K& key, BackingStoreArgs&&... backing_store_args) {
+    V value;
+    {
+        std::lock_guard guard(_hashLock);
+        if (_probationary_segment.try_get_no_ref(key, value)) {
+            return value;
+        }
+        if (multi_segment() && _protected_segment.try_get_no_ref(key, value)) {
+            return value;
+        }
+    }
+    std::lock_guard store_guard(getLock(key));
+    if (!_store.read(key, value, std::forward<BackingStoreArgs>(backing_store_args)...)) {
+        // Reading a key that exists in neither the cache nor the backing store is not
+        // expected to happen. Unlike hit/miss stats, we specifically track this statistic
+        // so that bugs or misconfiguration in callers are detectable.
+        _non_existing.fetch_add(1, std::memory_order_relaxed); // Atomic since we're outside _hashLock
+    }
+    return value;
+}
+
+template <typename P>
+template <typename... BackingStoreArgs>
 typename P::Value cache<P>::read(const K& key, BackingStoreArgs&&... backing_store_args) {
     V value;
     {
@@ -280,7 +330,6 @@ typename P::Value cache<P>::read(const K& key, BackingStoreArgs&&... backing_sto
             increment_stat(_miss, guard);
         }
     }
-
     std::lock_guard store_guard(getLock(key));
     {
         std::lock_guard guard(_hashLock);
@@ -353,6 +402,21 @@ template <typename P> void cache<P>::write(const K& key, V value) {
             increment_stat(_lfu_dropped, guard);
         }
         increment_stat(_write, guard); // TODO only increment when not updating?
+    }
+}
+
+template <typename P> void cache<P>::updated(const K& key) {
+    V               value;
+    std::lock_guard storeGuard(getLock(key));
+    if (_store.read(key, value)) {
+        std::lock_guard guard(_hashLock);
+        if (_probationary_segment.try_update(key, value)) {
+            increment_stat(_update, guard);
+        } else if (multi_segment() && _protected_segment.try_update(key, value)) {
+            increment_stat(_update, guard);
+        }
+    } else {
+        invalidate(key);
     }
 }
 

@@ -7,7 +7,7 @@
 #include <vespa/check_require.h>
 #include <vespa/searchcommon/attribute/multivalue.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.attribute.multi_enum_attribute_saver");
 
 using search::multivalueattributesaver::CountWriter;
@@ -115,8 +115,7 @@ bool MultiValueEnumAttributeSaver<MultiValueT>::onSave(IAttributeSaveTarget& sav
         compaction_broke_save = true;
     }
     if (compaction_broke_save) {
-        LOG(warning, "Aborted save of attribute vector to '%s' due to compaction of unique values",
-            get_file_name().c_str());
+        LOGF(warning, "Aborted save of attribute vector to '{}' due to compaction of unique values", get_file_name());
     }
     return !compaction_broke_save;
 }

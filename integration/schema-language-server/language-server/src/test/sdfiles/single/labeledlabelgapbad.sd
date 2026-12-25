@@ -1,0 +1,17 @@
+schema labeledlabelgapbad {
+    document labeledlabelgapbad {
+        field title type string {
+            indexing: index
+            index: enable-bm25
+        }
+        field tags type array<string> {
+            indexing: attribute
+        }
+    }
+
+    rank-profile myprofile {
+        first-phase {
+            expression: reduce(labeled(item, label.1: a, label.3: c), max)
+        }
+    }
+}

@@ -111,6 +111,14 @@ public class AttributeChangeValidatorTest {
     }
 
     @Test
+    void changing_searchable_labels_require_restart() {
+        new Fixture("field f1 type tensor<float>(x{}) { indexing: attribute \n attribute: fast-rank }",
+                "field f1 type tensor<float>(x{}) { indexing: attribute \n attribute { fast-rank \n searchable-labels } }").
+                assertValidation(newRestartAction(ClusterSpec.Id.from("test"),
+                "Field 'f1' changed: add attribute 'searchable-labels'"));
+    }
+
+    @Test
     void changing_btree2hash_require_restart() {
         new Fixture("field f1 type long { indexing: attribute\n attribute: fast-search\n dictionary: btree}",
                 "field f1 type long { indexing: attribute\n attribute: fast-search\n dictionary: hash }").

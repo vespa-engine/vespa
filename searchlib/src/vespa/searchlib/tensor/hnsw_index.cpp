@@ -23,7 +23,7 @@
 
 #include <vespa/vespalib/datastore/array_store.hpp>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 
 LOG_SETUP(".searchlib.tensor.hnsw_index");
 
@@ -740,8 +740,8 @@ void HnswIndex<type>::internal_prepare_add_node(PreparedAddDoc& op, TypedCells i
             if (size_t(search_level) < neighbor_levels.size()) {
                 links.emplace_back(neighbor.nodeid, neighbor.levels_ref);
             } else {
-                LOG(warning, "in prepare_add(%u), selected neighbor %u is missing level %d (has %zu levels)",
-                    op.docid, neighbor.nodeid, search_level, neighbor_levels.size());
+                LOGF(warning, "in prepare_add({}), selected neighbor {} is missing level {} (has {} levels)",
+                     op.docid, neighbor.nodeid, search_level, neighbor_levels.size());
             }
         }
         --search_level;
@@ -813,8 +813,8 @@ void HnswIndex<type>::complete_add_document(uint32_t docid, std::unique_ptr<Prep
     } else {
         // we expect this for the first documents added, so no warning for them
         if (_graph.get_active_nodes() > 1.25 * _cfg.min_size_before_two_phase()) {
-            LOG(warning, "complete_add_document(%u) called with invalid prepare_result %s/%u", docid,
-                (prepared ? "valid ptr" : "nullptr"), (prepared ? prepared->docid : 0u));
+            LOGF(warning, "complete_add_document({}) called with invalid prepare_result {}/{}", docid,
+                 (prepared ? "valid ptr" : "nullptr"), (prepared ? prepared->docid : 0u));
         }
         // fallback to normal add
         add_document(docid);
@@ -1153,8 +1153,8 @@ template <HnswIndexType type> bool HnswIndex<type>::check_link_symmetry() const 
                     auto neighbor_links = _graph.acquire_link_array(neighbor_nodeid, level);
                     if (!has_link_to(neighbor_links, nodeid)) {
                         all_sym = false;
-                        LOG(warning, "check_link_symmetry: nodeid %zu links to %u on level %u, but no backlink",
-                            nodeid, neighbor_nodeid, level);
+                        LOGF(warning, "check_link_symmetry: nodeid {} links to {} on level {}, but no backlink",
+                             nodeid, neighbor_nodeid, level);
                     }
                 }
                 ++level;

@@ -5,16 +5,14 @@
 #include <vespa/eval/eval/test/gen_spec.h>
 #include <vespa/eval/eval/value_codec.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <optional>
 
 using namespace document;
 using namespace vespalib;
 using namespace vespalib::eval;
 using namespace vespalib::eval::test;
-
-using vespalib::make_string_short::fmt;
 
 std::vector<std::pair<std::string, std::string>> remove_layouts = {
     {"x4_1", "x4_2"}, {"x4_2y4_1", "x4_1y4_2"}, {"x3y4_1", "y4_2"}};
@@ -60,7 +58,7 @@ TEST(PartialRemoveTest, partial_remove_works_for_simple_values) {
             for (auto rhs_ct : CellTypeUtils::list_types()) {
                 TensorSpec lhs = GenSpec::from_desc(layouts.first).cells(lhs_ct).seq(N());
                 TensorSpec rhs = GenSpec::from_desc(layouts.second).cells(rhs_ct).seq(Div16(N()));
-                SCOPED_TRACE(fmt("\n===\nLHS: %s\nRHS: %s\n===\n", lhs.to_string().c_str(), rhs.to_string().c_str()));
+                SCOPED_TRACE(std::format("\n===\nLHS: {}\nRHS: {}\n===\n", lhs.to_string(), rhs.to_string()));
                 auto expect = reference_remove(lhs, rhs);
                 auto actual = perform_partial_remove(lhs, rhs);
                 EXPECT_EQ(actual, expect);
@@ -76,7 +74,7 @@ TEST(PartialRemoveTest, partial_remove_returns_nullptr_on_invalid_inputs) {
     for (const auto& layouts : bad_layouts) {
         TensorSpec lhs = GenSpec::from_desc(layouts.first).seq(N());
         TensorSpec rhs = GenSpec::from_desc(layouts.second).seq(Div16(N()));
-        SCOPED_TRACE(fmt("\n===\nLHS: %s\nRHS: %s\n===\n", lhs.to_string().c_str(), rhs.to_string().c_str()));
+        SCOPED_TRACE(std::format("\n===\nLHS: {}\nRHS: {}\n===\n", lhs.to_string(), rhs.to_string()));
         auto actual = try_partial_remove(lhs, rhs);
         auto expect = Value::UP();
         EXPECT_EQ(actual, expect);

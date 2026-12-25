@@ -41,8 +41,8 @@ private:
     OrderedList _ht;
 
 public:
-    using iterator = typename OrderedList::iterator;
-    using const_iterator = typename OrderedList::const_iterator;
+    using iterator = OrderedList::iterator;
+    using const_iterator = OrderedList::const_iterator;
 
 public:
     vector_map() : _ht() {}

@@ -60,8 +60,7 @@ public abstract class StructuredFieldValue extends CompositeFieldValue {
     }
 
     /**
-     * Sets the value of the given field. The type of the value must match the type of this field, i.e.
-     * <pre>field.getDataType().getValueClass().isAssignableFrom(value.getClass())</pre> must be true.
+     * Sets the value of the given field.
      *
      * @param field the field whose value to set
      * @param value the value to set
@@ -69,18 +68,18 @@ public abstract class StructuredFieldValue extends CompositeFieldValue {
      * @throws IllegalArgumentException if the value is not compatible with the field
      */
     public FieldValue setFieldValue(Field field, FieldValue value) {
-        if (value == null) {
-            return removeFieldValue(field);
-        }
+        if (value == null) return removeFieldValue(field);
+
+        FieldValue oldValue = getFieldValue(field);
         DataType type = field.getDataType();
-        if (!type.getValueClass().isAssignableFrom(value.getClass())) {
-            FieldValue tmp = type.createFieldValue();
-            tmp.assign(value);
-            value = tmp;
+        if (!value.isDirectlyAssignableTo(type)) {
+            FieldValue convertedFieldValue = type.createFieldValue();
+            convertedFieldValue.assign(value); // Converts or throws
+            value = convertedFieldValue;
         }
-        FieldValue ret = getFieldValue(field);
+
         doSetFieldValue(field, value);
-        return ret;
+        return oldValue;
     }
 
     protected abstract void doSetFieldValue(Field field, FieldValue value);
@@ -96,9 +95,7 @@ public abstract class StructuredFieldValue extends CompositeFieldValue {
      */
     public FieldValue setFieldValue(String fieldName, FieldValue value) {
         Field field = getField(fieldName);
-        if (field == null) {
-            return null;
-        }
+        if (field == null) return null;
         return setFieldValue(field, value);
     }
 
@@ -231,7 +228,9 @@ public abstract class StructuredFieldValue extends CompositeFieldValue {
     }
 
     /**
-     * Generated Document subclasses should override this and return true. This is used instead of using class.getAnnotation(Generated.class), because that is so slow.
+     * Generated Document subclasses should override this and return true.
+     * This is used instead of using class.getAnnotation(Generated.class), because that is so slow.
+     *
      * @return true if in a concrete subtype of Document
      */
     protected boolean isGenerated() {

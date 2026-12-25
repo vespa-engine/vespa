@@ -10,17 +10,19 @@
 #include <vespa/fnet/transport.h>
 #include <vespa/searchlib/util/disk_space_calculator.h>
 #include <vespa/vespalib/io/fileutil.h>
+#include <vespa/vespalib/regex/regex.h>
 #include <vespa/vespalib/util/cpu_usage.h>
 #include <vespa/vespalib/util/destructor_callbacks.h>
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/size_literals.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
+#include <sstream>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".transactionlog.server");
 
 using search::common::FileHeaderContext;
@@ -28,7 +30,7 @@ using std::make_shared;
 using std::runtime_error;
 using vespalib::CpuUsage;
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
+using vespalib::Regex;
 using namespace std::chrono_literals;
 
 namespace search::transactionlog {
@@ -115,8 +117,7 @@ TransLogServer::TransLogServer(FNET_Transport& transport, const std::string& nam
                         auto domain = make_shared<Domain>(domainName, dir(), _executor, cfg, _fileHeaderContext);
                         _domains[domain->name()] = domain;
                     } catch (const std::exception& e) {
-                        LOG(warning, "Failed creating %s domain on startup. Exception = %s", domainName.c_str(),
-                            e.what());
+                        LOGF(warning, "Failed creating {} domain on startup. Exception = {}", domainName, e.what());
                     }
                 }
             }
@@ -128,23 +129,21 @@ TransLogServer::TransLogServer(FNET_Transport& transport, const std::string& nam
                 if (_supervisor->Listen(listenSpec)) {
                     listenOk = true;
                 } else {
-                    LOG(warning, "Failed listening at port %s trying for %d seconds more.", listenSpec, i);
+                    LOGF(warning, "Failed listening at port {} trying for {} seconds more.", listenSpec, i);
                     std::this_thread::sleep_for(1s);
                 }
             }
             if (!listenOk) {
                 throw std::runtime_error(
-                    make_string("Failed listening at port %s. Giving up. Requires manual intervention.", listenSpec));
+                    std::format("Failed listening at port {}. Giving up. Requires manual intervention.", listenSpec));
             }
         } else {
-            throw std::runtime_error(
-                make_string("Failed creating tls dir %s r(%d), e(%d). Requires manual intervention.", dir().c_str(),
-                            retval, errno));
+            throw std::runtime_error(std::format(
+                "Failed creating tls dir {} r({}), e({}). Requires manual intervention.", dir(), retval, errno));
         }
     } else {
-        throw std::runtime_error(
-            make_string("Failed creating tls base dir %s r(%d), e(%d). Requires manual intervention.",
-                        _baseDir.c_str(), retval, errno));
+        throw std::runtime_error(std::format(
+            "Failed creating tls base dir {} r({}), e({}). Requires manual intervention.", _baseDir, retval, errno));
     }
     _thread = std::thread([this]() { run(); });
 }
@@ -159,7 +158,7 @@ TransLogServer::~TransLogServer() {
 
 void TransLogServer::request_stop() {
     _closed = true;
-    LOG(info, "Stopping TLS");
+    LOGF(info, "Stopping TLS");
     _reqQ.push(nullptr);
 }
 
@@ -193,14 +192,14 @@ void TransLogServer::run() {
                 immediate = false;
                 domainSync(req);
             } else {
-                LOG(warning, "Received unknown RPC command %s", req->GetMethodName());
+                LOGF(warning, "Received unknown RPC command {}", req->GetMethodName());
             }
             if (immediate) {
                 req->Return();
             }
         }
     } while (running() && !(hasPacket && (req == nullptr)));
-    LOG(info, "TLS Stopped");
+    LOGF(info, "TLS Stopped");
 }
 
 TransLogServer& TransLogServer::setDomainConfig(const DomainConfig& cfg) {
@@ -224,9 +223,9 @@ DomainStats TransLogServer::getDomainStats() const {
 uint64_t TransLogServer::get_size_on_disk() const {
     DiskSpaceCalculator calc;
     constexpr uint32_t  placeholder_domains_size = 1000;
-    auto     placeholder_name_dir_size = DiskSpaceCalculator::directory_placeholder_size(); // the "tls/tls" dir
-    uint64_t size_on_disk = DiskSpaceCalculator::directory_placeholder_size() + placeholder_name_dir_size +
-                            calc(placeholder_domains_size);
+    auto      placeholder_name_dir_size = DiskSpaceCalculator::directory_placeholder_size(); // the "tls/tls" dir
+    uint64_t  size_on_disk = DiskSpaceCalculator::directory_placeholder_size() + placeholder_name_dir_size +
+                             calc(placeholder_domains_size);
     ReadGuard domainGuard(_domainMutex);
     for (const auto& elem : _domains) {
         size_on_disk += elem.second->get_size_on_disk();
@@ -391,7 +390,7 @@ private:
     bool send(FRT_RPCRequest* req) {
         int32_t retval = rpc(req);
         if (!((retval == client::RPC::OK) || (retval == FRTE_RPC_CONNECTION))) {
-            LOG(error, "Return value != OK(%d) in send for method 'visitCallback'.", retval);
+            LOGF(error, "Return value != OK({}) in send for method 'visitCallback'.", retval);
         }
         req->internal_subref();
 
@@ -399,19 +398,19 @@ private:
     }
     int32_t rpc(FRT_RPCRequest* req) {
         int32_t retval(-7);
-        LOG(debug, "rpc %s starting.", req->GetMethodName());
+        LOGF(debug, "rpc {} starting.", req->GetMethodName());
         FRT_Supervisor::InvokeSync(_supervisor.GetTransport(), _connection, req, NEVER);
         if (req->GetErrorCode() == FRTE_NO_ERROR) {
             retval = (req->GetReturn()->GetValue(0)._intval32);
-            LOG(debug, "rpc %s = %d\n", req->GetMethodName(), retval);
+            LOGF(debug, "rpc {} = {}\n", req->GetMethodName(), retval);
         } else if (req->GetErrorCode() == FRTE_RPC_TIMEOUT) {
-            LOG(warning, "rpc %s timed out. Will allow to continue: error(%d): %s\n", req->GetMethodName(),
-                req->GetErrorCode(), req->GetErrorMessage());
+            LOGF(warning, "rpc {} timed out. Will allow to continue: error({}): {}\n", req->GetMethodName(),
+                 req->GetErrorCode(), req->GetErrorMessage());
             retval = -req->GetErrorCode();
         } else {
             if (req->GetErrorCode() != FRTE_RPC_CONNECTION) {
-                LOG(warning, "rpc %s: error(%d): %s\n", req->GetMethodName(), req->GetErrorCode(),
-                    req->GetErrorMessage());
+                LOGF(warning, "rpc {}: error({}): {}\n", req->GetMethodName(), req->GetErrorCode(),
+                     req->GetErrorMessage());
             }
             retval = -req->GetErrorCode();
             _ok = false;
@@ -423,6 +422,24 @@ private:
     bool             _ok;
 };
 
+std::string make_string_from_frt_stringvalue(const FRT_StringValue& s) {
+    return std::string(s._str, s._len);
+}
+
+const std::string identifier_pattern("[A-Z_a-z][0-9A-Z_a-z]*");
+
+const auto identifier_regex = Regex::from_pattern(identifier_pattern);
+
+bool is_identifier(std::string_view sv) noexcept {
+    return identifier_regex.full_match(sv);
+}
+
+std::string quoted_string(std::string_view s) {
+    std::ostringstream ss;
+    ss << std::quoted(s);
+    return ss.str();
+}
+
 } // namespace
 
 void TransLogServer::createDomain(FRT_RPCRequest* req) {
@@ -430,14 +447,19 @@ void TransLogServer::createDomain(FRT_RPCRequest* req) {
     FRT_Values& params = *req->GetParams();
     FRT_Values& ret = *req->GetReturn();
 
-    const char* domainName = params[0]._string._str;
-    LOG(debug, "createDomain(%s)", domainName);
+    auto domain_name = make_string_from_frt_stringvalue(params[0]._string);
+    if (!is_identifier(domain_name)) {
+        LOGF(warning, "createDomain error: Bad domain name {}", quoted_string(domain_name));
+        ret.AddInt32(-2);
+        return;
+    }
+    LOGF(debug, "createDomain({})", quoted_string(domain_name));
 
     std::lock_guard createDeleteGuard(_fileLock);
-    Domain::SP      domain(findDomain(domainName));
+    auto            domain(findDomain(domain_name));
     if (!domain) {
         try {
-            domain = std::make_shared<Domain>(domainName, dir(), _executor, _domainConfig, _fileHeaderContext);
+            domain = std::make_shared<Domain>(domain_name, dir(), _executor, _domainConfig, _fileHeaderContext);
             {
                 WriteGuard domainGuard(_domainMutex);
                 _domains[domain->name()] = domain;
@@ -445,7 +467,7 @@ void TransLogServer::createDomain(FRT_RPCRequest* req) {
             ReadGuard domainGuard(_domainMutex);
             writeDomainDir(domainGuard, dir(), domainList(), _domains);
         } catch (const std::exception& e) {
-            LOG(warning, "Failed creating %s domain. Exception = %s", domainName, e.what());
+            LOGF(warning, "Failed creating {} domain. Exception = {}", quoted_string(domain_name), e.what());
             retval = uint32_t(-1);
         }
     }
@@ -459,31 +481,38 @@ void TransLogServer::deleteDomain(FRT_RPCRequest* req) {
     FRT_Values& params = *req->GetParams();
     FRT_Values& ret = *req->GetReturn();
 
-    const char* domainName = params[0]._string._str;
-    LOG(debug, "deleteDomain(%s)", domainName);
+    auto domain_name = make_string_from_frt_stringvalue(params[0]._string);
+    if (!is_identifier(domain_name)) {
+        auto error_message = std::format("Bad domain name {}", quoted_string(domain_name));
+        LOGF(warning, "deleteDomain error: {}", error_message);
+        ret.AddInt32(-2);
+        ret.AddString(error_message.c_str());
+        return;
+    }
+    LOGF(debug, "deleteDomain({})", quoted_string(domain_name));
 
     std::lock_guard createDeleteGuard(_fileLock);
-    Domain::SP      domain(findDomain(domainName));
+    auto            domain(findDomain(domain_name));
     if (!domain || (domain->getNumSessions() == 0)) {
         try {
             if (domain) {
                 domain->markDeleted();
                 WriteGuard domainGuard(_domainMutex);
-                _domains.erase(domainName);
+                _domains.erase(domain_name);
             }
-            std::filesystem::remove_all(std::filesystem::path(Domain::getDir(dir(), domainName)));
+            std::filesystem::remove_all(std::filesystem::path(Domain::getDir(dir(), domain_name)));
             vespalib::File::sync(dir());
             ReadGuard domainGuard(_domainMutex);
             writeDomainDir(domainGuard, dir(), domainList(), _domains);
         } catch (const std::exception& e) {
-            msg = make_string("Failed deleting %s domain. Exception = %s", domainName, e.what());
+            msg = std::format("Failed deleting {} domain. Exception = {}", quoted_string(domain_name), e.what());
             retval = -1;
-            LOG(warning, "%s", msg.c_str());
+            LOGF(warning, "{}", msg);
         }
     } else {
         retval = -2;
-        msg = vespalib::make_string("Domain '%s' is open. Can not delete open domains.", domainName);
-        LOG(warning, "%s", msg.c_str());
+        msg = std::format("Domain '{}' is open. Can not delete open domains.", quoted_string(domain_name));
+        LOGF(warning, "{}", msg);
     }
     ret.AddInt32(retval);
     ret.AddString(msg.c_str());
@@ -494,10 +523,10 @@ void TransLogServer::openDomain(FRT_RPCRequest* req) {
     FRT_Values& params = *req->GetParams();
     FRT_Values& ret = *req->GetReturn();
 
-    const char* domainName = params[0]._string._str;
-    LOG(debug, "openDomain(%s)", domainName);
+    auto domain_name = make_string_from_frt_stringvalue(params[0]._string);
+    LOGF(debug, "openDomain({})", quoted_string(domain_name));
 
-    Domain::SP domain(findDomain(domainName));
+    auto domain(findDomain(domain_name));
     if (!domain) {
         retval = uint32_t(-1);
     }
@@ -507,7 +536,7 @@ void TransLogServer::openDomain(FRT_RPCRequest* req) {
 
 void TransLogServer::listDomains(FRT_RPCRequest* req) {
     FRT_Values& ret = *req->GetReturn();
-    LOG(debug, "listDomains()");
+    LOGF(debug, "listDomains()");
 
     std::string domains;
     ReadGuard   domainGuard(_domainMutex);
@@ -522,9 +551,9 @@ void TransLogServer::listDomains(FRT_RPCRequest* req) {
 void TransLogServer::domainStatus(FRT_RPCRequest* req) {
     FRT_Values& params = *req->GetParams();
     FRT_Values& ret = *req->GetReturn();
-    const char* domainName = params[0]._string._str;
-    LOG(debug, "domainStatus(%s)", domainName);
-    Domain::SP domain(findDomain(domainName));
+    auto        domain_name = make_string_from_frt_stringvalue(params[0]._string);
+    LOGF(debug, "domainStatus({})", quoted_string(domain_name));
+    auto domain(findDomain(domain_name));
     if (domain) {
         ret.AddInt32(0);
         ret.AddInt64(domain->begin());
@@ -539,20 +568,20 @@ void TransLogServer::domainStatus(FRT_RPCRequest* req) {
 }
 
 std::shared_ptr<Writer> TransLogServer::getWriter(const std::string& domainName) const {
-    Domain::SP domain(findDomain(domainName));
+    auto domain(findDomain(domainName));
     if (domain) {
         return domain;
     } else {
-        throw IllegalArgumentException("Could not find domain " + domainName);
+        throw IllegalArgumentException("Could not find domain " + quoted_string(domainName));
     }
 }
 
 void TransLogServer::domainCommit(FRT_RPCRequest* req) {
     FRT_Values& params = *req->GetParams();
     FRT_Values& ret = *req->GetReturn();
-    const char* domainName = params[0]._string._str;
-    LOG(debug, "domainCommit(%s)(%d)", domainName, params[1]._data._len);
-    Domain::SP domain(findDomain(domainName));
+    auto        domain_name = make_string_from_frt_stringvalue(params[0]._string);
+    LOGF(debug, "domainCommit({})({})", quoted_string(domain_name), params[1]._data._len);
+    auto domain(findDomain(domain_name));
     if (domain) {
         Packet packet(params[1]._data._buf, params[1]._data._len);
         try {
@@ -568,11 +597,12 @@ void TransLogServer::domainCommit(FRT_RPCRequest* req) {
             ret.AddString("ok");
         } catch (const std::exception& e) {
             ret.AddInt32(-2);
-            ret.AddString(make_string("Exception during commit on %s : %s", domainName, e.what()).c_str());
+            ret.AddString(
+                std::format("Exception during commit on {} : {}", quoted_string(domain_name), e.what()).c_str());
         }
     } else {
         ret.AddInt32(-1);
-        ret.AddString(make_string("Could not find domain %s", domainName).c_str());
+        ret.AddString(std::format("Could not find domain {}", quoted_string(domain_name)).c_str());
     }
 }
 
@@ -580,13 +610,13 @@ void TransLogServer::domainVisit(FRT_RPCRequest* req) {
     uint32_t retval(uint32_t(-1));
     FRT_Values& params = *req->GetParams();
     FRT_Values& ret = *req->GetReturn();
-    const char* domainName = params[0]._string._str;
-    LOG(debug, "domainVisit(%s)", domainName);
-    Domain::SP domain(findDomain(domainName));
+    auto        domain_name = make_string_from_frt_stringvalue(params[0]._string);
+    LOGF(debug, "domainVisit({})", quoted_string(domain_name));
+    auto domain(findDomain(domain_name));
     if (domain) {
         SerialNum from(params[1]._intval64);
         SerialNum to(params[2]._intval64);
-        LOG(debug, "domainVisit(%s, %" PRIu64 ", %" PRIu64 ")", domainName, from, to);
+        LOGF(debug, "domainVisit({}, {}, {})", quoted_string(domain_name), from, to);
         retval =
             domain->visit(domain, from, to, std::make_unique<RPCDestination>(*_supervisor, req->GetConnection()));
     }
@@ -597,12 +627,12 @@ void TransLogServer::domainSessionRun(FRT_RPCRequest* req) {
     uint32_t retval(uint32_t(-1));
     FRT_Values& params = *req->GetParams();
     FRT_Values& ret = *req->GetReturn();
-    const char* domainName = params[0]._string._str;
+    auto        domain_name = make_string_from_frt_stringvalue(params[0]._string);
     int         sessionId(params[1]._intval32);
-    LOG(debug, "domainSessionRun(%s, %d)", domainName, sessionId);
-    Domain::SP domain(findDomain(domainName));
+    LOGF(debug, "domainSessionRun({}, {})", quoted_string(domain_name), sessionId);
+    auto domain(findDomain(domain_name));
     if (domain) {
-        LOG(debug, "Valid domain domainSessionRun(%s, %d)", domainName, sessionId);
+        LOGF(debug, "Valid domain domainSessionRun({}, {})", quoted_string(domain_name), sessionId);
         retval = domain->startSession(sessionId);
     }
     ret.AddInt32(retval);
@@ -617,15 +647,16 @@ void TransLogServer::domainSessionClose(FRT_RPCRequest* req) {
     uint32_t retval(uint32_t(-1));
     FRT_Values& params = *req->GetParams();
     FRT_Values& ret = *req->GetReturn();
-    const char* domainName = params[0]._string._str;
+    auto        domain_name = make_string_from_frt_stringvalue(params[0]._string);
     int         sessionId(params[1]._intval32);
-    LOG(debug, "domainSessionClose(%s, %d)", domainName, sessionId);
-    Domain::SP domain(findDomain(domainName));
+    LOGF(debug, "domainSessionClose({}, {})", quoted_string(domain_name), sessionId);
+    auto domain(findDomain(domain_name));
     if (domain) {
-        LOG(debug, "Valid domain domainSessionClose(%s, %d)", domainName, sessionId);
+        LOGF(debug, "Valid domain domainSessionClose({}, {})", quoted_string(domain_name), sessionId);
         retval = domain->closeSession(sessionId);
     }
-    LOG(debug, "domainSessionClose(%s, %d) = %d", domainName, sessionId, retval);
+    LOGF(debug, "domainSessionClose({}, {}) = {}", quoted_string(domain_name), sessionId,
+         static_cast<int32_t>(retval));
     ret.AddInt32(retval);
 }
 
@@ -633,9 +664,9 @@ void TransLogServer::domainPrune(FRT_RPCRequest* req) {
     uint32_t retval(uint32_t(-1));
     FRT_Values& params = *req->GetParams();
     FRT_Values& ret = *req->GetReturn();
-    const char* domainName = params[0]._string._str;
-    LOG(debug, "domainPrune(%s)", domainName);
-    Domain::SP domain(findDomain(domainName));
+    auto        domain_name = make_string_from_frt_stringvalue(params[0]._string);
+    LOGF(debug, "domainPrune({})", quoted_string(domain_name));
+    auto domain(findDomain(domain_name));
     if (domain) {
         SerialNum to(params[1]._intval64);
         SerialNum oldestActive = domain->findOldestActiveVisit();
@@ -650,10 +681,10 @@ void TransLogServer::domainPrune(FRT_RPCRequest* req) {
 
 void TransLogServer::domainSync(FRT_RPCRequest* req) {
     FRT_Values& params = *req->GetParams();
-    const char* domainName = params[0]._string._str;
+    auto        domain_name = make_string_from_frt_stringvalue(params[0]._string);
     SerialNum   syncTo(params[1]._intval64);
-    LOG(debug, "domainSync(%s, %" PRIu64 ")", domainName, syncTo);
-    Domain::SP domain(findDomain(domainName));
+    LOGF(debug, "domainSync({}, {})", quoted_string(domain_name), syncTo);
+    auto domain(findDomain(domain_name));
 
     if (!domain) {
         FRT_Values& rvals = *req->GetReturn();

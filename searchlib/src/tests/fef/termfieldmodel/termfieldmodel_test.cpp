@@ -197,8 +197,8 @@ void testAnalyze(State& state) {
     it.next();
     EXPECT_TRUE(!it.valid());
 
-    EXPECT_EQ(0.0, state.f3->getRawScore());
-    EXPECT_EQ(0.0, state.f5->getRawScore());
+    EXPECT_EQ(std::nullopt, state.f3->getRawScore()); // no raw score set
+    EXPECT_EQ(std::nullopt, state.f5->getRawScore());
     EXPECT_EQ(5.0, state.f7->getRawScore());
 }
 

@@ -20,7 +20,7 @@
 #include <vespa/searchcore/proton/docsummary/summaryflushtarget.h>
 #include <vespa/searchcore/proton/docsummary/summarymanagerinitializer.h>
 #include <vespa/searchcore/proton/documentmetastore/documentmetastoreinitializer.h>
-#include <vespa/searchcore/proton/flushengine/shrink_lid_space_flush_target.h>
+#include <vespa/searchcore/proton/documentmetastore/shrink_document_meta_store_lid_space_flush_target.h>
 #include <vespa/searchcore/proton/flushengine/threadedflushtarget.h>
 #include <vespa/searchcore/proton/index/index_writer.h>
 #include <vespa/searchcore/proton/reference/dummy_gid_to_lid_change_handler.h>
@@ -35,7 +35,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.storeonlydocsubdb");
 
 using proton::initializer::InitializerTask;
@@ -94,8 +94,7 @@ StoreOnlyDocSubDB::Context::~Context() = default;
 
 StoreOnlyDocSubDB::StoreOnlyDocSubDB(const Config& cfg, const Context& ctx)
     : DocSubDB(ctx._owner, ctx._tlSyncer),
-      _docTypeName(cfg._docTypeName),
-      _subName(cfg._subName),
+      _doc_type_and_subdb_name(DocTypeAndSubDbName::create(cfg._docTypeName, cfg._subName)),
       _baseDir(cfg._baseDir),
       _bucketDB(ctx._bucketDB),
       _bucketDBHandlerInitializer(ctx._bucketDBHandlerInitializer),
@@ -113,7 +112,7 @@ StoreOnlyDocSubDB::StoreOnlyDocSubDB(const Config& cfg, const Context& ctx)
       _configMutex(ctx._configMutex),
       _hwInfo(ctx._hwInfo),
       _getSerialNum(ctx._getSerialNum),
-      _tlsSyncer(ctx._writeService.master(), ctx._getSerialNum, ctx._tlSyncer),
+      _tlsSyncer(ctx._writeService.main(), ctx._getSerialNum, ctx._tlSyncer),
       _dmsFlushTarget(),
       _dmsShrinkTarget(),
       _pendingLidsForCommit(std::make_shared<PendingLidTracker>()),
@@ -121,7 +120,7 @@ StoreOnlyDocSubDB::StoreOnlyDocSubDB(const Config& cfg, const Context& ctx)
       _lastConfiguredCompactionStrategy(),
       _subDbId(cfg._subDbId),
       _subDbType(cfg._subDbType),
-      _fileHeaderContext(ctx._fileHeaderContext, _docTypeName, _baseDir),
+      _fileHeaderContext(ctx._fileHeaderContext, _doc_type_and_subdb_name->doc_type_name(), _baseDir),
       _gidToLidChangeHandler(std::make_shared<DummyGidToLidChangeHandler>()) {
     std::filesystem::create_directory(std::filesystem::path(_baseDir)); // Assume parent is created.
     vespalib::File::sync(vespalib::dirname(_baseDir));
@@ -134,6 +133,10 @@ StoreOnlyDocSubDB::~StoreOnlyDocSubDB() {
     // Metastore must live longer than summarystore.
     _iSummaryMgr.reset();
     _rSummaryMgr.reset();
+}
+
+const std::shared_ptr<const DocTypeAndSubDbName>& StoreOnlyDocSubDB::doc_type_and_subdb_name() const noexcept {
+    return _doc_type_and_subdb_name;
 }
 
 void StoreOnlyDocSubDB::clearViews() {
@@ -214,8 +217,8 @@ initializer::InitializerTask::SP StoreOnlyDocSubDB::createSummaryManagerInitiali
     GrowStrategy grow = alloc_strategy.get_grow_strategy();
     std::string  baseDir(_baseDir + "/summary");
     return std::make_shared<SummaryManagerInitializer>(
-        grow, baseDir, getSubDbName(), _writeService.shared(), storeCfg, tuneFile, _fileHeaderContext, _tlSyncer,
-        std::move(bucketizer), std::move(document_id_provider), std::move(result));
+        grow, baseDir, _doc_type_and_subdb_name, _writeService.shared(), storeCfg, tuneFile, _fileHeaderContext,
+        _tlSyncer, std::move(bucketizer), std::move(document_id_provider), std::move(result));
 }
 
 void StoreOnlyDocSubDB::setupSummaryManager(SummaryManager::SP summaryManager) {
@@ -240,8 +243,8 @@ InitializerTask::SP StoreOnlyDocSubDB::createDocumentMetaStoreInitializer(
     *result = std::make_shared<DocumentMetaStoreInitializerResult>(
         std::make_shared<DocumentMetaStore>(_bucketDB, attrFileName, grow, store_full_document_ids, _subDbType),
         tuneFile);
-    return std::make_shared<documentmetastore::DocumentMetaStoreInitializer>(
-        baseDir, getSubDbName(), _docTypeName.toString(), (*result)->documentMetaStore());
+    return std::make_shared<documentmetastore::DocumentMetaStoreInitializer>(baseDir, _doc_type_and_subdb_name,
+                                                                             (*result)->documentMetaStore());
 }
 
 void StoreOnlyDocSubDB::setupDocumentMetaStore(const DocumentMetaStoreInitializerResult& dmsResult) {
@@ -253,16 +256,13 @@ void StoreOnlyDocSubDB::setupDocumentMetaStore(const DocumentMetaStoreInitialize
     }
     _bucketDBHandlerInitializer.addDocumentMetaStore(dms.get(), _flushedDocumentMetaStoreSerialNum);
     _metaStoreCtx = std::make_shared<DocumentMetaStoreContext>(dms);
-    LOG(debug, "Added document meta store '%s' with flushed serial num %" PRIu64, name.c_str(),
-        _flushedDocumentMetaStoreSerialNum);
+    LOGF(debug, "Added document meta store '{}' with flushed serial num {}", name,
+         _flushedDocumentMetaStoreSerialNum);
     _dms = dms;
-    _dmsFlushTarget = std::make_shared<DocumentMetaStoreFlushTarget>(dms, _tlsSyncer, baseDir, dmsResult.tuneFile(),
-                                                                     _fileHeaderContext, _hwInfo);
-    using Type = IFlushTarget::Type;
-    using Component = IFlushTarget::Component;
-    _dmsShrinkTarget = std::make_shared<ShrinkLidSpaceFlushTarget>(
-        "documentmetastore.shrink", Type::GC, Component::ATTRIBUTE, _flushedDocumentMetaStoreSerialNum,
-        _dmsFlushTarget->getLastFlushTime(), dms);
+    _dmsFlushTarget = std::make_shared<DocumentMetaStoreFlushTarget>(
+        dms, _tlsSyncer, baseDir, _doc_type_and_subdb_name, dmsResult.tuneFile(), _fileHeaderContext, _hwInfo);
+    _dmsShrinkTarget = std::make_shared<ShrinkDocumentMetaStoreLidSpaceFlushTarget>(
+        _doc_type_and_subdb_name, _flushedDocumentMetaStoreSerialNum, _dmsFlushTarget->getLastFlushTime(), dms);
     _lastConfiguredCompactionStrategy = dms->getConfig().getCompactionStrategy();
 }
 
@@ -271,7 +271,8 @@ namespace {
 search::LogDocumentStore::Config createStoreConfig(const search::LogDocumentStore::Config& original,
                                                    SubDbType                               subDbType) {
     search::LogDocumentStore::Config cfg = original;
-    if (subDbType == SubDbType::REMOVED) {
+    // Only the ready subdb serves summaries; avoid spending cache memory on the others.
+    if (subDbType != SubDbType::READY) {
         cfg.disableCache();
     }
     return cfg;
@@ -282,7 +283,7 @@ search::LogDocumentStore::Config createStoreConfig(const search::LogDocumentStor
 DocumentSubDbInitializer::UP StoreOnlyDocSubDB::createInitializer(const DocumentDBConfig& configSnapshot, SerialNum,
                                                                   const IndexConfig&) const {
     auto result =
-        std::make_unique<DocumentSubDbInitializer>(const_cast<StoreOnlyDocSubDB&>(*this), _writeService.master());
+        std::make_unique<DocumentSubDbInitializer>(const_cast<StoreOnlyDocSubDB&>(*this), _writeService.main());
     AllocStrategy alloc_strategy = configSnapshot.get_alloc_config().make_alloc_strategy(_subDbType);
     auto          dmsInitTask = createDocumentMetaStoreInitializer(
         alloc_strategy, configSnapshot.get_document_meta_store_config().store_full_document_ids(),
@@ -313,7 +314,8 @@ void StoreOnlyDocSubDB::setup(const DocumentSubDbInitializerResult& initResult) 
 IFlushTarget::List StoreOnlyDocSubDB::getFlushTargets() {
     IFlushTarget::List ret;
     for (const auto& target : getFlushTargetsInternal()) {
-        ret.push_back(std::make_shared<ThreadedFlushTarget>(_writeService.master(), _getSerialNum, target, _subName));
+        ret.push_back(std::make_shared<ThreadedFlushTarget>(_writeService.main(), _getSerialNum, target,
+                                                            _doc_type_and_subdb_name->subdb_name()));
     }
     return ret;
 }
@@ -334,11 +336,11 @@ StoreOnlyFeedView::Context StoreOnlyDocSubDB::getStoreOnlyFeedViewContext(const 
 StoreOnlyFeedView::PersistentParams StoreOnlyDocSubDB::getFeedViewPersistentParams() {
     SerialNum flushedDMSSN(_flushedDocumentMetaStoreSerialNum);
     SerialNum flushedDSSN(_flushedDocumentStoreSerialNum);
-    return {flushedDMSSN, flushedDSSN, _docTypeName, _subDbId, _subDbType};
+    return {flushedDMSSN, flushedDSSN, _doc_type_and_subdb_name->doc_type_name(), _subDbId, _subDbType};
 }
 
 void StoreOnlyDocSubDB::initViews(const DocumentDBConfig& configSnapshot) {
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
     _iSearchView.set(std::make_shared<EmptySearchView>());
     {
         std::lock_guard<std::mutex> guard(_configMutex);
@@ -347,7 +349,8 @@ void StoreOnlyDocSubDB::initViews(const DocumentDBConfig& configSnapshot) {
 }
 
 void StoreOnlyDocSubDB::validateDocStore(FeedHandler& feedHandler, SerialNum serialNum) const {
-    LOG(info, "Validating document store for sub db %u doctype %s", _subDbId, _docTypeName.toString().c_str());
+    LOGF(info, "Validating document store for sub db {} doctype {}", _subDbId,
+         _doc_type_and_subdb_name->doc_type_name().getName());
 
     search::IDocumentStore&              docStore = _iSummaryMgr->getBackingStore();
     DocStoreValidator                    validator(_metaStoreCtx->get(), _dmsFlushTarget);
@@ -357,10 +360,10 @@ void StoreOnlyDocSubDB::validateDocStore(FeedHandler& feedHandler, SerialNum ser
 
     validator.visitDone();
 
-    LOG(info,
-        "Validated document store for sub db %u, doctype %s, %u orphans, %u invalid, %u visits, %u empty visits",
-        _subDbId, _docTypeName.toString().c_str(), validator.getOrphanCount(), validator.getInvalidCount(),
-        validator.getVisitCount(), validator.getVisitEmptyCount());
+    LOGF(info,
+         "Validated document store for sub db {}, doctype {}, {} orphans, {} invalid, {} visits, {} empty visits",
+         _subDbId, _doc_type_and_subdb_name->doc_type_name().getName(), validator.getOrphanCount(),
+         validator.getInvalidCount(), validator.getVisitCount(), validator.getVisitEmptyCount());
 
     validator.killOrphans(docStore, serialNum);
     if (validator.getInvalidCount() != 0u) {
@@ -371,7 +374,7 @@ void StoreOnlyDocSubDB::validateDocStore(FeedHandler& feedHandler, SerialNum ser
 }
 
 void StoreOnlyDocSubDB::initFeedView(const DocumentDBConfig& configSnapshot) {
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
     auto feedView = std::make_shared<StoreOnlyFeedView>(getStoreOnlyFeedViewContext(configSnapshot),
                                                         getFeedViewPersistentParams());
 
@@ -379,8 +382,8 @@ void StoreOnlyDocSubDB::initFeedView(const DocumentDBConfig& configSnapshot) {
     _iFeedView.set(std::move(feedView));
 }
 
-std::string StoreOnlyDocSubDB::getSubDbName() const {
-    return vespalib::make_string("%s.%s", _owner.getName().c_str(), _subName.c_str());
+std::string StoreOnlyDocSubDB::get_document_type_and_subdb_name() const {
+    return _doc_type_and_subdb_name->combined_name();
 }
 
 std::unique_ptr<DocumentSubDBReconfig>
@@ -406,7 +409,7 @@ IReprocessingTask::List StoreOnlyDocSubDB::applyConfig(const DocumentDBConfig& n
     (void)params;
     (void)resolver;
     (void)prepared_reconfig;
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
     AllocStrategy alloc_strategy = newConfigSnapshot.get_alloc_config().make_alloc_strategy(_subDbType);
     reconfigure(newConfigSnapshot.getStoreConfig(), alloc_strategy);
     initFeedView(newConfigSnapshot);
@@ -446,7 +449,7 @@ void StoreOnlyDocSubDB::reconfigure(const search::LogDocumentStore::Config& conf
     cfg.setGrowStrategy(grow);
     cfg.setCompactionStrategy(computeCompactionStrategy(alloc_strategy.get_compaction_strategy()));
     _dms->update_config(cfg); // Update grow and compaction config
-    _rSummaryMgr->reconfigure(config);
+    _rSummaryMgr->reconfigure(createStoreConfig(config, _subDbType));
 }
 
 void StoreOnlyDocSubDB::setBucketStateCalculator(const std::shared_ptr<IBucketStateCalculator>& calc, OnDone onDone) {
@@ -485,7 +488,7 @@ void StoreOnlyDocSubDB::pruneRemovedFields(SerialNum) {
 }
 
 void StoreOnlyDocSubDB::setIndexSchema(std::shared_ptr<const Schema>, SerialNum) {
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
 }
 
 search::IndexStats StoreOnlyDocSubDB::get_index_stats(bool) const {
@@ -493,9 +496,9 @@ search::IndexStats StoreOnlyDocSubDB::get_index_stats(bool) const {
 }
 
 std::shared_ptr<IDocumentRetriever> StoreOnlyDocSubDB::getDocumentRetriever() {
-    return std::make_shared<MinimalDocumentRetriever>(_docTypeName, _iFeedView.get()->getDocumentTypeRepo(),
-                                                      *_metaStoreCtx, _iSummaryMgr->getBackingStore(),
-                                                      _subDbType != SubDbType::REMOVED);
+    return std::make_shared<MinimalDocumentRetriever>(
+        _doc_type_and_subdb_name->doc_type_name(), _iFeedView.get()->getDocumentTypeRepo(), *_metaStoreCtx,
+        _iSummaryMgr->getBackingStore(), _subDbType != SubDbType::REMOVED);
 }
 
 MatchingStats StoreOnlyDocSubDB::getMatcherStats(const std::string& rankProfile) const {
@@ -504,10 +507,11 @@ MatchingStats StoreOnlyDocSubDB::getMatcherStats(const std::string& rankProfile)
 }
 
 void StoreOnlyDocSubDB::flush_document_summary(bool sync_tls) {
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
     search::IDocumentStore& store(_rSummaryMgr->getBackingStore());
-    auto                    summaryFlush = std::make_shared<SummaryFlushTarget>(store, _writeService.summary());
-    auto                    summaryFlushTask =
+    auto                    summaryFlush =
+        std::make_shared<SummaryFlushTarget>(store, _writeService.summary(), _doc_type_and_subdb_name);
+    auto summaryFlushTask =
         summaryFlush->initFlush(store.tentativeLastSyncToken(), std::make_shared<search::FlushToken>());
     if (summaryFlushTask) {
         SerialNum syncToken = summaryFlushTask->getFlushSerial();

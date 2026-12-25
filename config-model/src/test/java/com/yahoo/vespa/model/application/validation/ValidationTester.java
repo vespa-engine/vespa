@@ -2,6 +2,7 @@
 package com.yahoo.vespa.model.application.validation;
 
 import com.yahoo.collections.Pair;
+import com.yahoo.component.Version;
 import com.yahoo.config.application.api.ApplicationPackage;
 import com.yahoo.config.model.api.ApplicationClusterEndpoint;
 import com.yahoo.config.model.api.ConfigChangeAction;
@@ -38,6 +39,7 @@ public class ValidationTester {
     private final TestProperties properties;
     private final InMemoryProvisioner hostProvisioner;
     private String schema = null;
+    private Version vespaVersion = null;
 
     /** Creates a validation tester with 1 node available (in addition to cluster controllers) */
     public ValidationTester() {
@@ -69,6 +71,11 @@ public class ValidationTester {
     /** Sets the schema to use in deploy invocations. This oveerides the default music and book schemas. */
     public void setSchema(String schema) {
         this.schema = schema;
+    }
+
+    /** Sets the Vespa version to use in deploy invocations. This overrides the default version. */
+    public void setVespaVersion(Version vespaVersion) {
+        this.vespaVersion = vespaVersion;
     }
 
     /**
@@ -107,6 +114,8 @@ public class ValidationTester {
                                                              .now(now);
         if (previousModel != null)
             deployStateBuilder.previousModel(previousModel);
+        if (vespaVersion != null)
+            deployStateBuilder.vespaVersion(vespaVersion);
         VespaModel newModel = newModelCreator.create(deployStateBuilder);
         return new Pair<>(newModel, newModelCreator.configChangeActions);
     }

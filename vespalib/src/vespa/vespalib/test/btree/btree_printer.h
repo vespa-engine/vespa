@@ -10,8 +10,8 @@
 namespace vespalib::btree::test {
 
 template <typename ostream, typename NodeAllocator> class BTreePrinter {
-    using LeafNode = typename NodeAllocator::LeafNodeType;
-    using InternalNode = typename NodeAllocator::InternalNodeType;
+    using LeafNode = NodeAllocator::LeafNodeType;
+    using InternalNode = NodeAllocator::InternalNodeType;
     ostream&             _os;
     const NodeAllocator& _allocator;
     bool                 _levelFirst;

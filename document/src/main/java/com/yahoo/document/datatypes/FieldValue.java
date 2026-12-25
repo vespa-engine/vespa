@@ -48,8 +48,8 @@ public abstract class FieldValue extends Identifiable implements Comparable<Fiel
     }
 
     /**
-     * Read data from the given buffer to create this field value. As some field values have their type self
-     * contained, we need the type manager object to be able to retrieve it.
+     * Read data from the given buffer to create this field value. As some field values have their type
+     * self-contained, we need the type manager object to be able to retrieve it.
      */
     final public void deserialize(FieldReader reader) {
         deserialize(null, reader);
@@ -81,7 +81,6 @@ public abstract class FieldValue extends Identifiable implements Comparable<Fiel
     /**
      * Assign this non-fieldvalue value to this field value. This is used to be able
      * to assign ints to Integer field values and List to Array field values and such.
-     * <p>
      * Override to accept the specific types that should be legal.
      *
      * @throws IllegalArgumentException If the object given is of wrong type for this field value.
@@ -97,34 +96,6 @@ public abstract class FieldValue extends Identifiable implements Comparable<Fiel
         return this;
     }
 
-    static class RecursiveIteratorHandler extends FieldPathIteratorHandler {
-        FieldValue retVal = null;
-        boolean multiValue = false;
-
-        @Override
-        public boolean onComplex(FieldValue fv) {
-            onPrimitive(fv);
-            return false;
-        }
-
-        @Override
-        public void onPrimitive(FieldValue fv) {
-            if (retVal != null) {
-                if (multiValue) {
-                    ((Array<FieldValue>) retVal).add(fv);
-                } else {
-                    Array<FieldValue> afv = new Array<>(new ArrayDataType(retVal.getDataType()));
-                    afv.add(retVal);
-                    afv.add(fv);
-                    retVal = afv;
-                    multiValue = true;
-                }
-            } else {
-                retVal = fv;
-            }
-        }
-    }
-
     /**
      * Using the given field path, digs through the document and returns the matching field value.
      * If the field path resolves to multiple values, returns an ArrayFieldValue containing the
@@ -137,7 +108,7 @@ public abstract class FieldValue extends Identifiable implements Comparable<Fiel
     public FieldValue getRecursiveValue(FieldPath path) {
         RecursiveIteratorHandler handler = new RecursiveIteratorHandler();
         iterateNested(path, 0, handler);
-        return handler.retVal;
+        return handler.result;
     }
 
     @Override
@@ -162,10 +133,7 @@ public abstract class FieldValue extends Identifiable implements Comparable<Fiel
         }
     }
 
-    /**
-     * Iterates through the document using the given fieldpath, calling callbacks in the given iterator
-     * handler.
-     */
+    /** Iterates through the document using the given fieldpath, calling callbacks in the given iterator handler. */
     FieldPathIteratorHandler.ModificationStatus iterateNested(FieldPath fieldPath, int pos, FieldPathIteratorHandler handler) {
         if (pos >= fieldPath.size()) {
             handler.onPrimitive(this);
@@ -176,18 +144,51 @@ public abstract class FieldValue extends Identifiable implements Comparable<Fiel
     }
 
     /**
-     * Write out field value to the specified writer
+     * Returns true if this value can be assigned directly without conversion to the given type.
+     * This default implementation returns true if the class of the type is assignable from the class of this.
      */
+    public boolean isDirectlyAssignableTo(DataType type) {
+        return type.getValueClass().isAssignableFrom(this.getClass());
+    }
+
+    /** Write out field value to the specified writer. */
     abstract public void serialize(Field field, FieldWriter writer);
 
-    /**
-     * Read a field value from the specified reader
-     */
+    /** Read a field value from the specified reader. */
     abstract public void deserialize(Field field, FieldReader reader);
 
     @Override
     public int compareTo(FieldValue fieldValue) {
         return getDataType().compareTo(fieldValue.getDataType());
+    }
+
+    static class RecursiveIteratorHandler extends FieldPathIteratorHandler {
+
+        FieldValue result = null;
+        boolean multiValue = false;
+
+        @Override
+        public boolean onComplex(FieldValue value) {
+            onPrimitive(value);
+            return false;
+        }
+
+        @Override
+        public void onPrimitive(FieldValue value) {
+            if (result != null) {
+                if (multiValue) {
+                    ((Array<FieldValue>)result).add(value);
+                } else {
+                    Array<FieldValue> arrayResult = new Array<>(new ArrayDataType(result.getDataType()));
+                    arrayResult.add(result);
+                    arrayResult.add(value);
+                    result = arrayResult;
+                    multiValue = true;
+                }
+            } else {
+                result = value;
+            }
+        }
     }
 
 }

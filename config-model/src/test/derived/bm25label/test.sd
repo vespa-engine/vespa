@@ -65,4 +65,21 @@ schema bm25label {
             expression: matches_for_labels(myfield){label:mylabel}
         }
     }
+
+    # labeled: the tensor type has one mapped dimension per dimension-naming argument
+    rank-profile labeled-bm25 {
+        first-phase {
+            expression: reduce(labeled(bm25, fields: f, elements: e, label.1: clause, label.2: variant), max, clause, variant, f, e)
+        }
+        match-features {
+            labeled(bm25, field: myfield, label: lbl)
+            labeled(bm25, fields: f, elements: e, label.1: clause, label.2: variant)
+        }
+    }
+
+    rank-profile labeled-item-slice {
+        first-phase {
+            expression: labeled(item, label: lbl, celltype: double){lbl:mylabel}
+        }
+    }
 }

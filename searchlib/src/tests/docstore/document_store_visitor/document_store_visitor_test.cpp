@@ -18,7 +18,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("document_store_visitor_test");
 
 using namespace search;
@@ -153,7 +153,7 @@ void MyVisitorProgress::updateProgress(double progress) {
     EXPECT_TRUE(progress >= _progress);
     _progress = progress;
     ++_updates;
-    LOG(info, "updateProgress(%6.2f), %u updates", progress, _updates);
+    LOGF(info, "updateProgress({:6.2f}), {} updates", progress, _updates);
 }
 
 double MyVisitorProgress::getProgress() const {

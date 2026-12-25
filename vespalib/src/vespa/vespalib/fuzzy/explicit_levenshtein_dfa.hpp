@@ -17,7 +17,7 @@ namespace vespalib::fuzzy {
 
 // DfaMatcher adapter for explicit DFA implementation
 template <uint8_t MaxEdits> struct ExplicitDfaMatcher {
-    using DfaNodeType = typename ExplicitLevenshteinDfaImpl<MaxEdits>::DfaNodeType;
+    using DfaNodeType = ExplicitLevenshteinDfaImpl<MaxEdits>::DfaNodeType;
     using StateType = const DfaNodeType*;
     using EdgeType = const typename DfaNodeType::Edge*;
 
@@ -163,8 +163,8 @@ template <typename StateType> ExploreState<StateType>::~ExploreState() = default
 template <typename Traits> class ExplicitLevenshteinDfaBuilderImpl : public DfaSteppingBase<Traits> {
     using Base = DfaSteppingBase<Traits>;
 
-    using StateType = typename Base::StateType;
-    using TransitionsType = typename Base::TransitionsType;
+    using StateType = Base::StateType;
+    using TransitionsType = Base::TransitionsType;
 
     using Base::_u32_str;
     using Base::can_match;

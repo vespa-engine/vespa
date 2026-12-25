@@ -99,10 +99,16 @@ public class DiagnosticsParticipant implements IDiagnosticsParticipant {
         // preprocessing.
         preprocessAndValidateDocument(xmlDocument);
 
-        diagnostics.removeIf(diagnostic -> !this.validationErrorSet.contains(diagnostic.getMessage().trim()));
+        diagnostics.removeIf(diagnostic -> !this.validationErrorSet.contains(messageText(diagnostic).trim()));
 
         DiagnosticsContext context = new DiagnosticsContext(xmlDocument, diagnostics, SchemaLSCommands.instance().hasSetupWorkspace());
         traverse(xmlDocument.getDocumentElement(), context);
+    }
+
+    private static String messageText(Diagnostic diagnostic) {
+        var message = diagnostic.getMessage();
+        if (message == null) return "";
+        return message.isLeft() ? message.getLeft() : message.getRight().getValue();
     }
 
     public static DiagnosticCode codeFromInt(int code) {

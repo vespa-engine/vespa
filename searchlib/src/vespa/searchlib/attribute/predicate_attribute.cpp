@@ -21,8 +21,9 @@
 #include <vespa/vespalib/util/size_literals.h>
 
 #include <algorithm>
+#include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.attribute.predicate_attribute");
 
 using document::Predicate;
@@ -30,7 +31,6 @@ using document::PredicateFieldValue;
 using vespalib::DataBuffer;
 using vespalib::Generation;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 using namespace search::predicate;
 
 namespace search {
@@ -201,12 +201,12 @@ bool PredicateAttribute::onLoad(vespalib::Executor*) {
     buffer.moveFreeToData(size);
 
     const GenericHeader& header = loaded_buffer->getHeader();
-    auto                 attributeHeader = attribute::AttributeHeader::extractTags(header, getBaseFileName());
-    uint32_t             version = attributeHeader.getVersion();
+    auto     attributeHeader = attribute::AttributeHeader::extractTags(header, getBaseFileName().full_path());
+    uint32_t version = attributeHeader.getVersion();
 
     setCreateSerialNum(attributeHeader.getCreateSerialNum());
 
-    LOG(info, "Loading predicate attribute version %d. getVersion() = %d", version, getVersion());
+    LOGF(info, "Loading predicate attribute version {}. getVersion() = {}", version, getVersion());
 
     DocId highest_doc_id;
     if (version == 0) {
@@ -232,9 +232,9 @@ bool PredicateAttribute::onLoad(vespalib::Executor*) {
     }
     _max_interval_range = version < 2 ? MAX_INTERVAL_RANGE : buffer.readInt16();
     if (buffer.getDataLen() != 0) {
-        throw IllegalStateException(make_string("Deserialize error when loading predicate attribute '%s', %" PRId64
-                                                " bytes remaining in buffer",
-                                                getName().c_str(), (int64_t)buffer.getDataLen()));
+        throw IllegalStateException(
+            std::format("Deserialize error when loading predicate attribute '{}', {} bytes remaining in buffer",
+                        getName(), static_cast<int64_t>(buffer.getDataLen())));
     }
     _index->adjustDocIdLimit(highest_doc_id);
     setNumDocs(highest_doc_id + 1);

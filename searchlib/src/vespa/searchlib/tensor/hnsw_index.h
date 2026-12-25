@@ -140,19 +140,19 @@ public:
     }
 
     static constexpr HnswIndexType index_type = type;
-    using SearchBestNeighbors = typename HnswIndexTraits<type>::SearchBestNeighbors;
-    using IdMapping = typename HnswIndexTraits<type>::IdMapping;
+    using SearchBestNeighbors = HnswIndexTraits<type>::SearchBestNeighbors;
+    using IdMapping = HnswIndexTraits<type>::IdMapping;
 
 protected:
     using GraphType = HnswGraph<type>;
-    using NodeType = typename GraphType::NodeType;
+    using NodeType = GraphType::NodeType;
     using AtomicEntryRef = vespalib::datastore::AtomicEntryRef;
-    using LevelArrayStore = typename GraphType::LevelArrayStore;
+    using LevelArrayStore = GraphType::LevelArrayStore;
 
-    using LinkArrayStore = typename GraphType::LinkArrayStore;
-    using LinkArrayRef = typename GraphType::LinkArrayRef;
+    using LinkArrayStore = GraphType::LinkArrayStore;
+    using LinkArrayRef = GraphType::LinkArrayRef;
 
-    using LevelArrayRef = typename GraphType::LevelArrayRef;
+    using LevelArrayRef = GraphType::LevelArrayRef;
 
     using TypedCells = vespalib::eval::TypedCells;
 

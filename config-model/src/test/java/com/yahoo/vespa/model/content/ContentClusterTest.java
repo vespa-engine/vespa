@@ -2,17 +2,12 @@
 package com.yahoo.vespa.model.content;
 
 import com.yahoo.config.application.api.DeployLogger;
-import com.yahoo.config.model.NullConfigModelRegistry;
-import com.yahoo.config.model.api.AdditionalContent;
-import com.yahoo.config.model.api.AdditionalContent.DocumentTypeDeclaration;
-import com.yahoo.config.model.api.AdditionalContent.Mode;
 import com.yahoo.config.model.api.ApplicationClusterEndpoint;
 import com.yahoo.config.model.api.ContainerEndpoint;
 import com.yahoo.config.model.api.ModelContext;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.config.model.deploy.TestDeployState;
 import com.yahoo.config.model.deploy.TestProperties;
-import com.yahoo.config.model.provision.InMemoryProvisioner;
 import com.yahoo.config.model.provision.SingleNodeProvisioner;
 import com.yahoo.config.model.test.MockApplicationPackage;
 import com.yahoo.config.model.test.MockRoot;
@@ -38,6 +33,8 @@ import com.yahoo.vespa.config.content.core.StorServerConfig;
 import com.yahoo.vespa.config.search.DispatchConfig;
 import com.yahoo.vespa.config.search.core.ProtonConfig;
 import com.yahoo.vespa.model.VespaModel;
+import com.yahoo.vespa.model.addons.AdditionalContent;
+import com.yahoo.vespa.model.addons.AdditionalContent.DocumentTypeDeclaration;
 import com.yahoo.vespa.model.admin.clustercontroller.ClusterControllerContainer;
 import com.yahoo.vespa.model.admin.clustercontroller.ClusterControllerContainerCluster;
 import com.yahoo.vespa.model.container.ContainerCluster;
@@ -1422,6 +1419,20 @@ public class ContentClusterTest extends ContentBaseTest {
         assertEquals(0.3, resolveSearchNodeReservedMemoryFactor(0.3), 0.0);
     }
 
+    private int resolveSearchNodeReplayConcurrency(TestProperties properties) {
+        var model = createEnd2EndOneNode(properties);
+        var cc = model.getContentClusters().get("storage");
+        var protonBuilder = new ProtonConfig.Builder();
+        cc.getSearch().getConfig(protonBuilder);
+        return new ProtonConfig(protonBuilder).replay_limiter_concurrency();
+    }
+
+    @Test
+    public void searchNodeReplayConcurrencyIsControlledByProperties() {
+        assertEquals(1000, resolveSearchNodeReplayConcurrency(new TestProperties()));
+        assertEquals(2, resolveSearchNodeReplayConcurrency(new TestProperties().setSearchNodeReplayConcurrency(2)));
+    }
+
     void assertZookeeperServerImplementation(String expectedClassName,
                                              ClusterControllerContainerCluster clusterControllerCluster) {
         for (ClusterControllerContainer c : clusterControllerCluster.getContainers()) {
@@ -1804,56 +1815,6 @@ public class ContentClusterTest extends ContentBaseTest {
         assertFalse(builder.build().require_strictly_increasing_cluster_state_versions());
     }
 
-    @Test
-    void testResourceLimitsForSmallNodes() throws Exception {
-        var services = """
-                <services>
-                  <content version="1.0" id="foo">
-                    <redundancy>1</redundancy>
-                    <documents/>
-                    <nodes count='1'>
-                      <resources vcpu='1' memory='8Gb' />
-                    </nodes>
-                  </content>
-                </services>
-                """;
-        var provisioner = new InMemoryProvisioner(4, new NodeResources(1, 8, 50, 0.3), false);
-        var properties = new TestProperties()
-                .setHostedVespa(true)
-                .setMultitenant(true)
-                .setResourceLimitDisk(0.66);
-        var deployState = new DeployState.Builder()
-                .properties(properties)
-                .modelHostProvisioner(provisioner)
-                .applicationPackage(new MockApplicationPackage.Builder().withServices(services).withSchema(MockApplicationPackage.MUSIC_SCHEMA).build())
-                .endpoints(Set.of(new ContainerEndpoint("foo.indexing", ApplicationClusterEndpoint.Scope.zone, List.of("foo.indexing"))))
-                .build();
-        VespaModel model = new VespaModel(new NullConfigModelRegistry(), deployState);
-
-        var builder = new FleetcontrollerConfig.Builder();
-        ContentCluster contentCluster = model.getContentClusters().get("foo");
-        contentCluster.getClusterControllerConfig().getConfig(builder);
-        var config = builder.build();
-        assertEquals(0.66, config.cluster_feed_block_limit().get("disk"), 0.001);
-        // Memory resource limit for small nodes is 0.75
-        assertEquals(0.75, config.cluster_feed_block_limit().get("memory"), 0.001);
-
-        // Resource limits for content cluster should be changed based on new values above
-        var protonConfigBuilder = new ProtonConfig.Builder();
-        model.getConfig(protonConfigBuilder, "foo/search/cluster.foo");
-        assertEquals(0.83, protonConfigBuilder.build().writefilter().disklimit(), 0.001);
-        assertEquals(0.875, protonConfigBuilder.build().writefilter().memorylimit(), 0.001);
-
-        // Resource limits for content nodes should be changed based on new values above
-        // Tested since values can be set for both clusters and nodes in general
-        var protonConfigBuilder2 = new ProtonConfig.Builder();
-        contentCluster.getSearch().getSearchNodes().get(0).getConfig(protonConfigBuilder2);
-        var config2 = protonConfigBuilder2.build();
-        assertEquals(0, config2.distributionkey());
-        assertEquals(0.83, config2.writefilter().disklimit(), 0.001);
-        assertEquals(0.875, config2.writefilter().memorylimit(), 0.001);
-    }
-
     private long txnLogReplayMemoryLimitFromFlag() {
         var props = new TestProperties();
         VespaModel model = createEnd2EndOneNode(props);
@@ -1892,7 +1853,7 @@ public class ContentClusterTest extends ContentBaseTest {
 
     private static void assertResourceSettingsPropagated(StorDistributormanagerConfig.Hwinfo hw, NodeResources expected) {
         assertEquals((long)Math.ceil(expected.vcpu()), hw.cpu().cores()); // rounded up
-        assertEquals((long)(ResourceUtils.usableMemoryGb(expected.memoryGiB()) * GiB), hw.memory().size());
+        assertEquals((long)(ResourceUtils.usableMemoryGiB(expected.memoryGiB()) * GiB), hw.memory().size());
         assertEquals((long)(expected.diskGb() * GB), hw.disk().size());
     }
 
@@ -1963,8 +1924,8 @@ public class ContentClusterTest extends ContentBaseTest {
     @Test
     void additionalDocumentsAreDeclaredWithTheirModeAndDistribution() {
         VespaModel model = modelWithAdditionalDocuments("<document type='product' mode='index'/>",
-                                                        new DocumentTypeDeclaration("extra", Mode.STORE_ONLY, false),
-                                                        new DocumentTypeDeclaration("other", Mode.INDEX, true));
+                                                        new DocumentTypeDeclaration("extra", SchemaInfo.IndexMode.STORE_ONLY, false),
+                                                        new DocumentTypeDeclaration("other", SchemaInfo.IndexMode.INDEX, true));
         ContentCluster content = model.getContentClusters().get("content");
         assertEquals(Set.of("product", "extra", "other"), content.getDocumentDefinitions().keySet());
         assertEquals(SchemaInfo.IndexMode.STORE_ONLY, indexModeOf(content, "extra"));
@@ -1977,7 +1938,7 @@ public class ContentClusterTest extends ContentBaseTest {
     void theApplicationsOwnDeclarationOfAnAdditionalDocumentTypeWinsWithAWarningIfItDiffers() {
         TestDeployLogger logger = new TestDeployLogger();
         VespaModel model = modelWithAdditionalDocuments("<document type='extra' mode='index' global='true'/>", logger,
-                                                        new DocumentTypeDeclaration("extra", Mode.STREAMING, false));
+                                                        new DocumentTypeDeclaration("extra", SchemaInfo.IndexMode.STREAMING, false));
         ContentCluster content = model.getContentClusters().get("content");
         assertEquals(Set.of("extra"), content.getDocumentDefinitions().keySet());
         assertEquals(SchemaInfo.IndexMode.INDEX, indexModeOf(content, "extra"));
@@ -1992,7 +1953,7 @@ public class ContentClusterTest extends ContentBaseTest {
     void theApplicationsOwnIdenticalDeclarationOfAnAdditionalDocumentTypeIsSilentlyKept() {
         TestDeployLogger logger = new TestDeployLogger();
         VespaModel model = modelWithAdditionalDocuments("<document type='extra' mode='index' global='true'/>", logger,
-                                                        new DocumentTypeDeclaration("extra", Mode.INDEX, true));
+                                                        new DocumentTypeDeclaration("extra", SchemaInfo.IndexMode.INDEX, true));
         assertEquals(Set.of("extra"), model.getContentClusters().get("content").getDocumentDefinitions().keySet());
         assertEquals(List.of(), logger.warnings());
     }
@@ -2001,7 +1962,7 @@ public class ContentClusterTest extends ContentBaseTest {
     void anApplicationDeclarationWithASelectionOfAnAdditionalDocumentTypeWarns() {
         TestDeployLogger logger = new TestDeployLogger();
         modelWithAdditionalDocuments("<document type='extra' mode='index' global='true' selection='extra.f == \"x\"'/>", logger,
-                                     new DocumentTypeDeclaration("extra", Mode.INDEX, true));
+                                     new DocumentTypeDeclaration("extra", SchemaInfo.IndexMode.INDEX, true));
         assertEquals(List.of("Content cluster 'content' declares document type 'extra' with a selection, where all documents " +
                              "of the type were to be stored, differing from the declaration that would otherwise be added " +
                              "for it. The application's own declaration is used."),

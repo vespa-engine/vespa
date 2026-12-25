@@ -35,7 +35,8 @@ private:
     size_t                                 _distances_computed;
 
 public:
-    DistanceCalculator(const tensor::ITensorAttribute& attr_tensor, const vespalib::eval::Value& query_tensor_in);
+    DistanceCalculator(const tensor::ITensorAttribute& attr_tensor, const vespalib::eval::Value& query_tensor_in,
+                       bool quantize_query_tensor = false);
 
     ~DistanceCalculator();
 
@@ -115,8 +116,15 @@ public:
      *
      * Throws vespalib::IllegalArgumentException if the inputs are not supported or incompatible.
      */
-    static std::unique_ptr<DistanceCalculator> make_with_validation(const search::attribute::IAttributeVector& attr,
-                                                                    const vespalib::eval::Value& query_tensor_in);
+    [[nodiscard]] static std::unique_ptr<DistanceCalculator>
+    make_with_validation(const search::attribute::IAttributeVector& attr,
+                         const vespalib::eval::Value& query_tensor_in, bool quantize_query_tensor);
+
+    [[nodiscard]] static std::unique_ptr<DistanceCalculator>
+    make_with_validation(const search::attribute::IAttributeVector& attr,
+                         const vespalib::eval::Value&               query_tensor_in) {
+        return make_with_validation(attr, query_tensor_in, false);
+    }
 };
 
 } // namespace search::tensor

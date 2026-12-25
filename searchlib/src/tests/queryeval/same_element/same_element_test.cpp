@@ -8,8 +8,8 @@
 #include <vespa/searchlib/queryeval/same_element_search.h>
 #include <vespa/searchlib/queryeval/simpleresult.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <optional>
 
 using namespace search::fef;
@@ -127,9 +127,9 @@ BlueprintAndHandles make_blueprint(QueryTweak query_tweak, MatchDataLayout& mdl,
             break;
         default:;
         }
-        uint32_t    field_id = i;
-        std::string field_name = vespalib::make_string("f%u", field_id);
-        FieldSpec   field(field_name, field_id, mdl.allocTermField(field_id), false);
+        uint32_t  field_id = i;
+        auto      field_name = std::format("f{}", field_id);
+        FieldSpec field(field_name, field_id, mdl.allocTermField(field_id), false);
         descendants_index_handles.emplace_back(field.getHandle());
         auto fake = std::make_unique<FakeBlueprint>(field, children[i]);
         fake->is_attr(fake_attr);

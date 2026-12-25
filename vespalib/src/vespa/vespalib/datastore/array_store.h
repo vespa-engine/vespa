@@ -58,9 +58,9 @@ public:
     using DataStoreType = DataStoreT<RefT>;
     using ElemType = ElemT;
     using LargeArray = vespalib::Array<ElemT>;
-    using LargeBufferType = typename TypeMapperT::LargeBufferType;
+    using LargeBufferType = TypeMapperT::LargeBufferType;
     using RefType = RefT;
-    using SmallBufferType = typename TypeMapperT::SmallBufferType;
+    using SmallBufferType = TypeMapperT::SmallBufferType;
     using TypeMapper = TypeMapperT;
     struct no_vector {};
 
@@ -75,7 +75,7 @@ public:
     };
 
     static constexpr bool has_dynamic_buffer_type = check_dynamic_buffer_type_member<TypeMapper>::value;
-    using DynamicBufferTypeVector = typename check_dynamic_buffer_type_member<TypeMapper>::vector_type;
+    using DynamicBufferTypeVector = check_dynamic_buffer_type_member<TypeMapper>::vector_type;
 
 private:
     uint32_t                                      _largeArrayTypeId;

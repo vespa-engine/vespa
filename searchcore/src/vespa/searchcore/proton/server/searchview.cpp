@@ -9,7 +9,7 @@
 #include <vespa/vespalib/util/issue.h>
 #include <vespa/vespalib/util/lambdatask.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.searchview");
 
 using proton::matching::MatchContext;
@@ -42,11 +42,10 @@ void convertGidsToLids(const DocsumRequest& request, const search::IDocumentMeta
             h.docid = lid;
         } else {
             h.docid = search::endDocId;
-            LOG(debug, "Document with global id '%s' is not in the document db, will return empty docsum",
-                h.gid.toString().c_str());
+            LOGF(debug, "Document with global id '{}' is not in the document db, will return empty docsum",
+                 h.gid.toString());
         }
-        LOG(spam, "convertGidToLid(DocsumRequest): hit[%zu]: gid(%s) -> lid(%u)", i, h.gid.toString().c_str(),
-            h.docid);
+        LOGF(spam, "convertGidToLid(DocsumRequest): hit[{}]: gid({}) -> lid({})", i, h.gid.toString(), h.docid);
     }
 }
 
@@ -64,7 +63,7 @@ bool hasAnyLidsMoved(const DocsumRequest& request, const search::IDocumentMetaSt
         uint32_t lid = 0;
         if (h.docid != search::endDocId) {
             if (!metaStore.getLid(h.gid, lid) || (lid != h.docid)) {
-                LOG(debug, "lid = %d moved to %d", h.docid, lid);
+                LOGF(debug, "lid = {} moved to {}", h.docid, lid);
                 return true;
             }
         }
@@ -129,7 +128,7 @@ SearchView::SearchView(std::shared_ptr<ISummaryManager::ISummarySetup> summarySe
 SearchView::~SearchView() = default;
 
 std::unique_ptr<DocsumReply> SearchView::getDocsums(const DocsumRequest& req) {
-    LOG(spam, "getDocsums(): resultClass(%s), numHits(%zu)", req.resultClassName.c_str(), req.hits.size());
+    LOGF(spam, "getDocsums(): resultClass({}), numHits({})", req.resultClassName, req.hits.size());
     if (_summarySetup->getResultConfig().lookupResultClass(req.resultClassName) == nullptr) {
         Issue::report("There is no summary class with name '%s' in the summary config. Returning empty document "
                       "summary for %zu hit(s)",
@@ -138,7 +137,7 @@ std::unique_ptr<DocsumReply> SearchView::getDocsums(const DocsumRequest& req) {
     }
     SearchView::InternalDocsumReply reply = getDocsumsInternal(req);
     while (!reply.second) {
-        LOG(debug, "Must refetch docsums since the lids have moved.");
+        LOGF(debug, "Must refetch docsums since the lids have moved.");
         reply = getDocsumsInternal(req);
     }
     return std::move(reply.first);

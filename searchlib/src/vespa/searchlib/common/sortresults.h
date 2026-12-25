@@ -151,6 +151,12 @@ public:
         return {(const char*)(&_binarySortData[0] + _sortDataArray[i]._idx), _sortDataArray[i]._len};
     }
     bool Init(const std::string& sortSpec, search::attribute::IAttributeContext& vecMan);
+    bool Init(const search::common::sortspec::ParsedSortSpec& sortSpec, search::attribute::IAttributeContext& vecMan);
+    // Looks up the m.key (stable enum) and m.value guards of the map lookup levels in the
+    // attribute context, so the threads calling Init later find them cached. Kept to preserve
+    // existing behaviour; the enum lock no longer requires guards to be taken on a given thread.
+    static void prefetch_enum_guards(search::attribute::IAttributeContext&           attr_ctx,
+                                     const search::common::sortspec::ParsedSortSpec& sort_spec);
     void sortResults(search::RankedHit a[], uint32_t n, uint32_t topn) override;
     uint32_t getSortDataSize(uint32_t offset, uint32_t n);
     void copySortData(uint32_t offset, uint32_t n, uint32_t* idx, char* buf);

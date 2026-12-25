@@ -47,6 +47,11 @@ void DocumentDBInitializationStatus::report_initialization_status(const vespalib
         db_cursor.setString("start_time", timepoint_to_string(_state->get_load_time()));
     }
 
+    if (state >= DDBState::State::WAIT_FOR_REPLAY_LIMITER_TOKEN) {
+        db_cursor.setString("wait_for_replay_limiter_token_time",
+                            timepoint_to_string(_state->get_wait_for_replay_limiter_token_time()));
+    }
+
     if (state >= DDBState::State::REPLAY_TRANSACTION_LOG) {
         db_cursor.setString("replay_start_time", timepoint_to_string(_state->get_replay_time()));
     }

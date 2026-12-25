@@ -6,15 +6,14 @@
 
 #include <vespa/document/bucket/bucketid.h>
 #include <vespa/vespalib/util/md5.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <charconv>
 #include <cstring>
+#include <format>
 #include <string>
 
 using std::string;
 using std::string_view;
-using vespalib::make_string;
 
 namespace document {
 
@@ -28,22 +27,22 @@ void reportNoSchemeSeparator(const char* id) __attribute__((noinline));
 void reportNoId(const char* id) __attribute__((noinline));
 
 void reportError(const char* part) {
-    throw IdParseException(make_string("Unparseable id: No %s separator ':' found", part), VESPA_STRLOC);
+    throw IdParseException(std::format("Unparseable id: No {} separator ':' found", part), VESPA_STRLOC_F);
 }
 
 void reportNoSchemeSeparator(const char* id) {
-    throw IdParseException(make_string("Unparseable id '%s': No scheme separator ':' found", id), VESPA_STRLOC);
+    throw IdParseException(std::format("Unparseable id '{}': No scheme separator ':' found", id), VESPA_STRLOC_F);
 }
 
 void reportNoId(const char* id) {
-    throw IdParseException(make_string("Unparseable id '%s': No 'id:' found", id), VESPA_STRLOC);
+    throw IdParseException(std::format("Unparseable id '{}': No 'id:' found", id), VESPA_STRLOC_F);
 }
 
 void reportTooShortDocId(const char* id, size_t sz) {
-    throw IdParseException(make_string("Unparseable id '%s': It is too short(%li) "
+    throw IdParseException(std::format("Unparseable id '{}': It is too short({}) "
                                        "to make any sense",
                                        id, sz),
-                           VESPA_STRLOC);
+                           VESPA_STRLOC_F);
 }
 
 union TwoByte {
@@ -112,10 +111,10 @@ uint64_t parseNumber(string_view s) {
     uint64_t n(0);
     auto     res = std::from_chars(s.data(), s.data() + s.size(), n, 10);
     if (res.ptr != s.data() + s.size()) [[unlikely]] {
-        throw IdParseException("'n'-value must be a 64-bit number. It was " + std::string(s), VESPA_STRLOC);
+        throw IdParseException("'n'-value must be a 64-bit number. It was " + std::string(s), VESPA_STRLOC_F);
     }
     if (res.ec == std::errc::result_out_of_range) [[unlikely]] {
-        throw IdParseException("'n'-value out of range (" + std::string(s) + ")", VESPA_STRLOC);
+        throw IdParseException("'n'-value out of range (" + std::string(s) + ")", VESPA_STRLOC_F);
     }
     return n;
 }
@@ -186,7 +185,7 @@ IdString::IdString(string_view id) : _rawId(id), _location(0), _offsets(), _grou
                 setLocation(_location, makeLocation(value), has_set_location, key_values);
                 _groupOffset = offset(2) + pos;
             } else {
-                throw IdParseException(make_string("Illegal key '%c'", key));
+                throw IdParseException(std::format("Illegal key '{}'", key));
             }
             pos = i + 1;
             hasFoundKey = false;

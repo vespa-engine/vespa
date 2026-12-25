@@ -437,6 +437,26 @@ public class NodeStateChangeCheckerTest {
 
     @ParameterizedTest
     @ValueSource(ints = {-1, 1})
+    void testSafeMaintenanceAllowedWhenOwnDistributorIsWantedDown(int maxNumberOfGroupsAllowedToBeDown) {
+        // Nodes 0-3 in one group. Distributor 1 is wanted down by the Orchestrator while storage node 1 is up,
+        // as left behind when the previous node with index 1 was removed.
+        ContentCluster cluster = createCluster(4, maxNumberOfGroupsAllowedToBeDown);
+        setAllNodesUp(cluster, HostInfo.createHostInfo(createDistributorHostInfo(4, 5, 6)));
+        setDistributorNodeWantedState(cluster, 1, DOWN, "Orchestrator");
+        ClusterState clusterStateWithDistributor1Down = clusterState(Text.format(
+                "version:%d distributor:4 .1.s:d storage:4",
+                currentClusterStateVersion));
+
+        // Storage node 1 can be set to maintenance: distributor 1 goes down with it anyway.
+        settingToMaintenanceIsAllowed(1, cluster, clusterStateWithDistributor1Down);
+
+        // The other storage nodes are still denied.
+        settingToMaintenanceIsNotAllowed(2, cluster, clusterStateWithDistributor1Down,
+                                         "At most one node can have a wanted state: Other distributor 1 has wanted state Down");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 1})
     void testCanUpgradeSafeMissingStorage(int maxNumberOfGroupsAllowedToBeDown) {
         // Create a content cluster with 4 nodes, and storage node with index 3 down.
         ContentCluster cluster = createCluster(4, maxNumberOfGroupsAllowedToBeDown);

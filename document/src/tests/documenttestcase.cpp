@@ -33,6 +33,7 @@
 #include <gmock/gmock.h>
 
 #include <filesystem>
+#include <format>
 
 using vespalib::nbostream;
 using namespace ::testing;
@@ -167,7 +168,7 @@ public:
 
     void onPrimitive(uint32_t, const Content& fv) override {
         for (VariableMap::iterator iter = getVariables().begin(); iter != getVariables().end(); iter++) {
-            retVal += vespalib::make_string("%s: %s,", iter->first.c_str(), iter->second.toString().c_str());
+            retVal += std::format("{}: {},", iter->first, iter->second.toString());
         }
         retVal += " - " + fv.getValue().toString() + "\n";
     };

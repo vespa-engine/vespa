@@ -9,7 +9,7 @@
 
 #include <vespa/vespalib/util/array.hpp>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.docstore.compacter");
 
 namespace search::docstore {
@@ -120,8 +120,8 @@ void BucketCompacter::close() {
         chunkCount += store->getChunkCount();
     }
     _bucketIndexStore.prepareForIterate();
-    LOG(info, "Have read %ld lids and placed them in %ld buckets. Temporary compressed in %ld chunks.",
-        _bucketIndexStore.getLidCount(), _bucketIndexStore.getBucketCount(), chunkCount);
+    LOGF(info, "Have read {} lids and placed them in {} buckets. Temporary compressed in {} chunks.",
+         _bucketIndexStore.getLidCount(), _bucketIndexStore.getBucketCount(), chunkCount);
 
     for (size_t partId(0); partId < _tmpStore.size(); partId++) {
         auto partIterator = _bucketIndexStore.createIterator(partId);
@@ -134,7 +134,7 @@ void BucketCompacter::close() {
     for (const auto& it : _stat) {
         lidCount += it.second;
     }
-    LOG(info, "Compacted %ld lids into %ld buckets", lidCount, _stat.size());
+    LOGF(info, "Compacted {} lids into {} buckets", lidCount, _stat.size());
 }
 
 void BucketCompacter::write(BucketId bucketId, uint32_t chunkId, uint32_t lid, ConstBufferRef data) {

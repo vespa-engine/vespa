@@ -101,7 +101,7 @@ public class ClusterSearchNodeMetricsRetriever {
     private static Slime doMetricsRequest(URI hostURI) {
         HttpGet get = new HttpGet(hostURI);
         try (CloseableHttpResponse response = httpClient.execute(get)) {
-            byte[] body = EntityUtils.toByteArray(response.getEntity());
+            byte[] body = EntityUtils.toByteArray(response.getEntity(), Integer.MAX_VALUE);
             return SlimeUtils.jsonToSlime(body);
         } catch (IOException e) {
             log.info("Was unable to fetch metrics from " + hostURI + " : " + Exceptions.toMessageString(e));

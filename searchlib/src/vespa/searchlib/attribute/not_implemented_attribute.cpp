@@ -10,10 +10,11 @@
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/issue.h>
 
+#include <format>
+
 using search::attribute::EmptySearchContext;
 using vespalib::getClassName;
 using vespalib::Issue;
-using vespalib::make_string_short::fmt;
 
 namespace search {
 
@@ -28,9 +29,8 @@ NotImplementedAttribute::NotImplementedAttribute(std::string_view name, const Co
 }
 
 void NotImplementedAttribute::notImplemented() const {
-    throw vespalib::UnsupportedOperationException(
-        fmt("The function is not implemented for attribute '%s' of type '%s'.", getName().c_str(),
-            getClassName(*this).c_str()));
+    throw vespalib::UnsupportedOperationException(std::format(
+        "The function is not implemented for attribute '{}' of type '{}'.", getName(), getClassName(*this)));
 }
 
 uint32_t NotImplementedAttribute::getValueCount(DocId) const {

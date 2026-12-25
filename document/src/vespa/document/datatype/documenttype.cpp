@@ -4,8 +4,8 @@
 
 #include <vespa/document/fieldvalue/document.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <ostream>
 #include <string>
 
@@ -15,7 +15,6 @@ LOG_SETUP(".document.datatype.document");
 
 using std::string_view;
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 
 namespace document {
 
@@ -91,15 +90,15 @@ const DocumentType::FieldSet* DocumentType::getFieldSet(const std::string& name)
 
 void DocumentType::addField(const Field& field) {
     if (_fields->hasField(field.getName())) {
-        throw IllegalArgumentException("A field already exists with name " + field.getName(), VESPA_STRLOC);
+        throw IllegalArgumentException("A field already exists with name " + field.getName(), VESPA_STRLOC_F);
     } else if (_fields->hasField(field)) {
-        throw IllegalArgumentException(make_string("A field already exists with id %i.", field.getId()),
-                                       VESPA_STRLOC);
+        throw IllegalArgumentException(std::format("A field already exists with id {}.", field.getId()),
+                                       VESPA_STRLOC_F);
     } else if (!_ownedFields.get()) {
-        throw vespalib::IllegalStateException(make_string("Cannot add field %s to a DocumentType that does not "
+        throw vespalib::IllegalStateException(std::format("Cannot add field {} to a DocumentType that does not "
                                                           "own its fields.",
-                                                          field.getName().data()),
-                                              VESPA_STRLOC);
+                                                          field.getName()),
+                                              VESPA_STRLOC_F);
     }
     _ownedFields->addField(field);
 }
@@ -111,7 +110,7 @@ void DocumentType::inherit(const DocumentType& docType) {
     if (docType.isA(*this)) {
         throw IllegalArgumentException("Document type " + docType.toString() + " already inherits type " +
                                            toString() + ". Cannot add cyclic dependencies.",
-                                       VESPA_STRLOC);
+                                       VESPA_STRLOC_F);
     }
     // If we already inherits this type, there is no point in adding it again.
     if (isA(docType)) {
@@ -122,7 +121,7 @@ void DocumentType::inherit(const DocumentType& docType) {
                                                    " already inherits "
                                                    "document type " +
                                                    docType.getName(),
-                                               VESPA_STRLOC);
+                                               VESPA_STRLOC_F);
             }
         }
         // Indirectly already inheriting it is oki, as this can happen

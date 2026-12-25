@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include <format>
+
 /**
  * @def VESPA_STRINGIZE(str)
  * @brief convert code to string
@@ -20,6 +22,18 @@
  * @return a std::string containing the function, source file, and line number
  **/
 #define VESPA_STRLOC vespalib::make_string("%s in %s:%d", __func__, __FILE__, __LINE__)
+
+/**
+ * @def VESPA_STRLOC_F
+ * @brief generate a string pointing to line in source code
+ *
+ * this macro can be used in detailed error messages that need
+ * information about where in the source code they were generated,
+ * typically in exceptions.
+ * same as VESPA_STRLOC, but formatted with std::format
+ * @return a std::string containing the function, source file, and line number
+ **/
+#define VESPA_STRLOC_F std::format("{} in {}:{}", __func__, __FILE__, __LINE__)
 
 /**
  * Create a new token by concatenating two tokens (token pasting)

@@ -22,7 +22,7 @@
 
 #include <optional>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.matching.match_thread");
 
 namespace proton::matching {
@@ -169,9 +169,9 @@ SearchIterator* MatchThread::maybe_limit(MatchTools& tools, uint32_t matches, ui
     }
     size_t left = local_todo + (global_todo / num_threads);
     tools.match_limiter().updateDocIdSpaceEstimate(searchedSoFar, left);
-    LOG(debug, "Limit=%d has been reached at docid=%d which is after %zu docs.", matches, docId,
-        (scheduler.total_size(thread_id) - local_todo));
-    LOG(debug, "SearchIterator after limiter: %s", tools.search().asString().c_str());
+    LOGF(debug, "Limit={} has been reached at docid={} which is after {} docs.", matches, docId,
+         scheduler.total_size(thread_id) - local_todo);
+    LOGF(debug, "SearchIterator after limiter: {}", tools.search().asString());
     return &tools.search();
 }
 
@@ -259,7 +259,7 @@ void MatchThread::match_loop(MatchTools& tools, HitCollector& hits) {
     uint32_t matches = context.matches;
     if (do_limit && context.isBelowLimit()) {
         const size_t searchedSoFar = scheduler.total_size(thread_id);
-        LOG(debug, "Limit not reached (had %d) after %zu docs.", matches, searchedSoFar);
+        LOGF(debug, "Limit not reached (had {}) after {} docs.", matches, searchedSoFar);
         estimate_match_frequency(matches, searchedSoFar);
         tools.match_limiter().updateDocIdSpaceEstimate(searchedSoFar, 0);
     }
@@ -372,12 +372,11 @@ search::ResultSet::UP MatchThread::findMatches(MatchTools& tools) {
         tools.setup_first_phase(first_phase_profiler.get());
     }
     if (isFirstThread()) {
-        LOG(spam, "SearchIterator: %s", tools.search().asString().c_str());
+        LOGF(spam, "SearchIterator: {}", tools.search().asString());
     }
     tools.give_back_search(search::queryeval::MultiBitVectorIteratorBase::optimize(tools.borrow_search()));
     if (isFirstThread()) {
-        LOG(debug, "SearchIterator after MultiBitVectorIteratorBase::optimize(): %s",
-            tools.search().asString().c_str());
+        LOGF(debug, "SearchIterator after MultiBitVectorIteratorBase::optimize(): {}", tools.search().asString());
         if (trace->shouldTrace(7)) {
             vespalib::slime::ObjectInserter inserter(trace->createCursor("iterator"), "optimized");
             tools.search().asSlime(inserter);
@@ -449,12 +448,14 @@ void MatchThread::processResult(const Doom& doom, search::ResultSet::UP result, 
         return;
     }
     if (hasGrouping) {
+        trace->addEvent(6, "Perform grouping (unordered)");
         search::grouping::GroupingManager man(*context.grouping);
         man.groupUnordered(_distributionKey, hits, bits);
     }
     if (doom.hard_doom()) {
         return;
     }
+    trace->addEvent(6, "Sort hits");
     size_t sortLimit = hasGrouping ? hits.size() : context.result->maxSize();
     result->sort(*context.sort->sorter, sortLimit);
     if (context.sort->sortSpec.feature_values_failed()) {
@@ -465,6 +466,7 @@ void MatchThread::processResult(const Doom& doom, search::ResultSet::UP result, 
         return;
     }
     if (hasGrouping) {
+        trace->addEvent(6, "Perform grouping (relevance order)");
         search::grouping::GroupingManager man(*context.grouping);
         man.groupInRelevanceOrder(_distributionKey, hits);
         man.convertToGlobalId(matchToolsFactory.metaStore());
@@ -472,6 +474,7 @@ void MatchThread::processResult(const Doom& doom, search::ResultSet::UP result, 
     if (doom.hard_doom()) {
         return;
     }
+    trace->addEvent(6, "Fill partial result");
     fillPartialResult(context, totalHits, hits, bits);
 
     if (auto task = matchToolsFactory.createOnMatchTask()) {

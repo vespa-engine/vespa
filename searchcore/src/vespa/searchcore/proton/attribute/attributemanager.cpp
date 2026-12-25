@@ -32,7 +32,9 @@
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
-#include <vespa/log/log.h>
+#include <format>
+
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.attribute.attributemanager");
 
 using search::AttributeContext;
@@ -69,17 +71,15 @@ search::SerialNum estimateShrinkSerialNum(const AttributeVector& attr) {
     return std::max(attr.getStatus().getLastSyncToken(), serialNum);
 }
 
-std::shared_ptr<ShrinkLidSpaceFlushTarget> allocShrinker(const AttributeVector::SP&        attr,
-                                                         vespalib::ISequencedTaskExecutor& executor,
-                                                         AttributeDiskLayout&              diskLayout) {
-    using Type = IFlushTarget::Type;
-    using Component = IFlushTarget::Component;
-
+std::shared_ptr<ShrinkLidSpaceFlushTarget>
+allocShrinker(const AttributeVector::SP& attr, vespalib::ISequencedTaskExecutor& executor,
+              AttributeDiskLayout&                              diskLayout,
+              const std::shared_ptr<const DocTypeAndSubDbName>& doc_type_and_subdb_name) {
     const std::string& name = attr->getName();
     auto               dir = diskLayout.createAttributeDir(name);
     search::SerialNum  shrinkSerialNum = estimateShrinkSerialNum(*attr);
     return std::make_shared<ShrinkAttributeLidSpaceFlushTarget>(
-        name, Type::GC, Component::ATTRIBUTE, shrinkSerialNum, attr, executor,
+        doc_type_and_subdb_name, name, shrinkSerialNum, attr, executor,
         executor.getExecutorIdFromName(attr->getNamePrefix()));
 }
 } // namespace
@@ -112,13 +112,14 @@ AttributeManager::FlushableWrap::~FlushableWrap() = default;
 
 AttributeVector::SP AttributeManager::internalAddAttribute(AttributeSpec&& spec, uint64_t serialNum,
                                                            const IAttributeFactory& factory) {
-    std::string                name = spec.getName();
-    AttributeInitializer       initializer(_diskLayout->createAttributeDir(name), _documentSubDbName, std::move(spec),
-                                           serialNum, factory, _shared_executor);
+    std::string          name = spec.getName();
+    AttributeInitializer initializer(_diskLayout->createAttributeDir(name), _doc_type_and_subdb_name, std::move(spec),
+                                     serialNum, factory, _shared_executor);
     AttributeInitializerResult result = initializer.init();
     if (result) {
         result.getAttribute()->setInterlock(_interlock);
-        auto shrinker = allocShrinker(result.getAttribute(), _attributeFieldWriter, *_diskLayout);
+        auto shrinker =
+            allocShrinker(result.getAttribute(), _attributeFieldWriter, *_diskLayout, _doc_type_and_subdb_name);
         addAttribute(AttributeWrap::normalAttribute(result.getAttribute()), shrinker);
     }
     return result.getAttribute();
@@ -128,15 +129,15 @@ void AttributeManager::addAttribute(AttributeWrap attributeWrap, const ShrinkerS
     AttributeVector::SP attribute = attributeWrap.getAttribute();
     bool                isExtra = attributeWrap.isExtra();
     const std::string&  name = attribute->getName();
-    LOG(debug, "Adding attribute vector '%s'", name.c_str());
+    LOGF(debug, "Adding attribute vector '{}'", name);
     _attributes[name] = std::move(attributeWrap);
     CHECK(attribute->getInterlock() == _interlock);
     if (!isExtra) {
         // Flushing of extra attributes is handled elsewhere
         AttributeVector* attributeP = attribute.get();
         auto             flusher = std::make_shared<FlushableAttribute>(
-            std::move(attribute), _diskLayout->createAttributeDir(name), _tuneFileAttributes, _fileHeaderContext,
-            _attributeFieldWriter, _hwInfo);
+            std::move(attribute), _diskLayout->createAttributeDir(name), _doc_type_and_subdb_name,
+            _tuneFileAttributes, _fileHeaderContext, _attributeFieldWriter, _hwInfo);
         _flushables[name] = FlushableWrap(flusher, shrinker);
         _writableAttributes.push_back(attributeP);
     }
@@ -161,10 +162,9 @@ AttributeManager::transferExistingAttributes(const AttributeManager& currMgr, Sp
         for (auto& aspec : newAttributes) {
             AttributeVector::SP av = currMgr.findAttribute(aspec.getName());
             if (matchingTypes(av, aspec.getConfig())) { // transfer attribute
-                LOG(debug,
-                    "Transferring attribute vector '%s' with %u docs and serial number %" PRIu64
-                    " from current manager",
-                    av->getName().c_str(), av->getNumDocs(), av->getStatus().getLastSyncToken());
+                LOGF(debug,
+                     "Transferring attribute vector '{}' with {} docs and serial number {} from current manager",
+                     av->getName(), av->getNumDocs(), av->getStatus().getLastSyncToken());
                 auto wrap = currMgr.findFlushable(aspec.getName());
                 CHECK(wrap != nullptr);
                 auto shrinker = wrap->getShrinker();
@@ -188,11 +188,11 @@ AttributeManager::transferExistingAttributes(const AttributeManager& currMgr, Sp
 void AttributeManager::addNewAttributes(const Spec& newSpec, Spec::AttributeList&& toBeAdded,
                                         IAttributeInitializerRegistry& initializerRegistry) {
     for (auto& aspec : toBeAdded) {
-        LOG(debug, "Creating initializer for attribute vector '%s': docIdLimit=%u, serialNumber=%" PRIu64,
-            aspec.getName().c_str(), newSpec.getDocIdLimit(), newSpec.getCurrentSerialNum().value_or(0));
+        LOGF(debug, "Creating initializer for attribute vector '{}': docIdLimit={}, serialNumber={}", aspec.getName(),
+             newSpec.getDocIdLimit(), newSpec.getCurrentSerialNum().value_or(0));
 
         auto initializer = std::make_unique<AttributeInitializer>(
-            _diskLayout->createAttributeDir(aspec.getName()), _documentSubDbName, std::move(aspec),
+            _diskLayout->createAttributeDir(aspec.getName()), _doc_type_and_subdb_name, std::move(aspec),
             newSpec.getCurrentSerialNum(), *_factory, _shared_executor);
         initializerRegistry.add(std::move(initializer));
 
@@ -217,7 +217,8 @@ void AttributeManager::transferExtraAttributes(const AttributeManager& currMgr) 
     }
 }
 
-AttributeManager::AttributeManager(const std::string& baseDir, const std::string& documentSubDbName,
+AttributeManager::AttributeManager(const std::string&                            baseDir,
+                                   std::shared_ptr<const DocTypeAndSubDbName>    doc_type_and_subdb_name_in,
                                    const TuneFileAttributes&                     tuneFileAttributes,
                                    const FileHeaderContext&                      fileHeaderContext,
                                    std::shared_ptr<search::attribute::Interlock> interlock,
@@ -228,7 +229,7 @@ AttributeManager::AttributeManager(const std::string& baseDir, const std::string
       _flushables(),
       _writableAttributes(),
       _diskLayout(AttributeDiskLayout::create(baseDir)),
-      _documentSubDbName(documentSubDbName),
+      _doc_type_and_subdb_name(std::move(doc_type_and_subdb_name_in)),
       _tuneFileAttributes(tuneFileAttributes),
       _fileHeaderContext(fileHeaderContext),
       _factory(std::make_shared<AttributeFactory>()),
@@ -239,19 +240,17 @@ AttributeManager::AttributeManager(const std::string& baseDir, const std::string
       _importedAttributes() {
 }
 
-AttributeManager::AttributeManager(const std::string& baseDir, const std::string& documentSubDbName,
-                                   const search::TuneFileAttributes&             tuneFileAttributes,
-                                   const search::common::FileHeaderContext&      fileHeaderContext,
-                                   std::shared_ptr<search::attribute::Interlock> interlock,
-                                   vespalib::ISequencedTaskExecutor&             attributeFieldWriter,
-                                   vespalib::Executor& shared_executor, IAttributeFactory::SP factory,
-                                   const vespalib::HwInfo& hwInfo)
+AttributeManager::AttributeManager(
+    const std::string& baseDir, std::shared_ptr<const DocTypeAndSubDbName> doc_type_and_subdb_name_in,
+    const search::TuneFileAttributes& tuneFileAttributes, const search::common::FileHeaderContext& fileHeaderContext,
+    std::shared_ptr<search::attribute::Interlock> interlock, vespalib::ISequencedTaskExecutor& attributeFieldWriter,
+    vespalib::Executor& shared_executor, IAttributeFactory::SP factory, const vespalib::HwInfo& hwInfo)
     : proton::IAttributeManager(),
       _attributes(),
       _flushables(),
       _writableAttributes(),
       _diskLayout(AttributeDiskLayout::create(baseDir)),
-      _documentSubDbName(documentSubDbName),
+      _doc_type_and_subdb_name(std::move(doc_type_and_subdb_name_in)),
       _tuneFileAttributes(tuneFileAttributes),
       _fileHeaderContext(fileHeaderContext),
       _factory(std::move(factory)),
@@ -269,7 +268,7 @@ AttributeManager::AttributeManager(const AttributeManager& currMgr, Spec&& newSp
       _flushables(),
       _writableAttributes(),
       _diskLayout(currMgr._diskLayout),
-      _documentSubDbName(currMgr._documentSubDbName),
+      _doc_type_and_subdb_name(currMgr._doc_type_and_subdb_name),
       _tuneFileAttributes(currMgr._tuneFileAttributes),
       _fileHeaderContext(currMgr._fileHeaderContext),
       _factory(currMgr._factory),
@@ -309,7 +308,7 @@ void AttributeManager::addInitializedAttributes(const std::vector<AttributeIniti
             attr->setCreateSerialNum(serial_num);
         }
         attr->setInterlock(_interlock);
-        auto shrinker = allocShrinker(attr, _attributeFieldWriter, *_diskLayout);
+        auto shrinker = allocShrinker(attr, _attributeFieldWriter, *_diskLayout, _doc_type_and_subdb_name);
         addAttribute(AttributeWrap::normalAttribute(std::move(attr)), shrinker);
     }
 }
@@ -349,9 +348,9 @@ void AttributeManager::padAttribute(AttributeVector& v, uint32_t docIdLimit) {
     uint32_t docId(v.getNumDocs());
     while (v.getNumDocs() < docIdLimit) {
         if (!v.addDoc(docId)) {
-            throw vespalib::IllegalStateException(vespalib::make_string("Failed to pad doc %u/%u to "
-                                                                        "attribute vector '%s'",
-                                                                        docId, docIdLimit, v.getName().c_str()));
+            throw vespalib::IllegalStateException(std::format("Failed to pad doc {}/{} to "
+                                                              "attribute vector '{}'",
+                                                              docId, docIdLimit, v.getName()));
         }
         v.clearDoc(docId);
         if (++needCommit >= 1024) {

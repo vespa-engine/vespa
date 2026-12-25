@@ -1,0 +1,34 @@
+schema structfieldalias {
+    document structfieldalias {
+        struct s {
+            field sentiment type int {}
+            field label type string {}
+        }
+        field plain type s {
+            struct-field sentiment {
+                indexing: attribute
+                alias: my_sentiment
+            }
+        }
+        field elements type array<s> {
+            indexing: summary
+            struct-field sentiment {
+                indexing: attribute
+                alias: element_sentiment
+            }
+            struct-field label {
+                indexing: attribute
+                attribute {
+                    alias: element_label
+                }
+            }
+        }
+        field by_key type map<string, s> {
+            indexing: summary
+            struct-field value.sentiment {
+                indexing: attribute
+                alias: value_sentiment
+            }
+        }
+    }
+}

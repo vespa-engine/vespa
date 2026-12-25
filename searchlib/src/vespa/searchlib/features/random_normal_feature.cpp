@@ -8,16 +8,15 @@
 #include <vespa/vespalib/util/stash.h>
 
 #include <chrono>
-#include <cinttypes>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.randomnormalfeature");
 
 namespace search::features {
 
 RandomNormalExecutor::RandomNormalExecutor(uint64_t seed, double mean, double stddev)
     : fef::FeatureExecutor(), _rnd(mean, stddev, true) {
-    LOG(debug, "RandomNormalExecutor: seed=%" PRIu64 ", mean=%f, stddev=%f", seed, mean, stddev);
+    LOGF(debug, "RandomNormalExecutor: seed={}, mean={}, stddev={}", seed, mean, stddev);
     _rnd.seed(seed);
 }
 

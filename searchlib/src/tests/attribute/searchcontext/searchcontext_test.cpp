@@ -23,14 +23,14 @@
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/util/compress.h>
 #include <vespa/vespalib/util/simple_thread_bundle.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <filesystem>
+#include <format>
 #include <initializer_list>
 #include <memory>
 #include <set>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("searchcontext_test");
 
 using namespace std::literals;
@@ -39,15 +39,8 @@ namespace search {
 
 namespace {
 
-bool isUnsignedSmallIntAttribute(const AttributeVector& a) {
-    switch (a.getBasicType()) {
-    case attribute::BasicType::BOOL:
-    case attribute::BasicType::UINT2:
-    case attribute::BasicType::UINT4:
-        return true;
-    default:
-        return false;
-    }
+bool isBoolAttribute(const AttributeVector& a) {
+    return a.getBasicType() == attribute::BasicType::BOOL;
 }
 
 } // namespace
@@ -229,7 +222,6 @@ protected:
     void testNonStrictSearchIterator(SearchContext& threeHits, SearchContext& noHits,
                                      const IteratorTester& typeTester);
     AttributePtr fillForSearchIteratorTest(const std::string& name, const Config& cfg);
-    AttributePtr fillForSemiNibbleSearchIteratorTest(const std::string& name, const Config& cfg);
 
     // test search iterator unpacking
     void fillForSearchIteratorUnpackingTest(IntegerAttribute* ia, bool extra);
@@ -564,8 +556,8 @@ void SearchContextTest::testFind(const PostingList<V, T>& pl, bool verify_hit_es
 
 template <typename V, typename T>
 void SearchContextTest::testSearch(V& attribute, uint32_t numDocs, const std::vector<T>& values) {
-    LOG(info, "testSearch: vector '%s' with %u documents and %lu unique values", attribute.getName().c_str(), numDocs,
-        values.size());
+    LOGF(info, "testSearch: vector '{}' with {} documents and {} unique values", attribute.getName(), numDocs,
+         values.size());
 
     // fill attribute vectors
     addDocs(attribute, numDocs);
@@ -612,15 +604,15 @@ AttributePtr SearchContextTest::create_as(const AttributeVector& attr, const std
 template <typename V, typename T>
 void SearchContextTest::testMultiValueSearch(V& attr, uint32_t num_docs, const std::vector<T>& values) {
     addDocs(attr, num_docs);
-    LOG(info, "testMultiValueSearch: vector '%s' with %u documents and %lu unique values", attr.getName().c_str(),
-        attr.getNumDocs(), values.size());
+    LOGF(info, "testMultiValueSearch: vector '{}' with {} documents and {} unique values", attr.getName(),
+         attr.getNumDocs(), values.size());
 
     fillAttribute(attr, values);
 
     testMultiValueSearchHelper(attr, values);
 
     auto attr2 = create_as(attr, "_2");
-    ASSERT_TRUE(attr.save(attr2->getBaseFileName()));
+    ASSERT_TRUE(attr.save(attr2->getBaseFileName().full_path()));
     ASSERT_TRUE(attr2->load());
 
     testMultiValueSearchHelper(static_cast<V&>(*attr2.get()), values);
@@ -643,7 +635,7 @@ void SearchContextTest::testMultiValueSearch(V& attr, uint32_t num_docs, const s
     testMultiValueSearchHelper(attr, values);
 
     auto attr3 = create_as(attr, "_3");
-    ASSERT_TRUE(attr.save(attr3->getBaseFileName()));
+    ASSERT_TRUE(attr.save(attr3->getBaseFileName().full_path()));
     ASSERT_TRUE(attr3->load());
 
     testMultiValueSearchHelper(static_cast<V&>(*attr3.get()), values);
@@ -838,10 +830,6 @@ AttributePtr SearchContextTest::fillForSearchIteratorTest(const std::string& nam
     return AttributeBuilder(name, cfg).fill({10, 20, 10, 20, 10}).get();
 }
 
-AttributePtr SearchContextTest::fillForSemiNibbleSearchIteratorTest(const std::string& name, const Config& cfg) {
-    return AttributeBuilder(name, cfg).fill({1, 2, 1, 2, 1}).get();
-}
-
 TEST_F(SearchContextTest, test_search_iterator) {
     {
         Config cfg(BasicType::INT32, CollectionType::SINGLE);
@@ -853,18 +841,6 @@ TEST_F(SearchContextTest, test_search_iterator) {
         testStrictSearchIterator(*threeHits, *noHits, tester);
         threeHits = getSearch(*ptr.get(), 10);
         noHits = getSearch(*ptr.get(), 30);
-        testNonStrictSearchIterator(*threeHits, *noHits, tester);
-    }
-    {
-        Config cfg(BasicType::UINT2, CollectionType::SINGLE);
-        auto   ptr = fillForSemiNibbleSearchIteratorTest("s-uint2", cfg);
-
-        SearchContextPtr        threeHits = getSearch(*ptr.get(), 1);
-        SearchContextPtr        noHits = getSearch(*ptr.get(), 3);
-        AttributeIteratorTester tester;
-        testStrictSearchIterator(*threeHits, *noHits, tester);
-        threeHits = getSearch(*ptr.get(), 1);
-        noHits = getSearch(*ptr.get(), 3);
         testNonStrictSearchIterator(*threeHits, *noHits, tester);
     }
     {
@@ -941,7 +917,7 @@ void SearchContextTest::fillForSearchIteratorUnpackingTest(IntegerAttribute* ia,
 
 void SearchContextTest::testSearchIteratorUnpacking(const AttributePtr& attr, SearchContext& sc, bool extra,
                                                     bool strict, bool withElementId) {
-    LOG(info, "testSearchIteratorUnpacking: vector '%s'", attr->getName().c_str());
+    LOGF(info, "testSearchIteratorUnpacking: vector '{}'", attr->getName());
 
     TermFieldMatchData md;
     md.reset(100);
@@ -1019,10 +995,6 @@ TEST_F(SearchContextTest, test_search_iterator_unpacking) {
         config.emplace_back("s-int32", cfg);
     }
     {
-        Config cfg(BasicType::UINT4, CollectionType::SINGLE);
-        config.emplace_back("s-uint4", cfg);
-    }
-    {
         Config cfg(BasicType::INT32, CollectionType::ARRAY);
         config.emplace_back("a-int32", cfg);
     }
@@ -1084,7 +1056,7 @@ void SearchContextTest::performRangeSearch(const VectorType& vec, const std::str
 
 template <typename VectorType, typename ValueType>
 void SearchContextTest::testRangeSearch(const AttributePtr& ptr, uint32_t numDocs, std::vector<ValueType> values) {
-    LOG(info, "testRangeSearch: vector '%s'", ptr->getName().c_str());
+    LOGF(info, "testRangeSearch: vector '{}'", ptr->getName());
 
     auto& vec = dynamic_cast<VectorType&>(*ptr.get());
 
@@ -1104,8 +1076,8 @@ void SearchContextTest::testRangeSearch(const AttributePtr& ptr, uint32_t numDoc
     }
     ptr->commit(CommitParam::UpdateStats::FORCE);
     ValueType zeroValue = 0;
-    bool      smallUInt = isUnsignedSmallIntAttribute(vec);
-    if (smallUInt) {
+    bool      isBool = isBoolAttribute(vec);
+    if (isBool) {
         for (uint32_t i = docCnt; i < numDocs; ++i) {
             postingList[zeroValue].insert(i + 1u);
         }
@@ -1116,7 +1088,7 @@ void SearchContextTest::testRangeSearch(const AttributePtr& ptr, uint32_t numDoc
         vespalib::asciistream ss;
         ss << "<" << values[i];
         DocSet expected;
-        if (smallUInt) {
+        if (isBool) {
             expected.insert(postingList[zeroValue].begin(), postingList[zeroValue].end());
         }
         for (uint32_t j = 0; j < i; ++j) {
@@ -1249,18 +1221,13 @@ TEST_F(SearchContextTest, test_range_search_limited) {
 TEST_F(SearchContextTest, test_range_search) {
     const uint32_t numDocs = 100;
     const uint32_t numValues = 20;
-    const uint32_t numNibbleValues = 9;
 
     { // IntegerAttribute
         std::vector<largeint_t> values;
-        std::vector<largeint_t> nibbleValues;
         largeint_t              start = 1;
 
         for (uint32_t i = 0; i < numValues; ++i) {
             values.push_back(start + i);
-        }
-        for (uint32_t i = 0; i < numNibbleValues; ++i) {
-            nibbleValues.push_back(start + i);
         }
 
         for (const auto& cfg : _integerCfg) {
@@ -1272,11 +1239,6 @@ TEST_F(SearchContextTest, test_range_search) {
             cfg.setFastSearch(true);
             AttributePtr ptr = AttributeFactory::createAttribute("flags", cfg);
             testRangeSearch<IntegerAttribute, largeint_t>(ptr, numDocs, values);
-        }
-        {
-            Config       cfg(BasicType::UINT4, CollectionType::SINGLE);
-            AttributePtr ptr = AttributeFactory::createAttribute("s-uint4", cfg);
-            testRangeSearch<IntegerAttribute, largeint_t>(ptr, numDocs, nibbleValues);
         }
     }
 
@@ -1304,11 +1266,20 @@ std::string to_hex(uint32_t n) {
     return std::format("{:016X}", n);
 }
 
-std::unique_ptr<QueryTermSimple> make_string_range_query_term(std::optional<uint32_t> left, bool left_closed,
-                                                              std::optional<uint32_t> right, bool right_closed) {
-    return std::make_unique<QueryTermUCS4>(QueryTermSimple::Type::WORD,
-                                           std::make_unique<StringRangeSpec>(left.transform(to_hex), left_closed,
-                                                                             right.transform(to_hex), right_closed));
+std::unique_ptr<QueryTermSimple> make_string_range_query_term(const std::optional<std::string>& left,
+                                                              bool                              left_closed,
+                                                              const std::optional<std::string>& right,
+                                                              bool right_closed, int32_t range_limit = 0) {
+    return std::make_unique<QueryTermUCS4>(
+        QueryTermSimple::Type::WORD,
+        std::make_unique<StringRangeSpec>(left, left_closed, right, right_closed, range_limit));
+}
+
+std::unique_ptr<QueryTermSimple> make_hex_string_range_query_term(std::optional<uint32_t> left, bool left_closed,
+                                                                  std::optional<uint32_t> right, bool right_closed,
+                                                                  int32_t range_limit = 0) {
+    return make_string_range_query_term(left.transform(to_hex), left_closed, right.transform(to_hex), right_closed,
+                                        range_limit);
 }
 
 DocSet make_range_doc_set(uint32_t n, std::optional<uint32_t> left, bool left_closed, std::optional<uint32_t> right,
@@ -1324,7 +1295,7 @@ DocSet make_range_doc_set(uint32_t n, std::optional<uint32_t> left, bool left_cl
 } // namespace
 
 void SearchContextTest::test_lexical_range_search(const std::string& name, const Config& cfg) {
-    LOG(info, "test_lexical_range_search: vector '%s'", name.c_str());
+    LOGF(info, "test_lexical_range_search: vector '{}'", name);
     constexpr uint32_t n = 15;
 
     // docid i gets hexadecimal string representation of i
@@ -1341,36 +1312,85 @@ void SearchContextTest::test_lexical_range_search(const std::string& name, const
     for (uint32_t i = 1; i <= n; ++i) {
         // (-\infty, i]
         // (lower bound 5 is ignored)
-        perform_search(queryeval::ExecuteInfo::FULL, attr, make_string_range_query_term(std::nullopt, false, i, true),
+        perform_search(queryeval::ExecuteInfo::FULL, attr,
+                       make_hex_string_range_query_term(std::nullopt, false, i, true),
                        make_range_doc_set(n, std::nullopt, false, i, true));
         // [i, \infty)
         // (upped bound 10 is ignored)
-        perform_search(queryeval::ExecuteInfo::FULL, attr, make_string_range_query_term(i, true, std::nullopt, false),
+        perform_search(queryeval::ExecuteInfo::FULL, attr,
+                       make_hex_string_range_query_term(i, true, std::nullopt, false),
                        make_range_doc_set(n, i, true, std::nullopt, false));
     }
 
     // (-\infty, \infty)
     // bounds 5 and 10 are ignored
     perform_search(queryeval::ExecuteInfo::FULL, attr,
-                   make_string_range_query_term(std::nullopt, false, std::nullopt, false),
+                   make_hex_string_range_query_term(std::nullopt, false, std::nullopt, false),
                    make_range_doc_set(n, std::nullopt, false, std::nullopt, false));
 
     // bounded intervals
     for (uint32_t i = 1; i <= n; ++i) {
         for (uint32_t j = 1; j <= n; ++j) {
             // [i, j]
-            perform_search(queryeval::ExecuteInfo::FULL, attr, make_string_range_query_term(i, true, j, true),
+            perform_search(queryeval::ExecuteInfo::FULL, attr, make_hex_string_range_query_term(i, true, j, true),
                            make_range_doc_set(n, i, true, j, true));
             // (i, j]
-            perform_search(queryeval::ExecuteInfo::FULL, attr, make_string_range_query_term(i, false, j, true),
+            perform_search(queryeval::ExecuteInfo::FULL, attr, make_hex_string_range_query_term(i, false, j, true),
                            make_range_doc_set(n, i, false, j, true));
             // [i, j)
-            perform_search(queryeval::ExecuteInfo::FULL, attr, make_string_range_query_term(i, true, j, false),
+            perform_search(queryeval::ExecuteInfo::FULL, attr, make_hex_string_range_query_term(i, true, j, false),
                            make_range_doc_set(n, i, true, j, false));
             // (i, j)
-            perform_search(queryeval::ExecuteInfo::FULL, attr, make_string_range_query_term(i, false, j, false),
+            perform_search(queryeval::ExecuteInfo::FULL, attr, make_hex_string_range_query_term(i, false, j, false),
                            make_range_doc_set(n, i, false, j, false));
         }
+    }
+
+    // Test range limit
+    if (cfg.fastSearch()) {
+        // Bounded, ascending
+        perform_search(queryeval::ExecuteInfo::FULL, attr, make_hex_string_range_query_term(2, true, 8, true, 1),
+                       make_range_doc_set(n, 2, true, 2, true));
+        perform_search(queryeval::ExecuteInfo::FULL, attr, make_hex_string_range_query_term(2, true, 8, true, 2),
+                       make_range_doc_set(n, 2, true, 3, true));
+        perform_search(queryeval::ExecuteInfo::FULL, attr, make_hex_string_range_query_term(2, false, 8, true, 2),
+                       make_range_doc_set(n, 3, true, 4, true));
+
+        // Bounded, descending
+        perform_search(queryeval::ExecuteInfo::FULL, attr, make_hex_string_range_query_term(2, true, 8, true, -1),
+                       make_range_doc_set(n, 8, true, 8, true));
+        perform_search(queryeval::ExecuteInfo::FULL, attr, make_hex_string_range_query_term(2, true, 8, true, -2),
+                       make_range_doc_set(n, 7, true, 8, true));
+        perform_search(queryeval::ExecuteInfo::FULL, attr, make_hex_string_range_query_term(2, true, 8, false, -2),
+                       make_range_doc_set(n, 6, true, 7, true));
+
+        // Unbounded, ascending
+        // Range limit will be ignored due to use of empty string as placeholder, cf. StringRangeMatcher
+        perform_search(queryeval::ExecuteInfo::FULL, attr,
+                       make_hex_string_range_query_term(std::nullopt, false, 8, true, 1),
+                       make_range_doc_set(n, 1, true, 8, true));
+        perform_search(queryeval::ExecuteInfo::FULL, attr,
+                       make_hex_string_range_query_term(std::nullopt, false, 8, true, 2),
+                       make_range_doc_set(n, 1, true, 8, true));
+        // Also when starting from empty string
+        perform_search(queryeval::ExecuteInfo::FULL, attr, make_string_range_query_term("", true, to_hex(8), true, 1),
+                       make_range_doc_set(n, 1, true, 8, true));
+        perform_search(queryeval::ExecuteInfo::FULL, attr, make_string_range_query_term("", true, to_hex(8), true, 2),
+                       make_range_doc_set(n, 1, true, 8, true));
+
+        // Unbounded, descending
+        perform_search(queryeval::ExecuteInfo::FULL, attr,
+                       make_hex_string_range_query_term(2, true, std::nullopt, false, -1),
+                       make_range_doc_set(n, 15, true, 15, true));
+        perform_search(queryeval::ExecuteInfo::FULL, attr,
+                       make_hex_string_range_query_term(2, true, std::nullopt, false, -2),
+                       make_range_doc_set(n, 14, true, 15, true));
+    } else {
+        // No fast search. Range limit cannot work. Check that it is ignored.
+        perform_search(queryeval::ExecuteInfo::FULL, attr, make_hex_string_range_query_term(2, true, 8, true, 1),
+                       make_range_doc_set(n, 2, true, 8, true));
+        perform_search(queryeval::ExecuteInfo::FULL, attr, make_hex_string_range_query_term(2, true, 8, true, -1),
+                       make_range_doc_set(n, 2, true, 8, true));
     }
 
     // Long range, cf. testPrefixSearch
@@ -1383,7 +1403,7 @@ void SearchContextTest::test_lexical_range_search(const std::string& name, const
     attr.commit(CommitParam::UpdateStats::FORCE);
     // [n + 1, n + longrange_values]
     perform_search(queryeval::ExecuteInfo::FULL, attr,
-                   make_string_range_query_term(n + 1, true, n + longrange_values, true),
+                   make_hex_string_range_query_term(n + 1, true, n + longrange_values, true),
                    make_range_doc_set(n + longrange_values, n + 1, true, n + longrange_values, true));
 }
 
@@ -1392,16 +1412,6 @@ TEST_F(SearchContextTest, test_lexical_range_search) {
         test_lexical_range_search(cfg.first, cfg.second);
     }
 }
-
-namespace {
-
-std::unique_ptr<QueryTermSimple> make_string_range_query_term(std::optional<std::string> left, bool left_closed,
-                                                              std::optional<std::string> right, bool right_closed) {
-    return std::make_unique<QueryTermUCS4>(QueryTermSimple::Type::WORD,
-                                           std::make_unique<StringRangeSpec>(left, left_closed, right, right_closed));
-}
-
-} // namespace
 
 /*
  * Lexical range search over a dictionary holding several values that only differ by case.
@@ -1414,7 +1424,7 @@ std::unique_ptr<QueryTermSimple> make_string_range_query_term(std::optional<std:
  * exercise that stepping, and they never exercise a cased dictionary order either.
  */
 void SearchContextTest::test_mixed_case_lexical_range_search(const std::string& name, const Config& cfg) {
-    LOG(info, "test_mixed_case_lexical_range_search: vector '%s'", name.c_str());
+    LOGF(info, "test_mixed_case_lexical_range_search: vector '{}'", name);
     const bool                     cased = (cfg.get_match() == Config::Match::CASED);
     const std::vector<std::string> values{"BAR", "bar", "Bar", "baz", "FOO", "foo", "zzz"};
     //                              docid:    1      2      3      4      5      6      7
@@ -1498,7 +1508,7 @@ void SearchContextTest::performCaseInsensitiveSearch(const StringAttribute& vec,
 }
 
 void SearchContextTest::testCaseInsensitiveSearch(const AttributePtr& ptr) {
-    LOG(info, "testCaseInsensitiveSearch: vector '%s'", ptr->getName().c_str());
+    LOGF(info, "testCaseInsensitiveSearch: vector '{}'", ptr->getName());
 
     auto& vec = dynamic_cast<StringAttribute&>(*ptr.get());
 
@@ -1557,7 +1567,7 @@ void SearchContextTest::testCaseInsensitiveSearch(const AttributePtr& ptr) {
 }
 
 void SearchContextTest::testRegexSearch(const std::string& name, const Config& cfg) {
-    LOG(info, "testRegexSearch: vector '%s'", name.c_str());
+    LOGF(info, "testRegexSearch: vector '{}'", name);
     auto attr = AttributeBuilder(name, cfg)
                     .fill({"abc1def"s, "abc2Def"s, "abc2def"s, "abc4def"s, "abc5def"s, "abc6def"s})
                     .get();
@@ -1592,7 +1602,7 @@ TEST_F(SearchContextTest, test_regex_search) {
 //-----------------------------------------------------------------------------
 
 void SearchContextTest::testPrefixSearch(const std::string& name, const Config& cfg) {
-    LOG(info, "testPrefixSearch: vector '%s'", name.c_str());
+    LOGF(info, "testPrefixSearch: vector '{}'", name);
     auto attr =
         AttributeBuilder(name, cfg)
             .fill({"prefixsearch"s, "PREFIXSEARCH"s, "PrefixSearch"s, "precommit"s, "PRECOMMIT"s, "PreCommit"s})
@@ -1710,7 +1720,7 @@ TEST_F(SearchContextTest, test_weighted_prefix_search) {
 //-----------------------------------------------------------------------------
 
 void SearchContextTest::testFuzzySearch(const std::string& name, const Config& cfg) {
-    LOG(info, "testFuzzySearch: vector '%s'", name.c_str());
+    LOGF(info, "testFuzzySearch: vector '{}'", name);
     auto attr = AttributeBuilder(name, cfg).fill({"fuzzysearch"s, "notthis"s, "FUZZYSEARCH"s}).get();
 
     const char* terms[][2] = {
@@ -1738,7 +1748,7 @@ template <typename VectorType, typename ValueType>
 void SearchContextTest::requireThatSearchIsWorkingAfterClearDoc(const std::string& name, const Config& cfg,
                                                                 ValueType startValue, const std::string& term) {
     AttributePtr a = AttributeFactory::createAttribute(name, cfg);
-    LOG(info, "requireThatSearchIsWorkingAfterClearDoc: vector '%s', term '%s'", a->getName().c_str(), term.c_str());
+    LOGF(info, "requireThatSearchIsWorkingAfterClearDoc: vector '{}', term '{}'", a->getName(), term);
     addReservedDoc(*a);
     a->addDocs(4);
     auto& v = dynamic_cast<VectorType&>(*a);
@@ -1786,14 +1796,13 @@ void SearchContextTest::requireThatSearchIsWorkingAfterLoadAndClearDoc(const std
                                                                        ValueType startValue, ValueType defaultValue,
                                                                        const std::string& term) {
     AttributePtr a = AttributeFactory::createAttribute(name, cfg);
-    LOG(info, "requireThatSearchIsWorkingAfterLoadAndClearDoc: vector '%s', term '%s'", a->getName().c_str(),
-        term.c_str());
+    LOGF(info, "requireThatSearchIsWorkingAfterLoadAndClearDoc: vector '{}', term '{}'", a->getName(), term);
     addReservedDoc(*a);
     a->addDocs(15);
     auto& va = dynamic_cast<VectorType&>(*a);
     resetAttribute(va, startValue); // triggers vector vector in posting list (count 15)
     AttributePtr b = AttributeFactory::createAttribute(_test_dir + "/" + name + "-save", cfg);
-    EXPECT_TRUE(a->save(b->getBaseFileName()));
+    EXPECT_TRUE(a->save(b->getBaseFileName().full_path()));
     EXPECT_TRUE(b->load());
     b->clearDoc(6); // goes from vector vector to single vector with count 14
     b->commit(CommitParam::UpdateStats::FORCE);
@@ -1842,7 +1851,7 @@ void SearchContextTest::requireThatSearchIsWorkingAfterUpdates(const std::string
                                                                ValueType value1, ValueType value2) {
     AttributePtr a = AttributeFactory::createAttribute(name, cfg);
     auto&        va = dynamic_cast<VectorType&>(*a);
-    LOG(info, "requireThatSearchIsWorkingAfterUpdates: vector '%s'", a->getName().c_str());
+    LOGF(info, "requireThatSearchIsWorkingAfterUpdates: vector '{}'", a->getName());
     addReservedDoc(*a);
     a->addDocs(2);
     va.update(1, value1);
@@ -1871,7 +1880,7 @@ TEST_F(SearchContextTest, require_that_search_is_working_after_updates) {
 }
 
 TEST_F(SearchContextTest, require_that_flag_attribute_is_working_when_new_docs_are_added) {
-    LOG(info, "requireThatFlagAttributeIsWorkingWhenNewDocsAreAdded()");
+    LOGF(info, "requireThatFlagAttributeIsWorkingWhenNewDocsAreAdded()");
     Config cfg(BasicType::INT8, CollectionType::ARRAY);
     cfg.setFastSearch(true);
     {
@@ -1935,7 +1944,7 @@ template <typename VectorType, typename ValueType>
 void SearchContextTest::requireThatInvalidSearchTermGivesZeroHits(const std::string& name, const Config& cfg,
                                                                   ValueType value) {
     auto a = AttributeBuilder(name, cfg).fill({value}).get();
-    LOG(info, "requireThatInvalidSearchTermGivesZeroHits: vector '%s'", a->getName().c_str());
+    LOGF(info, "requireThatInvalidSearchTermGivesZeroHits: vector '{}'", a->getName());
     ResultSetPtr rs = performSearch(*a, "foo");
     EXPECT_EQ(0u, rs->getNumHits());
 }
@@ -1950,7 +1959,7 @@ TEST_F(SearchContextTest, require_that_invalid_search_term_gives_zero_hits) {
 }
 
 TEST_F(SearchContextTest, require_that_flag_attribute_handles_the_byte_range) {
-    LOG(info, "requireThatFlagAttributeHandlesTheByteRange()");
+    LOGF(info, "requireThatFlagAttributeHandlesTheByteRange()");
     Config cfg(BasicType::INT8, CollectionType::ARRAY);
     cfg.setFastSearch(true);
     using IL = AttributeBuilder::IntList;
@@ -1969,10 +1978,9 @@ TEST_F(SearchContextTest, require_that_flag_attribute_handles_the_byte_range) {
 
 void SearchContextTest::requireThatOutOfBoundsSearchTermGivesZeroHits(const std::string& name, const Config& cfg,
                                                                       int32_t maxValue) {
-    auto        a = AttributeBuilder(name, cfg).fill({maxValue}).get();
-    std::string term = vespalib::make_string("%" PRIu64 "", (int64_t)maxValue + 1);
-    LOG(info, "requireThatOutOfBoundsSearchTermGivesZeroHits: vector '%s', term '%s'", a->getName().c_str(),
-        term.c_str());
+    auto a = AttributeBuilder(name, cfg).fill({maxValue}).get();
+    auto term = std::format("{}", static_cast<int64_t>(maxValue) + 1);
+    LOGF(info, "requireThatOutOfBoundsSearchTermGivesZeroHits: vector '{}', term '{}'", a->getName(), term);
     ResultSetPtr rs = performSearch(*a, term);
     EXPECT_EQ(0u, rs->getNumHits());
 }

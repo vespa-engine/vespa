@@ -15,7 +15,7 @@ schema test {
 	   dd           double:        2
         }
         function indirect_a() {
-            expression: tensor(d1[3]): [constant(dd), constant(aa){d1:0}, constant(bb){d0:(constant(dd))}]
+            tensor(d1[3]): [constant(dd), constant(aa){d1:0}, constant(bb){d0:(constant(dd))}]
         }
         onnx-model inside {
             file: ax_plus_b.onnx

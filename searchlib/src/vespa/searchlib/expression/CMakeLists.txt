@@ -15,6 +15,7 @@ vespa_add_library(searchlib_expression OBJECT
     documentfieldnode.cpp
     enumattributeresult.cpp
     expressiontree.cpp
+    fast_search_map_decode_node.cpp
     filter_predicate_node.cpp
     fixedwidthbucketfunctionnode.cpp
     floatbucketresultnode.cpp

@@ -5,11 +5,11 @@
 
 #include <vespa/fnet/frt/rpcrequest.h>
 #include <vespa/fnet/frt/supervisor.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".translog.client_session");
 
 using namespace std::chrono_literals;
@@ -52,12 +52,11 @@ bool Session::commit(const vespalib::ConstBufferRef& buf) {
             if (req->GetReturn() != nullptr) {
                 msg = req->GetReturn()->GetValue(1)._string._str;
             } else {
-                msg = vespalib::make_string("Clientside error %s: error(%d): %s", req->GetMethodName(),
-                                            req->GetErrorCode(), req->GetErrorMessage());
+                msg = std::format("Clientside error {}: error({}): {}", req->GetMethodName(), req->GetErrorCode(),
+                                  req->GetErrorMessage());
             }
             req->internal_subref();
-            throw std::runtime_error(
-                vespalib::make_string("commit failed with code %d. server says: %s", retcode, msg.c_str()));
+            throw std::runtime_error(std::format("commit failed with code {}. server says: {}", retcode, msg));
         }
     }
     return retval;
@@ -85,7 +84,7 @@ bool Session::erase(const SerialNum& to) {
     int32_t retval(_tlc.rpc(req));
     req->internal_subref();
     if (retval == 1) {
-        LOG(warning, "Prune to %" PRIu64 " denied since there were active visitors in that area", to);
+        LOGF(warning, "Prune to {} denied since there were active visitors in that area", to);
     }
     return (retval == 0);
 }

@@ -4,7 +4,9 @@
 
 #include <vespa/vespalib/objects/hexdump.h>
 
-#include <vespa/log/log.h>
+#include <format>
+
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.query.tree.stackdumpquerycreator");
 
 using vespalib::Issue;
@@ -24,13 +26,13 @@ void StackDumpQueryCreatorHelper::populateMultiTerm(QueryStackIterator& querySta
             mt.addTerm(queryStack.getTerm(), queryStack.GetWeight());
             break;
         default:
-            builder.reportError(
-                vespalib::make_string("Got unexpected node %d for multiterm node at child term %d", type, added));
+            builder.reportError(std::format("Got unexpected node {} for multiterm node at child term {}",
+                                            static_cast<int32_t>(type), added));
             return;
         }
     }
     if (added < mt.getNumTerms()) {
-        builder.reportError(vespalib::make_string("Too few nodes(%d) for multiterm(%d)", added, mt.getNumTerms()));
+        builder.reportError(std::format("Too few nodes({}) for multiterm({})", added, mt.getNumTerms()));
     }
 }
 
@@ -38,7 +40,7 @@ void StackDumpQueryCreatorHelper::reportError(const QueryStackIterator& querySta
     std::string_view stack = queryStack.getStack();
     Issue::report("Unable to create query tree from stack dump. Failed at position %ld out of %ld bytes %s",
                   queryStack.getPosition(), stack.size(), builder.error().c_str());
-    LOG(error, "got bad query stack: %s", vespalib::HexDump(stack.data(), stack.size()).toString().c_str());
+    LOGF(error, "got bad query stack: {}", vespalib::HexDump(stack.data(), stack.size()).toString());
 }
 
 } // namespace search::query

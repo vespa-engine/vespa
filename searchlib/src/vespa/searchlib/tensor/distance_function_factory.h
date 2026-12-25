@@ -22,6 +22,13 @@ struct DistanceFunctionFactory {
     DistanceFunctionFactory() noexcept = default;
     virtual ~DistanceFunctionFactory() = default;
     [[nodiscard]] virtual BoundDistanceFunction::UP for_query_vector(TypedCells lhs) const = 0;
+    // If the underlying distance function factory supports quantization of _query_
+    // vectors, this will create a distance function that does this implicitly.
+    // Otherwise (i.e. a non-quantized tensor), this will just return a regular
+    // non-quantized distance function bound to the query.
+    [[nodiscard]] virtual BoundDistanceFunction::UP for_query_vector_with_quantization(TypedCells lhs) const {
+        return for_query_vector(lhs);
+    }
     [[nodiscard]] virtual BoundDistanceFunction::UP for_insertion_vector(TypedCells lhs) const = 0;
     using UP = std::unique_ptr<DistanceFunctionFactory>;
 };

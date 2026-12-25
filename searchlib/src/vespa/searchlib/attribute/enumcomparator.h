@@ -16,7 +16,7 @@ template <typename EntryT>
 class EnumStoreComparator : public vespalib::datastore::UniqueStoreComparator<EntryT, IEnumStore::InternalIndex> {
 public:
     using ParentType = vespalib::datastore::UniqueStoreComparator<EntryT, IEnumStore::InternalIndex>;
-    using DataStoreType = typename ParentType::DataStoreType;
+    using DataStoreType = ParentType::DataStoreType;
 
     explicit EnumStoreComparator(const DataStoreType& data_store) noexcept : ParentType(data_store) {}
 

@@ -102,6 +102,7 @@ public:
     QuantizedMipsDistanceFunctionFactory(size_t dimensions, uint8_t bits, uint64_t seed) noexcept
         : _dimensions(dimensions), _seed(seed), _bits(bits) {}
     BoundDistanceFunction::UP for_query_vector(TypedCells lhs) const override;
+    BoundDistanceFunction::UP for_query_vector_with_quantization(TypedCells lhs) const override;
     BoundDistanceFunction::UP for_insertion_vector(TypedCells lhs) const override;
 };
 

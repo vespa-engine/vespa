@@ -14,6 +14,7 @@ import java.util.Locale;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -228,6 +229,42 @@ public class ExpressionTestCase {
         assertEquals(b, c);
         c.setAttributeName("fail");
         assertFalse(b.equals(c));
+    }
+
+    @Test
+    public void testFastSearchMapDecodeNode() {
+        var INT = FastSearchMapDecodeNode.ValueType.INT;
+        var LONG = FastSearchMapDecodeNode.ValueType.LONG;
+        assertThrows(IllegalArgumentException.class, () -> new FastSearchMapDecodeNode(null, INT));
+        assertThrows(IllegalArgumentException.class, () -> new FastSearchMapDecodeNode("map$lookup", null));
+        assertThrows(IllegalArgumentException.class, () -> new FastSearchMapDecodeNode("map$lookup", INT, null));
+        FastSearchMapDecodeNode a = new FastSearchMapDecodeNode("map$lookup", INT);
+        assertEquals("map$lookup", a.getAttributeName());
+        assertEquals(INT, a.getValueType());
+        assertEquals(":", a.getSeparator());
+        FastSearchMapDecodeNode b = (FastSearchMapDecodeNode)assertSerialize(a);
+        assertEquals("map$lookup", b.getAttributeName());
+        assertEquals(INT, b.getValueType());
+        assertEquals(":", b.getSeparator());
+        assertEquals(a, b);
+        assertEquals(a.hashCode(), b.hashCode());
+        assertNotEquals(a, new FastSearchMapDecodeNode("map$other", INT));
+        assertNotEquals(a, new FastSearchMapDecodeNode("map$lookup", LONG));
+        assertNotEquals(a, new AttributeNode("map$lookup"));
+
+        FastSearchMapDecodeNode c = new FastSearchMapDecodeNode("map$lookup", INT, ": ");
+        assertEquals(": ", c.getSeparator());
+        assertNotEquals(a, c);
+        assertEquals(c, new FastSearchMapDecodeNode("map$lookup", INT).setSeparator(": "));
+        FastSearchMapDecodeNode d = (FastSearchMapDecodeNode)assertSerialize(c);
+        assertEquals(": ", d.getSeparator());
+        assertEquals(c, d);
+
+        for (var type : FastSearchMapDecodeNode.ValueType.values()) {
+            assertEquals(type, FastSearchMapDecodeNode.ValueType.fromId(type.id()));
+            assertEquals(type, ((FastSearchMapDecodeNode)assertSerialize(new FastSearchMapDecodeNode("m$l", type))).getValueType());
+        }
+        assertEquals(FastSearchMapDecodeNode.ValueType.UNKNOWN, FastSearchMapDecodeNode.ValueType.fromId((byte)42));
     }
 
     @Test

@@ -2,22 +2,21 @@
 
 #include "ucaconverter.h"
 
+#include <vespa/searchlib/common/sortspec.h>
 #include <vespa/vespalib/text/utf8.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <unicode/ustring.h>
 
 #include <mutex>
 #include <string>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".search.common.sortspec");
 
 namespace search {
 namespace uca {
 
 using vespalib::ConstBufferRef;
-using vespalib::make_string;
 
 namespace {
 std::mutex _GlobalDirtyICUThreadSafeLock;
@@ -37,20 +36,22 @@ UcaConverter::UcaConverter(std::string_view locale, std::string_view strength)
     }
     if (U_SUCCESS(status)) {
         _collator.reset(coll);
-        if (strength.empty()) {
+        switch (common::sortspec::to_uca_strength(strength)) {
+        case common::sortspec::UcaStrength::PRIMARY:
             _collator->setStrength(Collator::PRIMARY);
-        } else if (strength == "PRIMARY") {
-            _collator->setStrength(Collator::PRIMARY);
-        } else if (strength == "SECONDARY") {
+            break;
+        case common::sortspec::UcaStrength::SECONDARY:
             _collator->setStrength(Collator::SECONDARY);
-        } else if (strength == "TERTIARY") {
+            break;
+        case common::sortspec::UcaStrength::TERTIARY:
             _collator->setStrength(Collator::TERTIARY);
-        } else if (strength == "QUATERNARY") {
+            break;
+        case common::sortspec::UcaStrength::QUATERNARY:
             _collator->setStrength(Collator::QUATERNARY);
-        } else if (strength == "IDENTICAL") {
+            break;
+        case common::sortspec::UcaStrength::IDENTICAL:
             _collator->setStrength(Collator::IDENTICAL);
-        } else {
-            throw std::runtime_error("Illegal uca collation strength : " + std::string(strength));
+            break;
         }
     } else {
         delete coll;
@@ -69,13 +70,13 @@ int UcaConverter::utf8ToUtf16(const ConstBufferRef& src) const {
     u_strFromUTF8(&_u16Buffer[0], _u16Buffer.size(), &u16Wanted, static_cast<const char*>(src.data()), -1, &status);
     if (U_SUCCESS(status)) {
     } else if (status == U_INVALID_CHAR_FOUND) {
-        LOG(warning, "ICU was not able to convert the %ld alleged utf8 characters'%s' to utf16", src.size(),
-            src.c_str());
+        LOGF(warning, "ICU was not able to convert the {} alleged utf8 characters'{}' to utf16", src.size(),
+             src.c_str());
     } else if (status == U_BUFFER_OVERFLOW_ERROR) {
         // Ignore as this is handled on the outside.
     } else {
-        LOG(warning, "ICU made a undefined complaint(%d) about the %ld alleged utf8 characters'%s' to utf16", status,
-            src.size(), src.c_str());
+        LOGF(warning, "ICU made a undefined complaint({}) about the {} alleged utf8 characters'{}' to utf16",
+             static_cast<int>(status), src.size(), src.c_str());
     }
     return u16Wanted;
 }

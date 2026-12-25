@@ -35,9 +35,9 @@ struct ExpandParams {
 
 template <typename LCT, typename RCT, typename DCT, typename Fun, bool rhs_inner>
 void my_simple_expand_op(State& state, uint64_t param) {
-    using ICT = typename std::conditional<rhs_inner, RCT, LCT>::type;
-    using OCT = typename std::conditional<rhs_inner, LCT, RCT>::type;
-    using OP = typename std::conditional<rhs_inner, SwapArgs2<Fun>, Fun>::type;
+    using ICT = std::conditional_t<rhs_inner, RCT, LCT>;
+    using OCT = std::conditional_t<rhs_inner, LCT, RCT>;
+    using OP = std::conditional_t<rhs_inner, SwapArgs2<Fun>, Fun>;
     const ExpandParams& params = unwrap_param<ExpandParams>(param);
     OP                  my_op(params.function);
     auto                inner_cells = state.peek(rhs_inner ? 0 : 1).cells().typify<ICT>();

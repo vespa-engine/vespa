@@ -14,7 +14,6 @@
 #include <vespa/searchcore/proton/bucketdb/bucket_db_owner.h>
 #include <vespa/searchcore/proton/matching/matching_stats.h>
 #include <vespa/searchlib/common/allocatedbitvector.h>
-#include <vespa/searchlib/common/converters.h>
 #include <vespa/searchlib/common/sortspec.h>
 #include <vespa/searchlib/engine/docsumrequest.h>
 #include <vespa/searchlib/engine/searchreply.h>
@@ -30,9 +29,9 @@
 #include <vespa/vespalib/util/limited_thread_bundle_wrapper.h>
 
 #include <algorithm>
-#include <cinttypes>
+#include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.matching.matcher");
 
 using search::fef::Properties;
@@ -45,9 +44,11 @@ using search::LidUsageStats;
 using search::MatchingElements;
 using search::MatchingElementsFields;
 using search::attribute::IAttributeContext;
+using search::common::sortspec::ParsedSortSpec;
 using search::fef::MatchData;
 using search::fef::MatchDataLayout;
 using search::fef::RankSetup;
+using search::fef::indexproperties::grouping::EnumOptimization;
 using search::fef::indexproperties::hitcollector::ArraySize;
 using search::fef::indexproperties::hitcollector::FirstPhaseRankScoreDropLimit;
 using search::fef::indexproperties::hitcollector::HeapSize;
@@ -57,7 +58,6 @@ using search::queryeval::SearchIterator;
 using vespalib::Doom;
 using vespalib::FeatureSet;
 using vespalib::Issue;
-using vespalib::make_string_short::fmt;
 
 namespace proton::matching {
 
@@ -90,14 +90,41 @@ size_t numThreads(size_t hits, size_t minHits) {
     return static_cast<size_t>(std::ceil(double(hits) / double(minHits)));
 }
 
+// The request's sort spec, parsed. Unset when the request does not sort (an empty
+// sort spec, or one with only spaces), or when the sort spec is malformed; then
+// parse_error holds the reason.
+struct RequestSortSpec {
+    std::optional<ParsedSortSpec> parsed;
+    std::string                   parse_error;
+
+    explicit RequestSortSpec(const std::string& sort_spec) : parsed(), parse_error() {
+        if (sort_spec.empty()) {
+            return;
+        }
+        try {
+            parsed.emplace(sort_spec);
+        } catch (const std::runtime_error& e) {
+            parse_error = e.what();
+            return;
+        }
+        if (parsed->empty()) {
+            parsed.reset();
+        }
+    }
+    bool malformed() const noexcept { return !parse_error.empty(); }
+    // Rank scores are needed when the hits are ordered by rank: no sort spec, or a sort
+    // spec with a [rank] level. A malformed sort spec counts as needing them too.
+    bool needs_rank() const noexcept { return !parsed.has_value() || parsed->using_rank(); }
+};
+
 bool willNeedRanking(const SearchRequest& request, const GroupingContext& groupingContext,
-                     std::optional<search::feature_t> first_phase_rank_score_drop_limit, bool query_needs_ranking) {
+                     std::optional<search::feature_t> first_phase_rank_score_drop_limit, bool query_needs_ranking,
+                     const RequestSortSpec& sort_spec) {
     if (query_needs_ranking) {
         return true;
     }
     return (groupingContext.needRanking() || (request.maxhits != 0)) &&
-           (request.sortSpec.empty() || (request.sortSpec.find("[rank]") != std::string::npos) ||
-            first_phase_rank_score_drop_limit.has_value());
+           (sort_spec.needs_rank() || first_phase_rank_score_drop_limit.has_value());
 }
 
 SearchReply::UP handleGroupingSession(SessionManager& sessionMgr, GroupingContext& groupingContext,
@@ -111,44 +138,43 @@ SearchReply::UP handleGroupingSession(SessionManager& sessionMgr, GroupingContex
     return reply;
 }
 
-struct DummyConverterFactory : search::common::ConverterFactory {
-    search::common::BlobConverter::UP create(std::string_view, std::string_view) const override { return {}; }
-};
-
 struct SelectedSortFeatures {
     bool                     parse_failed = false;
     std::vector<std::string> public_names;
 };
 
-SelectedSortFeatures select_sort_features(const std::string& sort_spec, const RankSetup& rank_setup) {
+SelectedSortFeatures select_sort_features(const std::string& sort_spec_str, const RequestSortSpec& sort_spec,
+                                          const RankSetup& rank_setup) {
     SelectedSortFeatures selected;
-    if (sort_spec.find("feature(") == std::string::npos) {
+    if (sort_spec.malformed()) {
+        // A malformed spec that may sort by rank features fails the query. Others are
+        // left to ResultProcessor, which then installs a sorter with no levels.
+        if (sort_spec_str.find("feature(") != std::string::npos) {
+            Issue::report("Failed parsing sortspec '%s': %s", sort_spec_str.c_str(), sort_spec.parse_error.c_str());
+            selected.parse_failed = true;
+        }
         return selected;
     }
-    try {
-        DummyConverterFactory    dummy;
-        search::common::SortSpec spec(sort_spec, dummy);
-        for (const auto& field : spec) {
-            if (!field._is_rank_feature) {
-                continue;
-            }
-            if (std::find(selected.public_names.begin(), selected.public_names.end(), field._field) !=
-                selected.public_names.end())
-            {
-                continue;
-            }
-            if (!rank_setup.has_sort_feature(field._field)) {
-                Issue::report("sort spec: rank feature '%s' is not an allowed sort feature", field._field.c_str());
-                selected.parse_failed = true;
-                selected.public_names.clear();
-                return selected;
-            }
-            selected.public_names.push_back(field._field);
+    if (!sort_spec.parsed.has_value()) {
+        return selected;
+    }
+    for (const auto& field : *sort_spec.parsed) {
+        if (!field.is_rank_feature()) {
+            continue;
         }
-    } catch (const std::exception& e) {
-        Issue::report("Failed parsing sortspec '%s': %s", sort_spec.c_str(), e.what());
-        selected.parse_failed = true;
-        selected.public_names.clear();
+        if (std::find(selected.public_names.begin(), selected.public_names.end(), field._field_or_name) !=
+            selected.public_names.end())
+        {
+            continue;
+        }
+        if (!rank_setup.has_sort_feature(field._field_or_name)) {
+            Issue::report("sort spec: rank feature '%s' is not an allowed sort feature",
+                          field._field_or_name.c_str());
+            selected.parse_failed = true;
+            selected.public_names.clear();
+            return selected;
+        }
+        selected.public_names.push_back(field._field_or_name);
     }
     return selected;
 }
@@ -174,7 +200,7 @@ Matcher::Matcher(const search::index::Schema& schema, Properties props, const st
     _rankSetup->configure(); // reads config values from the property map
     if (!_rankSetup->compile()) {
         throw vespalib::IllegalArgumentException(
-            fmt("failed to compile rank setup :\n%s", _rankSetup->getJoinedWarnings().c_str()), VESPA_STRLOC);
+            std::format("failed to compile rank setup :\n{}", _rankSetup->getJoinedWarnings()), VESPA_STRLOC);
     }
 }
 
@@ -203,16 +229,16 @@ std::unique_ptr<MatchToolsFactory> Matcher::create_match_tools_factory(
     vespalib::steady_time now(_now_ref.load(std::memory_order_relaxed));
     vespalib::steady_time safeDoom(now + safeLeft);
     if (softTimeoutEnabled) {
-        LOG(debug, "Soft-timeout computed factor=%1.3f, used factor=%1.3f, userSupplied=%d, softTimeout=%" PRId64,
-            _stats.softDoomFactor(), factor, hasFactorOverride, vespalib::count_ns(safeLeft));
+        LOGF(debug, "Soft-timeout computed factor={:.3f}, used factor={:.3f}, userSupplied={}, softTimeout={}",
+             _stats.softDoomFactor(), factor, hasFactorOverride, vespalib::count_ns(safeLeft));
     }
     bool                  ann_timeout_enabled = softTimeoutEnabled && anntimeout::Enabled::lookup(rankProperties);
     double                ann_timeout_factor = ann_timeout_enabled ? anntimeout::Factor::lookup(rankProperties) : 1.0;
     vespalib::duration    ann_left = std::chrono::duration_cast<vespalib::duration>(safeLeft * ann_timeout_factor);
     vespalib::steady_time ann_timeout(now + ann_left);
     if (ann_timeout_enabled) {
-        LOG(debug, "ANN timeout: enabled=%d, factor=%1.3f, left=%" PRId64, ann_timeout_enabled, ann_timeout_factor,
-            vespalib::count_ns(ann_left));
+        LOGF(debug, "ANN timeout: enabled={}, factor={}, left={}", ann_timeout_enabled, ann_timeout_factor,
+             vespalib::count_ns(ann_left));
     }
     bool               ann_timebudget_specified = AnnTimeBudget::is_present(rankProperties);
     vespalib::duration ann_timebudget =
@@ -220,7 +246,7 @@ std::unique_ptr<MatchToolsFactory> Matcher::create_match_tools_factory(
             ? std::chrono::duration_cast<vespalib::duration>(1ms * AnnTimeBudget::lookup(rankProperties))
             : vespalib::duration::max();
     if (ann_timebudget_specified) {
-        LOG(debug, "ANN timebudget=%" PRId64, vespalib::count_ns(ann_timebudget));
+        LOGF(debug, "ANN timebudget={}", vespalib::count_ns(ann_timebudget));
     }
     vespalib::Doom           doom(_now_ref, safeDoom, request.getTimeOfDoom(), hasFactorOverride);
     AnnDeadlineConfiguration ann_deadline_config(ann_timebudget, ann_timeout_enabled, ann_timeout);
@@ -284,20 +310,20 @@ void updateCoverage(Coverage& coverage, const MaybeMatchPhaseLimiter& limiter, c
     coverage.setCovered((spaceEstimate * coverage.getActive()) / totalSpace);
     if (limiter.was_limited()) {
         coverage.degradeMatchPhase();
-        LOG(debug, "was limited, degraded from match phase");
+        LOGF(debug, "was limited, degraded from match phase");
     }
     if (my_stats.approximate_nns_timed_out_queries() > 0) {
         coverage.degrade_ann_timeout();
-        LOG(debug, "ann timeout, degraded from timed-out ann search");
+        LOGF(debug, "ann timeout, degraded from timed-out ann search");
     }
     if (my_stats.softDoomed()) {
         coverage.degradeTimeout();
-        LOG(debug, "soft doomed, degraded from timeout covered = %" PRIu64, coverage.getCovered());
+        LOGF(debug, "soft doomed, degraded from timeout covered = {}", coverage.getCovered());
     }
-    LOG(debug, "docid limit = %d", totalSpace);
-    LOG(debug, "num active lids = %" PRIu64, coverage.getActive());
-    LOG(debug, "space Estimate = %zd", spaceEstimate);
-    LOG(debug, "covered = %" PRIu64, coverage.getCovered());
+    LOGF(debug, "docid limit = {}", totalSpace);
+    LOGF(debug, "num active lids = {}", coverage.getActive());
+    LOGF(debug, "space Estimate = {}", spaceEstimate);
+    LOGF(debug, "covered = {}", coverage.getCovered());
 }
 
 void initCoverage(Coverage& coverage, const search::IDocumentMetaStore& metaStore,
@@ -328,9 +354,11 @@ SearchReply::UP Matcher::match(const SearchRequest& request, vespalib::ThreadBun
             groupingContext.deserialize(request.groupSpec.data(), request.groupSpec.size());
         } catch (const vespalib::IllegalArgumentException& e) {
             vespalib::Issue::report("Matcher::match failed to deserialize grouping context: %s", e.message());
-            LOG(error, "Failed to deserialize grouping context: %s", e.message());
+            LOGF(error, "Failed to deserialize grouping context: {}", e.message());
             return reply;
         }
+        groupingContext.set_enum_optimization_enabled(
+            EnumOptimization::check(request.propertiesMap.rankProperties()));
         SessionId sessionId(request.sessionId.data(), request.sessionId.size());
         bool      shouldCacheSearchSession = false;
         bool      shouldCacheGroupingSession = false;
@@ -376,7 +404,8 @@ SearchReply::UP Matcher::match(const SearchRequest& request, vespalib::ThreadBun
             return reply;
         }
 
-        auto selected_sort = select_sort_features(request.sortSpec, *_rankSetup);
+        RequestSortSpec request_sort_spec(request.sortSpec);
+        auto            selected_sort = select_sort_features(request.sortSpec, request_sort_spec, *_rankSetup);
         if (selected_sort.parse_failed) {
             return reply;
         }
@@ -393,7 +422,7 @@ SearchReply::UP Matcher::match(const SearchRequest& request, vespalib::ThreadBun
                            second_phase_rank_score_drop_limit, request.offset, request.maxhits,
                            !_rankSetup->getSecondPhaseRank().empty(),
                            willNeedRanking(request, groupingContext, first_phase_rank_score_drop_limit,
-                                           mtf->query().needs_ranking()));
+                                           mtf->query().needs_ranking(), request_sort_spec));
 
         const bool ordered_hits_needed = (params.hits != 0) || !groupingContext.empty();
         if (!selected_sort.public_names.empty() && ordered_hits_needed) {
@@ -409,15 +438,22 @@ SearchReply::UP Matcher::match(const SearchRequest& request, vespalib::ThreadBun
             }
         }
 
-        std::string sort_spec = request.sortSpec;
         // With neither hits nor grouping there is nothing to order; suppress the
         // sort so the empty partial result does not advertise sort data.
-        if (!selected_sort.public_names.empty() && !ordered_hits_needed) {
-            sort_spec.clear();
+        std::optional<ParsedSortSpec> sort_spec;
+        if (selected_sort.public_names.empty() || ordered_hits_needed) {
+            if (request_sort_spec.malformed()) {
+                // An empty spec installs a sorter with no levels, as FastS_SortSpec::Init
+                // does for a bad spec.
+                Issue::report("Failed parsing sortspec: %s", request.sortSpec.c_str());
+                sort_spec.emplace();
+            } else {
+                sort_spec = std::move(request_sort_spec.parsed);
+            }
         }
 
-        ResultProcessor rp(attrContext, metaStore, sessionMgr, groupingContext, sessionId, sort_spec, params.offset,
-                           params.hits);
+        ResultProcessor rp(attrContext, metaStore, sessionMgr, groupingContext, sessionId, std::move(sort_spec),
+                           params.offset, params.hits);
 
         size_t numThreadsPerSearch = computeNumThreadsPerSearch(mtf->estimate(), rankProperties);
         vespalib::LimitedThreadBundleWrapper limitedThreadBundle(threadBundle, numThreadsPerSearch);
@@ -443,10 +479,9 @@ SearchReply::UP Matcher::match(const SearchRequest& request, vespalib::ThreadBun
             updateCoverage(reply->coverage, mtf->match_limiter(), my_stats, metaStore, bucketdb);
         }
 
-        LOG(debug,
-            "numThreadsPerSearch = %zu. Configured = %d, estimated hits=%d, totalHits=%" PRIu64 ", rankprofile=%s",
-            numThreadsPerSearch, _rankSetup->getNumThreadsPerSearch(), mtf->estimate().estHits, reply->totalHitCount,
-            request.ranking.c_str());
+        LOGF(debug, "numThreadsPerSearch = {}. Configured = {}, estimated hits={}, totalHits={}, rankprofile={}",
+             numThreadsPerSearch, _rankSetup->getNumThreadsPerSearch(), mtf->estimate().estHits, reply->totalHitCount,
+             request.ranking);
 
         if (!sort_feature_failed && shouldCacheSearchSession &&
             ((result->_numFs4Hits != 0) || shouldCacheGroupingSession))
@@ -487,15 +522,14 @@ void Matcher::updateStats(const MatchingStats& my_stats, const search::engine::R
             _stats.updatesoftDoomFactor(request.getTimeout(), overtimeLimit, adjustedDuration);
         }
         if ((_stats.softDoomed() < 10) || (_stats.softDoomed() % 100 == 0)) {
-            LOG(info,
-                "Triggered softtimeout %s count: %zu. Coverage = %" PRIu64 " of %" PRIu64 " documents. request=%1.3f,"
-                " doomOvertime=%1.3f, overtime_limit=%1.3f and duration=%1.3f, rankprofile=%s"
-                ", factor %s adjusted from %1.3f to %1.3f",
-                isDoomExplicit ? "with query override" : "factor adjustment", _stats.softDoomed(),
-                coverage.getCovered(), coverage.getActive(), vespalib::to_s(request.getTimeout()),
-                vespalib::to_s(my_stats.doomOvertime()), vespalib::to_s(overtimeLimit), vespalib::to_s(duration),
-                request.ranking.c_str(), (allowedSoftTimeoutFactorAdjustment ? "" : "NOT "), old,
-                _stats.softDoomFactor());
+            LOGF(info,
+                 "Triggered softtimeout {} count: {}. Coverage = {} of {} documents. request={:.3f},"
+                 " doomOvertime={:.3f}, overtime_limit={:.3f} and duration={:.3f}, rankprofile={}"
+                 ", factor {} adjusted from {:.3f} to {:.3f}",
+                 isDoomExplicit ? "with query override" : "factor adjustment", _stats.softDoomed(),
+                 coverage.getCovered(), coverage.getActive(), vespalib::to_s(request.getTimeout()),
+                 vespalib::to_s(my_stats.doomOvertime()), vespalib::to_s(overtimeLimit), vespalib::to_s(duration),
+                 request.ranking, (allowedSoftTimeoutFactorAdjustment ? "" : "NOT "), old, _stats.softDoomFactor());
         }
     }
 }
@@ -552,8 +586,8 @@ DocsumMatcher::UP Matcher::create_docsum_matcher(const DocsumRequest& req, ISear
         create_match_tools_factory(req, search_ctx, attr_ctx, meta, req.propertiesMap.featureOverrides(),
                                    vespalib::ThreadBundle::trivial(), nullptr, setup_stats, docs.size(), false);
     if (!mtf->valid()) {
-        LOG(warning, "could not initialize docsum matching: %s",
-            (expectedSessionCached) ? "session has expired" : "invalid query");
+        LOGF(warning, "could not initialize docsum matching: {}",
+             expectedSessionCached ? "session has expired" : "invalid query");
         return std::make_unique<DocsumMatcher>();
     }
     return std::make_unique<DocsumMatcher>(std::move(mtf), std::move(docs));

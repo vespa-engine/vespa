@@ -145,9 +145,8 @@ public class ClusterResourceLimits {
 
         private double calcContentNodeLimit(double clusterControllerLimit) {
             // Scale factor used to calculate limit for content node based on limit for
-            // cluster controller. 0.5 will give a content node limit that is halfway between
-            // cluster controller limit and 1.0 (e.g. 0.8 => 0.9)
-            double scaleFactor = 0.5;
+            // cluster controller. Examples with 1/3: 0.8 => 0.8667, 0.85 -> 0.9
+            double scaleFactor = (double) 1 / 3;
             return clusterControllerLimit + ((1.0 - clusterControllerLimit) * scaleFactor);
         }
 

@@ -16,10 +16,11 @@
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/text/stringtokenizer.h>
 #include <vespa/vespalib/util/size_literals.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <gmock/gmock.h>
 #include <tests/distributor/distributor_stripe_test_util.h>
+
+#include <format>
 
 using document::Bucket;
 using document::BucketId;
@@ -943,8 +944,7 @@ namespace {
 std::shared_ptr<api::RemoveCommand> make_conditional_remove_request(uint32_t superbucket_idx) {
     auto client_remove = std::make_shared<api::RemoveCommand>(
         makeDocumentBucket(document::BucketId(0)),
-        document::DocumentId(vespalib::make_string("id:foo:testdoctype1:n=%u:foo", superbucket_idx)),
-        api::Timestamp(0));
+        document::DocumentId(std::format("id:foo:testdoctype1:n={}:foo", superbucket_idx)), api::Timestamp(0));
     client_remove->setCondition(documentapi::TestAndSetCondition("foo.bar==baz"));
     return client_remove;
 }

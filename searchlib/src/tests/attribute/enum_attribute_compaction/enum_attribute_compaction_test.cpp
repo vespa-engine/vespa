@@ -9,7 +9,7 @@
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("enum_attribute_compaction_test");
 
 using search::AttributeVector;
@@ -117,7 +117,7 @@ template <typename VectorType> void CompactionTest<VectorType>::set_values(uint3
 
 template <typename VectorType> void CompactionTest<VectorType>::check_values(uint32_t doc_id) {
     using MyTestData = TestData<VectorType>;
-    using CheckType = typename MyTestData::CheckType;
+    using CheckType = MyTestData::CheckType;
     typename MyTestData::BufferType buffer;
     buffer.fill(*_v, doc_id);
     if (_v->hasMultiValue()) {
@@ -137,7 +137,7 @@ template <typename VectorType> void CompactionTest<VectorType>::check_values(uin
 
 template <typename VectorType> void CompactionTest<VectorType>::check_cleared_values(uint32_t doc_id) {
     using MyTestData = TestData<VectorType>;
-    using CheckType = typename MyTestData::CheckType;
+    using CheckType = MyTestData::CheckType;
     typename MyTestData::BufferType buffer;
     buffer.fill(*_v, doc_id);
     if (_v->hasMultiValue()) {
@@ -170,13 +170,13 @@ template <typename VectorType> void CompactionTest<VectorType>::test_enum_store_
         enum_handles[doc_id] = enum_handles[0];
         last_cleared_doc_id = doc_id;
         if (count_changed_enum_handles(enum_handles, canary_stride) != 0) {
-            LOG(info, "Detected enum store compaction at doc_id %u", doc_id);
+            LOGF(info, "Detected enum store compaction at doc_id {}", doc_id);
             break;
         }
     }
     EXPECT_LT(doc_id, doc_count);
     uint32_t changed_enum_handles = count_changed_enum_handles(enum_handles, 1);
-    LOG(info, "%u enum handles changed", changed_enum_handles);
+    LOGF(info, "{} enum handles changed", changed_enum_handles);
     EXPECT_LT(0u, changed_enum_handles);
     for (doc_id = 1; doc_id < doc_count; ++doc_id) {
         if ((doc_id % 2) == 0 || doc_id > last_cleared_doc_id) {

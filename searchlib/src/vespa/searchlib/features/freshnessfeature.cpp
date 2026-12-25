@@ -7,7 +7,7 @@
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/util/stash.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.freshnessfeature");
 
 using namespace search::fef;
@@ -20,7 +20,7 @@ FreshnessExecutor::FreshnessExecutor(feature_t maxAge, feature_t scaleAge)
 
 void FreshnessExecutor::execute(uint32_t) {
     feature_t age = inputs().get_number(0);
-    LOG(debug, "Age: %f  Maxage: %f res: %f\n", age, _maxAge, (age / _maxAge));
+    LOGF(debug, "Age: {}  Maxage: {} res: {}\n", age, _maxAge, age / _maxAge);
     feature_t freshness = std::max(1 - (age / _maxAge), (feature_t)0);
     outputs().set_number(0, freshness);
     outputs().set_number(1, _logCalc.get(age));
@@ -50,17 +50,17 @@ bool FreshnessBlueprint::setup(const IIndexEnvironment& env, const ParameterList
     }
     // sanity checks:
     if (_maxAge < 1) {
-        LOG(warning, "Invalid %s.maxAge = %g, using 1.0", getName().c_str(), (double)_maxAge);
+        LOGF(warning, "Invalid {}.maxAge = {}, using 1.0", getName(), _maxAge);
         _maxAge = 1.0;
     }
     if (_halfResponse < 1) {
-        LOG(warning, "Invalid %s.halfResponse = %g, using 1.0", getName().c_str(), (double)_halfResponse);
+        LOGF(warning, "Invalid {}.halfResponse = {}, using 1.0", getName(), _halfResponse);
         _halfResponse = 1.0;
     }
     if (_halfResponse >= _maxAge / 2) {
         feature_t newResponse = (_maxAge / 2) - 1;
-        LOG(warning, "Invalid %s.halfResponse = %g, using %g ((%s.maxAge / 2) - 1)", getName().c_str(),
-            (double)_halfResponse, (double)newResponse, getName().c_str());
+        LOGF(warning, "Invalid {}.halfResponse = {}, using {} (({}.maxAge / 2) - 1)", getName(), _halfResponse,
+             newResponse, getName());
         _halfResponse = newResponse;
     }
     _scaleAge = LogarithmCalculator::getScale(_halfResponse, _maxAge);

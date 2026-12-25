@@ -10,7 +10,7 @@ using namespace btree;
 
 VESPALIB_DATASTORE_INSTANTIATE_BUFFERTYPE_INTERNALNODE(AtomicEntryRef, NoAggregated,
                                                        uniquestore::DefaultDictionaryTraits::INTERNAL_SLOTS);
-VESPALIB_DATASTORE_INSTANTIATE_BUFFERTYPE_LEAFNODE(AtomicEntryRef, BTreeNoLeafData, NoAggregated,
+VESPALIB_DATASTORE_INSTANTIATE_BUFFERTYPE_LEAFNODE(AtomicEntryRef, void, NoAggregated,
                                                    uniquestore::DefaultDictionaryTraits::LEAF_SLOTS);
 
 } // namespace vespalib::datastore

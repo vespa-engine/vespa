@@ -59,7 +59,7 @@ import java.util.stream.Collectors;
  *
  * @author bratseth
  * @author Steinar Knutsen
- * @author geirst
+ * @author Geir Storli
  */
 @After("*")
 public class ClusterSearcher extends Searcher {
@@ -205,8 +205,9 @@ public class ClusterSearcher extends Searcher {
                         server.fill(result, summaryClass);
                     } else {
                         if (result.hits().getErrorHit() == null) {
-                            result.hits().addError(ErrorMessage.createTimeout("No time left to get summaries, query timeout was " +
-                                                                              query.getTimeout() + " ms"));
+                            result.hits().addError(ErrorMessage.createTimeout("Query timed out before summaries could be fetched from content cluster '" + searchClusterName + "'. " +
+                                                                              "Hits of indexed document types will be missing summary fields. " +
+                                                                              "Query timeout was " + query.getTimeout() + " ms."));
                         }
                     }
                 }
@@ -346,6 +347,12 @@ public class ClusterSearcher extends Searcher {
             mergedResult.mergeWith(result);
             mergedResult.hits().addAll(result.hits().asUnorderedHits());
         } catch (ExecutionException e) {
+            if (e.getCause() instanceof com.yahoo.language.process.TimeoutException timeout) {
+                mergedResult.hits().addError(ErrorMessage.createTimeout("Timed out querying '" +
+                                                                        query.getModel().getRestrict() + "': " +
+                                                                        Exceptions.toMessageString(timeout)));
+                return;
+            }
             mergedResult.hits().addError(ErrorMessage.createInternalServerError("Failed querying '" +
                                                                                 query.getModel().getRestrict() + "': " +
                                                                                 Exceptions.toMessageString(e),

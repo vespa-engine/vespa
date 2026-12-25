@@ -6,12 +6,19 @@ import ai.vespa.metricsproxy.metric.model.MetricsPacket;
 import ai.vespa.metricsproxy.metric.model.json.GenericJsonUtil;
 import ai.vespa.metricsproxy.metric.model.processing.MetricsProcessor;
 
-import org.apache.hc.client5.http.async.methods.SimpleHttpResponse;
 import org.apache.hc.client5.http.async.methods.SimpleRequestBuilder;
+import org.apache.hc.client5.http.async.methods.SimpleRequestProducer;
 
 import org.apache.hc.client5.http.impl.async.CloseableHttpAsyncClient;
 import org.apache.hc.core5.concurrent.FutureCallback;
+import org.apache.hc.core5.http.Header;
+import org.apache.hc.core5.http.HttpHeaders;
+import org.apache.hc.core5.http.HttpResponse;
+import org.apache.hc.core5.http.Message;
+import org.apache.hc.core5.http.nio.support.BasicResponseConsumer;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -23,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Logger;
+import java.util.zip.GZIPInputStream;
 
 import static ai.vespa.metricsproxy.metric.model.processing.MetricsProcessor.applyProcessors;
 import static java.util.logging.Level.FINE;
@@ -71,11 +79,21 @@ public class NodeMetricsClient {
         log.log(FINE, () -> "Retrieving metrics from host " + metricsUri);
 
         CompletableFuture<?> onDone = new CompletableFuture<>();
-        httpClient.execute(SimpleRequestBuilder.get(metricsUri).build(),
+        var request = SimpleRequestBuilder.get(metricsUri).build();
+        // The client does not decompress (see ApplicationMetricsRetriever.createHttpClient), so the body is
+        // held compressed until all of it has arrived, and inflated while it is parsed
+        request.setHeader(HttpHeaders.ACCEPT_ENCODING, "gzip");
+        httpClient.execute(SimpleRequestProducer.create(request),
+                new BasicResponseConsumer<>(new ChunkedBodyConsumer()),
                 new FutureCallback<>() {
-                    @Override public void completed(SimpleHttpResponse result) {
-                        handleResponse(node, metricsUri, consumer, result.getBodyText());
-                        onDone.complete(null);
+                    @Override public void completed(Message<HttpResponse, InputStream> result) {
+                        InputStream body = result.getBody() != null ? result.getBody() : InputStream.nullInputStream();
+                        try {
+                            handleResponse(node, metricsUri, consumer, decoded(result.getHead(), body));
+                            onDone.complete(null);
+                        } catch (RuntimeException | IOException e) { // Fail the fetch now, rather than leaving it to time out
+                            onDone.completeExceptionally(e);
+                        }
                     }
                     @Override public void failed(Exception ex) { onDone.completeExceptionally(ex); }
                     @Override public void cancelled() { onDone.cancel(false);  }
@@ -83,7 +101,14 @@ public class NodeMetricsClient {
         return onDone;
     }
 
-    void handleResponse(Node node, String metricsUri, ConsumerId consumer, String response) {
+    private static InputStream decoded(HttpResponse response, InputStream body) throws IOException {
+        Header encoding = response.getFirstHeader(HttpHeaders.CONTENT_ENCODING);
+        if (encoding == null) return body;
+        if (encoding.getValue().equalsIgnoreCase("gzip")) return new GZIPInputStream(body, 1 << 16);
+        throw new IllegalStateException("Unexpected Content-Encoding '" + encoding.getValue() + "'");
+    }
+
+    void handleResponse(Node node, String metricsUri, ConsumerId consumer, InputStream response) {
         var metrics = processAndBuild(GenericJsonUtil.toMetricsPackets(response),
                 new ServiceIdDimensionProcessor(),
                 new ClusterIdDimensionProcessor(),
@@ -96,9 +121,10 @@ public class NodeMetricsClient {
 
     private static List<MetricsPacket> processAndBuild(List<MetricsPacket.Builder> builders,
                                                        MetricsProcessor... processors) {
+        var sharing = new MetricsPacket.Sharing();
         return builders.stream()
                     .map(builder -> applyProcessors(builder, processors))
-                    .map(MetricsPacket.Builder::build)
+                    .map(builder -> builder.build(sharing))
                     .toList();
     }
 

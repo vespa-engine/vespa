@@ -21,18 +21,18 @@ namespace proton {
 
 namespace {
 
-bool assertThreadObserver(uint32_t masterExecuteCnt, uint32_t indexExecuteCnt, uint32_t summaryExecuteCnt,
+bool assertThreadObserver(uint32_t main_execute_cnt, uint32_t indexExecuteCnt, uint32_t summaryExecuteCnt,
                           const test::ThreadingServiceObserver& observer) {
     bool failed = false;
-    EXPECT_EQ(masterExecuteCnt, observer.masterObserver().getExecuteCnt()) << (failed = true, "");
+    EXPECT_EQ(main_execute_cnt, observer.main_observer().getExecuteCnt()) << (failed = true, "");
     if (failed) {
         return false;
     }
-    EXPECT_EQ(summaryExecuteCnt, observer.summaryObserver().getExecuteCnt()) << (failed = true, "");
+    EXPECT_EQ(summaryExecuteCnt, observer.summary_observer().getExecuteCnt()) << (failed = true, "");
     if (failed) {
         return false;
     }
-    EXPECT_EQ(indexExecuteCnt, observer.indexObserver().getExecuteCnt()) << (failed = true, "");
+    EXPECT_EQ(indexExecuteCnt, observer.index_observer().getExecuteCnt()) << (failed = true, "");
     return !failed;
 }
 
@@ -97,8 +97,8 @@ protected:
     LidReuseDelayerTest();
     ~LidReuseDelayerTest() override;
 
-    template <typename FunctionType> void runInMasterAndSync(FunctionType func) {
-        test::runInMasterAndSync(_writeService, func);
+    template <typename FunctionType> void run_in_main_thread_service_and_sync(FunctionType func) {
+        test::run_in_main_thread_service_and_sync(_writeService, func);
     }
 
     void cycledLids(const std::vector<uint32_t>& lids) { _store.removes_complete(lids); }
@@ -108,18 +108,19 @@ protected:
     void cycleLids(const std::vector<uint32_t>& lids, vespalib::IDestructorCallback::SP onDone);
 
     void delayReuse(uint32_t lid) {
-        runInMasterAndSync([&]() { _lidReuseDelayer->delayReuse(lid); });
+        run_in_main_thread_service_and_sync([&]() { _lidReuseDelayer->delayReuse(lid); });
     }
 
     void delayReuse(const std::vector<uint32_t>& lids) {
-        runInMasterAndSync([&]() { _lidReuseDelayer->delayReuse(lids); });
+        run_in_main_thread_service_and_sync([&]() { _lidReuseDelayer->delayReuse(lids); });
     }
 
     void commit() {
         vespalib::Gate gate;
-        test::runInMaster(_writeService, [this, onDone = std::make_shared<vespalib::GateCallback>(gate)]() {
-            cycleLids(_lidReuseDelayer->getReuseLids(), std::move(onDone));
-        });
+        test::run_in_main_thread_service(_writeService,
+                                         [this, onDone = std::make_shared<vespalib::GateCallback>(gate)]() {
+                                             cycleLids(_lidReuseDelayer->getReuseLids(), std::move(onDone));
+                                         });
         gate.await();
     }
 };
@@ -147,7 +148,7 @@ void LidReuseDelayerTest::cycleLids(const std::vector<uint32_t>& lids, vespalib:
 
 void LidReuseDelayerTest::performCycleLids(const std::vector<uint32_t>&      lids,
                                            vespalib::IDestructorCallback::SP onDone) {
-    _writeService.master().execute(makeLambdaTask([this, lids, onDone]() {
+    _writeService.main().execute(makeLambdaTask([this, lids, onDone]() {
         (void)onDone;
         cycledLids(lids);
     }));

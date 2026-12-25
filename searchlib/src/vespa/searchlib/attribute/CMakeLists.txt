@@ -40,13 +40,13 @@ vespa_add_library(searchlib_attribute OBJECT
     createsetstd.cpp
     createsinglefastsearch.cpp
     createsinglestd.cpp
-    defines.cpp
     dfa_fuzzy_matcher.cpp
     dfa_string_comparator.cpp
     direct_multi_term_blueprint.cpp
     distance_metric_utils.cpp
     diversity.cpp
     empty_search_context.cpp
+    shared_enum_mutex.cpp
     enum_store_compaction_spec.cpp
     enum_store_dictionary.cpp
     enum_store_folded_dictionary.cpp
@@ -84,6 +84,7 @@ vespa_add_library(searchlib_attribute OBJECT
     loadednumericvalue.cpp
     loadedvalue.cpp
     make_sort_blob_writer.cpp
+    map_lookup_sort_blob_writer.cpp
     multi_enum_search_context.cpp
     multi_numeric_enum_search_context.cpp
     multi_numeric_flag_search_context.cpp
@@ -140,8 +141,6 @@ vespa_add_library(searchlib_attribute OBJECT
     single_raw_attribute_loader.cpp
     single_raw_attribute_saver.cpp
     single_raw_ext_attribute.cpp
-    single_small_numeric_attribute_saver.cpp
-    single_small_numeric_search_context.cpp
     single_string_enum_hint_search_context.cpp
     single_string_enum_search_context.cpp
     singleboolattribute.cpp
@@ -151,14 +150,18 @@ vespa_add_library(searchlib_attribute OBJECT
     singlenumericattributesaver.cpp
     singlenumericenumattribute.cpp
     singlenumericpostattribute.cpp
-    singlesmallnumericattribute.cpp
     singlestringattribute.cpp
     singlestringpostattribute.cpp
     sourceselector.cpp
+    string_fuzzy_matcher.cpp
+    string_fuzzy_search_helper.cpp
+    string_id_posting_dictionary.cpp
     string_matcher.cpp
     string_posting_search_context.cpp
     string_range_matcher.cpp
     string_range_search_helper.cpp
+    string_regex_matcher.cpp
+    string_regex_search_helper.cpp
     string_search_context.cpp
     string_search_helper.cpp
     string_sort_blob_writer.cpp

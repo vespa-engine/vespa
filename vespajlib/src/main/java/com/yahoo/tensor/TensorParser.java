@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import com.yahoo.tensor.impl.NumberParser;
 import com.yahoo.tensor.serialization.HexEncoding;
 import com.yahoo.tensor.serialization.JsonFormat;
 
@@ -156,7 +157,7 @@ class TensorParser {
             return checkBoundDimensionSizes(builder.build());
         }
 
-        new DenseValueParser(valueString, dimensionOrder, (IndexedTensor.BoundBuilder) builder).parse();
+        new DenseValueParser(valueString, 0, dimensionOrder, (IndexedTensor.BoundBuilder) builder).parse();
         return builder.build();
     }
 
@@ -175,10 +176,18 @@ class TensorParser {
     private static abstract class ValueParser {
 
         protected final String string;
-        protected int position = 0;
+        /** Where in string the value to parse starts. Positions in messages are relative to this. */
+        protected final int start;
+        protected int position;
 
         protected ValueParser(String string) {
+            this(string, 0);
+        }
+
+        protected ValueParser(String string, int start) {
             this.string = string;
+            this.start = start;
+            this.position = start;
         }
 
         protected void skipSpace() {
@@ -234,20 +243,27 @@ class TensorParser {
                                      Consumer<Double> consumeDouble) {
             skipSpace();
             int nextNumberEnd = requiredNextStopCharIndex(position);
-            String cellValueString = string.substring(position, nextNumberEnd);
             try {
                 switch (cellValueType) {
-                    case DOUBLE -> consumeDouble.accept(Double.parseDouble(cellValueString));
-                    case FLOAT, BFLOAT16, INT8 -> consumeFloat.accept(Float.parseFloat(cellValueString));
+                    case DOUBLE -> consumeDouble.accept(parseDouble(nextNumberEnd));
+                    case FLOAT, BFLOAT16, INT8 -> consumeFloat.accept(parseFloat(nextNumberEnd));
                     default -> throw new IllegalArgumentException(cellValueType + " is not supported");
                 };
             } catch (NumberFormatException e) {
                 throw new IllegalArgumentException("At value position " + position + ": '" +
-                                                   cellValueString + "' is not a valid " + cellValueType);
+                                                   string.substring(position, nextNumberEnd) + "' is not a valid " + cellValueType);
             }
             finally {
                 position = nextNumberEnd;
             }
+        }
+
+        private double parseDouble(int end) {
+            return NumberParser.parseDouble(string, position, end);
+        }
+
+        private float parseFloat(int end) {
+            return NumberParser.parseFloat(string, position, end);
         }
 
         protected boolean consumeOptional(char character) {
@@ -278,8 +294,8 @@ class TensorParser {
         protected int requiredNextStopCharIndex(int pos) {
             pos = stopCharIndex(pos);
             if (pos == string.length()) {
-                throw new IllegalArgumentException("Malformed tensor string '" + string +
-                                                   "': Expected a ',', ']' or '}', ':' after position " + pos);
+                throw new IllegalArgumentException("Malformed tensor string '" + string.substring(start) +
+                                                   "': Expected a ',', ']' or '}', ':' after position " + (pos - start));
             }
             return pos;
         }
@@ -291,15 +307,15 @@ class TensorParser {
 
         private final IndexedTensor.DirectIndexBuilder builder;
         private final IndexedTensor.Indexes indexes;
-        private final boolean hasInnerStructure;
 
+        /** Parses the value starting at start in string */
         public DenseValueParser(String string,
+                                int start,
                                 List<String> dimensionOrder,
                                 IndexedTensor.DirectIndexBuilder builder) {
-            super(string);
+            super(string, start);
             this.builder = builder;
             indexes = IndexedTensor.Indexes.of(builder.type(), dimensionOrder);
-            hasInnerStructure = hasInnerStructure(string);
         }
 
         public void parse() {
@@ -321,6 +337,7 @@ class TensorParser {
                     return;
                 }
             }
+            boolean hasInnerStructure = hasInnerStructure();
             if (!hasInnerStructure)
                 consume('[');
 
@@ -339,14 +356,18 @@ class TensorParser {
                 consume(']');
         }
 
-        public int position() { return position; }
+        /** Returns the position after the parsed value, relative to start */
+        public int position() { return position - start; }
 
-        /** Are there inner square brackets in this or is it just a flat list of numbers until ']'? */
-        private static boolean hasInnerStructure(String valueString) {
-            valueString = valueString.trim();
-            valueString = valueString.substring(1);
-            int firstLeftBracket = valueString.indexOf('[');
-            return firstLeftBracket >= 0 && firstLeftBracket < valueString.indexOf(']');
+        /** Does the current position nest square brackets, or is it a flat list of numbers until ']'? */
+        private boolean hasInnerStructure() {
+            // pre-condition: must have a square bracket here:
+            if (position >= string.length() || string.charAt(position) != '[') return false;
+            int next = position + 1;
+            while (next < string.length() && Character.isWhitespace(string.charAt(next)))
+                next++;
+            // is the next significant character *also* a square bracket?
+            return next < string.length() && string.charAt(next) == '[';
         }
 
         protected void consumeNumber() {
@@ -535,8 +556,8 @@ class TensorParser {
 
         private void parseDenseSubspace(TensorAddress mappedAddress, List<String> denseDimensionOrder) {
             var subBuilder = ((MixedTensor.BoundBuilder)builder).denseSubspaceBuilder(mappedAddress);
-            var rest = string.substring(position);
-            DenseValueParser denseParser = new DenseValueParser(rest,
+            DenseValueParser denseParser = new DenseValueParser(string,
+                                                                position,
                                                                 denseDimensionOrder,
                                                                 subBuilder);
             denseParser.parse();
@@ -603,8 +624,8 @@ class TensorParser {
 
         private void parseDenseSubspace(TensorAddress mappedAddress, List<String> denseDimensionOrder) {
             var subBuilder = ((MixedTensor.BoundBuilder)builder).denseSubspaceBuilder(mappedAddress);
-            var rest = string.substring(position);
-            DenseValueParser denseParser = new DenseValueParser(rest,
+            DenseValueParser denseParser = new DenseValueParser(string,
+                                                                position,
                                                                 denseDimensionOrder,
                                                                 subBuilder);
             denseParser.parse();

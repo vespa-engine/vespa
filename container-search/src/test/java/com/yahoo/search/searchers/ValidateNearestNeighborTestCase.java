@@ -150,7 +150,7 @@ public class ValidateNearestNeighborTestCase {
 
     @Test
     void testMissingTargetHits() {
-        String q = "select * from sources * where nearestNeighbor(dvector,qvector)";
+        String q = "select * where nearestNeighbor(dvector,qvector)";
         Tensor t = makeTensor(tt_dense_dvector_3);
         Result r = doSearch(searcher, q, t);
         assertErrMsg(desc("dvector", "qvector", 0, "must have either targetHits or totalTargetHits set"), r);
@@ -225,7 +225,7 @@ public class ValidateNearestNeighborTestCase {
     }
 
     private static String sparseQuery(String attributeTensor, String queryTensor) {
-        return "select * from sources * where {targetHits:10}sparseTensorWand(" + attributeTensor + ", " + queryTensor + ")";
+        return "select * where {targetHits:10}sparseTensorWand(" + attributeTensor + ", " + queryTensor + ")";
     }
 
     private static String sparseDesc(String field, String qt, String errmsg) {
@@ -278,14 +278,14 @@ public class ValidateNearestNeighborTestCase {
 
     @Test
     void testSparseTensorWandInvalidTargetHits() {
-        String q = "select * from sources * where {targetHits:0}sparseTensorWand(sparse, qvector)";
+        String q = "select * where {targetHits:0}sparseTensorWand(sparse, qvector)";
         assertErrMsg("SPARSE_TENSOR_WAND {field=sparse,queryTensorName=qvector,targetHits=0} has invalid targetHits 0: Must be >= 1",
                      doSearch(searcher, q, makeSparseTensor(tt_sparse_vector_x)));
     }
 
     @Test
     void testSparseTensorWandInvalidTotalTargetHits() {
-        String q = "select * from sources * where {totalTargetHits:0}sparseTensorWand(sparse, qvector)";
+        String q = "select * where {totalTargetHits:0}sparseTensorWand(sparse, qvector)";
         assertErrMsg("SPARSE_TENSOR_WAND {field=sparse,queryTensorName=qvector,totalTargetHits=0} has invalid totalTargetHits 0: Must be >= 1",
                      doSearch(searcher, q, makeSparseTensor(tt_sparse_vector_x)));
     }
@@ -301,6 +301,32 @@ public class ValidateNearestNeighborTestCase {
         item.setScoreThreshold(Double.POSITIVE_INFINITY);
         assertErrMsg("SPARSE_TENSOR_WAND {field=sparse,queryTensorName=qvector,scoreThreshold=Infinity} has invalid scoreThreshold Infinity: Must be a finite number",
                      doSearch(searcher, query, makeSparseTensor(tt_sparse_vector_x)));
+    }
+
+    private static Result dotProductSearch(ValidateNearestNeighborSearcher searcher, String field) {
+        String q = "select * where sparseTensorDotProduct(" + field + ", {\"a\": 1.5})";
+        return doSearch(searcher, setYqlQuery(new Query(), q));
+    }
+
+    private static String dotProductDesc(String field, String errmsg) {
+        return "SPARSE_TENSOR_DOT_PRODUCT {field=" + field + ",labels={a=1.5}} " + errmsg;
+    }
+
+    @Test
+    void testValidSparseTensorDotProduct() {
+        assertNull(dotProductSearch(searcher, "sparse").hits().getError());
+        // one of the field types is sparse with one mapped dimension
+        assertNull(dotProductSearch(searcher, "threetypes").hits().getError());
+    }
+
+    @Test
+    void testSparseTensorDotProductInvalidField() {
+        assertErrMsg(dotProductDesc("foo", "field is not an attribute"), dotProductSearch(searcher, "foo"));
+        assertErrMsg(dotProductDesc("simple", "field is not a tensor"), dotProductSearch(searcher, "simple"));
+        assertErrMsg(dotProductDesc("dvector", "field type tensor(x[3]) is not a sparse tensor with exactly 1, mapped dimension"),
+                     dotProductSearch(searcher, "dvector"));
+        assertErrMsg(dotProductDesc("mixeddvector", "field type tensor(a{},x[3]) is not a sparse tensor with exactly 1, mapped dimension"),
+                     dotProductSearch(searcher, "mixeddvector"));
     }
 
     @Test
@@ -370,7 +396,7 @@ public class ValidateNearestNeighborTestCase {
     }
 
     private String makeQuery(String attributeTensor, String queryTensor) {
-        return "select * from sources * where [{targetHits:1}]nearestNeighbor(" + attributeTensor + ", " + queryTensor + ")";
+        return "select * where [{targetHits:1}]nearestNeighbor(" + attributeTensor + ", " + queryTensor + ")";
     }
 
     private static Result doSearch(ValidateNearestNeighborSearcher searcher, String yqlQuery, Tensor qTensor) {

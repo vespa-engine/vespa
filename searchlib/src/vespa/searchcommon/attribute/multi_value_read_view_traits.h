@@ -44,6 +44,6 @@ template <> struct ArrayReadViewType<vespalib::datastore::AtomicEntryRef> {
 /*
  * Utility to get read view type for an array attribute containing values of type T
  */
-template <typename T> using ArrayReadViewType_t = typename ArrayReadViewType<T>::type;
+template <typename T> using ArrayReadViewType_t = ArrayReadViewType<T>::type;
 
 } // namespace search::attribute

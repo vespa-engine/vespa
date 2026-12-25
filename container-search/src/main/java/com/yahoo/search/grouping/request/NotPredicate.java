@@ -5,6 +5,7 @@ import com.yahoo.api.annotations.Beta;
 import com.yahoo.text.Text;
 
 import java.util.Objects;
+import java.util.function.UnaryOperator;
 
 /**
  * Represents a logical negation (NOT) of a filter expression used to exclude grouping elements.
@@ -33,5 +34,21 @@ public class NotPredicate extends FilterExpression {
     @Override
     public FilterExpression copy() {
         return new NotPredicate(expression.copy());
+    }
+
+    @Override
+    public FilterExpression transform(UnaryOperator<FilterExpression> op) {
+        FilterExpression result = op.apply(this);
+        if (result != this) {
+            return result;
+        }
+        FilterExpression transformedExpression = expression.transform(op);
+        // If the child is unchanged, we can just return this object.
+        return transformedExpression == expression ? this : new NotPredicate(transformedExpression);
+    }
+
+    @Override
+    public void visitExpressions(ExpressionVisitor visitor) {
+        expression.visitExpressions(visitor);
     }
 }

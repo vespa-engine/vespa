@@ -35,6 +35,7 @@ import com.yahoo.search.yql.yqlplusParser.Query_statementContext;
 import com.yahoo.search.yql.yqlplusParser.Relational_expressionContext;
 import com.yahoo.search.yql.yqlplusParser.Relational_opContext;
 import com.yahoo.search.yql.yqlplusParser.Scalar_literalContext;
+import com.yahoo.search.yql.yqlplusParser.Select_sourceContext;
 import com.yahoo.search.yql.yqlplusParser.Select_source_multiContext;
 import com.yahoo.search.yql.yqlplusParser.Select_statementContext;
 import com.yahoo.search.yql.yqlplusParser.Sequence_sourceContext;
@@ -249,7 +250,7 @@ final class ProgramParser {
 
         Preconditions.checkArgument(node instanceof Select_statementContext);
 
-        // SELECT^ select_field_spec select_source where? orderby? limit? offset? timeout?
+        // SELECT^ select_field_spec select_source? where? orderby? limit? offset? timeout?
         // select is the only place to define where/orderby/limit/offset
         Scope scope = scopeParent.child();
         ProjectionBuilder proj = null;
@@ -260,14 +261,15 @@ final class ProgramParser {
         OperatorNode<ExpressionOperator> limit = null;
         OperatorNode<ExpressionOperator> timeout = null;
 
-        ParseTree sourceNode = node.getChild(2) != null ?  node.getChild(2).getChild(0):null;
+        // select_source is optional: when omitted (e.g. "select * where ..."), all sources are searched
+        ParseTree sourceNode = node.getChild(2) instanceof Select_sourceContext ? node.getChild(2).getChild(0) : null;
 
         if (sourceNode != null) {
             switch (getParseTreeIndex(sourceNode)) {
-                // ALL_SOURCE and MULTI_SOURCE are how FROM SOURCES
-                // *|source_name,... are parsed
+                // ALL_SOURCE and MULTI_SOURCE are how FROM [SOURCES] *
+                // and FROM SOURCES source_name,... are parsed
                 case yqlplusParser.RULE_select_source_all -> {
-                    Location location = toLocation(scope, sourceNode.getChild(2));
+                    Location location = toLocation(scope, sourceNode.getChild(sourceNode.getChildCount() - 1));
                     source = OperatorNode.create(location, SequenceOperator.ALL);
                     source.putAnnotation("alias", "row");
                     scope.defineDataSource(location, "row");
@@ -282,7 +284,9 @@ final class ProgramParser {
                         source = convertSource((ParserRuleContext) sourceNode.getChild(1), scope);
             }
         } else {
-            source = OperatorNode.create(SequenceOperator.EMPTY);
+            source = OperatorNode.create(toLocation(scope, node), SequenceOperator.ALL);
+            source.putAnnotation("alias", "row");
+            scope.defineDataSource(toLocation(scope, node), "row");
         }
 
         for (int i = 1; i < node.getChildCount(); ++i) {
@@ -318,10 +322,11 @@ final class ProgramParser {
         }
         // now assemble the logical plan
         OperatorNode<SequenceOperator> result = source;
-        // filter
-        if (filter != null) {
-            result = OperatorNode.create(SequenceOperator.FILTER, result, filter);
+        // filter: where is optional, and omitting it means "where true"
+        if (filter == null) {
+            filter = OperatorNode.create(toLocation(scope, node), ExpressionOperator.LITERAL, true);
         }
+        result = OperatorNode.create(SequenceOperator.FILTER, result, filter);
         // then sort (or project and sort)
         boolean projectBeforeSort = false;
         if (orderby != null) {

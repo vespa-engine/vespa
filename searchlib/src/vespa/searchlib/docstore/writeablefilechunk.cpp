@@ -17,7 +17,9 @@
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
-#include <vespa/log/log.h>
+#include <format>
+
+#include <vespa/log/logf.h>
 LOG_SETUP(".search.writeablefilechunk");
 
 using search::common::FileHeaderContext;
@@ -26,7 +28,6 @@ using vespalib::FileHeader;
 using vespalib::GenerationGuard;
 using vespalib::getLastErrorString;
 using vespalib::IllegalHeaderException;
-using vespalib::make_string;
 using vespalib::makeLambdaTask;
 using vespalib::nbostream;
 
@@ -124,8 +125,8 @@ WriteableFileChunk::WriteableFileChunk(vespalib::Executor& executor, FileId file
         _dataFile.SetPosition(_dataFile.getSize());
         if (tune._write.getWantDirectIO()) {
             if (!_dataFile.GetDirectIORestrictions(_alignment, _granularity, _maxChunkSize)) {
-                LOG(debug, "Direct IO setup failed for file %s due to %s", _dataFile.GetFileName(),
-                    getLastErrorString().c_str());
+                LOGF(debug, "Direct IO setup failed for file {} due to {}", _dataFile.GetFileName(),
+                     getLastErrorString());
             }
         }
         auto idxFile = openIdx(true);
@@ -329,7 +330,7 @@ void WriteableFileChunk::internalFlush(uint32_t chunkId, uint64_t serialNum, Cpu
 }
 
 void WriteableFileChunk::enque(ProcessedChunkUP tmp, CpuUsage::Category cpu_category) {
-    LOG(debug, "enqueing %p", tmp.get());
+    LOGF(debug, "enqueing {}", static_cast<const void*>(tmp.get()));
     std::unique_lock guard(_writeMonitor);
     _writeQ.push_back(std::move(tmp));
     if (!_writeTaskIsRunning) {
@@ -361,11 +362,11 @@ size_t getAlignedStartPos(FastOS_File& file) {
                     file.SetPosition(align.getSize());
                     startPos = file.getPosition();
                 } else {
-                    throw SummaryException(make_string("Failed syncing dat file."), align, VESPA_STRLOC);
+                    throw SummaryException("Failed syncing dat file.", align, VESPA_STRLOC);
                 }
             } else {
                 throw SummaryException(
-                    make_string("Failed writing %ld bytes to dat file. Only %ld written", toWrite, written), align,
+                    std::format("Failed writing {} bytes to dat file. Only {} written", toWrite, written), align,
                     VESPA_STRLOC);
             }
         } else {
@@ -485,7 +486,7 @@ void WriteableFileChunk::writeData(const ProcessedChunkQ& chunks, size_t sz) {
     ssize_t         wlen = _dataFile.Write2(buf.getData(), buf.getDataLen());
     if (wlen != static_cast<ssize_t>(buf.getDataLen())) {
         throw SummaryException(
-            make_string("Failed writing %ld bytes to dat file. Only %ld written", buf.getDataLen(), wlen), _dataFile,
+            std::format("Failed writing {} bytes to dat file. Only {} written", buf.getDataLen(), wlen), _dataFile,
             VESPA_STRLOC);
     }
     std::lock_guard inner_guard(_lock);
@@ -524,7 +525,7 @@ void WriteableFileChunk::updateChunkInfo(const ProcessedChunkQ& chunks, const Ch
 }
 
 void WriteableFileChunk::fileWriter(const uint32_t firstChunkId) {
-    LOG(debug, "Starting the filewriter with chunkid = %d", firstChunkId);
+    LOGF(debug, "Starting the filewriter with chunkid = {}", firstChunkId);
     uint32_t         nextChunkId(firstChunkId);
     bool             done(false);
     std::unique_lock guard(_writeMonitor);
@@ -539,15 +540,15 @@ void WriteableFileChunk::fileWriter(const uint32_t firstChunkId) {
             ChunkMetaV cmetaV(computeChunkMeta(chunks, getAlignedStartPos(_dataFile), sz, done));
             writeData(chunks, sz);
             updateChunkInfo(chunks, cmetaV);
-            LOG(spam, "bucket spread = '%3.2f'", getBucketSpread());
+            LOGF(spam, "bucket spread = '{:.2f}'", getBucketSpread());
             guard = std::unique_lock(_writeMonitor);
             if (done) {
                 break;
             }
         }
     }
-    LOG(debug, "Stopping the filewriter with startchunkid = %d and ending chunkid = %d done=%d", firstChunkId,
-        nextChunkId, done);
+    LOGF(debug, "Stopping the filewriter with startchunkid = {} and ending chunkid = {} done={:d}", firstChunkId,
+         nextChunkId, done);
     CHECK(_writeQ.empty());
     _writeTaskIsRunning = false;
     if (done) {
@@ -763,7 +764,7 @@ void WriteableFileChunk::readDataHeader() {
             _dataFile.SetSize(0);
             CHECK(_dataFile.getSize() == 0);
             CHECK(_dataFile.getPosition() == 0);
-            LOG(warning, "Truncated file chunk data %s due to truncated file header", _dataFile.GetFileName());
+            LOGF(warning, "Truncated file chunk data {} due to truncated file header", _dataFile.GetFileName());
         }
     }
 }
@@ -792,7 +793,7 @@ void WriteableFileChunk::readIdxHeader(FastOS_FileInterface& idxFile) {
             idxFile.SetSize(0);
             CHECK(idxFile.getSize() == 0);
             CHECK(idxFile.getPosition() == 0);
-            LOG(warning, "Truncated file chunk index %s due to truncated file header", idxFile.GetFileName());
+            LOGF(warning, "Truncated file chunk index {} due to truncated file header", idxFile.GetFileName());
         }
     }
 }
@@ -912,7 +913,7 @@ vespalib::system_time WriteableFileChunk::unconditionallyFlushPendingChunks(cons
 
     if (wlen != static_cast<ssize_t>(os.size())) {
         throw SummaryException(
-            make_string("Failed writing %ld bytes to idx file. Only wrote %ld bytes ", os.size(), wlen), *idxFile,
+            std::format("Failed writing {} bytes to idx file. Only wrote {} bytes ", os.size(), wlen), *idxFile,
             VESPA_STRLOC);
     }
     if (!idxFile->Sync()) {

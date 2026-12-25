@@ -5,34 +5,44 @@
 #include "documentmetastore.h"
 
 #include <vespa/check_require.h>
+#include <vespa/opentelemetry/span_attribute_names.h>
 #include <vespa/searchcore/proton/common/eventlogger.h>
 #include <vespa/searchcore/proton/common/memory_usage_logger.h>
+#include <vespa/searchcorespi/common/tracing.h>
 #include <vespa/searchlib/common/indexmetainfo.h>
 #include <vespa/vespalib/util/exceptions.h>
 
 #include <filesystem>
+#include <format>
 
 using proton::initializer::InitializerTask;
 using search::GrowStrategy;
 using search::IndexMetaInfo;
+using searchcorespi::common::get_tracer;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 
 namespace proton::documentmetastore {
 
-DocumentMetaStoreInitializer::DocumentMetaStoreInitializer(const std::string baseDir, const std::string& subDbName,
-                                                           const std::string&                 docTypeName,
-                                                           std::shared_ptr<DocumentMetaStore> dms)
-    : _baseDir(baseDir), _subDbName(subDbName), _docTypeName(docTypeName), _dms(std::move(dms)) {
+DocumentMetaStoreInitializer::DocumentMetaStoreInitializer(
+    const std::string baseDir, std::shared_ptr<const DocTypeAndSubDbName> doc_type_and_subdb_name_in,
+    std::shared_ptr<DocumentMetaStore> dms)
+    : _baseDir(baseDir), _doc_type_and_subdb_name(std::move(doc_type_and_subdb_name_in)), _dms(std::move(dms)) {
 }
 
 namespace {
 std::string failedMsg(const char* msg) {
-    return make_string("Failed to load document meta store for document type '%s' from disk", msg);
+    return std::format("Failed to load document meta store for document type '{}' from disk", msg);
 }
 } // namespace
 
 void DocumentMetaStoreInitializer::run() {
+    auto tracer = get_tracer();
+    auto span = tracer->StartSpan(
+        "Load documentmetastore",
+        {{vespa_opentelemetry::span_attribute_names::document_type,
+          _doc_type_and_subdb_name->doc_type_name().getName()},
+         {vespa_opentelemetry::span_attribute_names::subdb, _doc_type_and_subdb_name->subdb_name()}});
+    auto          scope = tracer->WithActiveSpan(span);
     std::string   name = DocumentMetaStore::getFixedName();
     IndexMetaInfo info(_baseDir);
     if (info.load()) {
@@ -42,20 +52,23 @@ void DocumentMetaStoreInitializer::run() {
             _dms->setBaseFileName(attrFileName);
             CHECK(_dms->hasLoadData());
             vespalib::Timer stopWatch;
-            EventLogger::loadDocumentMetaStoreStart(_subDbName);
-            MemoryUsageLogger::log("start load documentmetastore", _subDbName);
+            std::string     document_type_and_subdb_name = _doc_type_and_subdb_name->combined_name();
+
+            EventLogger::loadDocumentMetaStoreStart(document_type_and_subdb_name);
+            MemoryUsageLogger::log("start load documentmetastore", document_type_and_subdb_name);
             if (!_dms->load()) {
-                throw IllegalStateException(failedMsg(_docTypeName.c_str()));
+                throw IllegalStateException(failedMsg(_doc_type_and_subdb_name->doc_type_name().getName().c_str()));
             } else {
                 _dms->commit(search::CommitParam(snap.syncToken, search::CommitParam::UpdateStats::SKIP));
             }
-            EventLogger::loadDocumentMetaStoreComplete(_subDbName, stopWatch.elapsed());
-            MemoryUsageLogger::log("finished load documentmetastore", _subDbName);
+            EventLogger::loadDocumentMetaStoreComplete(document_type_and_subdb_name, stopWatch.elapsed());
+            MemoryUsageLogger::log("finished load documentmetastore", document_type_and_subdb_name);
         }
     } else {
         std::filesystem::create_directory(std::filesystem::path(_baseDir));
         info.save();
     }
+    span->End();
 }
 
 } // namespace proton::documentmetastore

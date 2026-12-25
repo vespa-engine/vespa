@@ -181,11 +181,11 @@ class RestApiImpl implements RestApi {
 
     private Route resolveRoute(Path pathMatcher) {
         Route matchingRoute = routes.stream()
-                .filter(route -> pathMatcher.matches(route.pathPattern))
+                .filter(route -> pathMatcher.matches(route.pathSpec))
                 .findFirst()
                 .orElse(null);
         if (matchingRoute != null) return matchingRoute;
-        pathMatcher.matches(defaultRoute.pathPattern); // to populate any path parameters
+        pathMatcher.matches(defaultRoute.pathSpec); // to populate any path parameters
         return defaultRoute;
     }
 
@@ -608,6 +608,7 @@ class RestApiImpl implements RestApi {
 
     static class Route {
         private final String pathPattern;
+        private final Path.Spec pathSpec;
         private final String name;
         private final Map<Method, HandlerHolder<?>> handlerPerMethod;
         private final HandlerHolder<?> defaultHandler;
@@ -617,6 +618,7 @@ class RestApiImpl implements RestApi {
         private Route(RestApi.RouteBuilder builder) {
             RouteBuilderImpl builderImpl = (RouteBuilderImpl)builder;
             this.pathPattern = builderImpl.pathPattern;
+            this.pathSpec = Path.Spec.of(pathPattern);
             this.name = builderImpl.name;
             this.handlerPerMethod = Map.copyOf(builderImpl.handlerPerMethod);
             this.defaultHandler = builderImpl.defaultHandler != null ? builderImpl.defaultHandler : createDefaultMethodHandler();

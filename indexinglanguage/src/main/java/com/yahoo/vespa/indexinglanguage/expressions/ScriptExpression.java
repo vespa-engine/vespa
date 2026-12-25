@@ -59,6 +59,7 @@ public final class ScriptExpression extends ExpressionList<StatementExpression> 
 
     @Override
     public DataType setInputType(DataType inputType, TypeContext context) {
+        verifyMultipartInputsAreConsumed();
         super.setInputType(inputType, context);
         DataType currentOutput = null;
         for (var expression : expressions())
@@ -68,6 +69,7 @@ public final class ScriptExpression extends ExpressionList<StatementExpression> 
 
     @Override
     public DataType setOutputType(DataType outputType, TypeContext context) {
+        verifyMultipartInputsAreConsumed();
         super.setOutputType(outputType, context);
         DataType currentInput = null;
         // The output of the last statement is used
@@ -78,8 +80,15 @@ public final class ScriptExpression extends ExpressionList<StatementExpression> 
 
     @Override
     protected void doResolve(TypeContext context) {
+        verifyMultipartInputsAreConsumed();
         for (Expression exp : this)
             context.resolve(exp);
+    }
+
+    /** A script discards the value of each statement. */
+    private void verifyMultipartInputsAreConsumed() {
+        for (var statement : expressions())
+            MultipartExpression.verifyDiscardedValueIsNotMultipart(statement, "");
     }
 
     @Override

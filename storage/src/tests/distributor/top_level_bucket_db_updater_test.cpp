@@ -22,6 +22,7 @@
 
 #include <tests/distributor/top_level_distributor_test_util.h>
 
+#include <format>
 #include <sstream>
 
 using namespace storage::api;
@@ -127,7 +128,7 @@ public:
     std::string verify_bucket(document::BucketId id, const lib::ClusterState& state) {
         BucketDatabase::Entry entry = get_bucket(id);
         if (!entry.valid()) {
-            return vespalib::make_string("%s doesn't exist in DB", id.toString().c_str());
+            return std::format("{} doesn't exist in DB", id.toString());
         }
 
         std::vector<uint16_t> nodes;
@@ -135,8 +136,8 @@ public:
                                                                      document::BucketId(id), nodes, "uim");
 
         if (nodes.size() != entry->getNodeCount()) {
-            return vespalib::make_string("Bucket Id %s has %d nodes in ideal state, but has only %d in DB",
-                                         id.toString().c_str(), (int)nodes.size(), (int)entry->getNodeCount());
+            return std::format("Bucket Id {} has {} nodes in ideal state, but has only {} in DB", id.toString(),
+                               nodes.size(), entry->getNodeCount());
         }
 
         for (uint32_t i = 0; i < nodes.size(); i++) {
@@ -149,8 +150,7 @@ public:
             }
 
             if (!found) {
-                return vespalib::make_string("Bucket Id %s has no copy from node %d", id.toString().c_str(),
-                                             nodes[i]);
+                return std::format("Bucket Id {} has no copy from node {}", id.toString(), nodes[i]);
             }
         }
 
@@ -241,7 +241,7 @@ public:
 
     void set_storage_nodes(uint32_t numStorageNodes) {
         _sender.clear();
-        set_cluster_state(lib::ClusterState(vespalib::make_string("distributor:1 storage:%d", numStorageNodes)));
+        set_cluster_state(lib::ClusterState(std::format("distributor:1 storage:{}", numStorageNodes)));
 
         for (uint32_t i = 0; i < message_count(numStorageNodes); i++) {
             ASSERT_EQ(_sender.command(i)->getType(), MessageType::REQUESTBUCKETINFO);
@@ -277,7 +277,7 @@ public:
     void initialize_nodes_and_buckets(uint32_t num_storage_nodes, uint32_t num_buckets) {
         ASSERT_NO_FATAL_FAILURE(set_storage_nodes(num_storage_nodes));
 
-        std::string       state(vespalib::make_string("distributor:1 storage:%d", num_storage_nodes));
+        std::string       state(std::format("distributor:1 storage:{}", num_storage_nodes));
         lib::ClusterState new_state(state);
 
         for (uint32_t i = 0; i < message_count(num_storage_nodes); ++i) {
@@ -969,7 +969,7 @@ TEST_F(TopLevelBucketDBUpdaterTest, recheck_node_with_failure) {
 
     ASSERT_EQ(size_t(2), _sender.commands().size());
 
-    set_cluster_state(vespalib::make_string("distributor:1 storage:3 .%d.s:d", index));
+    set_cluster_state(std::format("distributor:1 storage:3 .{}.s:d", index));
 
     // Recheck bucket.
     {

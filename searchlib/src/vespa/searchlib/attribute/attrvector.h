@@ -25,17 +25,17 @@ namespace search {
 
 template <typename B> class NumericDirectAttribute : public B {
 private:
-    using EnumHandle = typename B::EnumHandle;
+    using EnumHandle = B::EnumHandle;
     NumericDirectAttribute(const NumericDirectAttribute&);
     NumericDirectAttribute& operator=(const NumericDirectAttribute&);
     typename B::BaseType getFromEnum(EnumHandle e) const override { return _data[e]; }
 
 protected:
-    using BaseType = typename B::BaseType;
-    using DocId = typename B::DocId;
-    using Change = typename B::Change;
-    using largeint_t = typename B::largeint_t;
-    using Config = typename B::Config;
+    using BaseType = B::BaseType;
+    using DocId = B::DocId;
+    using Change = B::Change;
+    using largeint_t = B::largeint_t;
+    using Config = B::Config;
 
     NumericDirectAttribute(const std::string& baseFileName, const Config& c);
     ~NumericDirectAttribute() override;
@@ -53,11 +53,10 @@ protected:
 
 template <typename F, typename B> class NumericDirectAttrVector : public search::NumericDirectAttribute<B> {
 protected:
-    using DocId = typename B::DocId;
-    using NumDirectAttrVec = NumericDirectAttrVector<F, B>;
+    using DocId = B::DocId;
 
 private:
-    using largeint_t = typename B::largeint_t;
+    using largeint_t = B::largeint_t;
 
 public:
     NumericDirectAttrVector(const std::string& baseFileName);
@@ -72,12 +71,12 @@ public:
     }
 
 private:
-    using EnumHandle = typename B::EnumHandle;
-    using BaseType = typename B::BaseType;
-    using Weighted = typename B::Weighted;
-    using WeightedEnum = typename B::WeightedEnum;
-    using WeightedInt = typename B::WeightedInt;
-    using WeightedFloat = typename B::WeightedFloat;
+    using EnumHandle = B::EnumHandle;
+    using BaseType = B::BaseType;
+    using Weighted = B::Weighted;
+    using WeightedEnum = B::WeightedEnum;
+    using WeightedInt = B::WeightedInt;
+    using WeightedFloat = B::WeightedFloat;
     BaseType get(DocId doc) const override { return getHelper(doc, 0); }
     EnumHandle getEnum(DocId doc) const override { return getEnumHelper(doc, 0); }
     uint32_t get(DocId doc, EnumHandle* e, uint32_t sz) const override { return getAllEnumHelper(doc, e, sz); }

@@ -207,9 +207,8 @@ void FileStorManager::on_configure(const StorFilestorConfig& config) {
         uint32_t numStripes = std::max(1u, numThreads / 2);
         _metrics->initDiskMetrics(numStripes, computeAllPossibleHandlerThreads(*_config));
         auto op_dyn_params = dynamic_throttle_params_from_config(_config->asyncOperationThrottler, numThreads);
-        auto maintenance_dyn_params =
-            dynamic_throttle_params_from_config(_config->maintenanceOperationThrottler, numStripes);
-        if (use_dynamic_operation_throttling) {
+        auto maintenance_dyn_params = dynamic_throttle_params_from_config(_config->maintenanceOperationThrottler, 1u);
+        if (use_dynamic_maintenance_throttling) {
             LOG(info, "Using maintenance operation throttling: %s", maintenance_dyn_params.to_string().c_str());
         }
 
@@ -233,7 +232,7 @@ void FileStorManager::on_configure(const StorFilestorConfig& config) {
         const uint32_t num_stripes = std::max(1u, static_cast<uint32_t>(_threads.size()) / 2);
         auto           updated_maintenance_dyn_throttle_params =
             dynamic_throttle_params_from_config(_config->maintenanceOperationThrottler, num_stripes);
-        if (use_dynamic_operation_throttling) {
+        if (use_dynamic_maintenance_throttling) {
             LOG(info, "Using maintenance operation throttling (reconfig): %s",
                 updated_maintenance_dyn_throttle_params.to_string().c_str());
         }
@@ -363,8 +362,8 @@ bool FileStorManager::onPut(const shared_ptr<api::PutCommand>& cmd) {
     if (cmd->getTimestamp() == 0) {
         shared_ptr<api::StorageReply> reply = cmd->makeReply();
         std::string                   msg("Put command received without timestamp set. "
-                                                            "Distributor need to set timestamp to ensure equal "
-                                                            "timestamps between storage nodes. Rejecting.");
+                                          "Distributor need to set timestamp to ensure equal "
+                                          "timestamps between storage nodes. Rejecting.");
         reply->setResult(api::ReturnCode(api::ReturnCode::REJECTED, msg));
         sendUp(reply);
         return true;
@@ -380,8 +379,8 @@ bool FileStorManager::onUpdate(const shared_ptr<api::UpdateCommand>& cmd) {
     if (cmd->getTimestamp() == 0) {
         shared_ptr<api::StorageReply> reply = cmd->makeReply();
         std::string                   msg("Update command received without timestamp set. "
-                                                            "Distributor need to set timestamp to ensure equal "
-                                                            "timestamps between storage nodes. Rejecting.");
+                                          "Distributor need to set timestamp to ensure equal "
+                                          "timestamps between storage nodes. Rejecting.");
         reply->setResult(api::ReturnCode(api::ReturnCode::REJECTED, msg));
         sendUp(reply);
         return true;
@@ -405,8 +404,8 @@ bool FileStorManager::onRemove(const shared_ptr<api::RemoveCommand>& cmd) {
     if (cmd->getTimestamp() == 0) {
         shared_ptr<api::StorageReply> reply = cmd->makeReply();
         std::string                   msg("Remove command received without timestamp set. "
-                                                            "Distributor need to set timestamp to ensure equal "
-                                                            "timestamps between storage nodes. Rejecting.");
+                                          "Distributor need to set timestamp to ensure equal "
+                                          "timestamps between storage nodes. Rejecting.");
         reply->setResult(api::ReturnCode(api::ReturnCode::REJECTED, msg));
         sendUp(reply);
         return true;

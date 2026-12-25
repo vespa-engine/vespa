@@ -12,13 +12,10 @@
 #include <vespa/searchlib/queryeval/blueprint.h>
 #include <vespa/searchlib/queryeval/irequestcontext.h>
 #include <vespa/searchlib/queryeval/searchable.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 using namespace search::queryeval;
 using namespace search::query;
 using std::string;
-using vespalib::make_string;
-using vespalib::make_string_short::fmt;
 
 namespace proton::matching {
 

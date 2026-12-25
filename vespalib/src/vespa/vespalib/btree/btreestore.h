@@ -18,7 +18,6 @@ template <typename KeyT, typename DataT, typename AggrT, typename CompareT, type
 class BTreeStore {
 public:
     using KeyType = KeyT;
-    using DataType = DataT;
     using AggregatedType = AggrT;
     using AggrCalcType = AggrCalcT;
     using DataStoreType = datastore::DataStoreT<datastore::EntryRefT<22>>;
@@ -28,13 +27,14 @@ public:
     using BTreeType = BTreeRoot<KeyT, DataT, AggrT, CompareT, TraitsT, AggrCalcT>;
     using InternalNodeType = BTreeInternalNode<KeyT, AggrT, TraitsT::INTERNAL_SLOTS>;
     using LeafNodeType = BTreeLeafNode<KeyT, DataT, AggrT, TraitsT::LEAF_SLOTS>;
+    using DataType = LeafNodeType::DataType;
     using BTreeTypeRefPair = datastore::Handle<BTreeType>;
     using KeyDataTypeRefPair = datastore::Handle<KeyDataType>;
-    using InternalNodeTypeRefPair = typename InternalNodeType::RefPair;
-    using LeafNodeTypeRefPair = typename LeafNodeType::RefPair;
+    using InternalNodeTypeRefPair = InternalNodeType::RefPair;
+    using LeafNodeTypeRefPair = LeafNodeType::RefPair;
     using NodeAllocatorType = BTreeNodeAllocator<KeyT, DataT, AggrT, TraitsT::INTERNAL_SLOTS, TraitsT::LEAF_SLOTS>;
-    using Iterator = typename BTreeType::Iterator;
-    using ConstIterator = typename BTreeType::ConstIterator;
+    using Iterator = BTreeType::Iterator;
+    using ConstIterator = BTreeType::ConstIterator;
     using AddIter = const KeyDataType*;
     using RemoveIter = const KeyType*;
     using Builder = BTreeBuilder<KeyT, DataT, AggrT, TraitsT::INTERNAL_SLOTS, TraitsT::LEAF_SLOTS, AggrCalcT>;
@@ -86,42 +86,43 @@ public:
 
     const NodeAllocatorType& getAllocator() const { return _allocator; }
 
-    void disableFreeLists() {
+    void disableFreeLists() noexcept {
         _store.disableFreeLists();
         _allocator.disableFreeLists();
     }
 
-    void disable_entry_hold_list() {
+    void disable_entry_hold_list() noexcept {
         _store.disable_entry_hold_list();
         _allocator.disable_entry_hold_list();
     }
 
-    BTreeTypeRefPair allocNewBTree() { return _store.allocator<BTreeType>(BUFFERTYPE_BTREE).alloc(); }
+    [[nodiscard]] BTreeTypeRefPair allocNewBTree() { return _store.allocator<BTreeType>(BUFFERTYPE_BTREE).alloc(); }
 
-    BTreeTypeRefPair allocBTree() {
+    [[nodiscard]] BTreeTypeRefPair allocBTree() {
         return _store.freeListAllocator<BTreeType, TreeReclaimer>(BUFFERTYPE_BTREE).alloc();
     }
 
-    BTreeTypeRefPair allocNewBTreeCopy(const BTreeType& rhs) {
+    [[nodiscard]] BTreeTypeRefPair allocNewBTreeCopy(const BTreeType& rhs) {
         return _store.allocator<BTreeType>(BUFFERTYPE_BTREE).alloc(rhs);
     }
 
-    BTreeTypeRefPair allocBTreeCopy(const BTreeType& rhs) {
+    [[nodiscard]] BTreeTypeRefPair allocBTreeCopy(const BTreeType& rhs) {
         return _store.freeListAllocator<BTreeType, datastore::DefaultReclaimer<BTreeType>>(BUFFERTYPE_BTREE)
             .alloc(rhs);
     }
 
-    KeyDataTypeRefPair allocNewKeyData(uint32_t clusterSize);
-    KeyDataTypeRefPair allocKeyData(uint32_t clusterSize);
-    KeyDataTypeRefPair allocNewKeyDataCopy(const KeyDataType* rhs, uint32_t clusterSize);
-    KeyDataTypeRefPair allocKeyDataCopy(const KeyDataType* rhs, uint32_t clusterSize);
+    [[nodiscard]] KeyDataTypeRefPair allocNewKeyData(uint32_t clusterSize);
+    [[nodiscard]] KeyDataTypeRefPair allocKeyData(uint32_t clusterSize);
+    [[nodiscard]] KeyDataTypeRefPair allocNewKeyDataCopy(const KeyDataType* rhs, uint32_t clusterSize);
+    [[nodiscard]] KeyDataTypeRefPair allocKeyDataCopy(const KeyDataType* rhs, uint32_t clusterSize);
 
-    const KeyDataType* lower_bound(const KeyDataType* b, const KeyDataType* e, const KeyType& key, CompareT comp);
+    [[nodiscard]] const KeyDataType* lower_bound(const KeyDataType* b, const KeyDataType* e, const KeyType& key,
+                                                 CompareT comp);
 
     void makeTree(EntryRef& ref, const KeyDataType* array, uint32_t clusterSize);
     void makeArray(EntryRef& ref, EntryRef leafRef, LeafNodeType* leafNode);
-    uint32_t getNewClusterSize(const KeyDataType* o, const KeyDataType* oe, AddIter a, AddIter ae, RemoveIter r,
-                               RemoveIter re, CompareT comp);
+    [[nodiscard]] uint32_t getNewClusterSize(const KeyDataType* o, const KeyDataType* oe, AddIter a, AddIter ae,
+                                             RemoveIter r, RemoveIter re, CompareT comp);
 
     void applyCluster(const KeyDataType* o, const KeyDataType* oe, KeyDataType* d, const KeyDataType* de, AddIter a,
                       AddIter ae, RemoveIter r, RemoveIter re, CompareT comp);
@@ -132,8 +133,8 @@ public:
     void applyNewTree(EntryRef& ref, AddIter a, AddIter ae, CompareT comp);
     void applyNew(EntryRef& ref, AddIter a, AddIter ae, CompareT comp);
 
-    bool applyCluster(EntryRef& ref, uint32_t clusterSize, AddIter a, AddIter ae, RemoveIter r, RemoveIter re,
-                      CompareT comp);
+    [[nodiscard]] bool applyCluster(EntryRef& ref, uint32_t clusterSize, AddIter a, AddIter ae, RemoveIter r,
+                                    RemoveIter re, CompareT comp);
 
     void applyTree(BTreeType* tree, AddIter a, AddIter ae, RemoveIter r, RemoveIter re, CompareT comp);
 
@@ -147,37 +148,37 @@ public:
     void apply(EntryRef& ref, AddIter a, AddIter ae, RemoveIter r, RemoveIter re, CompareT comp = CompareT());
 
     void clear(const EntryRef ref);
-    size_t size(const EntryRef ref) const;
-    size_t frozenSize(const EntryRef ref) const;
-    Iterator begin(const EntryRef ref) const;
-    ConstIterator beginFrozen(const EntryRef ref) const;
+    [[nodiscard]] size_t size(const EntryRef ref) const;
+    [[nodiscard]] size_t frozenSize(const EntryRef ref) const;
+    [[nodiscard]] Iterator begin(const EntryRef ref) const;
+    [[nodiscard]] ConstIterator beginFrozen(const EntryRef ref) const;
 
     void beginFrozen(const EntryRef ref, std::vector<ConstIterator>& where) const;
 
-    uint32_t getTypeId(RefType ref) const { return _store.getBufferMeta(ref.bufferId()).getTypeId(); }
+    [[nodiscard]] uint32_t getTypeId(RefType ref) const { return _store.getBufferMeta(ref.bufferId()).getTypeId(); }
 
-    static bool isSmallArray(uint32_t typeId) { return typeId < clusterLimit; }
-    bool isSmallArray(const EntryRef ref) const;
-    static bool isBTree(uint32_t typeId) { return typeId == BUFFERTYPE_BTREE; }
-    bool isBTree(RefType ref) const { return isBTree(getTypeId(ref)); }
+    [[nodiscard]] static bool isSmallArray(uint32_t typeId) { return typeId < clusterLimit; }
+    [[nodiscard]] bool isSmallArray(const EntryRef ref) const;
+    [[nodiscard]] static bool isBTree(uint32_t typeId) { return typeId == BUFFERTYPE_BTREE; }
+    [[nodiscard]] bool isBTree(RefType ref) const { return isBTree(getTypeId(ref)); }
 
     /**
      * Returns the cluster size for the type id.
      * Cluster size == 0 means we have a tree for the given reference.
      * The reference must be valid.
      **/
-    static uint32_t getClusterSize(uint32_t typeId) { return (typeId < clusterLimit) ? typeId + 1 : 0; }
+    [[nodiscard]] static uint32_t getClusterSize(uint32_t typeId) { return (typeId < clusterLimit) ? typeId + 1 : 0; }
 
     /**
      * Returns the cluster size for the entry pointed to by the given reference.
      * Cluster size == 0 means we have a tree for the given reference.
      * The reference must be valid.
      **/
-    uint32_t getClusterSize(RefType ref) const { return getClusterSize(getTypeId(ref)); }
+    [[nodiscard]] uint32_t getClusterSize(RefType ref) const { return getClusterSize(getTypeId(ref)); }
 
-    const BTreeType* getTreeEntry(RefType ref) const { return _store.getEntry<BTreeType>(ref); }
+    [[nodiscard]] const BTreeType* getTreeEntry(RefType ref) const { return _store.getEntry<BTreeType>(ref); }
 
-    const KeyDataType* getKeyDataEntry(RefType ref, uint32_t arraySize) const {
+    [[nodiscard]] const KeyDataType* getKeyDataEntry(RefType ref, uint32_t arraySize) const {
         return _store.getEntryArray<KeyDataType>(ref, arraySize);
     }
 
@@ -201,7 +202,7 @@ public:
     }
 
     // Inherit doc from DataStoreBase
-    vespalib::MemoryUsage getMemoryUsage() const {
+    [[nodiscard]] vespalib::MemoryUsage getMemoryUsage() const {
         vespalib::MemoryUsage usage;
         usage.merge(_allocator.getMemoryUsage());
         usage.merge(_store.getMemoryUsage());
@@ -210,7 +211,7 @@ public:
 
     void clearBuilder() { _builder.clear(); }
 
-    AggregatedType getAggregated(const EntryRef ref) const;
+    [[nodiscard]] AggregatedType getAggregated(const EntryRef ref) const;
 
     template <typename FunctionType> void foreach_unfrozen_key(EntryRef ref, FunctionType func) const;
 
@@ -220,11 +221,11 @@ public:
 
     template <typename FunctionType> void foreach_frozen(EntryRef ref, FunctionType func) const;
 
-    std::unique_ptr<vespalib::datastore::CompactingBuffers>
+    [[nodiscard]] std::unique_ptr<vespalib::datastore::CompactingBuffers>
     start_compact_worst_btree_nodes(const CompactionStrategy& compaction_strategy);
     void move_btree_nodes(const std::vector<EntryRef>& refs);
 
-    std::unique_ptr<vespalib::datastore::CompactingBuffers>
+    [[nodiscard]] std::unique_ptr<vespalib::datastore::CompactingBuffers>
     start_compact_worst_buffers(CompactionSpec compaction_spec, const CompactionStrategy& compaction_strategy);
     void move(std::vector<EntryRef>& refs);
 
@@ -306,7 +307,7 @@ void BTreeStore<KeyT, DataT, AggrT, CompareT, TraitsT, AggrCalcT>::foreach(Entry
 
 extern template class BTreeStore<uint32_t, uint32_t, NoAggregated, std::less<uint32_t>, BTreeDefaultTraits>;
 
-extern template class BTreeStore<uint32_t, BTreeNoLeafData, NoAggregated, std::less<uint32_t>, BTreeDefaultTraits>;
+extern template class BTreeStore<uint32_t, void, NoAggregated, std::less<uint32_t>, BTreeDefaultTraits>;
 
 extern template class BTreeStore<uint32_t, int32_t, MinMaxAggregated, std::less<uint32_t>, BTreeDefaultTraits,
                                  MinMaxAggrCalc>;
@@ -319,13 +320,12 @@ using namespace btree;
 
 extern template class BufferType<
     BTreeRoot<uint32_t, uint32_t, NoAggregated, std::less<uint32_t>, BTreeDefaultTraits>>;
-extern template class BufferType<
-    BTreeRoot<uint32_t, BTreeNoLeafData, NoAggregated, std::less<uint32_t>, BTreeDefaultTraits>>;
+extern template class BufferType<BTreeRoot<uint32_t, void, NoAggregated, std::less<uint32_t>, BTreeDefaultTraits>>;
 extern template class BufferType<
     BTreeRoot<uint32_t, int32_t, MinMaxAggregated, std::less<uint32_t>, BTreeDefaultTraits, MinMaxAggrCalc>>;
 
 extern template class BufferType<BTreeKeyData<uint32_t, uint32_t>>;
 extern template class BufferType<BTreeKeyData<uint32_t, int32_t>>;
-extern template class BufferType<BTreeKeyData<uint32_t, BTreeNoLeafData>>;
+extern template class BufferType<BTreeKeyData<uint32_t, void>>;
 
 } // namespace vespalib::datastore

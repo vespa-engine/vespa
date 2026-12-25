@@ -12,7 +12,7 @@
 #include <vespa/searchlib/tensor/distance_calculator.h>
 #include <vespa/vespalib/util/stash.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.closenessfeature");
 
 using namespace search::fef;
@@ -46,7 +46,7 @@ void ConvertRawScoreToCloseness::execute(uint32_t docId) {
     for (const auto& elem : _bundle.elements()) {
         const TermFieldMatchData* tfmd = _md->resolveTermField(elem.handle);
         if (tfmd->has_ranking_data(docId)) {
-            feature_t converted = tfmd->getRawScore();
+            feature_t converted = tfmd->getRawScore().value_or(0.0);
             max_closeness = std::max(max_closeness, converted);
         } else if (elem.calc) {
             feature_t converted = elem.calc->calc_raw_score<false>(docId);
@@ -104,7 +104,7 @@ bool ClosenessBlueprint::setup(const IIndexEnvironment& env, const search::fef::
             arg = params[1].getValue();
             // sanity checking happens in distance feature
         } else {
-            LOG(error, "first argument must be 'field' or 'label', but was '%s'", arg.c_str());
+            LOGF(error, "first argument must be 'field' or 'label', but was '{}'", arg);
             return false;
         }
     }
@@ -132,17 +132,17 @@ bool ClosenessBlueprint::setup(const IIndexEnvironment& env, const search::fef::
     }
     // sanity checks:
     if (_maxDistance < 1) {
-        LOG(warning, "Invalid %s.maxDistance = %g, using 1.0", getName().c_str(), (double)_maxDistance);
+        LOGF(warning, "Invalid {}.maxDistance = {}, using 1.0", getName(), _maxDistance);
         _maxDistance = 1.0;
     }
     if (_halfResponse < 1) {
-        LOG(warning, "Invalid %s.halfResponse = %g, using 1.0", getName().c_str(), (double)_halfResponse);
+        LOGF(warning, "Invalid {}.halfResponse = {}, using 1.0", getName(), _halfResponse);
         _halfResponse = 1.0;
     }
     if (_halfResponse >= _maxDistance / 2) {
         feature_t newResponse = (_maxDistance / 2) - 1;
-        LOG(warning, "Invalid %s.halfResponse = %g, using %g ((%s.maxDistance / 2) - 1)", getName().c_str(),
-            (double)_halfResponse, (double)newResponse, getName().c_str());
+        LOGF(warning, "Invalid {}.halfResponse = {}, using {} (({}.maxDistance / 2) - 1)", getName(), _halfResponse,
+             newResponse, getName());
         _halfResponse = newResponse;
     }
 

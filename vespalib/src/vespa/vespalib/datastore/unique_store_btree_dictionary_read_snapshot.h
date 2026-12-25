@@ -15,7 +15,7 @@ template <typename BTreeDictionaryT>
 class UniqueStoreBTreeDictionaryReadSnapshot : public IUniqueStoreDictionaryReadSnapshot {
 private:
     using BTreeDictionaryType = BTreeDictionaryT;
-    using FrozenView = typename BTreeDictionaryType::FrozenView;
+    using FrozenView = BTreeDictionaryType::FrozenView;
     FrozenView _frozen_view;
 
 public:

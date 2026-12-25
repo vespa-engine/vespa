@@ -12,8 +12,8 @@
 #include <vespa/searchlib/queryeval/searchable.h>
 #include <vespa/searchlib/queryeval/test/mock_element_gap_inspector.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <optional>
 #include <vector>
 
@@ -214,7 +214,7 @@ MatchSpan NearSearchTest::match_span(uint32_t field_id, uint32_t first_elem, uin
 TEST_F(NearSearchTest, basic_near) {
     auto foo = MyTerm().doc(69).elem(0, 100).pos(6, 11);
     for (uint32_t i = 0; i <= 1; ++i) {
-        SCOPED_TRACE(vespalib::make_string("i = %u", i));
+        SCOPED_TRACE(std::format("i = {}", i));
         testNearSearch(MyQuery(false, i).addTerm(foo), 69, "near 1");
         testNearSearch(MyQuery(true, i).addTerm(foo), 69, "onear 1");
     }
@@ -224,14 +224,14 @@ TEST_F(NearSearchTest, basic_near) {
     testNearSearch(MyQuery(false, 0).addTerm(foo).addTerm(bar), 0, "near 2");
     testNearSearch(MyQuery(true, 0).addTerm(foo).addTerm(bar), 0, "onear 2");
     for (uint32_t i = 1; i <= 2; ++i) {
-        SCOPED_TRACE(vespalib::make_string("i = %u", i));
+        SCOPED_TRACE(std::format("i = {}", i));
         testNearSearch(MyQuery(false, i).addTerm(foo).addTerm(bar), 69, "near 3");
         testNearSearch(MyQuery(true, i).addTerm(foo).addTerm(bar), 69, "onear 3");
     }
 
     auto baz = MyTerm().doc(69).elem(0, 100).pos(8, 9).doc(70).elem(0, 100).pos(8, 9).doc(71).elem(0, 100).pos(8, 9);
     for (uint32_t i = 0; i <= 1; ++i) {
-        SCOPED_TRACE(vespalib::make_string("i = %u", i));
+        SCOPED_TRACE(std::format("i = {}", i));
         testNearSearch(MyQuery(false, i).addTerm(foo).addTerm(bar).addTerm(baz), 0, "near 10");
         testNearSearch(MyQuery(false, i).addTerm(foo).addTerm(baz).addTerm(bar), 0, "near 11");
         testNearSearch(MyQuery(false, i).addTerm(bar).addTerm(baz).addTerm(foo), 0, "near 12");
@@ -246,7 +246,7 @@ TEST_F(NearSearchTest, basic_near) {
         testNearSearch(MyQuery(true, i).addTerm(baz).addTerm(bar).addTerm(foo), 0, "onear 15");
     }
     for (uint32_t i = 2; i <= 3; ++i) {
-        SCOPED_TRACE(vespalib::make_string("i = %u", i));
+        SCOPED_TRACE(std::format("i = {}", i));
         testNearSearch(MyQuery(false, i).addTerm(foo).addTerm(bar).addTerm(baz), 69, "near 20");
         testNearSearch(MyQuery(false, i).addTerm(foo).addTerm(baz).addTerm(bar), 69, "near 21");
         testNearSearch(MyQuery(false, i).addTerm(bar).addTerm(baz).addTerm(foo), 69, "near 22");
@@ -280,18 +280,18 @@ TEST_F(NearSearchTest, repeated_terms) {
     testNearSearch(MyQuery(false, 0).addTerm(foo).addTerm(foo), 69, "near 50");
     testNearSearch(MyQuery(true, 0).addTerm(foo).addTerm(foo), 0, "onear 50");
     for (uint32_t i = 1; i <= 2; ++i) {
-        SCOPED_TRACE(vespalib::make_string("i = %u", i));
+        SCOPED_TRACE(std::format("i = {}", i));
         testNearSearch(MyQuery(false, i).addTerm(foo).addTerm(foo), 69, "near 51");
         testNearSearch(MyQuery(true, i).addTerm(foo).addTerm(foo), 69, "onear 51");
     }
 
     for (uint32_t i = 0; i <= 1; ++i) {
-        SCOPED_TRACE(vespalib::make_string("i = %u", i));
+        SCOPED_TRACE(std::format("i = {}", i));
         testNearSearch(MyQuery(false, i).addTerm(foo).addTerm(foo).addTerm(foo), 69, "near 52");
         testNearSearch(MyQuery(true, i).addTerm(foo).addTerm(foo).addTerm(foo), 0, "onear 52");
     }
     for (uint32_t i = 2; i <= 3; ++i) {
-        SCOPED_TRACE(vespalib::make_string("i = %u", i));
+        SCOPED_TRACE(std::format("i = {}", i));
         testNearSearch(MyQuery(false, i).addTerm(foo).addTerm(foo).addTerm(foo), 69, "near 53");
         testNearSearch(MyQuery(true, i).addTerm(foo).addTerm(foo).addTerm(foo), 69, "onear 53");
     }
@@ -322,23 +322,23 @@ TEST_F(NearSearchTest, get_element_ids) {
 }
 
 TEST_F(NearSearchTest, and_element_ids_into) {
-    auto foo = MyTerm().doc(69).elem(3, 5).pos(2).elem(7, 5).pos(2);
-    auto bar = MyTerm()
-                   .doc(69)
-                   .elem(3, 5)
-                   .pos(4)
-                   .elem(7, 5)
-                   .pos(0)
-                   .doc(70)
-                   .elem(3, 5)
-                   .pos(4)
-                   .elem(7, 5)
-                   .pos(0)
-                   .doc(71)
-                   .elem(3, 5)
-                   .pos(4)
-                   .elem(7, 5)
-                   .pos(0);
+    auto                        foo = MyTerm().doc(69).elem(3, 5).pos(2).elem(7, 5).pos(2);
+    auto                        bar = MyTerm()
+                                          .doc(69)
+                                          .elem(3, 5)
+                                          .pos(4)
+                                          .elem(7, 5)
+                                          .pos(0)
+                                          .doc(70)
+                                          .elem(3, 5)
+                                          .pos(4)
+                                          .elem(7, 5)
+                                          .pos(0)
+                                          .doc(71)
+                                          .elem(3, 5)
+                                          .pos(4)
+                                          .elem(7, 5)
+                                          .pos(0);
     const std::vector<uint32_t> no_element_ids;
     test_near_search(MyQuery(false, 4).addTerm(foo).addTerm(bar), 69, {{3, 7}}, {{1, 3, 5, 7, 9}}, {}, {},
                      "near 711");
@@ -369,7 +369,7 @@ void NearSearchTest::test_near_search(MyQuery& query, uint32_t matchId,
                                       std::optional<std::vector<uint32_t>>  and_element_ids,
                                       std::optional<std::vector<MatchSpan>> exp_match_spans,
                                       std::optional<std::vector<uint32_t>> exp_occs, const std::string& label) {
-    SCOPED_TRACE(vespalib::make_string("%s - %u", label.c_str(), matchId));
+    SCOPED_TRACE(std::format("{} - {}", label, matchId));
     search::queryeval::IntermediateBlueprint* near_b = nullptr;
     if (query.isOrdered()) {
         near_b =

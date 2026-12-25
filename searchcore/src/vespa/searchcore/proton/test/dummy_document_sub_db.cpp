@@ -8,6 +8,12 @@ using searchcorespi::common::ResourceUsage;
 
 namespace proton::test {
 
+namespace {
+
+auto dummy_doc_type_and_subdb_name(DocTypeAndSubDbName::create("dummy_doc_type_name", "dummysubdb"));
+
+}
+
 DummyDocumentSubDb::DummyDocumentSubDb(std::shared_ptr<bucketdb::BucketDBOwner> bucketDB, uint32_t subDbId)
     : _subDbId(subDbId),
       _metaStoreCtx(std::move(bucketDB)),
@@ -23,6 +29,10 @@ DummyDocumentSubDb::~DummyDocumentSubDb() = default;
 
 ResourceUsage DummyDocumentSubDb::get_resource_usage() const {
     return {};
+}
+
+const std::shared_ptr<const DocTypeAndSubDbName>& DummyDocumentSubDb::doc_type_and_subdb_name() const noexcept {
+    return dummy_doc_type_and_subdb_name;
 }
 
 } // namespace proton::test

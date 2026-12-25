@@ -4,14 +4,14 @@
 
 #include <vespa/check_require.h>
 #include <vespa/vespalib/objects/nbostream.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.feedoperation.pruneremoveddocumentsoperation");
 
 using document::DocumentTypeRepo;
 using search::DocumentIdT;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -40,8 +40,7 @@ void PruneRemovedDocumentsOperation::deserialize(vespalib::nbostream& is, const 
 
 std::string PruneRemovedDocumentsOperation::toString() const {
     LidVectorContext::SP lids = getLidsToRemove();
-    return make_string("PruneRemovedDocuments(limitLid=%zu, subDbId=%d, "
-                       "serialNum=%" PRIu64 ")",
+    return std::format("PruneRemovedDocuments(limitLid={}, subDbId={}, serialNum={})",
                        lids.get() ? lids->getDocIdLimit() : 0, _subDbId, getSerialNum());
 }
 

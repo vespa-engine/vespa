@@ -11,6 +11,8 @@
 #include <vespa/searchcore/proton/feedoperation/compact_lid_space_operation.h>
 #include <vespa/vespalib/util/isequencedtaskexecutor.h>
 
+#include <cinttypes>
+
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.server.searchable_feed_view");
 

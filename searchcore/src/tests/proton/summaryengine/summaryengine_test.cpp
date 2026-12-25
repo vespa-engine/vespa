@@ -8,6 +8,8 @@
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/compressor.h>
 
+#include <format>
+
 #include <vespa/log/log.h>
 
 LOG_SETUP("summaryengine_test");
@@ -29,7 +31,7 @@ std::string getAnswer(size_t num, const char* reply = "myreply") {
             s += ",";
         }
         s += "{docsum:{long:";
-        s += vespalib::make_string("%zu", 982 + i);
+        s += std::format("{}", 982 + i);
         s += ",str:'";
         s += reply;
         s += "'}}";
@@ -117,7 +119,7 @@ DocsumRequest::UP createRequest(size_t num = 1) {
         r->hits.emplace_back(GlobalId("aaaaaaaaaaaa"));
     } else {
         for (size_t i = 0; i < num; i++) {
-            std::string s = vespalib::make_string("aaaaaaaaaaa%c", char('a' + i % 26));
+            std::string s = std::format("aaaaaaaaaaa{}", char('a' + i % 26));
             r->hits.emplace_back(GlobalId(s.c_str()));
         }
     }

@@ -100,6 +100,8 @@ vespa_add_library(searchcore_server STATIC
     reconfig_params.cpp
     remove_operations_rate_tracker.cpp
     removedonecontext.cpp
+    replay_limiter.cpp
+    replay_limiter_token.cpp
     replaypacketdispatcher.cpp
     resource_usage_explorer.cpp
     resource_usage_forwarder.cpp

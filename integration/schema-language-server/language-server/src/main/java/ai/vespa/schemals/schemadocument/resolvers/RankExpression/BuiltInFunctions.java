@@ -299,6 +299,7 @@ public class BuiltInFunctions {
                 "score"
             ))
         ));
+        put("labeled", new LabeledFunction());
         put("averageFieldLength", new GenericFunction("averageFieldLength",
             new FunctionSignature(new FieldArgument("field"), Set.of(
                 "",

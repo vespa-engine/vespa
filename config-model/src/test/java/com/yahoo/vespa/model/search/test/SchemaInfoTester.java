@@ -2,11 +2,13 @@
 package com.yahoo.vespa.model.search.test;
 
 import com.yahoo.config.model.deploy.TestProperties;
+import com.yahoo.schema.ApplicationBuilder;
 import com.yahoo.schema.RankProfileRegistry;
 import com.yahoo.schema.Schema;
 import com.yahoo.schema.derived.SchemaInfo;
 import com.yahoo.schema.derived.Summaries;
 import com.yahoo.schema.document.SDDocumentType;
+import com.yahoo.schema.parser.ParseException;
 import com.yahoo.search.config.SchemaInfoConfig;
 import com.yahoo.vespa.documentmodel.DocumentSummary;
 import com.yahoo.vespa.model.test.utils.DeployLoggerStub;
@@ -30,6 +32,19 @@ public class SchemaInfoTester {
         schemaInfo.getConfig(schemaInfoConfigBuilder);
         var schemaInfoConfig = schemaInfoConfigBuilder.build();
         return schemaInfoConfig.toString();
+    }
+
+    /** Returns the schema info config of the single schema given as text */
+    public SchemaInfoConfig.Schema schemaInfoConfigFor(String schemaText) throws ParseException {
+        var registry = new RankProfileRegistry();
+        var builder = new ApplicationBuilder(registry);
+        builder.addSchema(schemaText);
+        builder.build(true);
+        var schema = builder.getSchema();
+        var schemaInfo = new SchemaInfo(schema, "index", registry, new Summaries(schema, new DeployLoggerStub(), new TestProperties()));
+        var configBuilder = new SchemaInfoConfig.Builder();
+        schemaInfo.getConfig(configBuilder);
+        return configBuilder.build().schema(0);
     }
 
 }

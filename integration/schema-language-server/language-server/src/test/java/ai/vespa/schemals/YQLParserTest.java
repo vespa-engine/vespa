@@ -142,12 +142,15 @@ public class YQLParserTest {
         };
 
         for (int i = 0; i < groupingQueries.length; i++) {
-            groupingQueries[i] = "select * from sources * where true | " + groupingQueries[i];
+            groupingQueries[i] = "select * from * where true | " + groupingQueries[i];
         }
 
         String[] queries = new String[] {
             "select * from music",
             "select * from sources * where range(title, 0.0, 500.0)", // /container-search/src/test/java/com/yahoo/select/SelectTestCase.java
+            "select * from * where range(title, 0.0, 500.0)",
+            "select foo from * where price <= 500",
+            "select * from *",
 
             // From docs /en/query-language.html
             "select * from doc where true",
@@ -166,9 +169,9 @@ public class YQLParserTest {
             "select * from music where artist matches \"Meta..ica\"",
 
             // From docs /en/reference/query-language-reference.html
-            "select * from sources * where text contains \"blues\"",
-            "select price,isbn from sources * where title contains \"madonna\"",
-            "select * from sources * where title contains \"madonna\"",
+            "select * from * where text contains \"blues\"",
+            "select price,isbn from * where title contains \"madonna\"",
+            "select * from * where title contains \"madonna\"",
             "select * from music where title contains \"madonna\"",
 
             "select * from music where 500 >= price",
@@ -186,9 +189,9 @@ public class YQLParserTest {
             "select * from music where myUrlField contains uri(\"vespa.ai/foo\")",
             "select * from music where myStringAttribute contains ({prefixLength:1, maxEditDistance:2}fuzzy(\"parantesis\"))",
             "select * from music where attribute_field matches \"mado[n]+a\"",
-            "select * from sources * where userInput(@animal)",
-            "select * from sources * where weakAnd(default contains \"panda\")",
-            "select * from sources * where vendor contains \"brick and mortar\" AND price < 50 AND userQuery()",
+            "select * from * where userInput(@animal)",
+            "select * from * where weakAnd(default contains \"panda\")",
+            "select * from * where vendor contains \"brick and mortar\" AND price < 50 AND userQuery()",
             "select * from music where rank(a contains \"A\", b contains \"B\", c contains \"C\")",
             "select * from music where rank(nearestNeighbor(field, queryVector), a contains \"A\", b contains \"B\", c contains \"C\")",
             "select * from music where integer_field in (10, 20, 30)",
@@ -203,7 +206,7 @@ public class YQLParserTest {
             "select * from music where ({targetHits: 7}weakAnd(a contains \"A\", b contains \"B\"))",
             "select * from music where geoLocation(myfieldname, 63.5, 10.5, \"200 km\")",
             "select * from music where ({targetHits: 10}nearestNeighbor(doc_vector, query_vector))",
-            "select * from sources * where bar contains \"a\" and nonEmpty(bar contains \"bar\" and foo contains @foo)",
+            "select * from * where bar contains \"a\" and nonEmpty(bar contains \"bar\" and foo contains @foo)",
             "select * from music where predicate(predicate_field,{\"gender\":\"Female\"},{\"age\":20L})",
             "select * from music where predicate(predicate_field,0,{\"age\":20L})",
             "select * from music where title contains \"madonna\" order by price asc, releasedate desc",
@@ -217,9 +220,9 @@ public class YQLParserTest {
             "select * from music where myUrlField.hostname contains uri(\"vespa.ai\")",
             "select * from music where myUrlField.hostname contains ({startAnchor: true}uri(\"vespa.ai\"))",
             "select * from music where title contains ({weight:200}\"heads\")",
-            "select * from sources * where ({stem: false}(foo contains \"a\" and bar contains \"b\")) or foo contains ({stem: false}\"c\")",
-            "select * from sources * where foo contains @animal and foo contains phrase(@animal, @syntaxExample, @animal)",
-            "select * from sources * where sddocname contains 'purchase' | all(group(customer) each(output(sum(price))))",
+            "select * from * where ({stem: false}(foo contains \"a\" and bar contains \"b\")) or foo contains ({stem: false}\"c\")",
+            "select * from * where foo contains @animal and foo contains phrase(@animal, @syntaxExample, @animal)",
+            "select * from * where sddocname contains 'purchase' | all(group(customer) each(output(sum(price))))",
         };
 
         Stream<String> queryStream = Stream.concat(Arrays.stream(queries), Arrays.stream(groupingQueries));
@@ -233,8 +236,8 @@ public class YQLParserTest {
     Stream<DynamicTest> InvalidQuery() throws Exception {
         var queries = new TestWithError[] {
             new TestWithError(1, "seletc *"),
-            new TestWithError(1, "select * from sources * where true | all(group(foo) filter(regex(\"*\", field)))"),
-            // new TestWithError(1, "select * from sources * where true | all(group(a) order(attr * count()) each(output(count())) )"),
+            new TestWithError(1, "select * from * where true | all(group(foo) filter(regex(\"*\", field)))"),
+            // new TestWithError(1, "select * from * where true | all(group(a) order(attr * count()) each(output(count())) )"),
         };
 
         return Arrays.stream(queries)

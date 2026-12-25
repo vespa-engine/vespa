@@ -2,6 +2,10 @@
 
 package com.yahoo.language.huggingface;
 
+import com.yahoo.language.Language;
+import com.yahoo.language.process.Embedder;
+import com.yahoo.language.process.LinguisticsParameters;
+import com.yahoo.language.process.StemMode;
 import com.yahoo.language.tools.EmbedderTester;
 import com.yahoo.text.Text;
 import org.junit.jupiter.api.Test;
@@ -14,6 +18,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.util.List;
+import java.util.Random;
 import java.util.zip.GZIPInputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -120,6 +126,71 @@ class HuggingFaceTokenizerTest {
         var expected = new ModelInfo(ModelInfo.TruncationStrategy.LONGEST_FIRST, ModelInfo.PaddingStrategy.LONGEST, 128, 0, 0);
         var actual = HuggingFaceTokenizer.getModelInfo(decompressModelFile(tmp, "paraphrase-multilingual-mpnet-base-v2"));
         assertEquals(expected, actual);
+    }
+
+    @Test
+    void all_ways_of_tokenizing_give_the_same_tokens() throws IOException {
+        for (String model : List.of("bert-base-uncased", "paraphrase-multilingual-mpnet-base-v2")) {
+            for (boolean specialTokens : List.of(true, false)) {
+                for (boolean padding : List.of(true, false)) {
+                    for (int maxLength : List.of(0, 3, 16, 512)) { // 0: no truncation
+                        var builder = new HuggingFaceTokenizer.Builder()
+                                .addDefaultModel(decompressModelFile(tmp, model))
+                                .addSpecialTokens(specialTokens)
+                                .setTruncation(maxLength > 0)
+                                .setPadding(padding && maxLength > 0);
+                        if (maxLength > 0) builder.setMaxLength(maxLength);
+                        try (var tokenizer = builder.build()) {
+                            for (int length : List.of(0, 10, 1000, 5000))
+                                assertAllGiveTheSameTokens(messyText(length), tokenizer);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static void assertAllGiveTheSameTokens(String text, HuggingFaceTokenizer tokenizer) {
+        Encoding encoding = tokenizer.encode(text);
+        Encoding withoutOverflow = new Encoding(
+                encoding.ids(), encoding.typeIds(), encoding.tokens(), encoding.wordIds(),
+                encoding.attentionMask(), encoding.specialTokenMask(), encoding.charTokenSpans(), List.of());
+        assertEquals(withoutOverflow, tokenizer.encodeWithoutOverflow(text, Language.UNKNOWN));
+
+        List<Integer> ids = encoding.ids().stream().map(Math::toIntExact).toList();
+        assertEquals(ids, tokenizer.embed(text, new Embedder.Context("test")));
+
+        var parameters = new LinguisticsParameters(Language.UNKNOWN, StemMode.NONE, false, false);
+        assertEquals(encoding.tokens(), tokenizer.segment(text, parameters));
+    }
+
+    /** Returns text with all kinds of whitespace, accents, casing and specially treated tokens. */
+    private static String messyText(int length) {
+        List<String> words = List.of(
+                "what", "was", "the", "impact", "of", "Manhattan", "project", "overcommunication",
+                "don't", "3.14", "x.400AS", "KHJKJHHKJHHSH", ")(/&#()/\"\")",
+                "a", "I", ",", ".", "!", "-",
+                "[MASK]", "<mask>", "[SEP]", "</s>",
+                "\u00e9t\u00e9",                         // precomposed accents
+                "e\u0301te\u0301",                       // combining accents
+                "\u0301", "\u200b", "\u00ad",            // lone accent, zero width space, soft hyphen
+                "\u0130stanbul",                         // lowercases to two characters
+                "\u039f\u0394\u039f\u03a3",              // lowercases differently at the end of a word
+                "\u043f\u0440\u0438\u0432\u0435\u0442",  // Cyrillic
+                "\u4e2d\u6587\u5b57",                    // Chinese
+                "\ufb01n", "\uff21\uff22",               // ligature, fullwidth letters
+                "\ud83d\ude00");                         // outside the basic multilingual plane
+        List<String> separators = List.of(
+                " ", " ", " ", " ", " ", "  ", "   ", "",
+                "\n", " \n", "\n ", "\r\n", "\t",
+                "\u00a0", " \u00a0", "\u00a0 ", "\u3000"); // no-break and ideographic space
+        var random = new Random(length);
+        var text = new StringBuilder();
+        while (text.length() < length) {
+            text.append(words.get(random.nextInt(words.size())));
+            text.append(separators.get(random.nextInt(separators.size())));
+        }
+        return text.toString();
     }
 
     private static void assertMaxLengthRespected(int maxLength, Encoding encoding) {

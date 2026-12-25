@@ -156,7 +156,7 @@ public:
 
 template <typename T> class TypeStableVector final : public TypeStableVectorBase<T> {
 private:
-    using GenerationHolderType = typename TypeStableVectorBase<T>::GenerationHolderType;
+    using GenerationHolderType = TypeStableVectorBase<T>::GenerationHolderType;
     Generation           _generation;
     GenerationHolderType _genHolderStore;
 

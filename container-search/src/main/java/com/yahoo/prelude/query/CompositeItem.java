@@ -142,6 +142,12 @@ public abstract class CompositeItem extends Item {
     }
 
     /**
+     * Returns the item which should replace the item removed at the given index by an iterator of this,
+     * or null to just remove it.
+     */
+    Item replacementForRemovedItem(int index) { return null; }
+
+    /**
      * Removes the given item. Does nothing if the item is not present.
      *
      * @param  item the item to remove
@@ -189,6 +195,13 @@ public abstract class CompositeItem extends Item {
 
     protected int encodingArity() {
         return subitems.size();
+    }
+
+    @Override
+    protected void appendHeadingString(StringBuilder buffer) {
+        buffer.append(getName());
+        if ( ! subitems.isEmpty())
+            buffer.append(" ");
     }
 
     protected void appendBodyString(StringBuilder buffer) {
@@ -326,6 +339,8 @@ public abstract class CompositeItem extends Item {
 
         private Item current = null;
 
+        private int currentIndex = -1;
+
         public ListIteratorWrapper(CompositeItem owner) {
             this.owner = owner;
             wrapped = owner.subitems.listIterator();
@@ -338,6 +353,7 @@ public abstract class CompositeItem extends Item {
 
         @Override
         public Item next() {
+            currentIndex = wrapped.nextIndex();
             current = wrapped.next();
             return current;
         }
@@ -349,6 +365,7 @@ public abstract class CompositeItem extends Item {
 
         @Override
         public Item previous() {
+            currentIndex = wrapped.previousIndex();
             current = wrapped.previous();
             return current;
         }
@@ -367,6 +384,9 @@ public abstract class CompositeItem extends Item {
         public void remove() {
             wrapped.remove();
             owner.removing(current);
+            Item replacement = owner.replacementForRemovedItem(currentIndex);
+            if (replacement != null)
+                add(replacement);
         }
 
         @Override

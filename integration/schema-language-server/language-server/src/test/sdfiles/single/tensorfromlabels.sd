@@ -15,19 +15,19 @@ schema tensorfromlabels {
 
     rank-profile myprofile {
         function labels_default() {
-            expression: sum(tensorFromLabels(attribute(tags)))
+            sum(tensorFromLabels(attribute(tags)))
         }
 
         function labels_dim() {
-            expression: sum(tensorFromLabels(attribute(category), tag))
+            sum(tensorFromLabels(attribute(category), tag))
         }
 
         function labels_with_offset() {
-            expression: sum(tensorFromLabelsWithOffset(attribute(tags), tag, offset))
+            sum(tensorFromLabelsWithOffset(attribute(tags), tag, offset))
         }
 
         function labels_with_offset_int() {
-            expression: sum(tensorFromLabelsWithOffset(attribute(ids), id, pos))
+            sum(tensorFromLabelsWithOffset(attribute(ids), id, pos))
         }
     }
 }

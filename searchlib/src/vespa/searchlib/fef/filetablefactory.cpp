@@ -4,7 +4,7 @@
 
 #include <fstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".fef.filetablefactory");
 
 namespace search::fef {
@@ -29,7 +29,7 @@ Table::SP FileTableFactory::createTable(const std::string& name) const {
         }
         return table;
     }
-    LOG(warning, "Could not open file '%s' for creating table '%s'", completeName.c_str(), name.c_str());
+    LOGF(warning, "Could not open file '{}' for creating table '{}'", completeName, name);
     return Table::SP(nullptr);
 }
 

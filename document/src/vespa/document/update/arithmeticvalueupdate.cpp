@@ -7,6 +7,7 @@
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/xmlstream.h>
 
+#include <format>
 #include <ostream>
 
 using vespalib::IllegalArgumentException;
@@ -37,9 +38,8 @@ bool ArithmeticValueUpdate::operator==(const ValueUpdate& other) const {
 void ArithmeticValueUpdate::checkCompatibility(const Field& field) const {
     if (!field.getDataType().isNumeric()) {
         throw IllegalArgumentException(
-            vespalib::make_string("Can not perform arithmetic update on non-numeric field '%s'.",
-                                  field.getName().data()),
-            VESPA_STRLOC);
+            std::format("Can not perform arithmetic update on non-numeric field '{}'.", field.getName()),
+            VESPA_STRLOC_F);
     }
 }
 
@@ -61,10 +61,10 @@ bool ArithmeticValueUpdate::applyTo(FieldValue& value) const {
         LongFieldValue& lValue = static_cast<LongFieldValue&>(value);
         lValue.setValue(applyTo(lValue.getAsLong()));
     } else {
-        std::string err = vespalib::make_string("Unable to perform an arithmetic update on a \"%s\" field "
-                                                "value.",
-                                                value.className());
-        throw IllegalStateException(err, VESPA_STRLOC);
+        std::string err = std::format("Unable to perform an arithmetic update on a \"{}\" field "
+                                      "value.",
+                                      value.className());
+        throw IllegalStateException(err, VESPA_STRLOC_F);
     }
     return true;
 }

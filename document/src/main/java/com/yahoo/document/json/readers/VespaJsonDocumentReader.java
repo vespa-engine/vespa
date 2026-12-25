@@ -232,7 +232,7 @@ public class VespaJsonDocumentReader {
 
 
     private static boolean isFieldPath(String field) {
-        return field.matches("^.*?[.\\[{].*$");
+        return field.contains(".") || field.contains("[") || field.contains("{");
     }
 
     private static void verifyEndState(TokenBuffer buffer, JsonToken expectedFinalToken) {

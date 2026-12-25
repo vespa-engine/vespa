@@ -11,19 +11,20 @@ import com.yahoo.config.application.api.ApplicationPackage;
 import com.yahoo.config.application.api.DeployLogger;
 import com.yahoo.config.application.api.FileRegistry;
 import com.yahoo.config.application.api.UnparsedConfigDefinition;
+import com.yahoo.config.application.api.ValidationId;
 import com.yahoo.config.application.api.ValidationOverrides;
 import com.yahoo.config.model.ConfigModelContext.ApplicationType;
-import com.yahoo.config.model.api.AdditionalContent;
 import com.yahoo.config.model.api.ConfigDefinitionRepo;
 import com.yahoo.config.model.api.ContainerEndpoint;
 import com.yahoo.config.model.api.EndpointCertificateSecrets;
 import com.yahoo.config.model.api.HostProvisioner;
+import com.yahoo.config.model.api.MlModelSizeProvider;
 import com.yahoo.config.model.api.Model;
 import com.yahoo.config.model.api.ModelContext;
 import com.yahoo.config.model.api.OnnxModelCost;
 import com.yahoo.config.model.api.Provisioned;
-import com.yahoo.config.model.api.SidecarProvider;
 import com.yahoo.config.model.api.Reindexing;
+import com.yahoo.config.model.api.SidecarProvider;
 import com.yahoo.config.model.api.ValidationParameters;
 import com.yahoo.config.model.application.provider.BaseDeployLogger;
 import com.yahoo.config.model.application.provider.MockFileRegistry;
@@ -33,6 +34,8 @@ import com.yahoo.config.model.test.MockApplicationPackage;
 import com.yahoo.config.provision.AzName;
 import com.yahoo.config.provision.DockerImage;
 import com.yahoo.config.provision.InstanceName;
+import com.yahoo.config.provision.ProvisionContext;
+import com.yahoo.config.provision.ProvisionLogger;
 import com.yahoo.config.provision.Zone;
 import com.yahoo.io.IOUtils;
 import com.yahoo.schema.Application;
@@ -44,6 +47,7 @@ import com.yahoo.vespa.config.ConfigDefinition;
 import com.yahoo.vespa.config.ConfigDefinitionBuilder;
 import com.yahoo.vespa.config.ConfigDefinitionKey;
 import com.yahoo.vespa.documentmodel.DocumentModel;
+import com.yahoo.vespa.model.addons.AdditionalContent;
 import com.yahoo.vespa.model.container.search.QueryProfiles;
 import com.yahoo.vespa.model.container.search.QueryProfilesBuilder;
 import com.yahoo.vespa.model.container.search.SemanticRules;
@@ -62,6 +66,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
+import java.util.logging.Level;
 
 import static com.yahoo.vespa.model.container.search.SemanticRules.SemanticRuleBuilder;
 
@@ -69,6 +74,7 @@ import static com.yahoo.vespa.model.container.search.SemanticRules.SemanticRuleB
  * Contains various state during deploy that should be available in all builders of a {@link com.yahoo.config.model.ConfigModel}
  *
  * @author Ulf Lilleengen
+ * @author glebashnik
  */
 public class DeployState implements ConfigDefinitionStore {
 
@@ -96,8 +102,11 @@ public class DeployState implements ConfigDefinitionStore {
     private final Reindexing reindexing;
     private final ExecutorService executor;
     private final OnnxModelCost onnxModelCost;
+    private final Optional<MlModelSizeProvider> mlModelSizeProvider;
     private final Optional<SidecarProvider> sidecarProvider;
     private final AdditionalContent additionalContent;
+    private final boolean requiresGgufModels;
+    private final ProvisionContext provisionContext;
 
     private DeployState(Application application,
                         RankProfileRegistry rankProfileRegistry,
@@ -123,8 +132,10 @@ public class DeployState implements ConfigDefinitionStore {
                         Reindexing reindexing,
                         Optional<ValidationOverrides> validationOverrides,
                         OnnxModelCost onnxModelCost,
+                        Optional<MlModelSizeProvider> mlModelSizeProvider,
                         Optional<SidecarProvider> sidecarProvider,
-                        AdditionalContent additionalContent) {
+                        AdditionalContent additionalContent,
+                        boolean requiresGgufModels) {
         this.logger = deployLogger;
         this.fileRegistry = fileRegistry;
         this.executor = executor;
@@ -140,7 +151,7 @@ public class DeployState implements ConfigDefinitionStore {
         this.documentModel = application.documentModel();
         this.configDefinitionRepo = configDefinitionRepo;
         this.endpoints = Set.copyOf(endpoints);
-        this.zone = zone;
+        this.zone = Objects.requireNonNull(zone, "zone cannot be null");
         this.queryProfiles = queryProfiles; // TODO: Remove this by seeing how pagetemplates are propagated
         this.semanticRules = semanticRules; // TODO: Remove this by seeing how pagetemplates are propagated
         this.importedModels = importMlModels(applicationPackage, modelImporters, mlModelImportCache, executor);
@@ -149,13 +160,32 @@ public class DeployState implements ConfigDefinitionStore {
                                                       .orElse(ValidationOverrides.empty));
 
         this.wantedNodeVespaVersion = wantedNodeVespaVersion;
-        this.now = now;
+        this.now = Objects.requireNonNull(now, "now cannot be null");
         this.wantedDockerImageRepo = wantedDockerImageRepo;
         this.reindexing = reindexing;
         this.onnxModelCost = onnxModelCost;
+        this.mlModelSizeProvider = mlModelSizeProvider;
         this.sidecarProvider = sidecarProvider;
         this.additionalContent = additionalContent;
+        this.requiresGgufModels = requiresGgufModels;
+
+        boolean isBootstrap = properties != null && properties.isBootstrap();
+        var builder = new ProvisionContext.Builder(!isBootstrap);
+        builder.setLogger(new ProvisionDeployLogger(deployLogger));
+        var validation = builder.validationOverrides();
+        if (properties != null) validation.setWarnOnly(warnOnlyOnValidationFailure(properties, zone));
+        validation.setOverrideResourcesReduction(this.validationOverrides.allows(ValidationId.resourcesReduction, now));
+        this.provisionContext = builder.build();
     }
+
+    /** A provision logger which forwards to the deploy logger */
+    private record ProvisionDeployLogger(DeployLogger deployLogger) implements ProvisionLogger {
+        @Override public void log(Level level, String message) { deployLogger.log(level, message); }
+        @Override public void logApplicationPackage(Level level, String message) { deployLogger.logApplicationPackage(level, message); }
+    }
+
+    /** Returns a singleton provision context. */
+    public ProvisionContext provisionContext() { return provisionContext; }
 
     public static HostProvisioner getDefaultModelHostProvisioner(ApplicationPackage applicationPackage) {
         try (Reader hostsReader = applicationPackage.getHosts()) {
@@ -174,9 +204,11 @@ public class DeployState implements ConfigDefinitionStore {
     /** Returns the validation overrides of this. This is never null. */
     public ValidationOverrides validationOverrides() { return validationOverrides; }
 
-    public boolean warnOnlyOnValidationFailure() {
-        return isHosted() && zone().environment().isManuallyDeployed();
+    private static boolean warnOnlyOnValidationFailure(ModelContext.Properties properties, Zone zone) {
+        return properties.hostedVespa() && zone.environment().isManuallyDeployed();
     }
+
+    public boolean warnOnlyOnValidationFailure() { return warnOnlyOnValidationFailure(properties, zone); }
 
     @Override
     public final Optional<ConfigDefinition> getConfigDefinition(ConfigDefinitionKey defKey) {
@@ -315,6 +347,9 @@ public class DeployState implements ConfigDefinitionStore {
 
     public OnnxModelCost onnxModelCost() { return onnxModelCost; }
 
+    /** Returns the provider of the sizes of the machine learning model files of the application, if one is set. */
+    public Optional<MlModelSizeProvider> mlModelSizeProvider() { return mlModelSizeProvider; }
+
     /** Returns the sidecar provider to consult when building container clusters, if any. */
     public Optional<SidecarProvider> getSidecarProvider() { return sidecarProvider; }
 
@@ -323,6 +358,12 @@ public class DeployState implements ConfigDefinitionStore {
      * application when this was built; its document declarations are added by the content cluster builders.
      */
     public AdditionalContent getAdditionalContent() { return additionalContent; }
+
+    /**
+     * Returns whether container clusters must run llama.cpp in Triton when Triton is enabled,
+     * because GGUF embedders are added to them after they are built.
+     */
+    public boolean requiresGgufModels() { return requiresGgufModels; }
 
     public boolean isHostedTenantApplication(ApplicationType type) {
         boolean isTesterApplication = getProperties().applicationId().instance().isTester();
@@ -359,8 +400,10 @@ public class DeployState implements ConfigDefinitionStore {
         private Reindexing reindexing = null;
         private Optional<ValidationOverrides> validationOverrides = Optional.empty();
         private OnnxModelCost onnxModelCost = OnnxModelCost.disabled();
+        private Optional<MlModelSizeProvider> mlModelSizeProvider = Optional.empty();
         private Optional<SidecarProvider> sidecarProvider = Optional.empty();
         private AdditionalContent additionalContent = AdditionalContent.none();
+        private boolean requiresGgufModels = false;
 
         public Builder() {}
 
@@ -480,6 +523,8 @@ public class DeployState implements ConfigDefinitionStore {
 
         public Builder onnxModelCost(OnnxModelCost instance) { this.onnxModelCost = instance; return this; }
 
+        public Builder mlModelSizeProvider(MlModelSizeProvider instance) { this.mlModelSizeProvider = Optional.of(instance); return this; }
+
         public Builder modelImportCache(MlModelImportCache mlModelImportCache) {
             this.mlModelImportCache = mlModelImportCache;
             return this;
@@ -496,6 +541,17 @@ public class DeployState implements ConfigDefinitionStore {
          */
         public Builder additionalContent(AdditionalContent content) {
             this.additionalContent = Objects.requireNonNull(content, "additional content cannot be null");
+            return this;
+        }
+
+        /** Sets additional content given as the config-model-api record, see {@link #additionalContent(AdditionalContent)}. */
+        // TODO: Remove when config models pass com.yahoo.vespa.model.addons.AdditionalContent.
+        public Builder additionalContent(com.yahoo.config.model.api.AdditionalContent content) {
+            return additionalContent(AdditionalContent.from(content));
+        }
+
+        public Builder requiresGgufModels(boolean requiresGgufModels) {
+            this.requiresGgufModels = requiresGgufModels;
             return this;
         }
 
@@ -535,8 +591,10 @@ public class DeployState implements ConfigDefinitionStore {
                                    reindexing,
                                    validationOverrides,
                                    onnxModelCost,
+                                   mlModelSizeProvider,
                                    sidecarProvider,
-                                   additionalContent);
+                                   additionalContent,
+                                   requiresGgufModels);
         }
 
     }

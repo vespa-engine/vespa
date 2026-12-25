@@ -24,7 +24,6 @@ public enum BlocklistDimensions {
     CLUSTER_ID("clusterid"),
     CLUSTER_TYPE("clustertype"),
     DEPLOYMENT_CLUSTER("deploymentCluster"),
-    GROUP_ID("groupId"),
     INSTANCE("instance"),
     INSTANCE_NAME("instanceName"),
     TENANT_NAME("tenantName"),

@@ -14,9 +14,7 @@
 
 #include <google/protobuf/util/json_util.h>
 
-#include <cinttypes>
-
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.engine.proto_converter");
 
 //-----------------------------------------------------------------------------
@@ -133,17 +131,15 @@ void ProtoConverter::search_request_from_proto(const ProtoSearchRequest& proto, 
     if (proto.has_query_tree() && proto.query_tree().has_root()) {
         using QueryTree = searchlib::searchprotocol::protobuf::QueryTree;
         auto qtp = std::make_unique<QueryTree>(proto.query_tree());
-        if (LOG_WOULD_LOG(debug)) {
-            std::string json = search::common::protobuf_message_to_json(*qtp);
-            LOG(debug, "search_request_from_proto using protobuf querytree: %s", json.c_str());
-        }
+        LOGF(debug, "search_request_from_proto using protobuf querytree: {}",
+             search::common::protobuf_message_to_json(*qtp));
         auto queryTree = SerializedQueryTree::fromProtobuf(std::move(qtp));
         request.setSerializedQueryTree(queryTree);
     } else {
         std::string_view stackDumpRef(proto.query_tree_blob().begin(), proto.query_tree_blob().end());
         auto             queryTree = SerializedQueryTree::fromStackDump(stackDumpRef);
         request.setSerializedQueryTree(queryTree);
-        LOG(debug, "search_request_from_proto using legacy stackdump for querytree");
+        LOGF(debug, "search_request_from_proto using legacy stackdump for querytree");
     }
 }
 
@@ -162,8 +158,8 @@ void ProtoConverter::search_reply_to_proto(const SearchReply& reply, ProtoSearch
         uint32_t asked_hits = reply.request->maxhits;
         size_t   got_hits = reply.hits.size();
         if (got_hits < asked_hits && asked_offset + got_hits < reply.totalHitCount) {
-            LOG(warning, "asked for %u hits [at offset %u] but only returning %zu hits from %" PRIu64 " available",
-                asked_hits, asked_offset, got_hits, reply.totalHitCount);
+            LOGF(warning, "asked for {} hits [at offset {}] but only returning {} hits from {} available", asked_hits,
+                 asked_offset, got_hits, reply.totalHitCount);
         }
     }
     for (size_t i = 0; i < reply.hits.size(); ++i) {
@@ -239,16 +235,14 @@ void ProtoConverter::docsum_request_from_proto(const ProtoDocsumRequest& proto, 
     if (proto.has_query_tree() && proto.query_tree().has_root()) {
         using QueryTree = searchlib::searchprotocol::protobuf::QueryTree;
         auto qtp = std::make_unique<QueryTree>(proto.query_tree());
-        if (LOG_WOULD_LOG(debug)) {
-            std::string json = search::common::protobuf_message_to_json(*qtp);
-            LOG(debug, "docsum_request_from_proto using protobuf querytree: %s", json.c_str());
-        }
+        LOGF(debug, "docsum_request_from_proto using protobuf querytree: {}",
+             search::common::protobuf_message_to_json(*qtp));
         auto queryTree = SerializedQueryTree::fromProtobuf(std::move(qtp));
         request.setSerializedQueryTree(queryTree);
     } else {
         std::string_view stackDumpRef(proto.query_tree_blob().begin(), proto.query_tree_blob().end());
         auto             queryTree = SerializedQueryTree::fromStackDump(stackDumpRef);
-        LOG(debug, "docsum_request_from_proto using legacy stackdump for querytree");
+        LOGF(debug, "docsum_request_from_proto using legacy stackdump for querytree");
         request.setSerializedQueryTree(queryTree);
     }
     request.hits.resize(proto.global_ids_size());

@@ -63,8 +63,8 @@ void IterateSpeed::workLoop(int loops, bool enableForward, bool enableBackwards,
     }
     vespalib::GenerationHandler g;
     using Tree = BTree<int, int, btree::NoAggregated, std::less<int>, Traits>;
-    using Builder = typename Tree::Builder;
-    using ConstIterator = typename Tree::ConstIterator;
+    using Builder = Tree::Builder;
+    using ConstIterator = Tree::ConstIterator;
     Tree    tree;
     Builder builder(tree.getAllocator());
     size_t  numEntries = 1000000;

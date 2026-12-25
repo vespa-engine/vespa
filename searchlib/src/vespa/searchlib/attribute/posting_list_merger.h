@@ -16,6 +16,7 @@ namespace search::attribute {
  */
 template <typename DataT> class PostingListMerger {
     using Posting = vespalib::btree::BTreeKeyData<uint32_t, DataT>;
+    using DataType = Posting::DataType;
     using PostingVector = std::vector<Posting>;
     using StartVector = std::vector<size_t>;
 
@@ -47,7 +48,7 @@ public:
 
     template <typename PostingListType> void addToArray(const PostingListType& postingList) {
         PostingVector& array = _array;
-        postingList.foreach([&array](uint32_t key, const DataT& data) { array.emplace_back(key, data); });
+        postingList.foreach([&array](uint32_t key, const DataType& data) { array.emplace_back(key, data); });
         if (_startPos.back() < array.size()) {
             _startPos.push_back(array.size());
         }

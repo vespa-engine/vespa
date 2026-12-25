@@ -28,7 +28,7 @@
 #include <type_traits>
 #include <vector>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("hnsw_index_test");
 
 using vespalib::MemoryUsage;
@@ -256,10 +256,10 @@ public:
         auto                        df = index->distance_function_factory().for_query_vector(qv_cells);
         auto                        got_by_docid =
             (global_filter->is_active())
-                                       ? index->find_top_k_with_filter(stats, k, *df, *global_filter, false, 0.3, explore_k,
-                                                                       exploration_slack, false, _doom->get_deadline(), 10000.0)
-                                       : index->find_top_k(stats, k, *df, explore_k, exploration_slack, false, _doom->get_deadline(),
-                                                           10000.0);
+                ? index->find_top_k_with_filter(stats, k, *df, *global_filter, false, 0.3, explore_k,
+                                                exploration_slack, false, _doom->get_deadline(), 10000.0)
+                : index->find_top_k(stats, k, *df, explore_k, exploration_slack, false, _doom->get_deadline(),
+                                    10000.0);
         std::vector<uint32_t> act;
         act.reserve(got_by_docid.size());
         for (auto& hit : got_by_docid) {
@@ -273,7 +273,7 @@ public:
         auto                        qv = vectors.get_vector(docid, 0);
         NearestNeighborIndex::Stats stats;
         auto                        df = index->distance_function_factory().for_query_vector(qv);
-        auto                        rv = index
+        auto rv = index
                       ->top_k_candidates(stats, *df, k, exploration_slack, false, global_filter->ptr_if_active(),
                                          filter_first, 0.3, _doom->get_deadline())
                       .peek();
@@ -307,10 +307,10 @@ public:
         auto                        df = index->distance_function_factory().for_query_vector(qv_cells);
         auto                        got_by_docid =
             (global_filter->is_active())
-                                       ? index->find_top_k_with_filter(stats, k, *df, *global_filter, filter_first, 0.3, explore_k,
-                                                                       exploration_slack, false, _doom->get_deadline(), 10000.0)
-                                       : index->find_top_k(stats, k, *df, explore_k, exploration_slack, false, _doom->get_deadline(),
-                                                           10000.0);
+                ? index->find_top_k_with_filter(stats, k, *df, *global_filter, filter_first, 0.3, explore_k,
+                                                exploration_slack, false, _doom->get_deadline(), 10000.0)
+                : index->find_top_k(stats, k, *df, explore_k, exploration_slack, false, _doom->get_deadline(),
+                                    10000.0);
         return stats;
     }
     void check_with_distance_threshold(uint32_t docid, double exploration_slack = 0.0) {
@@ -318,7 +318,7 @@ public:
         NearestNeighborIndex::Stats stats;
         auto                        df = index->distance_function_factory().for_query_vector(qv);
         uint32_t                    k = 3;
-        auto                        rv = index
+        auto rv = index
                       ->top_k_candidates(stats, *df, k, exploration_slack, false, global_filter->ptr_if_active(),
                                          false, 0.3, _doom->get_deadline())
                       .peek();
@@ -328,13 +328,13 @@ public:
         double thr = (rv[0].distance + rv[1].distance) * 0.5;
         auto   got_by_docid =
             (global_filter->is_active())
-                  ? index->find_top_k_with_filter(stats, k, *df, *global_filter, false, 0.3, k, exploration_slack,
-                                                  false, _doom->get_deadline(), thr)
-                  : index->find_top_k(stats, k, *df, k, exploration_slack, false, _doom->get_deadline(), thr);
+                ? index->find_top_k_with_filter(stats, k, *df, *global_filter, false, 0.3, k, exploration_slack,
+                                                false, _doom->get_deadline(), thr)
+                : index->find_top_k(stats, k, *df, k, exploration_slack, false, _doom->get_deadline(), thr);
         EXPECT_EQ(got_by_docid.size(), 1);
         EXPECT_EQ(got_by_docid[0].docid, index->get_docid(rv[0].nodeid));
         for (const auto& hit : got_by_docid) {
-            LOG(debug, "from docid=%u found docid=%u dist=%g (threshold %g)\n", docid, hit.docid, hit.distance, thr);
+            LOGF(debug, "from docid={} found docid={} dist={} (threshold {})", docid, hit.docid, hit.distance, thr);
         }
     }
 
@@ -716,7 +716,7 @@ TYPED_TEST(HnswIndexTest, 2d_vectors_inserted_in_hierarchic_graph_with_heuristic
         ASSERT_TRUE(explorer);
         explorer->get_state(inserter, true);
         const auto& root = actualSlime.get();
-        EXPECT_EQ(0, root["memory_usage"]["onHold"].asLong());
+        EXPECT_EQ(0, root["memory_usage"]["all"]["onHold"].asLong());
         EXPECT_EQ(8, root["nodeid_limit"].asLong());
         EXPECT_EQ(7, root["nodes"].asLong());
         EXPECT_EQ(7, root["valid_nodes"].asLong());
@@ -734,6 +734,22 @@ TYPED_TEST(HnswIndexTest, 2d_vectors_inserted_in_hierarchic_graph_with_heuristic
         EXPECT_EQ(0, reachability["nodes_not_found_count"].asLong());
         EXPECT_DOUBLE_EQ(0.0, reachability["nodes_not_found_pct"].asDouble());
         EXPECT_EQ(1000, reachability["timeout_ms"].asLong());
+    }
+    // Check that short report from explorer removes expensive-to-compute information
+    {
+        Slime         actual_slime;
+        SlimeInserter inserter(actual_slime);
+        auto          explorer = this->index->make_state_explorer();
+        ASSERT_TRUE(explorer);
+        explorer->get_state(inserter, false);
+        const auto& root = actual_slime.get();
+        EXPECT_TRUE(root["memory_usage"]["all"]["onHold"].valid());
+        EXPECT_TRUE(root["nodeid_limit"].valid());
+        EXPECT_TRUE(root["nodes"].valid());
+        EXPECT_FALSE(root["valid_nodes"].valid());
+        EXPECT_FALSE(root["level_histogram"].valid());
+        EXPECT_FALSE(root["level_0_links_histogram"].valid());
+        EXPECT_FALSE(root["reachability_analysis"].valid());
     }
 
     // removing 1, its neighbors {2,3} and {3,4} will link together
@@ -936,8 +952,8 @@ TYPED_TEST(HnswIndexTest, shrink_called_heuristic) {
 namespace {
 
 template <class ResultGraph, HnswIndexType type> ResultGraph make_graph_helper(HnswIndex<type>& index) {
-    using LevelArrayRef = typename HnswGraph<type>::LevelArrayRef;
-    using LinkArrayRef = typename HnswGraph<type>::LinkArrayRef;
+    using LevelArrayRef = HnswGraph<type>::LevelArrayRef;
+    using LinkArrayRef = HnswGraph<type>::LinkArrayRef;
     auto&       graph = index.get_graph();
     ResultGraph result(graph.size());
     CHECK(!graph.get_levels_ref(0).valid());

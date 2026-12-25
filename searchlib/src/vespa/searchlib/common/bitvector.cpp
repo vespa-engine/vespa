@@ -23,7 +23,6 @@
 LOG_SETUP(".searchlib.common.bitvector");
 
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 using vespalib::alloc::Alloc;
 namespace hwaccelerated = vespalib::hwaccelerated;
 

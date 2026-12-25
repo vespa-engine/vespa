@@ -9,18 +9,18 @@ namespace search::attribute {
 template <typename DataT> class PostingListTraits;
 template <typename DataT> class PostingStore;
 
-template <> class PostingListTraits<vespalib::btree::BTreeNoLeafData> {
+template <> class PostingListTraits<void> {
 private:
     using BTreeTraits = vespalib::btree::BTreeTraits<64, 16, 8, true>;
 
 public:
     using AggregatedType = vespalib::btree::NoAggregated;
     using AggrCalcType = vespalib::btree::NoAggrCalc;
-    using const_iterator = vespalib::btree::BTreeConstIterator<uint32_t, vespalib::btree::BTreeNoLeafData,
-                                                               AggregatedType, std::less<uint32_t>, BTreeTraits>;
-    using PostingStoreBase = vespalib::btree::BTreeStore<uint32_t, vespalib::btree::BTreeNoLeafData, AggregatedType,
-                                                         std::less<uint32_t>, BTreeTraits, AggrCalcType>;
-    using PostingStoreType = PostingStore<vespalib::btree::BTreeNoLeafData>;
+    using const_iterator =
+        vespalib::btree::BTreeConstIterator<uint32_t, void, AggregatedType, std::less<uint32_t>, BTreeTraits>;
+    using PostingStoreBase =
+        vespalib::btree::BTreeStore<uint32_t, void, AggregatedType, std::less<uint32_t>, BTreeTraits, AggrCalcType>;
+    using PostingStoreType = PostingStore<void>;
     using Posting = PostingStoreBase::KeyDataType;
 };
 
@@ -36,6 +36,21 @@ public:
     using PostingStoreBase = vespalib::btree::BTreeStore<uint32_t, int32_t, AggregatedType, std::less<uint32_t>,
                                                          BTreeTraits, AggrCalcType>;
     using PostingStoreType = PostingStore<int32_t>;
+    using Posting = PostingStoreBase::KeyDataType;
+};
+
+template <> class PostingListTraits<float> {
+private:
+    using BTreeTraits = vespalib::btree::BTreeTraits<32, 16, 9, true>;
+
+public:
+    using AggregatedType = vespalib::btree::FloatMinMaxAggregated;
+    using AggrCalcType = vespalib::btree::FloatMinMaxAggrCalc;
+    using const_iterator =
+        vespalib::btree::BTreeConstIterator<uint32_t, float, AggregatedType, std::less<uint32_t>, BTreeTraits>;
+    using PostingStoreBase =
+        vespalib::btree::BTreeStore<uint32_t, float, AggregatedType, std::less<uint32_t>, BTreeTraits, AggrCalcType>;
+    using PostingStoreType = PostingStore<float>;
     using Posting = PostingStoreBase::KeyDataType;
 };
 

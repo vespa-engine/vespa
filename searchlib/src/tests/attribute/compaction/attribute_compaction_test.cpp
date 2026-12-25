@@ -6,9 +6,10 @@
 #include <vespa/searchlib/attribute/attributeguard.h>
 #include <vespa/searchlib/attribute/integerbase.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
-#include <vespa/log/log.h>
+#include <format>
+
+#include <vespa/log/logf.h>
 LOG_SETUP("attribute_compaction_test");
 
 using search::AttributeVector;
@@ -138,18 +139,16 @@ public:
     }
     AttributeStatus getStatus(const std::string& prefix) {
         AttributeStatus status(getStatus());
-        LOG(info,
-            "status %s: allocated=%" PRIu64 ", used=%" PRIu64 ", dead=%" PRIu64 ", onHold=%" PRIu64 ", waste=%f",
-            prefix.c_str(), status.getAllocated(), status.getUsed(), status.getDead(), status.getOnHold(),
-            calc_alloc_waste(status));
+        LOGF(info, "status {}: allocated={}, used={}, dead={}, onHold={}, waste={:f}", prefix, status.getAllocated(),
+             status.getUsed(), status.getDead(), status.getOnHold(), calc_alloc_waste(status));
         return status;
     }
     const Config& getConfig() const { return _v->getConfig(); }
     AddressSpace getMultiValueAddressSpaceUsage() const { return _v->getAddressSpaceUsage().multi_value_usage(); }
     AddressSpace getMultiValueAddressSpaceUsage(const std::string& prefix) {
         AddressSpace usage(getMultiValueAddressSpaceUsage());
-        LOG(info, "address space usage %s: used=%zu, dead=%zu, limit=%zu, usage=%12.8f", prefix.c_str(), usage.used(),
-            usage.dead(), usage.limit(), usage.usage());
+        LOGF(info, "address space usage {}: used={}, dead={}, limit={}, usage={:.8f}", prefix, usage.used(),
+             usage.dead(), usage.limit(), usage.usage());
         return usage;
     }
     size_t reserved_multi_value_address_space() const noexcept { return _reserved_multi_value_address_space; }
@@ -180,7 +179,7 @@ TEST(
         // calculating how large the resulting compacted buffer should be,
         // we don't accumulate allocated memory as part of that process.
         f.populate(range, values);
-        auto status = f.getStatus(vespalib::make_string("values=%u", values));
+        auto status = f.getStatus(std::format("values={}", values));
         EXPECT_LT(calc_alloc_waste(status), 0.68);
     }
 }

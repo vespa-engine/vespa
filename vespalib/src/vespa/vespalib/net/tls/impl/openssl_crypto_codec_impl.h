@@ -102,13 +102,20 @@ public:
 
     [[nodiscard]] CapabilitySet granted_capabilities() const noexcept override { return _granted_capabilities; }
 
-    const SocketAddress& peer_address() const noexcept { return _peer_address; }
+    [[nodiscard]] const SocketAddress& peer_address() const noexcept { return _peer_address; }
     /*
      * If a client has sent a SNI extension field as part of the handshake,
      * returns the raw string representation of this. It only makes sense to
      * call this for codecs in server mode.
      */
-    std::optional<std::string> client_provided_sni_extension() const;
+    [[nodiscard]] std::optional<std::string> client_provided_sni_extension() const;
+
+    // Returned in priority order, first to last, in format "cipher1:cipher2:..."
+    [[nodiscard]] std::string cipher_suites() const;
+
+    [[nodiscard]] std::string tls_version_string() const;
+
+    [[nodiscard]] std::string key_agreement_group_name() const;
 
     // Only used by code bridging OpenSSL certificate verification callbacks and
     // evaluation of custom authorization rules.

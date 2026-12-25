@@ -62,6 +62,14 @@ INJECT BaseNode :
     import com.yahoo.searchlib.rankingexpression.rule.ExpressionNode;
 {
     public ExpressionNode expressionNode;
+
+    // A semantic error found while parsing, reported as a diagnostic by IdentifyIllegalArgumentNodes
+    private IllegalArgumentException illegalArgumentException;
+    public IllegalArgumentException getIllegalArgumentException() { return illegalArgumentException; }
+
+    public void addIllegalArgumentException(IllegalArgumentException e) {
+        illegalArgumentException = e;
+    }
 }
 
 SKIP :
@@ -419,14 +427,36 @@ String tagValueStr() :
     { return value; }
 ;
 
+// The name of a named argument: an identifier, optionally followed by a dot and a sequence of digits,
+// e.g. "label.1". Which names are valid is checked for each rank feature.
+String argNameStr() :
+{
+    String name;
+}
+
+    name = identifierStr()
+    // Only digits are valid after the dot, as in config-model, but the INTEGER token also covers hex numbers
+    // and numbers with an 'L' suffix, and a suffix such as '1e5', '1d' or '1abc' is a FLOAT or an IDENTIFIER
+    // token. All are accepted here, so that the name is reported with this message, rather than as a syntax
+    // error which hides the rest of the argument list.
+    [ <DOT> ( <INTEGER> | <FLOAT> | <IDENTIFIER> ) {
+        if (!lastConsumedToken.toString().matches("[0-9]+")) {
+            thisProduction.addIllegalArgumentException(new IllegalArgumentException(
+                "Expected only digits after '" + name + ".' in an argument name, got '" + lastConsumedToken + "'"));
+        }
+        name = name + "." + lastConsumedToken.toString();
+    } ]
+    { return name; }
+;
+
 ExpressionNode argExpression() :
 {
     String argName, argValue;
     ExpressionNode node;
 }
 
-    ( SCAN 2 (
-        argName = identifierStr() <COLON> (
+    ( SCAN argNameStr() <COLON> => (
+        argName = argNameStr() <COLON> (
             argValue = tagValueStr() {
                 node = new ConstantNode(new NamedStringValue(argName, argValue));
                 thisProduction.expressionNode = node;

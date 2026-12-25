@@ -20,9 +20,9 @@ private:
     HashTable _ht;
 
 public:
-    using iterator = typename HashTable::iterator;
-    using const_iterator = typename HashTable::const_iterator;
-    using insert_result = typename HashTable::insert_result;
+    using iterator = HashTable::iterator;
+    using const_iterator = HashTable::const_iterator;
+    using insert_result = HashTable::insert_result;
 
 public:
     hash_map(hash_map&&) noexcept = default;

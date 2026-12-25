@@ -7,11 +7,11 @@ schema elementwise {
     
     rank-profile myprofile {
         function chunk_func_default() {
-            expression: elementwise(bm25(chunks), dim)
+            elementwise(bm25(chunks), dim)
         }
 
         function chunk_func_float() {
-            expression: elementwise(bm25(chunks), x, float)
+            elementwise(bm25(chunks), x, float)
         }
     }
 }

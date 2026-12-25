@@ -13,8 +13,8 @@
 #include <vespa/document/base/fieldpath.h>
 #include <vespa/document/datatype/documenttype.h>
 #include <vespa/document/fieldvalue/document.h>
-#include <vespa/document/update/fieldpathupdate.h>
 #include <vespa/document/repo/documenttyperepo.h>
+#include <vespa/document/update/fieldpathupdate.h>
 #include <vespa/searchcore/proton/attribute/ifieldupdatecallback.h>
 #include <vespa/searchcore/proton/feedoperation/operations.h>
 #include <vespa/searchcore/proton/reference/i_gid_to_lid_change_handler.h>
@@ -26,8 +26,9 @@
 #include <vespa/vespalib/util/isequencedtaskexecutor.h>
 
 #include <algorithm>
+#include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.storeonlyfeedview");
 
 using document::BucketId;
@@ -45,7 +46,6 @@ using vespalib::CpuUsage;
 using vespalib::IDestructorCallback;
 using vespalib::IllegalStateException;
 using vespalib::makeLambdaTask;
-using vespalib::make_string_short::fmt;
 
 namespace proton {
 
@@ -112,9 +112,9 @@ void putMetadata(documentmetastore::IStore& meta_store, const DocumentId& doc_id
                                                             op.getSerializedDocSize(), op.getLid(),
                                                             op.get_prepare_serial_num()));
     if (!putRes.ok()) {
-        throw IllegalStateException(fmt("Could not put <lid, gid> pair for %sdocument with id '%s' and gid '%s'",
-                                        is_removed_doc ? "removed " : "", doc_id.toString().c_str(),
-                                        doc_id.getGlobalId().toString().c_str()));
+        throw IllegalStateException(
+            std::format("Could not put <lid, gid> pair for {}document with id '{}' and gid '{}'",
+                        is_removed_doc ? "removed " : "", doc_id.toString(), doc_id.getGlobalId().toString()));
     }
     CHECK(op.getLid() == putRes._lid);
 }
@@ -127,9 +127,9 @@ void removeMetadata(documentmetastore::IStore& meta_store, const GlobalId& gid, 
     CHECK(meta.getGid() == gid);
     (void)meta;
     if (!meta_store.remove(op.getPrevLid(), op.get_prepare_serial_num())) {
-        throw IllegalStateException(fmt("Could not remove <lid, gid> pair for %sdocument with id '%s' and gid '%s'",
-                                        is_removed_doc ? "removed " : "", doc_id.toString().c_str(),
-                                        gid.toString().c_str()));
+        throw IllegalStateException(
+            std::format("Could not remove <lid, gid> pair for {}document with id '{}' and gid '{}'",
+                        is_removed_doc ? "removed " : "", doc_id.toString(), gid.toString()));
     }
 }
 
@@ -164,14 +164,16 @@ UpdateScope::UpdateScope(const vespalib::hash_set<int32_t>& indexedFields, const
     : _indexedFields(indexedFields),
       _nonAttributeFields(!upd.getFieldPathUpdates().empty()),
       _hasIndexedFields(false) {
-    // Field path updates are not seen by onUpdateField(), so check if any of them touch an indexed field.
+    // Field path updates are only reported to onUpdateField() when an attribute writer handles the update,
+    // so check here if any of them touch an indexed field, independent of the feed view in use.
     // Otherwise the updated document is only written to the document store and the index is left stale.
     for (const auto& fieldPathUpdate : upd.getFieldPathUpdates()) {
         const std::string& path = fieldPathUpdate->getOriginalFieldPath();
-        std::string_view fieldName(path.data(), std::min(path.find_first_of("[{."), path.size()));
-        const auto& docType = upd.getType();
+        std::string_view   fieldName(path.data(), std::min(path.find_first_of("[{."), path.size()));
+        const auto&        docType = upd.getType();
         if (docType.hasField(fieldName) &&
-            (_indexedFields.find(docType.getField(fieldName).getId()) != _indexedFields.end())) {
+            (_indexedFields.find(docType.getField(fieldName).getId()) != _indexedFields.end()))
+        {
             _hasIndexedFields = true;
             break;
         }
@@ -218,23 +220,23 @@ StoreOnlyFeedView::StoreOnlyFeedView(Context ctx, const PersistentParams& params
             std::string_view   fieldName = std::string_view(indexName).substr(0, dotPos);
             if (!_docType->hasField(fieldName)) {
                 throw document::FieldNotFoundException(
-                    std::string(fieldName), fmt("Index '%s' does not belong to a field in document type '%s'",
-                                                indexName.c_str(), _docType->getName().c_str()));
+                    std::string(fieldName), std::format("Index '{}' does not belong to a field in document type '{}'",
+                                                        indexName, _docType->getName()));
             }
             if (dotPos != std::string::npos && !_schema->is_uri_part(indexName)) {
                 // Use the same rule as the memory index, so that only indexes it can invert are accepted.
                 auto structFieldPath = search::index::get_struct_field_path(*_docType, indexName);
                 if (!structFieldPath) {
-                    throw IllegalStateException(
-                        fmt("Index '%s' in document type '%s' is neither part of a uri field nor a field in an "
-                            "array of struct or map field",
-                            indexName.c_str(), _docType->getName().c_str()));
+                    throw IllegalStateException(std::format(
+                        "Index '{}' in document type '{}' is neither part of a uri field nor a field in an "
+                        "array of struct or map field",
+                        indexName, _docType->getName()));
                 }
                 auto problem = search::index::get_struct_field_index_problem(indexField, *structFieldPath);
                 if (!problem.empty()) {
-                    throw IllegalStateException(fmt("Index '%s' in document type '%s' is not a valid struct field "
-                                                    "index: %s",
-                                                    indexName.c_str(), _docType->getName().c_str(), problem.c_str()));
+                    throw IllegalStateException(
+                        std::format("Index '{}' in document type '{}' is not a valid struct field index: {}",
+                                    indexName, _docType->getName(), problem));
                 }
             }
             _indexedFields.insert(_docType->getField(fieldName).getId());
@@ -251,12 +253,12 @@ void StoreOnlyFeedView::forceCommit(const CommitParam& param, const DoneCallback
         _metaStore.commit(param);
     }
     internalForceCommit(param, std::make_shared<ForceCommitContext>(
-                                   _writeService.master(), _metaStore, _pendingLidsForCommit->produceSnapshot(),
+                                   _writeService.main(), _metaStore, _pendingLidsForCommit->produceSnapshot(),
                                    _gidToLidChangeHandler.grab_pending_changes(), onDone));
 }
 
 void StoreOnlyFeedView::internalForceCommit(const CommitParam& param, const OnForceCommitDoneType& onCommitDone) {
-    LOG(debug, "internalForceCommit: serial=%" PRIu64 ".", param.lastSerialNum());
+    LOGF(debug, "internalForceCommit: serial={}.", param.lastSerialNum());
     _writeService.summary().execute(makeLambdaTask([onDone = onCommitDone]() { (void)onDone; }));
     _writeService.summary().wakeup();
     std::vector<uint32_t> lidsToReuse;
@@ -444,7 +446,7 @@ void StoreOnlyFeedView::heartBeatSummary(SerialNum serialNum, const DoneCallback
 
 void StoreOnlyFeedView::internalUpdate(FeedToken token, const UpdateOperation& updOp) {
     if (!updOp.getUpdate()) {
-        LOG(warning, "database(%s): ignoring invalid update operation", _params._docTypeName.toString().c_str());
+        LOGF(warning, "database({}): ignoring invalid update operation", _params._docTypeName.toString());
         return;
     }
 
@@ -498,7 +500,9 @@ void StoreOnlyFeedView::internalUpdate(FeedToken token, const UpdateOperation& u
 
 void StoreOnlyFeedView::makeUpdatedDocument(bool useDocStore, Lid lid, const DocumentUpdate& update, bool is_replay,
                                             PromisedDoc promisedDoc, PromisedStream promisedStream) {
-    Document::UP        prevDoc = _summaryAdapter->get(lid, *_repo);
+    // Bypass the summary cache: the document is rewritten right after, so reading it through
+    // the cache would force every updated document into it, evicting genuinely hot entries.
+    Document::UP        prevDoc = _summaryAdapter->get(lid, *_repo, false);
     Document::UP        newDoc;
     vespalib::nbostream newStream(12345);
     CHECK(is_replay || useDocStore);
@@ -529,7 +533,7 @@ void StoreOnlyFeedView::makeUpdatedDocument(bool useDocStore, Lid lid, const Doc
 }
 
 bool StoreOnlyFeedView::lookupDocId(const DocumentId& docId, Lid& lid) const {
-    // This function should only be called by the document db main thread.
+    // This function should only be called by the document db main executor thread.
     auto result = _metaStore.inspectExisting(docId.getGlobalId(), 0);
     if (!result.ok()) {
         return false;
@@ -678,8 +682,8 @@ void StoreOnlyFeedView::prepareDeleteBucket(DeleteBucketOperation& delOp) {
     const BucketId& bucket = delOp.getBucketId();
     LidVector       lidsToRemove;
     _metaStore.getLids(bucket, lidsToRemove);
-    LOG(debug, "prepareDeleteBucket(): docType(%s), bucket(%s), lidsToRemove(%zu)",
-        _params._docTypeName.toString().c_str(), bucket.toString().c_str(), lidsToRemove.size());
+    LOGF(debug, "prepareDeleteBucket(): docType({}), bucket({}), lidsToRemove({})", _params._docTypeName.toString(),
+         bucket.toString(), lidsToRemove.size());
 
     if (!lidsToRemove.empty()) {
         delOp.setLidsToRemove(_params._subDbId,
@@ -693,8 +697,8 @@ void StoreOnlyFeedView::handleDeleteBucket(const DeleteBucketOperation& delOp, c
 
 void StoreOnlyFeedView::internalDeleteBucket(const DeleteBucketOperation& delOp, const DoneCallback& onDone) {
     size_t rm_count = removeDocuments(delOp, true, onDone);
-    LOG(debug, "internalDeleteBucket(): docType(%s), bucket(%s), lidsToRemove(%zu)",
-        _params._docTypeName.toString().c_str(), delOp.getBucketId().toString().c_str(), rm_count);
+    LOGF(debug, "internalDeleteBucket(): docType({}), bucket({}), lidsToRemove({})", _params._docTypeName.toString(),
+         delOp.getBucketId().toString(), rm_count);
 }
 
 bool StoreOnlyFeedView::isMoveStillValid(const MoveOperation& moveOp) const {
@@ -757,7 +761,7 @@ void StoreOnlyFeedView::handleMove(const MoveOperation& moveOp, const DoneCallba
 }
 
 void StoreOnlyFeedView::heartBeat(SerialNum serialNum, const DoneCallback& onDone) {
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
     _metaStore.reclaim_unused_memory();
     _metaStore.commit(CommitParam(serialNum, CommitParam::UpdateStats::SKIP));
     heartBeatSummary(serialNum, onDone);
@@ -772,9 +776,9 @@ void StoreOnlyFeedView::handlePruneRemovedDocuments(const PruneRemovedDocumentsO
     CHECK(pruneOp.getSubDbId() == _params._subDbId);
     uint32_t rm_count = removeDocuments(pruneOp, false, onDone);
 
-    LOG(debug, "MinimalFeedView::handlePruneRemovedDocuments called, doctype(%s) %u lids pruned, limit %u",
-        _params._docTypeName.toString().c_str(), rm_count,
-        static_cast<uint32_t>(pruneOp.getLidsToRemove()->getDocIdLimit()));
+    LOGF(debug, "MinimalFeedView::handlePruneRemovedDocuments called, doctype({}) {} lids pruned, limit {}",
+         _params._docTypeName.toString(), rm_count,
+         static_cast<uint32_t>(pruneOp.getLidsToRemove()->getDocIdLimit()));
 }
 
 void StoreOnlyFeedView::handleCompactLidSpace(const CompactLidSpaceOperation& op, const DoneCallback& onDone) {
@@ -783,7 +787,7 @@ void StoreOnlyFeedView::handleCompactLidSpace(const CompactLidSpaceOperation& op
     if (useDocumentMetaStore(serialNum)) {
         getDocumentMetaStore()->get().compactLidSpace(op.getLidLimit());
         auto commitContext(std::make_shared<ForceCommitContext>(
-            _writeService.master(), _metaStore, _pendingLidsForCommit->produceSnapshot(),
+            _writeService.main(), _metaStore, _pendingLidsForCommit->produceSnapshot(),
             _gidToLidChangeHandler.grab_pending_changes(), onDone));
         commitContext->holdUnblockShrinkLidSpace();
         internalForceCommit(CommitParam(serialNum, CommitParam::UpdateStats::SKIP), commitContext);

@@ -10,9 +10,9 @@
 #include <vespa/document/select/node.h>
 #include <vespa/document/select/valuenodes.h>
 #include <vespa/document/select/visitor.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <algorithm>
+#include <format>
 
 namespace document {
 
@@ -93,7 +93,7 @@ struct BucketVisitor : public document::select::Visitor {
             if (!val) {
                 return;
             }
-            IdString id(vespalib::make_string("id::test:n=%" PRIu64 ":", val->getValue()));
+            IdString id(std::format("id::test:n={}:", static_cast<uint64_t>(val->getValue())));
             _buckets.emplace_back(32, id.getNumber());
             _unknown = false;
         } else if (node.getType() == IdValueNode::GROUP) {

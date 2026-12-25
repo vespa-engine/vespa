@@ -133,6 +133,9 @@ struct FileStorMetrics : public metrics::MetricSet {
     metrics::LongAverageMetric             throttle_window_size;
     metrics::LongAverageMetric             throttle_waiting_threads;
     metrics::LongAverageMetric             throttle_active_tokens;
+    metrics::LongAverageMetric             maintenance_throttle_window_size;
+    metrics::LongAverageMetric             maintenance_throttle_waiting_threads;
+    metrics::LongAverageMetric             maintenance_throttle_active_tokens;
     ActiveOperationsMetrics                active_operations;
     metrics::LongAverageMetric             bucket_db_init_latency;
 

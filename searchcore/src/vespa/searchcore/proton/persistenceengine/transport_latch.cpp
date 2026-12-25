@@ -2,11 +2,10 @@
 
 #include "transport_latch.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
+#include <format>
 
 using storage::spi::RemoveResult;
 using storage::spi::Result;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -43,7 +42,7 @@ void TransportMerger::mergeWithLock(ResultUP result, bool documentWasFound) {
 
 Result TransportMerger::mergeErrorResults(const Result& lhs, const Result& rhs) {
     Result::ErrorType error = (lhs.getErrorCode() > rhs.getErrorCode() ? lhs : rhs).getErrorCode();
-    return Result(error, make_string("%s, %s", lhs.getErrorMessage().c_str(), rhs.getErrorMessage().c_str()));
+    return Result(error, std::format("{}, {}", lhs.getErrorMessage(), rhs.getErrorMessage()));
 }
 
 TransportLatch::TransportLatch(uint32_t cnt) : TransportMerger(cnt > 1), _latch(cnt) {

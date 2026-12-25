@@ -182,6 +182,12 @@ FileStorMetrics::FileStorMetrics()
       throttle_waiting_threads("throttle_waiting_threads", {},
                                "Number of threads waiting to acquire a throttle token", this),
       throttle_active_tokens("throttle_active_tokens", {}, "Current number of active throttle tokens", this),
+      maintenance_throttle_window_size("maintenance_throttle_window_size", {},
+                                       "Current size of async maintenance operation throttler window size", this),
+      maintenance_throttle_waiting_threads("maintenance_throttle_waiting_threads", {},
+                                           "Number of threads waiting to acquire a maintenance throttle token", this),
+      maintenance_throttle_active_tokens("maintenance_throttle_active_tokens", {},
+                                         "Current number of active maintenance throttle tokens", this),
       active_operations(this),
       bucket_db_init_latency("bucket_db_init_latency", {},
                              "Time taken (in ms) to initialize bucket databases with "

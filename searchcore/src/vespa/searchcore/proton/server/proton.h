@@ -154,6 +154,7 @@ private:
     std::shared_ptr<search::diskindex::IPostingListCache> _posting_list_cache;
     std::shared_ptr<MaintenanceJobTokenSource>            _lid_space_compaction_job_token_source;
     std::shared_ptr<vespalib::SharedOperationThrottler>   _shared_replay_throttler;
+    std::shared_ptr<ReplayLimiter>                        _replay_limiter;
 
     std::shared_ptr<DocumentDBConfigOwner> addDocumentDB(const DocTypeName& docTypeName, BucketSpace bucketSpace,
                                                          const std::string&                       configid,
@@ -161,7 +162,7 @@ private:
                                                          const std::shared_ptr<DocumentDBConfig>& documentDBConfig,
                                                          InitializeThreads initializeThreads) override;
 
-    void removeDocumentDB(const DocTypeName& docTypeName) override;
+    void remove_document_dbs(const std::vector<DocTypeName>& doc_type_names) override;
 
     void applyConfig(const BootstrapConfig::SP& configSnapshot) override;
     std::unique_ptr<MonitorReply> ping(std::unique_ptr<MonitorRequest> request, MonitorClient& client) override;
@@ -174,6 +175,7 @@ private:
     SessionManager& session_manager() override;
     std::shared_ptr<MaintenanceJobTokenSource> get_lid_space_compaction_job_token_source() override;
     std::shared_ptr<vespalib::SharedOperationThrottler> shared_replay_throttler() const override;
+    [[nodiscard]] std::shared_ptr<ReplayLimiter> replay_limiter() const noexcept override;
     // Returns true if the node is up in _any_ bucket space
     bool updateNodeUp(BucketSpace bucketSpace, bool nodeUpInBucketSpace);
     void closeDocumentDBs(vespalib::ThreadStackExecutorBase& executor);

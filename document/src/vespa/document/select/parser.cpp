@@ -6,8 +6,8 @@
 
 #include <vespa/document/base/exceptions.h>
 #include <vespa/document/util/stringutil.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <sstream>
 
 namespace document::select {
@@ -16,9 +16,8 @@ namespace {
 
 void verify_expression_not_too_large(std::string_view expr) {
     if (expr.size() > ParserLimits::MaxSelectionByteSize) {
-        throw ParsingFailedException(
-            vespalib::make_string("expression is too large to be parsed (max %zu bytes, got %zu)",
-                                  ParserLimits::MaxSelectionByteSize, expr.size()));
+        throw ParsingFailedException(std::format("expression is too large to be parsed (max {} bytes, got {})",
+                                                 ParserLimits::MaxSelectionByteSize, expr.size()));
     }
 }
 
@@ -33,15 +32,14 @@ std::unique_ptr<Node> Parser::parse(const std::string& str) const {
         std::unique_ptr<Node> root;
         DocSelParser          parser(scanner, _bucket_id_factory, _doc_type_repo, root);
         if (parser.parse() != 0) {
-            throw ParsingFailedException(
-                vespalib::make_string("Unknown parse failure while parsing selection '%s'", str.c_str()),
-                VESPA_STRLOC);
+            throw ParsingFailedException(std::format("Unknown parse failure while parsing selection '{}'", str),
+                                         VESPA_STRLOC_F);
         }
         return root;
     } catch (const DocSelParser::syntax_error& err) {
-        throw ParsingFailedException(vespalib::make_string("%s at column %u when parsing selection '%s'", err.what(),
-                                                           err.location.begin.column, str.c_str()),
-                                     VESPA_STRLOC);
+        throw ParsingFailedException(
+            std::format("{} at column {} when parsing selection '{}'", err.what(), err.location.begin.column, str),
+            VESPA_STRLOC_F);
     }
 }
 

@@ -162,13 +162,19 @@ private:
     void visit(NearestNeighborTerm& node) override {
         copyState(node, _builder.add_nearest_neighbor_term(node.get_query_tensor_name(), node.getView(), node.getId(),
                                                            node.getWeight(), node.get_target_num_hits(),
-                                                           node.get_allow_approximate(), node.get_hnsw_params()));
+                                                           node.get_allow_approximate(), node.get_quantize_query(),
+                                                           node.get_hnsw_params()));
     }
 
     void visit(SparseTensorWandTerm& node) override {
         copyState(node, _builder.add_sparse_tensor_wand_term(node.get_query_tensor_name(), node.getView(),
                                                              node.getId(), node.getWeight(),
                                                              node.get_target_num_hits(), node.get_score_threshold()));
+    }
+
+    void visit(SparseTensorDotProductTerm& node) override {
+        copyState(node, _builder.add_sparse_tensor_dot_product_term(node.get_labels(), node.getView(), node.getId(),
+                                                                    node.getWeight()));
     }
 
     void visit(TrueQueryNode&) override { _builder.add_true_node(); }

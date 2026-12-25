@@ -18,10 +18,10 @@
 #include <vespa/document/update/assignvalueupdate.h>
 #include <vespa/document/update/documentupdate.h>
 #include <vespa/vespalib/util/lambdatask.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/threadstackexecutor.h>
 
 #include <chrono>
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".bmcluster.bm_feed");
@@ -50,7 +50,7 @@ BmFeed::~BmFeed() {
 }
 
 DocumentId BmFeed::make_document_id(uint32_t n, uint32_t i) const {
-    DocumentId id(vespalib::make_string("id::test:n=%u:%u", n & (num_buckets() - 1), i));
+    DocumentId id(std::format("id::test:n={}:{}", n & (num_buckets() - 1), i));
     return id;
 }
 

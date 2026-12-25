@@ -72,7 +72,7 @@ protected:
     BufferTypeUP _type;
 
 public:
-    using RefType = typename ParentType::RefType;
+    using RefType = ParentType::RefType;
     DataStore(const DataStore& rhs) = delete;
     DataStore& operator=(const DataStore& rhs) = delete;
     DataStore();

@@ -5,9 +5,10 @@
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/type_stable_vector.h>
 
+#include <format>
+
 using vespalib::GenerationHolder;
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 
 namespace search {
 
@@ -116,8 +117,8 @@ template <typename T> void CondensedBitVectorT<T>::adjustDocIdLimit(uint32_t doc
 void throwIllegalKey(size_t numKeys, size_t key) __attribute__((noinline));
 
 void throwIllegalKey(size_t numKeys, size_t key) {
-    throw IllegalArgumentException(make_string("All %ld possible keys are used. Key %ld is not added", numKeys, key),
-                                   VESPA_STRLOC);
+    throw IllegalArgumentException(std::format("All {} possible keys are used. Key {} is not added", numKeys, key),
+                                   VESPA_STRLOC_F);
 }
 
 } // namespace

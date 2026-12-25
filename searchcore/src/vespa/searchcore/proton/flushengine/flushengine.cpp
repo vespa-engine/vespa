@@ -15,12 +15,13 @@
 
 #include <vespa/check_require.h>
 #include <vespa/searchcore/proton/common/eventlogger.h>
+#include <vespa/searchcorespi/common/tracing.h>
 #include <vespa/searchlib/common/flush_token.h>
 #include <vespa/vespalib/util/cpu_usage.h>
 
 #include <chrono>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.flushengine.flushengine");
 
 using Task = vespalib::Executor::Task;
@@ -31,8 +32,12 @@ using proton::flushengine::FlushStrategyResult;
 using proton::flushengine::SetStrategyResult;
 using searchcorespi::FlushStats;
 using searchcorespi::IFlushTarget;
+using searchcorespi::common::get_tracer;
 using vespalib::CpuUsage;
 using namespace std::chrono_literals;
+
+using opentelemetry::trace::SpanKind;
+using opentelemetry::trace::StartSpanOptions;
 
 namespace proton {
 
@@ -51,14 +56,14 @@ std::pair<search::SerialNum, std::string> findOldestFlushedTarget(const IFlushTa
             }
         }
     }
-    LOG(debug, "Oldest flushed serial for handler='%s', target='%s': %" PRIu64 ".", handler.getName().c_str(),
-        oldestFlushedName.c_str(), oldestFlushedSerial);
+    LOGF(debug, "Oldest flushed serial for handler='{}', target='{}': {}.", handler.getName(), oldestFlushedName,
+         oldestFlushedSerial);
     return std::make_pair(oldestFlushedSerial, oldestFlushedName);
 }
 
 void logTarget(const char* text, const FlushContext& ctx) {
-    LOG(debug, "Target '%s' %s flush of transactions %" PRIu64 " through %" PRIu64 ".", ctx.getName().c_str(), text,
-        ctx.getTarget()->getFlushedSerialNum() + 1, ctx.getHandler()->getCurrentSerialNumber());
+    LOGF(debug, "Target '{}' {} flush of transactions {} through {}.", ctx.getName(), text,
+         ctx.getTarget()->getFlushedSerialNum() + 1, ctx.getHandler()->getCurrentSerialNumber());
 }
 
 bool reuse_strategy(const IFlushStrategy& old_strategy, const IFlushStrategy& strategy) {
@@ -122,7 +127,10 @@ FlushEngine::FlushEngine(std::shared_ptr<flushengine::ITlsStatsFactory> tlsStats
       _normal_flush_token(std::make_shared<search::FlushToken>()),
       _gc_flush_token(std::make_shared<search::FlushToken>()),
       _flush_history(std::make_shared<FlushHistory>(_strategy->name(), _strategy_id, _maxConcurrentNormal)),
-      _max_summary_file_size(max_summary_file_size) {
+      _max_summary_file_size(max_summary_file_size),
+      _each_max_memory(0),
+      _global_max_memory(0),
+      _trace_span() {
     _flushing_strategies[_strategy_id] = 1u; // Account for initial flush strategy
     _strategy->set_id(_strategy_id);
 }
@@ -153,6 +161,10 @@ FlushEngine& FlushEngine::close() {
         _thread.join(); // Wait for active flushes to complete or abort and flush engine scheduler thread to exit.
     }
     _executor.shutdown().sync();
+    if (_trace_span) {
+        _trace_span->AddEvent("Closed");
+        _trace_span->End();
+    }
     return *this;
 }
 
@@ -162,7 +174,7 @@ flushengine::SetStrategyResult FlushEngine::trigger_flush2() {
 
 void FlushEngine::kick() {
     std::lock_guard<std::mutex> guard(_lock);
-    LOG(debug, "Kicking flush engine");
+    LOGF(debug, "Kicking flush engine");
     _cond.notify_all();
 }
 
@@ -222,9 +234,15 @@ std::string FlushEngine::checkAndFlush(std::string prev) {
 
 void FlushEngine::run() {
     _has_thread = true;
+    auto             tracer = get_tracer();
+    StartSpanOptions options;
+    options.kind = SpanKind::kInternal;
+    options.parent = opentelemetry::context::Context{};
+    _trace_span = tracer->StartSpan("Flush engine");
+    auto        scope = tracer->WithActiveSpan(_trace_span);
     std::string prevFlushName;
     while (!is_closed()) {
-        LOG(debug, "Making another check for something to flush, last was '%s'", prevFlushName.c_str());
+        LOGF(debug, "Making another check for something to flush, last was '{}'", prevFlushName);
         wait_for_slot_or_pending_prune(IFlushTarget::Priority::HIGH);
         if (prune()) {
             // Prune attempted on one or more handlers
@@ -235,8 +253,10 @@ void FlushEngine::run() {
             }
         }
     }
+    _trace_span->AddEvent("Main thread stopping");
     _executor.sync(); // Wait for active flushes to complete or abort
     prune();
+    _trace_span->AddEvent("Main thread stopped");
     _has_thread = false;
 }
 
@@ -304,7 +324,7 @@ void FlushEngine::prune_flushing_strategies(std::vector<uint32_t> strategy_ids_f
     }
     auto lowest_strategy_id = _flushing_strategies.begin()->first;
     if (erased) {
-        LOG(debug, "oldest flushing strategy is now %u", _flushing_strategies.begin()->first);
+        LOGF(debug, "oldest flushing strategy is now {}", _flushing_strategies.begin()->first);
         guard.unlock();
         _lowest_strategy_id_notifier->set_strategy_id(lowest_strategy_id);
     }
@@ -359,19 +379,18 @@ FlushContext::List FlushEngine::getTargetList(bool includeFlushingTargets) const
         for (const auto& it : _handlers) {
             IFlushHandler&    handler(*it.second);
             search::SerialNum serial(handler.getCurrentSerialNumber());
-            LOG(spam, "Checking FlushHandler '%s' current serial = %" PRIu64, handler.getName().c_str(), serial);
+            LOGF(spam, "Checking FlushHandler '{}' current serial = {}", handler.getName(), serial);
             IFlushTarget::List lst = handler.getFlushTargets();
             for (const IFlushTarget::SP& target : lst) {
-                LOG(spam, "Checking target '%s' with flushedSerialNum = %" PRIu64, target->getName().c_str(),
-                    target->getFlushedSerialNum());
+                LOGF(spam, "Checking target '{}' with flushedSerialNum = {}", target->getName(),
+                     target->getFlushedSerialNum());
                 if (!isFlushing(guard, FlushContext::createName(handler, *target)) || includeFlushingTargets) {
                     ret.push_back(std::make_shared<FlushContext>(
                         it.second, std::make_shared<CachedFlushTarget>(target), serial));
                 } else {
-                    LOG(debug,
-                        "Target '%s' with flushedSerialNum = %" PRIu64
-                        " already has a flush going. Local last serial = %" PRIu64 ".",
-                        target->getName().c_str(), target->getFlushedSerialNum(), serial);
+                    LOGF(debug,
+                         "Target '{}' with flushedSerialNum = {} already has a flush going. Local last serial = {}.",
+                         target->getName(), target->getFlushedSerialNum(), serial);
                 }
             }
         }
@@ -437,7 +456,7 @@ FlushContext::SP FlushEngine::initNextFlush(const FlushStrategyResult& flush_str
 void FlushEngine::flushAll(const FlushStrategyResult& flush_strategy_result) {
     const auto& lst = flush_strategy_result.list();
     const auto& strategy_info = flush_strategy_result.strategy_info();
-    LOG(debug, "%ld targets to flush.", lst.size());
+    LOGF(debug, "{} targets to flush.", lst.size());
     for (const FlushContext::SP& ctx : lst) {
         _flush_history->add_pending_flush(ctx->getHandler()->getName(), ctx->getTarget()->getName(), strategy_info,
                                           ctx->getTarget()->last_flush_duration(),
@@ -468,19 +487,19 @@ void FlushEngine::flushAll(const FlushStrategyResult& flush_strategy_result) {
 
 std::string FlushEngine::flushNextTarget(const std::string& name, const FlushStrategyResult& flush_strategy_result) {
     if (flush_strategy_result.list().empty()) {
-        LOG(debug, "No target to flush.");
+        LOGF(debug, "No target to flush.");
         return "";
     }
     FlushContext::SP ctx = initNextFlush(flush_strategy_result);
     if (!ctx) {
-        LOG(debug, "All targets refused to flush.");
+        LOGF(debug, "All targets refused to flush.");
         return "";
     }
     if (name == ctx->getName()) {
-        LOG(warning,
-            "The same target %s out of %ld has been asked to flush again. "
-            "This might indicate flush logic flaw so I will wait 100 ms before doing it.",
-            name.c_str(), flush_strategy_result.list().size());
+        LOGF(warning,
+             "The same target {} out of {} has been asked to flush again. "
+             "This might indicate flush logic flaw so I will wait 100 ms before doing it.",
+             name, flush_strategy_result.list().size());
         std::this_thread::sleep_for(100ms);
     }
     const auto  strategy_id = flush_strategy_result.strategy_id();
@@ -510,7 +529,7 @@ void FlushEngine::flushDone(const FlushContext& ctx, uint32_t taskId) {
         EventLogger::flushComplete(ctx.getName(), duration, ctx.getTarget()->getFlushedSerialNum(), stats.getPath(),
                                    stats.getPathElementsToLog());
     }
-    LOG(debug, "FlushEngine::flushDone(taskId='%d') took '%f' secs", taskId, vespalib::to_s(duration));
+    LOGF(debug, "FlushEngine::flushDone(taskId='{}') took '{}' secs", taskId, vespalib::to_s(duration));
     std::unique_lock guard(_lock);
     /*
      * Hand over any priority flush token, task id and strategy id for completed flush to
@@ -597,8 +616,8 @@ uint32_t FlushEngine::initFlush(const IFlushHandler::SP& handler, const IFlushTa
                                     target->last_flush_duration(), target->estimated_flush_duration(), taskId);
         mark_active_strategy(strategy_id, guard);
     }
-    LOG(debug, "FlushEngine::initFlush(handler='%s', target='%s', strategy_info='%s') => taskId='%d'",
-        handler->getName().c_str(), target->getName().c_str(), strategy_info.c_str(), taskId);
+    LOGF(debug, "FlushEngine::initFlush(handler='{}', target='{}', strategy_info='{}') => taskId='{}'",
+         handler->getName(), target->getName(), strategy_info, taskId);
     return taskId;
 }
 

@@ -20,7 +20,6 @@
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/text/utf8.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
@@ -45,7 +44,6 @@ using index::Schema;
 using search::index::schema::CollectionType;
 using search::linguistics::TokenExtractor;
 using search::util::URL;
-using vespalib::make_string;
 using vespalib::datastore::Aligner;
 
 void FieldInverter::processAnnotations(const StringFieldValue& value, const Document& doc) {

@@ -12,6 +12,8 @@
 #include <vespa/searchlib/query/tree/string_term_vector.h>
 #include <vespa/searchlib/query/tree/weighted_string_term_vector.h>
 
+#include <vespa/log/logf.h>
+
 using search::common::GeoLocation;
 using search::query::IntegerTermVector;
 using search::query::PredicateQueryTerm;
@@ -32,8 +34,8 @@ public:
         if (ok) {
             return _builder.build();
         } else {
-            LOG(error, "invalid serialized query tree >>>\n%s\n<<<",
-                search::common::protobuf_message_to_json(_proto).c_str());
+            LOGF(error, "invalid serialized query tree >>>\n{}\n<<<",
+                 search::common::protobuf_message_to_json(_proto));
             return {};
         }
     }
@@ -546,6 +548,24 @@ public:
         return true;
     }
 
+    bool handle(const ItemSparseTensorDotProduct& item) {
+        auto                                      d = fillTermProperties(item.properties());
+        query::SparseTensorDotProductTerm::Labels labels;
+        labels.reserve(item.weighted_labels_size());
+        for (const auto& child : item.weighted_labels()) {
+            labels.emplace_back(child.value(), child.weight());
+        }
+        auto& term =
+            _builder.add_sparse_tensor_dot_product_term(std::move(labels), d.index_view, d.uniqueId, d.weight);
+        if (d.noRankFlag) {
+            term.setRanked(false);
+        }
+        if (d.noPositionDataFlag) {
+            term.setPositionData(false);
+        }
+        return true;
+    }
+
     bool handle(const ItemPredicateQuery& item) {
         auto d = fillTermProperties(item.properties());
 
@@ -599,10 +619,14 @@ public:
         if (item.has_target_hits_max_adjustment_factor()) {
             hnsw_params.target_hits_max_adjustment_factor = item.target_hits_max_adjustment_factor();
         }
+        std::optional<bool> quantize_query = std::nullopt;
+        if (item.has_quantize_query()) {
+            quantize_query = item.quantize_query();
+        }
 
-        auto& term =
-            _builder.add_nearest_neighbor_term(item.query_tensor_name(), d.index_view, d.uniqueId, d.weight,
-                                               item.target_num_hits(), item.allow_approximate(), hnsw_params);
+        auto& term = _builder.add_nearest_neighbor_term(item.query_tensor_name(), d.index_view, d.uniqueId, d.weight,
+                                                        item.target_num_hits(), item.allow_approximate(),
+                                                        quantize_query, hnsw_params);
         // not meaningful?
         if (d.noRankFlag) {
             term.setRanked(false);
@@ -653,8 +677,7 @@ public:
             _builder.addLocationTerm(loc, d.index_view, d.uniqueId, d.weight);
             return true;
         } else {
-            LOG(error, "GeoLocation item %s missing vital data",
-                search::common::protobuf_message_to_json(item).c_str());
+            LOGF(error, "GeoLocation item {} missing vital data", search::common::protobuf_message_to_json(item));
             return false;
         }
         // not meaningful?
@@ -785,12 +808,14 @@ public:
             return handle(qti.item_geo_location_term());
         case IC::kItemSparseTensorWand:
             return handle(qti.item_sparse_tensor_wand());
+        case IC::kItemSparseTensorDotProduct:
+            return handle(qti.item_sparse_tensor_dot_product());
 
         case IC::ITEM_NOT_SET:
-            LOG(error, "missing item in serialized query tree");
+            LOGF(error, "missing item in serialized query tree");
             return false;
         }
-        LOG(error, "unknown item type %d in serialized query tree", (int)qti.item_case());
+        LOGF(error, "unknown item type {} in serialized query tree", static_cast<int>(qti.item_case()));
         return false;
     }
 };

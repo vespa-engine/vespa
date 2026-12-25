@@ -6,6 +6,9 @@
 #include "string_direct_posting_store_adapter.h"
 
 #include <vespa/check_require.h>
+#include <vespa/vespalib/btree/minmaxaggrcalc.h>
+
+#include <type_traits>
 
 namespace search::attribute {
 
@@ -29,12 +32,13 @@ StringDirectPostingStoreAdapter<ParentType, PostingStoreType, EnumStoreType>::lo
     if (find_result.first.valid()) {
         auto pidx = find_result.second;
         if (pidx.valid()) {
-            if constexpr (PostingStoreType::AggrCalcType::hasAggregated()) {
+            // LookupResult only carries int32_t min/max weights
+            if constexpr (std::is_same_v<typename PostingStoreType::AggrCalcType, vespalib::btree::MinMaxAggrCalc>) {
                 auto minmax = this->_posting_store.getAggregated(pidx);
                 return LookupResult(pidx, this->_posting_store.frozenSize(pidx), minmax.getMin(), minmax.getMax(),
-                                    find_result.first);
+                                    find_result.first.ref());
             } else {
-                return LookupResult(pidx, this->_posting_store.frozenSize(pidx), 1, 1, find_result.first);
+                return LookupResult(pidx, this->_posting_store.frozenSize(pidx), 1, 1, find_result.first.ref());
             }
         }
     }
@@ -43,14 +47,15 @@ StringDirectPostingStoreAdapter<ParentType, PostingStoreType, EnumStoreType>::lo
 
 template <typename ParentType, typename PostingStoreType, typename EnumStoreType>
 void StringDirectPostingStoreAdapter<ParentType, PostingStoreType, EnumStoreType>::collect_folded(
-    vespalib::datastore::EntryRef enum_idx, vespalib::datastore::EntryRef dictionary_snapshot,
-    const std::function<void(vespalib::datastore::EntryRef)>& callback) const {
-    this->_dict.collect_folded(enum_idx, dictionary_snapshot, callback);
+    EnumHandle enum_handle, vespalib::datastore::EntryRef dictionary_snapshot,
+    const std::function<void(EnumHandle)>& callback) const {
+    this->_dict.collect_folded(vespalib::datastore::EntryRef(enum_handle), dictionary_snapshot,
+                               [&callback](vespalib::datastore::EntryRef ref) { callback(ref.ref()); });
 }
 
 template <typename ParentType, typename PostingStoreType, typename EnumStoreType>
 int64_t StringDirectPostingStoreAdapter<ParentType, PostingStoreType, EnumStoreType>::get_integer_value(
-    vespalib::datastore::EntryRef) const noexcept {
+    EnumHandle) const noexcept {
     // This is not supported for string attributes and is never called.
     abort();
 }

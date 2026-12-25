@@ -110,17 +110,20 @@ public class ExecutionContext {
     }
 
     public Language resolveLanguage(Linguistics linguistics) {
+        return resolveLanguageFrom(String.valueOf(currentValue), linguistics);
+    }
+
+    public Language resolveLanguageFrom(String text, Linguistics linguistics) {
         if (assignedLanguage != Language.UNKNOWN) return assignedLanguage;
         if (detectedLanguage != Language.UNKNOWN) return detectedLanguage;
         if (linguistics == null) return Language.ENGLISH;
-        detectedLanguage = detectLanguage(linguistics);
+        detectedLanguage = detectLanguageFrom(text, linguistics);
         return detectedLanguage;
     }
 
     // Caching the result as language detection is expensive
-    private Language detectLanguage(Linguistics linguistics) {
+    private Language detectLanguageFrom(String text, Linguistics linguistics) {
         record DetectedLanguageCacheKey(String text) {}
-        var text = String.valueOf(currentValue);
         var cacheKey = new DetectedLanguageCacheKey(text);
         if (cache.get(cacheKey) instanceof Language cached) return cached;
         var detection = linguistics.getDetector().detect(text, null);

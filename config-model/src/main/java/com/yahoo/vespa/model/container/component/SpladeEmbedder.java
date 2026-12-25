@@ -5,6 +5,7 @@ import com.yahoo.config.ModelReference;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.embedding.SpladeEmbedderConfig;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
+import com.yahoo.vespa.model.container.ml.OnnxModelSpec;
 import org.w3c.dom.Element;
 
 import java.util.Set;
@@ -35,7 +36,7 @@ public class SpladeEmbedder extends OnnxEmbedder implements SpladeEmbedderConfig
         transformerTokenTypeIds = getChildValue(xml, "transformer-token-type-ids").orElse(null);
         transformerOutput = getChildValue(xml, "transformer-output").orElse(null);
         termScoreThreshold = getChildValue(xml, "term-score-threshold").map(Double::parseDouble).orElse(null);
-        model.registerOnnxModelCost(cluster, onnxModelOptions);
+        cluster.registerMlModel(new OnnxModelSpec(model.mlModelFile(), onnxModelOptions));
     }
 
     @Override

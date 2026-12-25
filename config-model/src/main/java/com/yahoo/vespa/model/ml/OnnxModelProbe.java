@@ -65,7 +65,7 @@ public class OnnxModelProbe {
         IOUtils.writeFile(path, memoryStats.toJson().toPrettyString(), false);
     }
 
-    private static String createContextKey(String onnxName, Map<String, TensorType> inputTypes) {
+    static String createContextKey(String onnxName, Map<String, TensorType> inputTypes) {
         StringBuilder key = new StringBuilder().append(onnxName).append(":");
         inputTypes.entrySet().stream().sorted(Map.Entry.comparingByKey())
                 .forEachOrdered(e -> key.append(e.getKey()).append(":").append(e.getValue()).append(","));

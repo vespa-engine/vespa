@@ -12,12 +12,11 @@ model example {
         constant1asLarge tensor(x[3]): file:constant1asLarge.json
     }
 
-    function foo1() {
-        expression: file:test.expression
-    }
+    function foo1() { file:test.expression }
 
     function foo2() {
-        expression: reduce(sum(input1 * input2, name) * constant(constant1asLarge), max, x) * constant2
+        reduce(sum(input1 * input2, name) * constant(constant1asLarge), max, x)
+        * constant2
     }
 
 }

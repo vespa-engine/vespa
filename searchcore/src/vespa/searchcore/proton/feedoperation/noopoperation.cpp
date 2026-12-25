@@ -2,9 +2,7 @@
 
 #include "noopoperation.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
-
-using vespalib::make_string;
+#include <format>
 
 namespace proton {
 
@@ -13,7 +11,7 @@ NoopOperation::NoopOperation(SerialNum serialNum) : FeedOperation(FeedOperation:
 }
 
 std::string NoopOperation::toString() const {
-    return make_string("Noop(serialNum=%" PRIu64 ")", getSerialNum());
+    return std::format("Noop(serialNum={})", getSerialNum());
 }
 
 } // namespace proton

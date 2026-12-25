@@ -33,7 +33,7 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * @author Ulf Lilleengen
- * @author mpolden
+ * @author Martin Polden
  */
 public class ConfigConvergenceCheckerTest {
 

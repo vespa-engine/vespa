@@ -9,7 +9,7 @@
 
 #include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.aggregation.quantile_aggregation_result");
 
 namespace search::aggregation {
@@ -45,7 +45,7 @@ void QuantileAggregationResult::onPrepare(const ResultNode&) {
 }
 
 void QuantileAggregationResult::initForUnitTest(const ResultNode&) {
-    LOG(warning, "initForUnitTest was called. Should not happen for QuantileAggregationResult.");
+    LOGF(warning, "initForUnitTest was called. Should not happen for QuantileAggregationResult.");
 }
 
 void QuantileAggregationResult::onMerge(const AggregationResult& b) {

@@ -5,7 +5,8 @@
 #include <vespa/searchcore/proton/test/mock_index_manager.h>
 #include <vespa/searchlib/test/doc_builder.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using namespace proton;
 using namespace search;
@@ -77,7 +78,7 @@ protected:
     IndexWriterTest();
     ~IndexWriterTest() override;
     Document::UP createDoc(uint32_t lid) {
-        return builder.make_document(vespalib::make_string("id:ns:searchdocument::%u", lid));
+        return builder.make_document(std::format("id:ns:searchdocument::{}", lid));
     }
     void put(SerialNum serialNum, const search::DocumentIdT lid) {
         iw.put(serialNum, *dummyDoc, lid, {});

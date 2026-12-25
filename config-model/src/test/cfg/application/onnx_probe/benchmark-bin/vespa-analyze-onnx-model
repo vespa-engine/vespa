@@ -1,0 +1,7 @@
+#!/bin/sh
+# Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
+# Stand-in for vespa-analyze-onnx-model, used by OnnxProbeBenchmark: simulates a slow, failing probe.
+cat > /dev/null
+[ -n "$ONNX_PROBE_LOG" ] && echo probe >> "$ONNX_PROBE_LOG"
+sleep "${ONNX_PROBE_SLEEP:-0.05}"
+exit 1

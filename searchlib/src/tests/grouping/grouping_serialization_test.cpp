@@ -19,6 +19,7 @@
 #include <vespa/searchlib/aggregation/xoraggregationresult.h>
 #include <vespa/searchlib/attribute/attributeguard.h>
 #include <vespa/searchlib/expression/documentfieldnode.h>
+#include <vespa/searchlib/expression/fast_search_map_decode_node.h>
 #include <vespa/searchlib/expression/geo_distance_function_node.h>
 #include <vespa/searchlib/expression/getdocidnamespacespecificfunctionnode.h>
 #include <vespa/searchlib/expression/getymumchecksumfunctionnode.h>
@@ -30,9 +31,10 @@
 #include <vespa/vespalib/test/test_path.h>
 #include <vespa/vespalib/util/casts.h>
 
+#include <format>
 #include <fstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("grouping_serialization_test");
 
 using search::HitRank;
@@ -45,7 +47,7 @@ using namespace search::expression;
 namespace {
 
 document::GlobalId getGlobalId(uint32_t docId) {
-    return document::DocumentId(vespalib::make_string("id:test:type::%u", docId)).getGlobalId();
+    return document::DocumentId(std::format("id:test:type::{}", docId)).getGlobalId();
 }
 
 #define MU std::make_unique
@@ -94,8 +96,7 @@ struct Fixture {
         EXPECT_EQ(0, newObj->cmp(obj)) << (ok = false, "");
         EXPECT_EQ(0, obj.cmp(*newObj)) << (ok = false, "");
         if (ok) {
-            LOG(debug, "object of class '%s' passed echo test : %s", obj.getClass().name(),
-                newObj->asString().c_str());
+            LOGF(debug, "object of class '{}' passed echo test : {}", obj.getClass().name(), newObj->asString());
         } else {
             ADD_FAILURE() << "object of class '" << obj.getClass().name() << "' FAILED echo test";
         }
@@ -160,6 +161,8 @@ TEST(GroupingSerializationTest, testSpecialNodes) {
     {
         f.checkObject(GetDocIdNamespaceSpecificFunctionNode(ResultNode::UP(new Int64ResultNode(7))));
     }
+    f.checkObject(FastSearchMapDecodeNode("map$lookup", FastSearchMapDecodeNode::ValueType::INT));
+    f.checkObject(FastSearchMapDecodeNode("map$lookup", FastSearchMapDecodeNode::ValueType::STRING, ": "));
 }
 
 TEST(GroupingSerializationTest, testFunctionNodes) {

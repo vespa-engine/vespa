@@ -4,7 +4,7 @@
 
 #include <vespa/document/fieldvalue/document.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.aggregation.hitsaggregationresult");
 
 namespace search::aggregation {
@@ -44,14 +44,13 @@ void HitsAggregationResult::onAggregate(const ResultNode&, DocId docId, HitRank 
 }
 
 void HitsAggregationResult::onAggregate(const ResultNode&, const document::Document& doc, HitRank rank) {
-    LOG(spam, "Filling vdshit for %s hits=%lu, maxHits=%u", doc.getId().toString().c_str(),
-        static_cast<unsigned long>(_hits.size()), _maxHits);
+    LOGF(spam, "Filling vdshit for {} hits={}, maxHits={}", doc.getId().toString(), _hits.size(), _maxHits);
     if (!_isOrdered || (_hits.size() < _maxHits)) {
         VdsHit                   hit(doc.getId().toString(), rank);
         vespalib::ConstBufferRef docsum(_summaryGenerator->fillSummary(0, _summaryClass));
         hit.setSummary(docsum.c_str(), docsum.size());
-        LOG(spam, "actually filled %s with summary %s with blob of size %lu", doc.getId().toString().c_str(),
-            _summaryClass.c_str(), docsum.size());
+        LOGF(spam, "actually filled {} with summary {} with blob of size {}", doc.getId().toString(), _summaryClass,
+             docsum.size());
         _hits.addHit(hit, _maxHits);
     }
 }

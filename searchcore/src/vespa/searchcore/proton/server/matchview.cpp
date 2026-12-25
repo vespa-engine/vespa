@@ -10,7 +10,6 @@
 #include <vespa/searchlib/engine/searchreply.h>
 #include <vespa/searchlib/engine/searchrequest.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.server.matchview");
@@ -29,7 +28,6 @@ using search::queryeval::Searchable;
 using searchcorespi::IndexSearchable;
 using vespalib::IllegalArgumentException;
 using vespalib::ThreadBundle;
-using namespace vespalib::make_string_short;
 
 namespace proton {
 

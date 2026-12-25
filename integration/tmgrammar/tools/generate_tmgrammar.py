@@ -342,11 +342,14 @@ def _keyword_pattern(words: list[str], hyphenated_words: list[str] | None = None
         parts.append(esc + lookaheads if lookaheads else esc)
     return r"\b(" + "|".join(parts) + r")\b"
 
+def _simple_escape(text):
+    # Escapes only metacharacters that have special meaning outside of []
+    return re.sub(r'([\\.+*?^$()[\]{}|])', r'\\\1', text)
 
 def _hyphenated_pattern(words: list[str]) -> str:
     """Build a pattern for hyphenated keywords that can't use \\b."""
     escaped = sorted(set(words), key=lambda w: (-len(w), w))
-    return r"(?<![a-zA-Z0-9_-])(" + "|".join(re.escape(w) for w in escaped) + r")(?![a-zA-Z0-9_-])"
+    return r"(?<![a-zA-Z0-9_-])(" + "|".join(_simple_escape(w) for w in escaped) + r")(?![a-zA-Z0-9_-])"
 
 
 # ---------------------------------------------------------------------------
@@ -642,7 +645,8 @@ def build_grammar(
         },
     })
 
-    # function [inline] NAME(args) – like the LSP, color the parameter names but not the parentheses
+    # function [inline] NAME(args) { body } – like the LSP, color the parameter names but not the parentheses.
+    # The body is a ranking expression, optionally (legacy) written as "expression: ..." or "expression { ... }".
     declaration_patterns.append({
         "begin": r"\b(function)\s+(?:(inline)\s+)?(" + _IDENT + r")\s*(\()",
         "beginCaptures": {
@@ -651,9 +655,22 @@ def build_grammar(
             "3": {"name": "entity.name.function.vespa"},
             "4": {"name": "punctuation.section.parens.begin.vespa"},
         },
-        "end": r"\)",
-        "endCaptures": {"0": {"name": "punctuation.section.parens.end.vespa"}},
+        "end": r"(?<=\})",
         "patterns": [
+            {"match": r"\)", "name": "punctuation.section.parens.end.vespa"},
+            {"include": "#comment"},
+            {
+                "name": "meta.block.function-body.vespa",
+                "begin": r"\{",
+                "beginCaptures": {"0": {"name": "punctuation.section.block.begin.vespa"}},
+                "end": r"\}",
+                "endCaptures": {"0": {"name": "punctuation.section.block.end.vespa"}},
+                "patterns": [
+                    {"include": "#expression-block"},
+                    {"include": "#expression-inline"},
+                    {"include": "#ranking-expression"},
+                ],
+            },
             {"match": _IDENT, "name": "variable.parameter.vespa"},
             {"match": ",", "name": "punctuation.separator.comma.vespa"},
         ],

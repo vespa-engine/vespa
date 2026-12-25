@@ -8,16 +8,15 @@
 #include <vespa/vespalib/util/stash.h>
 
 #include <chrono>
-#include <cinttypes>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.randomfeature");
 
 namespace search::features {
 
 RandomExecutor::RandomExecutor(uint64_t seed, uint64_t matchSeed)
     : fef::FeatureExecutor(), _rnd(), _matchRnd(), _matchSeed(matchSeed) {
-    LOG(debug, "RandomExecutor: seed=%" PRIu64 ", matchSeed=%" PRIu64, seed, matchSeed);
+    LOGF(debug, "RandomExecutor: seed={}, matchSeed={}", seed, matchSeed);
     _rnd.srand48(seed);
 }
 

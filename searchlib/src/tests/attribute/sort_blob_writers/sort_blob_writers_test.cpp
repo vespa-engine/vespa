@@ -300,13 +300,13 @@ using SortBlobWritersTestTypes =
 TYPED_TEST_SUITE(SortBlobWritersTest, SortBlobWritersTestTypes);
 
 TYPED_TEST(SortBlobWritersTest, empty_arrays) {
-    using Type = typename TypeParam::Type;
+    using Type = TypeParam::Type;
     EXPECT_EQ(default_missing_value_sort_blob, sort_data<Type>({}, true));
     EXPECT_EQ(default_missing_value_sort_blob, sort_data<Type>({}, false));
 }
 
 TYPED_TEST(SortBlobWritersTest, single_values) {
-    using Type = typename TypeParam::Type;
+    using Type = TypeParam::Type;
     auto& value = TypeParam::value;
     EXPECT_EQ(serialized_present<Type>(value, true), sort_data<Type>({value}, true));
     EXPECT_EQ(serialized_present<Type>(value, false), sort_data<Type>({value}, false));
@@ -321,7 +321,7 @@ TYPED_TEST(SortBlobWritersTest, single_values) {
 }
 
 TYPED_TEST(SortBlobWritersTest, multiple_values) {
-    using Type = typename TypeParam::Type;
+    using Type = TypeParam::Type;
     auto& values = TypeParam::values;
     EXPECT_EQ(serialized_present<Type>(TypeParam::min_value, true), sort_data<Type>(values, true));
     EXPECT_EQ(serialized_present<Type>(TypeParam::max_value, false), sort_data<Type>(values, false));
@@ -334,7 +334,7 @@ using SortBlobFloatingPointWritersTestTypes = testing::Types<FloatParams, Double
 TYPED_TEST_SUITE(SortBlobFloatingPointWritersTest, SortBlobFloatingPointWritersTestTypes);
 
 TYPED_TEST(SortBlobFloatingPointWritersTest, skip_nan_values) {
-    using Type = typename TypeParam::Type;
+    using Type = TypeParam::Type;
     auto& values_only_nan = TypeParam::values_only_nan;
     auto& values_with_nan = TypeParam::values_with_nan;
     EXPECT_EQ(default_missing_value_sort_blob, sort_data<Type>(values_only_nan, true));

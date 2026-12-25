@@ -248,7 +248,7 @@ SearchIterator::UP PostingListSearchContextT<DataT>::createPostingIterator(fef::
         }
         typename PostingStore::BTreeType::FrozenView frozen(_frozenRoot, _posting_store.getAllocator());
 
-        using DocIt = typename PostingStore::ConstIterator;
+        using DocIt = PostingStore::ConstIterator;
         if (_posting_store.isFilter()) {
             return std::make_unique<FilterAttributePostingListIteratorT<DocIt>>(
                 _baseSearchCtx, matchData, frozen.getRoot(), frozen.getAllocator());

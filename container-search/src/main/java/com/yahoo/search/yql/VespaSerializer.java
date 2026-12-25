@@ -45,6 +45,7 @@ import static com.yahoo.search.yql.YqlParser.RANKED;
 import static com.yahoo.search.yql.YqlParser.SAME_ELEMENT;
 import static com.yahoo.search.yql.YqlParser.SCORE_THRESHOLD;
 import static com.yahoo.search.yql.YqlParser.SIGNIFICANCE;
+import static com.yahoo.search.yql.YqlParser.SPARSE_TENSOR_DOT_PRODUCT;
 import static com.yahoo.search.yql.YqlParser.SPARSE_TENSOR_WAND;
 import static com.yahoo.search.yql.YqlParser.START_ANCHOR;
 import static com.yahoo.search.yql.YqlParser.STEM;
@@ -52,7 +53,6 @@ import static com.yahoo.search.yql.YqlParser.SUBSTRING;
 import static com.yahoo.search.yql.YqlParser.SUFFIX;
 import static com.yahoo.search.yql.YqlParser.TARGET_HITS;
 import static com.yahoo.search.yql.YqlParser.TOTAL_TARGET_HITS;
-import static com.yahoo.search.yql.YqlParser.MIN_TARGET_HITS;
 import static com.yahoo.search.yql.YqlParser.THRESHOLD_BOOST_FACTOR;
 import static com.yahoo.search.yql.YqlParser.UNIQUE_ID;
 import static com.yahoo.search.yql.YqlParser.URI;
@@ -110,6 +110,7 @@ import com.yahoo.prelude.query.RegExpItem;
 import com.yahoo.prelude.query.SameElementItem;
 import com.yahoo.prelude.query.SegmentItem;
 import com.yahoo.prelude.query.SegmentingRule;
+import com.yahoo.prelude.query.SparseTensorDotProductItem;
 import com.yahoo.prelude.query.SparseTensorWandItem;
 import com.yahoo.prelude.query.StringInItem;
 import com.yahoo.prelude.query.StringRangeItem;
@@ -552,53 +553,38 @@ public class VespaSerializer {
 
         @Override
         boolean serialize(StringBuilder destination, FuzzyItem fuzzy, Scope scope) {
-            String annotations = fuzzyAnnotations(fuzzy);
-
             serializeField(fuzzy, scope, destination);
 
-            if (!annotations.isEmpty()) {
-                destination.append('(').append(annotations);
-            }
-
+            boolean addedAnnotations = addAnnotations(destination, fuzzy, fuzzyAnnotations(fuzzy));
             destination.append(FUZZY).append('(');
             destination.append('"');
             escape(fuzzy.getIndexedString(), destination).append('"');
             destination.append(')');
 
-            if (!annotations.isEmpty()) {
+            if (addedAnnotations) {
                 destination.append(')');
             }
             return false;
         }
 
+        /** Returns the annotations specific to fuzzy, without braces. */
         static String fuzzyAnnotations(FuzzyItem fuzzyItem) {
             boolean isMaxEditDistanceSet = fuzzyItem.getMaxEditDistance() != FuzzyItem.DEFAULT_MAX_EDIT_DISTANCE;
             boolean isPrefixLengthSet = fuzzyItem.getPrefixLength() != FuzzyItem.DEFAULT_PREFIX_LENGTH;
             boolean isPrefixMatch = fuzzyItem.isPrefixMatch();
-            boolean anyAnnotationSet = isMaxEditDistanceSet || isPrefixLengthSet || isPrefixMatch;
-
-            if (!anyAnnotationSet) {
-                return "";
-            }
 
             StringBuilder builder = new StringBuilder();
-            builder.append("{");
             if (isMaxEditDistanceSet) {
-                builder.append(MAX_EDIT_DISTANCE + ":").append(fuzzyItem.getMaxEditDistance());
-                if (isPrefixLengthSet || isPrefixMatch) {
-                    builder.append(",");
-                }
+                annotationKey(builder, MAX_EDIT_DISTANCE).append(fuzzyItem.getMaxEditDistance());
             }
             if (isPrefixLengthSet) {
-                builder.append(PREFIX_LENGTH + ":").append(fuzzyItem.getPrefixLength());
-                if (isPrefixMatch) {
-                    builder.append(",");
-                }
+                comma(builder, 0);
+                annotationKey(builder, PREFIX_LENGTH).append(fuzzyItem.getPrefixLength());
             }
             if (isPrefixMatch) {
-                builder.append(PREFIX).append(':').append(fuzzyItem.isPrefixMatch());
+                comma(builder, 0);
+                annotationKey(builder, PREFIX).append(true);
             }
-            builder.append("}");
             return builder.toString();
         }
     }
@@ -735,17 +721,27 @@ public class VespaSerializer {
             serializeField(item, scope, destination);
 
             boolean hasFilter = !item.getElementFilter().isEmpty();
-            if (hasFilter) {
+            boolean hasLabel = item.getLabel() != null;
+            boolean hasAnnotations = hasFilter || hasLabel;
+            if (hasAnnotations) {
                 // NOTE(johsol): sameElement with annotation must be wrapped in parens
                 destination.append("({");
-                destination.append(ELEMENT_FILTER);
-                destination.append(":[");
-                List<Integer> filter = item.getElementFilter();
-                for (int i = 0; i < filter.size(); i++) {
-                    if (i > 0) destination.append(", ");
-                    destination.append(filter.get(i));
+                if (hasFilter) {
+                    destination.append(ELEMENT_FILTER);
+                    destination.append(": [");
+                    List<Integer> filter = item.getElementFilter();
+                    for (int i = 0; i < filter.size(); i++) {
+                        if (i > 0) destination.append(", ");
+                        destination.append(filter.get(i));
+                    }
+                    destination.append("]");
                 }
-                destination.append("]} ");
+                if (hasLabel) {
+                    if (hasFilter) destination.append(", ");
+                    destination.append(LABEL).append(": \"");
+                    escape(item.getLabel(), destination).append('"');
+                }
+                destination.append("} ");
             }
             destination.append(SAME_ELEMENT);
             if (item.getItemCount() == 1 && (item.getItem(0) instanceof AndItem || item.getItem(0) instanceof OrItem)) {
@@ -761,7 +757,7 @@ public class VespaSerializer {
                 }
                 destination.append(')');
             }
-            if (hasFilter) {
+            if (hasAnnotations) {
                 // NOTE(johsol): sameElement with annotation must be wrapped in parens
                 destination.append(')');
             }
@@ -794,6 +790,9 @@ public class VespaSerializer {
                 destination.append(GEO_BOUNDING_BOX).append('(');
                 destination.append(item.getIndexName()).append(", ");
                 destination.append(loc.bbInDegrees()).append(')');
+            }
+            if (!annotations.isEmpty()) {
+                destination.append(')');
             }
             return false;
         }
@@ -840,7 +839,12 @@ public class VespaSerializer {
             boolean allow_approx = item.getAllowApproximate();
             if (! allow_approx) {
                 comma(destination, initLen);
-                annotationKey(destination, "approximate").append(allow_approx);
+                annotationKey(destination, YqlParser.APPROXIMATE).append(allow_approx);
+            }
+            Boolean quantizeQuery = item.getQuantizeQuery();
+            if (quantizeQuery != null) {
+                comma(destination, initLen);
+                annotationKey(destination, YqlParser.QUANTIZE_QUERY).append(quantizeQuery);
             }
             Double approximateThreshold = item.getHnswApproximateThreshold();
             if (approximateThreshold != null) {
@@ -876,6 +880,31 @@ public class VespaSerializer {
             destination.append(NEAREST_NEIGHBOR).append('(');
             destination.append(item.getIndexName()).append(", ");
             destination.append(item.getQueryTensorName()).append(')');
+            return false;
+        }
+
+    }
+
+    private static class SparseTensorDotProductSerializer extends Serializer<SparseTensorDotProductItem> {
+
+        @Override
+        void onExit(StringBuilder destination, SparseTensorDotProductItem item) { }
+
+        @Override
+        boolean serialize(StringBuilder destination, SparseTensorDotProductItem item, Scope scope) {
+            String annotations = leafAnnotations(item);
+            if ( ! annotations.isEmpty())
+                destination.append("{").append(annotations).append("}");
+            destination.append(SPARSE_TENSOR_DOT_PRODUCT).append('(');
+            destination.append(item.getIndexName()).append(", {");
+            int initLen = destination.length();
+            for (var entry : item.getLabels().entrySet()) {
+                comma(destination, initLen);
+                destination.append('"');
+                escape(entry.getKey(), destination);
+                destination.append("\": ").append(entry.getValue());
+            }
+            destination.append("})");
             return false;
         }
 
@@ -921,11 +950,14 @@ public class VespaSerializer {
 
         @Override
         boolean serialize(StringBuilder destination, PredicateQueryItem item, Scope scope) {
+            boolean addedAnnotations = addAnnotations(destination, item, "");
             destination.append("predicate(").append(item.getIndexName()).append(',');
             appendFeatures(destination, item.getFeatures());
             destination.append(',');
             appendFeatures(destination, item.getRangeFeatures());
             destination.append(')');
+            if (addedAnnotations)
+                destination.append(')');
             return false;
         }
 
@@ -1475,6 +1507,7 @@ public class VespaSerializer {
         dispatchBuilder.put(NearItem.class, new NearSerializer());
         dispatchBuilder.put(NearestNeighborItem.class, new NearestNeighborSerializer());
         dispatchBuilder.put(SparseTensorWandItem.class, new SparseTensorWandSerializer());
+        dispatchBuilder.put(SparseTensorDotProductItem.class, new SparseTensorDotProductSerializer());
         dispatchBuilder.put(NotItem.class, new NotSerializer());
         dispatchBuilder.put(NullItem.class, new NullSerializer());
         dispatchBuilder.put(ONearItem.class, new ONearSerializer());

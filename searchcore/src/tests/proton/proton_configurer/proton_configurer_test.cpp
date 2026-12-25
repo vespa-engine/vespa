@@ -199,12 +199,14 @@ struct MyProtonConfigurerOwner : public IProtonConfigurerOwner, public MyLog {
         _log.emplace_back(os.str());
         return db;
     }
-    void removeDocumentDB(const DocTypeName& docTypeName) override {
-        ASSERT_FALSE(_dbs.find(docTypeName) == _dbs.end());
-        _dbs.erase(docTypeName);
-        std::ostringstream os;
-        os << "remove db " << docTypeName.getName();
-        _log.emplace_back(os.str());
+    void remove_document_dbs(const std::vector<DocTypeName>& doc_type_names) override {
+        for (const auto& doc_type_name : doc_type_names) {
+            ASSERT_FALSE(_dbs.find(doc_type_name) == _dbs.end());
+            _dbs.erase(doc_type_name);
+            std::ostringstream os;
+            os << "remove db " << doc_type_name.getName();
+            _log.emplace_back(os.str());
+        }
     }
     void applyConfig(const std::shared_ptr<BootstrapConfig>& bootstrapConfig) override {
         std::ostringstream os;
@@ -358,13 +360,16 @@ TEST_F(ProtonConfigurerTest, require_that_document_db_adds_and_reconfigs_are_int
 TEST_F(ProtonConfigurerTest, require_that_document_db_removes_are_applied_at_end) {
     addDocType("abar");
     addDocType("foobar");
+    addDocType("barbar");
     applyInitialConfig();
     allowReconfig();
     removeDocType("abar");
+    removeDocType("barbar");
     reconfigure();
-    assertLog({"initial dbs _alwaysthere_,abar,foobar", "apply config 2", "add db _alwaysthere_ 2", "add db abar 2",
-               "add db foobar 2", "apply config 3", "reconf db _alwaysthere_ 3", "reconf db foobar 3",
-               "remove db abar", "remove dbdir abar"});
+    assertLog({"initial dbs _alwaysthere_,abar,barbar,foobar", "apply config 2", "add db _alwaysthere_ 2",
+               "add db abar 2", "add db foobar 2", "add db barbar 2", "apply config 3", "reconf db _alwaysthere_ 3",
+               "reconf db foobar 3", "remove db abar", "remove db barbar", "remove dbdir abar",
+               "remove dbdir barbar"});
 }
 
 TEST_F(ProtonConfigurerTest, require_that_new_configs_can_be_blocked_again) {

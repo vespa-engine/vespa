@@ -8,9 +8,10 @@
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/locale/c.h>
 #include <vespa/vespalib/util/stash.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
-#include <vespa/log/log.h>
+#include <format>
+
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.termeditdistance");
 
 namespace search::features {
@@ -77,7 +78,7 @@ void TermEditDistanceExecutor::execute(uint32_t docId) {
         for (uint32_t field = 0; field <= numFieldTerms; ++field) {
             _prevRow[field] = TedCell(field * _config.costIns, 0, field, 0);
         }
-        // LOG(debug, "[   F     I     E     L     D     S   ]");
+        // LOGF(debug, "[   F     I     E     L     D     S   ]");
         // logRow(_prevRow, numFieldTerms + 1);
 
         // Iterate over each query term.
@@ -155,13 +156,13 @@ void TermEditDistanceExecutor::logRow(const std::vector<TedCell>& row, size_t nu
     if (LOG_WOULD_LOG(info)) {
         std::string str = "[ ";
         for (size_t i = 0; i < numCols; ++i) {
-            str.append(vespalib::make_string("%5.2f", row[i].cost));
+            str.append(std::format("{:5.2f}", row[i].cost));
             if (i < numCols - 1) {
                 str.append(" ");
             }
         }
         str.append(" ]");
-        LOG(debug, "%s", str.c_str());
+        LOGF(debug, "{}", str);
     }
 }
 
@@ -188,7 +189,7 @@ bool TermEditDistanceBlueprint::setup(const search::fef::IIndexEnvironment& env,
     std::string costSub = env.getProperties().lookup(getName(), "costSub").getAt(0);
     _config.costSub = costSub.empty() ? 1.0f : vespalib::locale::c::atof(costSub.c_str());
 
-    defineInput(vespalib::make_string("fieldLength(%s)", params[0].getValue().c_str()));
+    defineInput(std::format("fieldLength({})", params[0].getValue()));
     describeOutput("out", "Term-wise edit distance.");
     describeOutput("del", "Number of deletions performed.");
     describeOutput("ins", "Number of insertions performed.");

@@ -152,13 +152,17 @@ AttributeBuilder& AttributeBuilder::fill(std::initializer_list<std::span<const c
 AttributeBuilder& AttributeBuilder::fill_tensor(const std::vector<std::string>& values) {
     add_docs(_attr, values.size());
     auto&       real = dynamic_cast<search::tensor::TensorAttribute&>(_attr);
-    std::string tensor_type = real.getConfig().tensorType().to_spec();
+    std::string tensor_type = real.getConfig().unquantized_tensor_type().to_spec();
     uint32_t    docid = 1;
     for (const auto& value : values) {
         if (!value.empty()) {
             auto spec = TensorSpec::from_expr(tensor_type + ":" + value);
             auto tensor = SimpleValue::from_spec(spec);
-            real.setTensor(docid, *tensor);
+            if (!real.is_quantized()) {
+                real.setTensor(docid, *tensor);
+            } else {
+                real.setTensor(docid, *real.make_quantizer()->quantize(*tensor));
+            }
         }
         ++docid;
     }

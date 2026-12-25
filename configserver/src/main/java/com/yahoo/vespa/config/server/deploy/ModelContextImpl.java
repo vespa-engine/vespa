@@ -71,7 +71,6 @@ public class ModelContextImpl implements ModelContext {
     private final Optional<File> appDir;
     private final OnnxModelCost onnxModelCost;
     private final Optional<File> mlModelImportCacheDir;
-
     private final Optional<DockerImage> wantedDockerImageRepository;
 
     /** The version of Vespa we are building a model for */
@@ -258,20 +257,28 @@ public class ModelContextImpl implements ModelContext {
         @Override public ModelContext.FeatureFlag<Boolean> useTritonFlag() { return flag(Flags.USE_TRITON); }
         @Override public ModelContext.FeatureFlag<Boolean> tritonShareOnnxSessionFlag() { return flag(Flags.TRITON_SHARE_ONNX_SESSION); }
         @Override public ModelContext.FeatureFlag<Boolean> tritonOnnxPoolingFlag() { return flag(Flags.TRITON_ONNX_POOLING); }
+        @Override public ModelContext.FeatureFlag<Double> tritonOnnxModelCostFactorFlag() { return flag(Flags.TRITON_ONNX_MODEL_COST_FACTOR); }
+        @Override public ModelContext.FeatureFlag<Boolean> useMlModelRegistryFlag() { return flag(Flags.USE_ML_MODEL_REGISTRY); }
         @Override public ModelContext.FeatureFlag<Integer> metricsProxyHeapSizeInMibFlag() { return flag(Flags.METRICS_PROXY_HEAP_SIZE_IN_MIB); }
         @Override public OptionalInt metricsProxyAdminNodeHeapSizeInMib() { return toOptionalInt(flag(Flags.METRICS_PROXY_ADMIN_HEAP_SIZE_IN_MIB).value()); }
         @Override public boolean ignoreConnectivityChecksAtStartup() { return flag(PermanentFlags.IGNORE_CONNECTIVITY_CHECKS_AT_STARTUP).value(); }
+        @Override public boolean skipConnectivityChecksAtStartup() { return flag(PermanentFlags.SKIP_CONNECTIVITY_CHECKS_AT_STARTUP).value(); }
         @Override public boolean requireExplicitDocprocCluster() { return flag(Flags.REQUIRE_EXPLICIT_DOCPROC_CLUSTER).value(); }
         @Override public double searchNodeReservedMemoryFactor() { return flag(Flags.SEARCHNODE_RESERVED_MEMORY_FACTOR).value(); }
+        @Override public int searchNodeReplayConcurrency() { return flag(Flags.SEARCHNODE_REPLAY_CONCURRENCY).value(); }
+        @Override public int clusterControllerHeapManyNodesThreshold() { return flag(Flags.CLUSTER_CONTROLLER_HEAP_MANY_NODES_THRESHOLD).value(); }
+        @Override public double clusterControllerHeapAdjustmentFactorManyNodes() { return flag(Flags.CLUSTER_CONTROLLER_HEAP_ADJUSTMENT_FACTOR_MANY_NODES).value(); }
         @Override public boolean forceDisableOnnxModelOptimization() { return flag(PermanentFlags.FORCE_DISABLE_ONNX_MODEL_OPTIMIZATION).value(); }
-        @Override public boolean failWhenConfiguringIndexedMapOfArray() { return flag(Flags.FAIL_WHEN_CONFIGURING_INDEXED_MAP_OF_ARRAY).value(); }
         @Override public String allowStructFieldIndex() { return flag(Flags.ALLOW_STRUCT_FIELD_INDEX).value(); }
         @Override public boolean requireStrictlyIncreasingClusterStateVersions() { return flag(PermanentFlags.REQUIRE_STRICTLY_INCREASING_CLUSTER_STATE_VERSIONS).value(); }
         @Override public boolean commerceDiscovery() { return flag(Flags.COMMERCE_DISCOVERY).value(); }
         @Override public boolean enableLandlock() { return flag(Flags.ENABLE_LANDLOCK).value(); }
         @Override public boolean enableLegacyFeedHandler() { return flag(Flags.ENABLE_LEGACY_FEED_HANDLER).value(); }
         @Override public boolean productDiscovery() { return flag(Flags.PRODUCT_DISCOVERY).value(); }
+        @Override public boolean rejectPredicateFeedOutsideBounds() { return flag(Flags.REJECT_PREDICATE_FEED_OUTSIDE_BOUNDS).value(); }
         @Override public boolean useMlModelImportCache() { return flag(Flags.USE_ML_MODEL_IMPORT_CACHE).value(); }
+        @Override public boolean summaryCacheSizePerDocumentType() { return flag(Flags.SUMMARY_CACHE_SIZE_PER_DOCUMENT_TYPE).value(); }
+        @Override public boolean hostedEndpointTls13() { return flag(Flags.HOSTED_ENDPOINT_TLS13).value(); }
 
         private static OptionalInt toOptionalInt(int value) {
             return value > 0 ? OptionalInt.of(value) : OptionalInt.empty();
@@ -304,6 +311,7 @@ public class ModelContextImpl implements ModelContext {
         private final CloudAccount cloudAccount;
         private final CloudResourceTags cloudResourceTags;
         private final List<DataplaneToken> dataplaneTokens;
+        private final boolean firstModel;
 
         public Properties(ApplicationId applicationId,
                           Version modelVersion,
@@ -311,6 +319,7 @@ public class ModelContextImpl implements ModelContext {
                           Set<ContainerEndpoint> endpoints,
                           boolean isBootstrap,
                           boolean isFirstTimeDeployment,
+                          boolean firstModel,
                           FlagSource flagSource,
                           Optional<EndpointCertificateSecrets> endpointCertificateSecrets,
                           Optional<AthenzDomain> athenzDomain,
@@ -336,6 +345,7 @@ public class ModelContextImpl implements ModelContext {
             this.endpoints = endpoints;
             this.isBootstrap = isBootstrap;
             this.isFirstTimeDeployment = isFirstTimeDeployment;
+            this.firstModel = firstModel;
             this.endpointCertificateSecrets = endpointCertificateSecrets;
             this.athenzDomain = athenzDomain;
             this.quota = maybeQuota.orElseGet(Quota::unlimited);
@@ -369,13 +379,17 @@ public class ModelContextImpl implements ModelContext {
         @Override public CloudResourceTags cloudResourceTags() { return cloudResourceTags; }
         @Override public List<DataplaneToken> dataplaneTokens() { return dataplaneTokens; }
         @Override public boolean allowDisableMtls() { return flag(PermanentFlags.ALLOW_DISABLE_MTLS).value(); }
-        @Override public List<String> tlsCiphersOverride() { return flag(PermanentFlags.TLS_CIPHERS_OVERRIDE).value(); }
         @Override public List<String> environmentVariables() { return flag(PermanentFlags.ENVIRONMENT_VARIABLES).value(); }
         @Override public boolean allowUserFilters() { return flag(PermanentFlags.ALLOW_USER_FILTERS).value(); }
         @Override public Duration endpointConnectionTtl() { return Duration.ofSeconds(flag(PermanentFlags.ENDPOINT_CONNECTION_TTL).value()); }
         @Override public List<String> requestPrefixForLoggingContent() { return flag(PermanentFlags.LOG_REQUEST_CONTENT).value(); }
         @Override public List<String> jdiscHttpComplianceViolations() { return flag(PermanentFlags.JDISC_HTTP_COMPLIANCE_VIOLATIONS).value(); }
         @Override public ModelContext.FeatureFlag<String> jvmGCOptionsFlag() { return flag(PermanentFlags.JVM_GC_OPTIONS); }
+        @Override public boolean earlyProvisioning() {
+            // Not sure Properties should expose `firstModel` itself, since its value is subtle, and it may lead
+            // to subtle bugs if relied upon wrongly. Eventually, the flag should become true and can be removed.
+            return hostedVespa && firstModel && flag(Flags.EARLY_PROVISIONING).value();
+        }
 
         private <T, F extends Flag<T, F>, U extends UnboundFlag<T, F, U>> ModelContext.FeatureFlag<T> flag(U unboundFlag) {
             return new FeatureFlag<>(unboundFlag, flagSource, applicationId, modelVersion);

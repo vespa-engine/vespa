@@ -9,7 +9,7 @@
 
 #include <memory>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.dictionarywordreader");
 
 namespace search::diskindex {
@@ -27,7 +27,7 @@ bool DictionaryWordReader::open(const std::string& dictionaryName, const std::st
     _old2newwordfile = std::make_unique<Fast_BufferedFile>();
     _dictFile = std::make_unique<PageDict4FileSeqRead>();
     if (!_dictFile->open(dictionaryName, tuneFileRead)) {
-        LOG(error, "Could not open dictionary %s: %s", dictionaryName.c_str(), getLastErrorString().c_str());
+        LOGF(error, "Could not open dictionary {}: {}", dictionaryName, getLastErrorString());
         return false;
     }
     _wordNum = noWordNum();
@@ -49,7 +49,7 @@ void DictionaryWordReader::writeNewWordNum(uint64_t newWordNum) {
 
 void DictionaryWordReader::close() {
     if (!_dictFile->close()) {
-        LOG(error, "Error closing input dictionary");
+        LOGF(error, "Error closing input dictionary");
     }
     bool sync_ok = _old2newwordfile->Sync();
     CHECK(sync_ok);

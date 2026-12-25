@@ -4,11 +4,12 @@
 
 #include <vespa/check_require.h>
 
+#include <format>
+
 using document::BucketId;
 using document::DocumentId;
 using document::DocumentTypeRepo;
 using document::GlobalId;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -38,7 +39,7 @@ void RemoveOperationWithDocId::deserialize(vespalib::nbostream& is, const Docume
 }
 
 std::string RemoveOperationWithDocId::toString() const {
-    return make_string("Remove(%s, %s)", _docId.getScheme().toString().c_str(), docArgsToString().c_str());
+    return std::format("Remove({}, {})", _docId.getScheme().toString(), docArgsToString());
 }
 
 RemoveOperationWithGid::RemoveOperationWithGid() : RemoveOperation(FeedOperation::REMOVE_GID), _gid(), _docType() {
@@ -72,7 +73,7 @@ void RemoveOperationWithGid::deserialize(vespalib::nbostream& is, const Document
 }
 
 std::string RemoveOperationWithGid::toString() const {
-    return make_string("RemoveGid(%s, %s, %s)", _gid.toString().c_str(), _docType.c_str(), docArgsToString().c_str());
+    return std::format("RemoveGid({}, {}, {})", _gid.toString(), _docType, docArgsToString());
 }
 
 } // namespace proton

@@ -38,9 +38,8 @@ struct IDocumentMetaStore : public search::IDocumentMetaStore, public ISimpleDoc
     // Lids are stored as keys in the tree, sorted by their gid counterpart.
     // The LidGidKeyComparator class maps from lids -> metadata by using the metadata store.
     // TODO(geirst): move this typedef and iterator functions away from this interface.
-    using TreeType =
-        vespalib::btree::BTree<documentmetastore::GidToLidMapKey, vespalib::btree::BTreeNoLeafData,
-                               vespalib::btree::NoAggregated, const documentmetastore::LidGidKeyComparator&>;
+    using TreeType = vespalib::btree::BTree<documentmetastore::GidToLidMapKey, void, vespalib::btree::NoAggregated,
+                                            const documentmetastore::LidGidKeyComparator&>;
     using Iterator = TreeType::Iterator;
     using SP = std::shared_ptr<IDocumentMetaStore>;
 

@@ -111,8 +111,12 @@ schema spotcheck {
             }
         }
 
-        field sparse_features type tensor<double>(category{}) {
+        field sparse_features type tensor<float>(category{}) {
             indexing: attribute
+            attribute {
+                fast-rank
+                searchable-labels
+            }
         }
 
         field matrix type tensor<bfloat16>(d0[10], d1[20]) {
@@ -334,11 +338,11 @@ schema spotcheck {
         }
 
         function bm25_score() {
-            expression: 2 * bm25(title) + bm25(body)
+            2 * bm25(title) + bm25(body)
         }
 
         function semantic_score() {
-            expression: closeness(field, embedding)
+            closeness(field, embedding)
         }
 
         function hybrid_score() {
@@ -402,15 +406,15 @@ schema spotcheck {
         }
 
         function onnx_score() {
-            expression: sum(onnxModel(cross_encoder).logits)
+            sum(onnxModel(cross_encoder).logits)
         }
 
         function xgboost_score() {
-            expression: xgboost("models/xgboost-model.json")
+            xgboost("models/xgboost-model.json")
         }
 
         function lightgbm_score() {
-            expression: lightgbm("models/lightgbm-model.json")
+            lightgbm("models/lightgbm-model.json")
         }
 
         # Tensor operations in expression
@@ -435,21 +439,21 @@ schema spotcheck {
 
         # Tensor generation and lambda
         function generate_tensor() {
-            expression: tensor<float>(d0[100])(d0 / 100.0)
+            tensor<float>(d0[100])(d0 / 100.0)
         }
 
         # Mathematical functions
         function math_demo() {
-            expression: pow(bm25(title), 2) + sqrt(abs(score)) + log(1 + count) + sigmoid(score - 0.5)
+            pow(bm25(title), 2) + sqrt(abs(score)) + log(1 + count) + sigmoid(score - 0.5)
         }
 
         # Foreach loop in ranking
         function term_significance() {
-            expression: foreach(terms, N, term(N).significance, true, max)
+            foreach(terms, N, term(N).significance, true, max)
         }
 
         function attribute_access() {
-            expression: attribute(count) + query(alpha) * 0.5
+            attribute(count) + query(alpha) * 0.5
         }
 
         second-phase {
@@ -489,7 +493,7 @@ schema spotcheck {
     # Rank profile with inline function
     rank-profile with_inline {
         function inline my_inline_fn() {
-            expression: 0
+            0
         }
 
         first-phase {

@@ -61,9 +61,6 @@ class JettyServerSpanHandler extends EventsHandler {
     private static final AttributeKey<String> ERROR_TYPE                = AttributeKey.stringKey("error.type");
 
     private static final TextMapGetter<Request> HEADER_GETTER = new TextMapGetter<>() {
-        @Override public Iterable<String> keys(Request request) {
-            return request.getHeaders().getFieldNamesCollection();
-        }
         @Override public String get(Request request, String key) {
             if (request == null) return null;
             return request.getHeaders().get(key);

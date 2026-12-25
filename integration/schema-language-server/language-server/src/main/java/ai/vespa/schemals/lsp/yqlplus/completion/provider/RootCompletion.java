@@ -113,6 +113,7 @@ public class RootCompletion implements CompletionProvider {
         if (last.isASTInstance(FROM.class) || isInsideSelectSources(last)) {
             if (last.isASTInstance(FROM.class)) {
                 ret.add(CompletionUtils.constructSnippet("sources", "sources ${1:*}"));
+                ret.add(CompletionUtils.constructBasic("*"));
             }
 
             if (last.isASTInstance(SOURCES.class)) {

@@ -17,12 +17,11 @@
 #include <vespa/vespalib/util/rand48.h>
 #include <vespa/vespalib/util/signalhandler.h>
 
-#include <cinttypes>
 #include <cstring>
 #include <optional>
 #include <sstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("pagedict4test");
 
 using search::bitcompression::PageDict4PLookupRes;
@@ -97,12 +96,12 @@ int PageDict4TestApp::main(int argc, char** argv) {
     }
     testWords();
 
-    LOG(info, "_stress is %s", _stress ? "true" : "false");
-    LOG(info, "_emptyWord is %s", _emptyWord ? "true" : "false");
-    LOG(info, "_firstWordForcedCommon is %s", _firstWordForcedCommon ? "true" : "false");
-    LOG(info, "_lastWordForcedCommon is %s", _lastWordForcedCommon ? "true" : "false");
+    LOGF(info, "_stress is {}", _stress);
+    LOGF(info, "_emptyWord is {}", _emptyWord);
+    LOGF(info, "_firstWordForcedCommon is {}", _firstWordForcedCommon);
+    LOGF(info, "_lastWordForcedCommon is {}", _lastWordForcedCommon);
 
-    LOG(info, "SUCCESS");
+    LOGF(info, "SUCCESS");
     return 0;
 }
 
@@ -269,7 +268,7 @@ void checkCounts(const std::string& word, const PostingListCounts& counts, const
 void testWords(const std::string& logname, vespalib::Rand48& rnd, std::optional<uint32_t> mmap_file_size_threshold,
                uint64_t numWordIds, uint32_t tupleCount, uint32_t chunkSize, uint32_t ssPad, uint32_t spPad,
                uint32_t pPad, bool emptyWord, bool firstWordForcedCommon, bool lastWordForcedCommon) {
-    LOG(info, "%s: word test start", logname.c_str());
+    LOGF(info, "{}: word test start", logname);
     std::vector<WordCounts> myrand;
     makeWords(myrand, rnd, numWordIds, tupleCount, emptyWord, firstWordForcedCommon, lastWordForcedCommon);
 
@@ -277,7 +276,7 @@ void testWords(const std::string& logname, vespalib::Rand48& rnd, std::optional<
     for (std::vector<WordCounts>::const_iterator i = myrand.begin(), ie = myrand.end(); i != ie; ++i) {
         makeCounts(xcounts, *i, chunkSize);
     }
-    LOG(info, "%s: word counts generated", logname.c_str());
+    LOGF(info, "{}: word counts generated", logname);
 
     Writer w(chunkSize, numWordIds, ssPad, spPad, pPad);
 
@@ -288,9 +287,8 @@ void testWords(const std::string& logname, vespalib::Rand48& rnd, std::optional<
     }
     w.flush();
 
-    LOG(info, "%s: Used %" PRIu64 "+%" PRIu64 "+%" PRIu64 " bits for %d words", logname.c_str(),
-        w._buffers._p.get_file_bit_size(), w._buffers._sp.get_file_bit_size(), w._buffers._ss.get_file_bit_size(),
-        (int)myrand.size());
+    LOGF(info, "{}: Used {}+{}+{} bits for {} words", logname, w._buffers._p.get_file_bit_size(),
+         w._buffers._sp.get_file_bit_size(), w._buffers._ss.get_file_bit_size(), myrand.size());
 
     StartOffset checkOffset;
 
@@ -309,7 +307,7 @@ void testWords(const std::string& logname, vespalib::Rand48& rnd, std::optional<
             checkOffset._accNumDocs += counts._numDocs;
         }
         CHECK(r._decoders.pd.getReadOffset() == w._buffers._p.get_file_bit_size());
-        LOG(info, "%s: words seqRead test OK", logname.c_str());
+        LOGF(info, "{}: words seqRead test OK", logname);
     }
 
     {
@@ -325,7 +323,7 @@ void testWords(const std::string& logname, vespalib::Rand48& rnd, std::optional<
             checkCounts(i->_word, counts, checkOffset, *i, chunkSize);
             CHECK(checkWordNum == wordNum);
         }
-        LOG(info, "%s: word randRead test OK", logname.c_str());
+        LOGF(info, "{}: word randRead test OK", logname);
     }
 
     Schema                schema;
@@ -358,7 +356,7 @@ void testWords(const std::string& logname, vespalib::Rand48& rnd, std::optional<
         CHECK(closeres);
         (void)closeres;
 
-        LOG(info, "%s: pagedict4 written", logname.c_str());
+        LOGF(info, "{}: pagedict4 written", logname);
     }
     {
         std::unique_ptr<DictionaryFileSeqRead> dr;
@@ -400,7 +398,7 @@ void testWords(const std::string& logname, vespalib::Rand48& rnd, std::optional<
         CHECK(closeres);
         (void)closeres;
 
-        LOG(info, "%s: pagedict4 seqverify OK", logname.c_str());
+        LOGF(info, "{}: pagedict4 seqverify OK", logname);
     }
     {
         std::unique_ptr<DictionaryFileRandRead> drr;
@@ -464,7 +462,7 @@ void testWords(const std::string& logname, vespalib::Rand48& rnd, std::optional<
         lres = drr->lookup(notfoundword, checkWordNum, rOffsetAndCounts);
         CHECK(!lres);
         (void)lres;
-        LOG(info, "Lookup beyond dict EOF gave wordnum %d", (int)checkWordNum);
+        LOGF(info, "Lookup beyond dict EOF gave wordnum {}", checkWordNum);
 
         if (firstWordForcedCommon) {
             if (!emptyWord) {
@@ -502,7 +500,7 @@ void testWords(const std::string& logname, vespalib::Rand48& rnd, std::optional<
         bool closeres = drr->close();
         CHECK(closeres);
         (void)closeres;
-        LOG(info, "%s: pagedict4 randverify OK", logname.c_str());
+        LOGF(info, "{}: pagedict4 randverify OK", logname);
     }
 }
 

@@ -40,7 +40,7 @@ private:
         Metadata();
         ~Metadata();
     };
-    using LinkArrayStore = typename HnswGraph<type>::LinkArrayStore;
+    using LinkArrayStore = HnswGraph<type>::LinkArrayStore;
     const LinkArrayStore&                 _graph_links;
     Metadata                              _metadata;
     vespalib::GenerationGuard             _guard;

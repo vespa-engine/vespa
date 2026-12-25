@@ -375,9 +375,9 @@ public class TensorParserTestCase {
 
     @Test
     public void testIllegalStrings() {
-        assertIllegal("A dimension name must be an identifier or integer, not ''x''",
+        assertIllegal("A dimension name must be an identifier, not ''x''",
                       "{{'x':\"l0\"}:1.0}");
-        assertIllegal("A dimension name must be an identifier or integer, not '\"x\"'",
+        assertIllegal("A dimension name must be an identifier, not '\"x\"'",
                       "{{\"x\":\"l0\", \"y\":\"l0\"}:1.0, {\"x\":\"l0\", \"y\":\"l1\"}:2.0}");
  //     assertIllegal("At {x:0}: '1-.0' is not a valid double",
  //                   "{{x:0}:1-.0}");
@@ -395,6 +395,34 @@ public class TensorParserTestCase {
                       "{{x:0}:1.0} foo");
         assertIllegal("Expected ':' after 'tensor'",
                       "tensor(i[3])(i)");
+    }
+
+    @Test
+    public void testDenseSubspacesOfMixedTensors() {
+        assertEquals(Tensor.Builder.of(TensorType.fromSpec("tensor(key{},x[2],y[2])"))
+                                   .cell(TensorAddress.ofLabels("a", "0", "0"), 1)
+                                   .cell(TensorAddress.ofLabels("a", "0", "1"), 2)
+                                   .cell(TensorAddress.ofLabels("a", "1", "0"), 3)
+                                   .cell(TensorAddress.ofLabels("a", "1", "1"), 4)
+                                   .cell(TensorAddress.ofLabels("b", "0", "0"), 5)
+                                   .cell(TensorAddress.ofLabels("b", "0", "1"), 6)
+                                   .cell(TensorAddress.ofLabels("b", "1", "0"), 7)
+                                   .cell(TensorAddress.ofLabels("b", "1", "1"), 8).build(),
+                     Tensor.from("tensor(key{},x[2],y[2]):{a:[1,2,3,4], b:[[5,6],[7,8]]}"));
+
+        // Hex, flat and nested subspaces can be mixed in one tensor
+        assertEquals("tensor<int8>(key{},x[2],y[2]):{a:[[1.0, 2.0], [3.0, 4.0]], b:[[5.0, 6.0], [7.0, 8.0]], " +
+                     "c:[[9.0, 10.0], [11.0, 12.0]], d:[[13.0, 14.0], [15.0, 16.0]]}",
+                     Tensor.from("tensor<int8>(key{},x[2],y[2]):" +
+                                 "{a:01020304, b:[5,6,7,8], c: [ [9,10], [11,12] ], d:0D0E0F10}").toString());
+
+        // Positions in messages are relative to the start of the subspace
+        assertIllegal("At value position 15: '4-' is not a valid double",
+                      "tensor(key{},x[2]):{a:[1,2], b:[3,4-]}");
+        assertIllegal("At value position 16: Expected a ']' but got ','",
+                      "tensor(key{},x[2]):{a:[1,2], b:[3,4,5]}");
+        assertIllegal("Malformed tensor string '[3,4': Expected a ',', ']' or '}', ':' after position 4",
+                      "tensor(key{},x[2]):{a:[1,2], b:[3,4");
     }
 
     private void assertIllegal(String message, String tensor) {

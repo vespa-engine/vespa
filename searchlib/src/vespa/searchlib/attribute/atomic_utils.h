@@ -25,6 +25,6 @@ public:
     using type = vespalib::datastore::EntryRef;
 };
 
-template <class MaybeAtomicValue> using NonAtomicValue_t = typename NonAtomicValue<MaybeAtomicValue>::type;
+template <class MaybeAtomicValue> using NonAtomicValue_t = NonAtomicValue<MaybeAtomicValue>::type;
 
 } // namespace search::attribute::atomic_utils

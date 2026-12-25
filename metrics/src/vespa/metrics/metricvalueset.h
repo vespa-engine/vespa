@@ -49,7 +49,7 @@ struct MetricValueClass {
 };
 
 template <typename ValueClass> class MetricValueSet {
-    using AtomicValues = typename ValueClass::AtomicImpl;
+    using AtomicValues = ValueClass::AtomicImpl;
     std::array<AtomicValues, 3> _values;
     std::atomic<uint32_t>       _activeValueIndex;
     std::atomic<uint32_t>       _flags;

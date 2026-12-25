@@ -8,7 +8,7 @@ schema tensorfromlabelsbad {
     rank-profile myprofile {
         # the offset dimension is required
         function missing_offset_dimension() {
-            expression: sum(tensorFromLabelsWithOffset(attribute(tags), tag))
+            sum(tensorFromLabelsWithOffset(attribute(tags), tag))
         }
     }
 }

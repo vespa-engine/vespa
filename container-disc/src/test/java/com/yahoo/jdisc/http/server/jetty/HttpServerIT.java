@@ -73,6 +73,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import java.util.zip.Deflater;
 
 import static com.yahoo.jdisc.Response.Status.BAD_REQUEST;
 import static com.yahoo.jdisc.Response.Status.GATEWAY_TIMEOUT;
@@ -638,6 +639,19 @@ public class HttpServerIT {
     }
 
     @Test
+    void requireThatGzipEncodingWorksAtLevelZero() throws IOException {
+        var config = new ServerConfig.Builder().responseCompressionLevel(Deflater.NO_COMPRESSION);
+        var driver = JettyTestDriver.newConfiguredInstance(new ReadThenRespondRequestHandler(1024),
+                                                           config, new ConnectorConfig.Builder());
+        driver.client().newGet("/status.html")
+                .addHeader(HttpHeaders.ACCEPT_ENCODING, "gzip")
+                .execute()
+                .expectStatusCode(is(OK))
+                .expectHeader(HttpHeaders.CONTENT_ENCODING, is("gzip"));
+        assertTrue(driver.close());
+    }
+
+    @Test
     void requireThatResponseStatsAreCollected() throws Exception {
         RequestTypeHandler handler = new RequestTypeHandler();
         var cfg = new ServerConfig.Builder().metric(new ServerConfig.Metric.Builder().reporterEnabled(false));
@@ -827,7 +841,7 @@ public class HttpServerIT {
             var req = new HttpGet("http://localhost:" + listenPort + "/");
             client.execute(req, (HttpClientResponseHandler<Void>) response -> {
                 assertEquals(BAD_REQUEST, response.getCode());
-                var content = EntityUtils.toString(response.getEntity());
+                var content = EntityUtils.toString(response.getEntity(), Integer.MAX_VALUE);
                 assertTrue(content.contains("HTTP ERROR 400 No Host"), content);
                 return null;
             });
@@ -839,7 +853,7 @@ public class HttpServerIT {
             var req = new HttpGet("http://localhost:" + listenPort + "/");
             client.execute(req, (HttpClientResponseHandler<Void>) response -> {
                 assertEquals(BAD_REQUEST, response.getCode());
-                var content = EntityUtils.toString(response.getEntity());
+                var content = EntityUtils.toString(response.getEntity(), Integer.MAX_VALUE);
                 assertTrue(content.contains("HTTP ERROR 400 Blank Host"), content);
                 return null;
             });

@@ -10,7 +10,7 @@
 #include <vespa/searchlib/tensor/tensor_attribute.h>
 #include <vespa/vespalib/util/exceptions.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.attribute.document_field_retriever");
 
 using document::ArrayFieldValue;
@@ -123,7 +123,7 @@ void setValue(DocumentIdT lid, Document& doc, const document::Field& field, cons
         break;
     }
     default:
-        LOG(warning, "Unknown attribute collection type in attribute.");
+        LOGF(warning, "Unknown attribute collection type in attribute.");
         break;
     }
 }
@@ -159,8 +159,6 @@ void DocumentFieldRetriever::populate(DocumentIdT lid, Document& doc, const docu
     switch (attr.getBasicType()) {
     case BasicType::BOOL:
         return setValue<IAttributeVector::largeint_t, bool, document::BoolFieldValue>(lid, doc, field, attr);
-    case BasicType::UINT2:
-    case BasicType::UINT4:
     case BasicType::INT8:
         return setValue<IAttributeVector::largeint_t, int8_t, document::ByteFieldValue>(lid, doc, field, attr);
     case BasicType::INT16:
@@ -186,7 +184,7 @@ void DocumentFieldRetriever::populate(DocumentIdT lid, Document& doc, const docu
         // Reference attribute doesn't store full document id.
         break;
     default:
-        LOG(warning, "Unknown attribute data type in attribute.");
+        LOGF(warning, "Unknown attribute data type in attribute.");
     }
 }
 

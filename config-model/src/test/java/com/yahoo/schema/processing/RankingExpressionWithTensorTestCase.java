@@ -142,7 +142,7 @@ public class RankingExpressionWithTensorTestCase {
         RankProfileSearchFixture f = new RankProfileSearchFixture(
                 "  rank-profile my_profile {\n" +
                         "    function my_macro() {\n" +
-                        "      expression: sum(my_tensor)\n" +
+                        "      sum(my_tensor)\n" +
                         "    }\n" +
                         "    first-phase {\n" +
                         "      expression: 5.0 + my_macro\n" +

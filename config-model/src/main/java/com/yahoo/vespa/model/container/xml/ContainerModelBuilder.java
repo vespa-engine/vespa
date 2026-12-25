@@ -30,6 +30,7 @@ import com.yahoo.config.provision.ClusterMembership;
 import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.config.provision.DataplaneToken;
 import com.yahoo.config.provision.HostName;
+import com.yahoo.config.provision.NodeResources;
 import com.yahoo.config.provision.NodeType;
 import com.yahoo.config.provision.SidecarSpec;
 import com.yahoo.config.provision.Zone;
@@ -57,7 +58,6 @@ import com.yahoo.text.XML;
 import com.yahoo.vespa.defaults.Defaults;
 import com.yahoo.vespa.model.AbstractService;
 import com.yahoo.vespa.model.HostResource;
-import com.yahoo.vespa.model.HostSystem;
 import com.yahoo.vespa.model.builder.xml.dom.BinaryUnit;
 import com.yahoo.vespa.model.builder.xml.dom.DomComponentBuilder;
 import com.yahoo.vespa.model.builder.xml.dom.DomHandlerBuilder;
@@ -105,6 +105,7 @@ import com.yahoo.vespa.model.container.http.JettyHttpServer;
 import com.yahoo.vespa.model.container.http.ssl.HostedSslConnectorFactory;
 import com.yahoo.vespa.model.container.http.ssl.HostedSslConnectorFactory.SslClientAuth;
 import com.yahoo.vespa.model.container.http.xml.HttpBuilder;
+import com.yahoo.vespa.model.container.ml.OnnxModelSpec;
 import com.yahoo.vespa.model.container.processing.ProcessingChains;
 import com.yahoo.vespa.model.container.search.ContainerSearch;
 import com.yahoo.vespa.model.container.search.PageTemplates;
@@ -120,6 +121,7 @@ import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -158,12 +160,14 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
 
     public enum Networking { disable, enable }
 
-    private ApplicationPackage app;
     private final boolean standaloneBuilder;
     private final Networking networking;
     private final boolean rpcServerEnabled;
     private final boolean httpServerEnabled;
-    protected DeployLogger deployLogger;
+
+    // These are set in doBuild()
+    private ApplicationPackage app = null;
+    private DeployLogger deployLogger = null;
 
     public static final List<ConfigModelId> configModelIds = List.of(ConfigModelId.fromName(CONTAINER_TAG));
 
@@ -182,6 +186,11 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
     @Override
     public List<ConfigModelId> handlesElements() {
         return configModelIds;
+    }
+
+    @Override
+    public List<ClusterSpec> collectAllocationRequests(Element element, ConfigModelContext context) {
+        return standaloneBuilder ? List.of() : allocationRequest(element, context).stream().toList();
     }
 
     @Override
@@ -232,8 +241,10 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         addHttp(deployState, spec, cluster, context);
 
         // Decided before addNodes, which provisions the Triton sidecar, and before addModelEvaluationRuntime,
-        // which chooses between the embedded ONNX runtime and TritonOnnxRuntime.
-        cluster.setUsesTriton(shouldUseTriton(cluster, spec, context));
+        // which chooses between the embedded and Triton runtimes for ONNX and for llama.cpp.
+        // The two are independent: GGUF embedders alone don't move the ONNX runtime to Triton, and vice versa.
+        cluster.setUsesTritonForOnnx(shouldUseTritonForOnnx(cluster, spec, context));
+        cluster.setUsesTritonForLlamacpp(shouldUseTritonForLlamacpp(cluster, context));
         addNodes(cluster, spec, context);
 
         addModelEvaluationRuntime(deployState, cluster);
@@ -253,18 +264,31 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         addParameterStoreValidationHandler(cluster, deployState);
     }
 
-    private boolean shouldUseTriton(ApplicationContainerCluster cluster, Element spec, ConfigModelContext context) {
-        var deployState = context.getDeployState();
+    private boolean shouldUseTritonForOnnx(ApplicationContainerCluster cluster, Element spec, ConfigModelContext context) {
+        return isTritonEnabled(cluster, context.getDeployState()) && hasOnnxModels(cluster, spec, context);
+    }
+
+    private boolean shouldUseTritonForLlamacpp(ApplicationContainerCluster cluster, ConfigModelContext context) {
+        DeployState deployState = context.getDeployState();
+        return isTritonEnabled(cluster, deployState) && (hasGgufEmbedders(cluster) || deployState.requiresGgufModels());
+    }
+
+    private static boolean isTritonEnabled(ApplicationContainerCluster cluster, DeployState deployState) {
         // The Triton runtime requires a sidecar provider, injected e.g. in hosted Vespa.
         if (deployState.getSidecarProvider().isEmpty()) return false;
         var isPublicCloud = deployState.zone().system().isPublicCloudLike();
-        var hasOnnxModels = hasOnnxModels(cluster, spec, context);
         var useTritonFeatureFlagValue = deployState.featureFlags()
                                                    .useTritonFlag()
                                                    .withClusterType(ClusterSpec.Type.container)
                                                    .withClusterId(cluster.id())
                                                    .value();
-        return useTritonFeatureFlagValue && isPublicCloud && hasOnnxModels;
+        return useTritonFeatureFlagValue && isPublicCloud;
+    }
+
+    // Matches by class name, so that it also finds GGUF embedders declared with a class instead of the gguf-embedder type.
+    private static boolean hasGgufEmbedders(ApplicationContainerCluster cluster) {
+        return cluster.getAllComponents().stream()
+                      .anyMatch(component -> ContainerModelEvaluation.GGUF_EMBEDDER_CLASS.equals(component.getClassId().getName()));
     }
 
     /**
@@ -289,16 +313,21 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         return false;
     }
 
-    private List<SidecarSpec> getSidecars(ApplicationContainerCluster cluster, DeployState deployState, NodesSpecification nodesSpecification) {
+    private List<SidecarSpec> getSidecars(ApplicationContainerCluster cluster, DeployState deployState, NodeResources minNodeResources) {
         if (deployState.getSidecarProvider().isEmpty()) return List.of();
 
-        var neededSidecars = cluster.usesTriton() ? Set.of(SidecarProvider.TRITON_SIDECAR_NAME) : Set.<String>of();
+        var capabilities = new HashSet<String>();
+        if (cluster.usesTritonForOnnx()) capabilities.add(SidecarProvider.TRITON_ONNX_CAPABILITY);
+        if (cluster.usesTritonForLlamacpp()) capabilities.add(SidecarProvider.TRITON_LLAMACPP_CAPABILITY);
+        var sidecarNamesWithCapabilities = capabilities.isEmpty()
+                ? Map.<String, Set<String>>of()
+                : Map.of(SidecarProvider.TRITON_SIDECAR_NAME, Set.copyOf(capabilities));
         var sidecars = deployState.getSidecarProvider().get()
                 .getSidecars(deployState.getProperties().applicationId(),
                              deployState.getVespaVersion(),
                              cluster.id(),
-                             nodesSpecification.minResources().nodeResources(),
-                             neededSidecars);
+                             minNodeResources,
+                             sidecarNamesWithCapabilities);
         if (sidecars.stream().map(SidecarSpec::id).distinct().count() < sidecars.size()
                 || sidecars.stream().map(SidecarSpec::name).distinct().count() < sidecars.size())
             throw new IllegalArgumentException("Sidecars in " + cluster + " must have unique ids and names: " + sidecars);
@@ -715,8 +744,8 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         // If the deployment contains certificate/private key reference, setup TLS port
         var builder = HostedSslConnectorFactory.builder(serverName, getMtlsDataplanePort(state, cluster))
                 .proxyProtocol(state.zone().cloud().useProxyProtocol() || enableTokenSupport(state, cluster))
-                .tlsCiphersOverride(state.getProperties().tlsCiphersOverride())
                 .endpointConnectionTtl(state.getProperties().endpointConnectionTtl())
+                .tls13(state.featureFlags().hostedEndpointTls13())
                 .requestPrefixForLoggingContent(state.getProperties().requestPrefixForLoggingContent())
                 .httpComplianceViolations(state.getProperties().jdiscHttpComplianceViolations());
         var endpointCert = state.endpointCertificateSecrets().orElse(null);
@@ -945,7 +974,7 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
                 onnxModel.setOptimizeModel(false);
         }
         for (OnnxModel onnxModel : models.asMap().values())
-            cluster.onnxModelCostCalculator().registerModel(context.getApplicationPackage().getFile(onnxModel.getFilePath()), onnxModel.onnxModelOptions());
+            cluster.registerMlModel(OnnxModelSpec.of(context.getApplicationPackage().getFile(onnxModel.getFilePath()), onnxModel.onnxModelOptions()));
 
         cluster.setModelEvaluation(new ContainerModelEvaluation(cluster, profiles, models));
     }
@@ -1008,13 +1037,23 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         cluster.addPlatformBundle(ContainerModelEvaluation.MODEL_EVALUATION_BUNDLE_FILE);
         cluster.addPlatformBundle(ContainerModelEvaluation.MODEL_INTEGRATION_BUNDLE_FILE);
         cluster.addPlatformBundle(ContainerModelEvaluation.ONNXRUNTIME_BUNDLE_FILE);
+
         /* The ONNX runtime is always available for injection to any component */
-        if (cluster.usesTriton()) {
+        if (cluster.usesTritonForOnnx()) {
             cluster.addSimpleComponent(
                     ContainerModelEvaluation.TRITON_ONNX_RUNTIME_CLASS, null, ContainerModelEvaluation.INTEGRATION_BUNDLE_NAME);
         } else {
             cluster.addSimpleComponent(
                     ContainerModelEvaluation.EMBEDDED_ONNX_RUNTIME_CLASS, null, ContainerModelEvaluation.INTEGRATION_BUNDLE_NAME);
+        }
+
+        /* The llama.cpp runtime is always available for injection to any component */
+        if (cluster.usesTritonForLlamacpp()) {
+            cluster.addSimpleComponent(
+                    ContainerModelEvaluation.TRITON_LLAMACPP_RUNTIME_CLASS, null, ContainerModelEvaluation.INTEGRATION_BUNDLE_NAME);
+        } else {
+            cluster.addSimpleComponent(
+                    ContainerModelEvaluation.EMBEDDED_LLAMACPP_RUNTIME_CLASS, null, ContainerModelEvaluation.INTEGRATION_BUNDLE_NAME);
         }
         /* Add runtime providing utilities such as metrics to embedder implementations */
         cluster.addSimpleComponent(
@@ -1166,14 +1205,17 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
      * simultaneously for all active config models.
      */
     private void addNodesFromXml(ApplicationContainerCluster cluster, Element containerElement, ConfigModelContext context) {
+        Optional<ClusterSpec> allocationRequest = allocationRequest(containerElement, context);
         Element nodesElement = XML.getChild(containerElement, "nodes");
         if (nodesElement == null) {
-            var nodes = allocateWithoutNodesTag(cluster, context);
+            var nodes = allocationRequest.map(request -> allocateNodes(cluster, request, context))
+                                         .orElseGet(() -> singleHostContainerCluster(cluster, cluster.hostSystem().getHost(Container.SINGLENODE_CONTAINER_SERVICESPEC), context));
             cluster.addContainers(nodes);
             cluster.setJvmGCOptions(buildJvmGCOptions(context, cluster, null));
             applyPerContainerGCOptions(nodes, context, cluster, null);
         } else {
-            List<ApplicationContainer> nodes = createNodes(cluster, containerElement, nodesElement, context);
+            List<ApplicationContainer> nodes = allocationRequest.map(request -> allocateNodes(cluster, request, context))
+                                                                .orElseGet(() -> createNodesFromNodeList(context.getDeployState(), cluster, nodesElement));
             var xmlGcOptions = extractJvmOptions(nodes, cluster, nodesElement, context);
             applyDefaultPreload(nodes, nodesElement, context.getDeployState().getDeployLogger());
             var envVars = getEnvironmentVariables(XML.getChild(nodesElement, ENVIRONMENT_VARIABLES_ELEMENT)).entrySet();
@@ -1189,7 +1231,53 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         }
     }
 
-    private ZoneEndpoint zoneEndpoint(ConfigModelContext context, ClusterSpec.Id cluster) {
+    /**
+     * Returns the cluster to request hosts for from the host provisioner for the given container element,
+     * or empty if its nodes are not allocated by the host provisioner. The sidecars of the cluster are unknown,
+     * as they depend on the built cluster.
+     *
+     * <p>This alone decides what is requested, both when collecting allocation requests and when building,
+     * and must therefore be without side effects.</p>
+     */
+    private Optional<ClusterSpec> allocationRequest(Element containerElement, ConfigModelContext context) {
+        ClusterSpec.Id clusterId = ClusterSpec.Id.from(context.getProducerId());
+        try {
+            boolean hosted = context.getDeployState().isHosted();
+            Element nodesElement = XML.getChild(containerElement, "nodes");
+            if (nodesElement == null)
+                return hosted ? Optional.of(makeDefaultClusterSpec(clusterId, context)) : Optional.empty();
+            if (nodesElement.hasAttribute("type")) // internal use for hosted system infrastructure nodes
+                return Optional.of(makeClusterSpecFromNodeType(clusterId, nodesElement, context));
+            if (nodesElement.hasAttribute("count") || hosted) // regular, hosted node spec, count defaults to 1
+                return Optional.of(makeClusterSpecFromNodeCount(clusterId, containerElement, nodesElement, context));
+            return Optional.empty(); // the non-hosted option: a list of nodes
+        }
+        catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("In container cluster '" + clusterId.value() + "'", e);
+        }
+    }
+
+    /**
+     * Allocates the hosts of the given request, and returns the nodes of the given cluster on those.
+     *
+     * @param request the cluster to allocate hosts to, from {@link #allocationRequest}
+     */
+    private List<ApplicationContainer> allocateNodes(ApplicationContainerCluster cluster, ClusterSpec request, ConfigModelContext context) {
+        DeployState deployState = context.getDeployState();
+        try {
+            List<SidecarSpec> sidecars = request.capacity().type() == NodeType.tenant
+                    ? getSidecars(cluster, deployState, request.capacity().minResources().nodeResources())
+                    : List.of();
+            ClusterSpec clusterSpec = request.withSidecars(sidecars);
+            Map<HostResource, ClusterMembership> hosts = cluster.hostSystem().allocateHosts(clusterSpec, deployState);
+            return createNodesFromHosts(hosts, clusterSpec, cluster, deployState);
+        }
+        catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("In " + cluster, e);
+        }
+    }
+
+    private static ZoneEndpoint zoneEndpoint(ConfigModelContext context, ClusterSpec.Id cluster) {
         return context
                 .getApplicationPackage()
                 .getDeploymentSpec()
@@ -1210,18 +1298,6 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         return map;
     }
 
-    private List<ApplicationContainer> createNodes(ApplicationContainerCluster cluster, Element containerElement,
-                                                   Element nodesElement, ConfigModelContext context) {
-        if (nodesElement.hasAttribute("type")) // internal use for hosted system infrastructure nodes
-            return createNodesFromNodeType(cluster, nodesElement, context);
-        else if (nodesElement.hasAttribute("count")) // regular, hosted node spec
-            return createNodesFromNodeCount(cluster, containerElement, nodesElement, context);
-        else if (cluster.isHostedVespa()) // default to 1 if node count is not specified
-            return createNodesFromNodeCount(cluster, containerElement, nodesElement, context);
-        else // the non-hosted option
-            return createNodesFromNodeList(context.getDeployState(), cluster, nodesElement);
-    }
-
     private static boolean applyMemoryPercentage(ApplicationContainerCluster cluster, String memoryPercentage) {
         try {
             if (memoryPercentage == null || memoryPercentage.isEmpty()) return false;
@@ -1235,32 +1311,6 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
         catch (NumberFormatException e) {
             throw new IllegalArgumentException("The memory percentage given for nodes in " + cluster +
                                                " must be given as an integer followe by '%'", e);
-        }
-    }
-
-    /** Allocate a container cluster without a nodes tag */
-    private List<ApplicationContainer> allocateWithoutNodesTag(ApplicationContainerCluster cluster, ConfigModelContext context) {
-        DeployState deployState = context.getDeployState();
-        HostSystem hostSystem = cluster.hostSystem();
-        if (deployState.isHosted()) {
-            // request just enough nodes to satisfy environment capacity requirement
-            int nodeCount = deployState.zone().environment().isProduction() ? 2 : 1;
-            deployState.getDeployLogger().logApplicationPackage(Level.INFO, "Using " + nodeCount + " nodes in " + cluster);
-            var nodesSpec = NodesSpecification.dedicated(nodeCount, context);
-            ClusterSpec.Id clusterId = ClusterSpec.Id.from(cluster.getName());
-            var sidecars = getSidecars(cluster, deployState, nodesSpec);
-            var hosts = nodesSpec.provision(hostSystem,
-                                            ClusterSpec.Type.container,
-                                            clusterId,
-                                            zoneEndpoint(context, clusterId),
-                                            deployState,
-                                            false,
-                                            context.clusterInfo().build(),
-                                            sidecars);
-            return createNodesFromHosts(hosts, nodesSpec.cluster(), cluster, context.getDeployState());
-        }
-        else {
-            return singleHostContainerCluster(cluster, hostSystem.getHost(Container.SINGLENODE_CONTAINER_SERVICESPEC), context);
         }
     }
 
@@ -1283,42 +1333,42 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
             throw new IllegalArgumentException("tester cannot run on more than 1 node, but " + nodes.maxResources().nodes() + " nodes were specified");
     }
 
-    private List<ApplicationContainer> createNodesFromNodeCount(ApplicationContainerCluster cluster, Element containerElement, Element nodesElement, ConfigModelContext context) {
-        try {
-            var nodesSpecification = NodesSpecification.from(new ModelElement(nodesElement), context);
-            requireFixedSizeSingularNodeIfTester(context, nodesSpecification);
-            var clusterId = ClusterSpec.Id.from(cluster.name());
-            var sidecars = getSidecars(cluster, context.getDeployState(), nodesSpecification);
-            Map<HostResource, ClusterMembership> hosts = nodesSpecification.provision(cluster.getRoot().hostSystem(),
-                                                                                      ClusterSpec.Type.container,
-                                                                                      clusterId,
-                                                                                      zoneEndpoint(context, clusterId),
-                                                                                      context.getDeployState(),
-                                                                                      getZooKeeper(containerElement) != null,
-                                                                                      context.clusterInfo().build(),
-                                                                                      sidecars);
-            return createNodesFromHosts(hosts, nodesSpecification.cluster(), cluster, context.getDeployState());
-        }
-        catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("In " + cluster, e);
-        }
+    /** Returns the cluster to allocate hosts to for the given nodes, with unknown sidecars. */
+    private static ClusterSpec makeClusterSpec(NodesSpecification nodesSpecification, ClusterSpec.Id clusterId, boolean stateful,
+                                               ConfigModelContext context) {
+        return nodesSpecification.makeClusterSpec(ClusterSpec.Type.container,
+                                                  clusterId,
+                                                  zoneEndpoint(context, clusterId),
+                                                  stateful,
+                                                  context.clusterInfo().build(),
+                                                  null);
     }
 
-    private List<ApplicationContainer> createNodesFromNodeType(ApplicationContainerCluster cluster,
-                                                               Element nodesElement,
-                                                               ConfigModelContext context) {
+    private static ClusterSpec makeDefaultClusterSpec(ClusterSpec.Id clusterId, ConfigModelContext context) {
+        // request just enough nodes to satisfy environment capacity requirement
+        int nodeCount = context.getDeployState().zone().environment().isProduction() ? 2 : 1;
+        var nodeSpecification = NodesSpecification.dedicated(nodeCount, context);
+        return makeClusterSpec(nodeSpecification, clusterId, false, context);
+    }
+
+    private static ClusterSpec makeClusterSpecFromNodeType(ClusterSpec.Id clusterId, Element nodesElement, ConfigModelContext context) {
         NodeType type = NodeType.valueOf(nodesElement.getAttribute("type"));
-        ClusterSpec clusterSpec = ClusterSpec.builder(ClusterSpec.Type.container,
-                                                      ClusterSpec.Id.from(cluster.getName()),
-                                                      Capacity.fromRequiredNodeType(type),
-                                                      context.getDeployState().getWantedNodeVespaVersion())
-                .vespaVersion(context.getDeployState().getWantedNodeVespaVersion())
-                .dockerImageRepository(context.getDeployState().getWantedDockerImageRepo())
-                .availabilityZones(context.availabilityZones())
-                .build();
-        Map<HostResource, ClusterMembership> hosts =
-                cluster.getRoot().hostSystem().allocateHosts(clusterSpec, context.getDeployState());
-        return createNodesFromHosts(hosts, clusterSpec, cluster, context.getDeployState());
+        return ClusterSpec.builder(ClusterSpec.Type.container,
+                                   clusterId,
+                                   Capacity.fromRequiredNodeType(type),
+                                   context.getDeployState().getWantedNodeVespaVersion())
+                          .vespaVersion(context.getDeployState().getWantedNodeVespaVersion())
+                          .dockerImageRepository(context.getDeployState().getWantedDockerImageRepo())
+                          .availabilityZones(context.availabilityZones())
+                          .build();
+    }
+
+    private static ClusterSpec makeClusterSpecFromNodeCount(ClusterSpec.Id clusterId, Element containerElement,
+                                                            Element nodesElement, ConfigModelContext context) {
+        var nodesSpecification = NodesSpecification.from(new ModelElement(nodesElement), context);
+        requireFixedSizeSingularNodeIfTester(context, nodesSpecification);
+        boolean stateful = getZooKeeper(containerElement) != null;
+        return makeClusterSpec(nodesSpecification, clusterId, stateful, context);
     }
 
     private List<ApplicationContainer> createNodesFromHosts(Map<HostResource, ClusterMembership> hosts,
@@ -1500,7 +1550,12 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
                                                 Element parent, String componentName) {
         for (Element component : XML.getChildren(parent, componentName)) {
             ModelIdResolver.resolveModelIds(component, deployState.isHosted());
-            cluster.addComponent(new DomComponentBuilder().build(deployState, cluster, component));
+            var builtComponent = new DomComponentBuilder().build(deployState, cluster, component);
+            cluster.addComponent(builtComponent);
+            // The models of {@code LocalLLM} and {@code OnnxEncoderDecoder} are registered only when the cluster uses {@code MlModelRegistry},
+            // so that the estimate of {@code OnnxModelCost} stays the same.
+            if (cluster instanceof ApplicationContainerCluster applicationCluster && applicationCluster.usesMlModelRegistry())
+                MlModelSpecBuilder.build(deployState, builtComponent.getClassId().getName(), component).forEach(applicationCluster::registerMlModel);
         }
     }
 

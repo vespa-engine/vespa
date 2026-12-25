@@ -10,9 +10,7 @@
 #include <vespa/searchlib/common/locationiterators.h>
 #include <vespa/vespalib/gtest/gtest.h>
 
-#include <cinttypes>
-
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("location_iterator_test");
 
 using namespace search;
@@ -53,7 +51,7 @@ private:
     void set_doc(IntegerAttribute* ia, uint32_t docid, const Position& p) {
         ia->clearDoc(docid);
         int64_t value = vespalib::geo::ZCurve::encode(p.first, p.second);
-        LOG(debug, "single: value for docid %u is %" PRId64, docid, value);
+        LOGF(debug, "single: value for docid {} is {}", docid, value);
         ia->update(docid, value);
         ia->commit();
         if (docid >= _positions.size()) {
@@ -94,14 +92,15 @@ public:
             _tfmd.setRawScore(0, 0.0);
             iterator->unpack(d);
             EXPECT_TRUE(_tfmd.has_ranking_data(d));
-            EXPECT_NE(_tfmd.getRawScore(), 0.0);
+            EXPECT_NE(_tfmd.getRawScore().value(), 0.0);
             int32_t dx = geo.point.x - _positions[d].first;
             int32_t dy = geo.point.y - _positions[d].second;
             double  sq_distance = dx * dx + dy * dy;
             double  dist = std::sqrt(sq_distance);
             double  score = 1.0 / (1.0 + (udeg_to_km * dist));
-            LOG(info, "distance[%u] = %.2f, rawscore = %.6f / expected %.6f", d, dist, _tfmd.getRawScore(), score);
-            EXPECT_DOUBLE_EQ(_tfmd.getRawScore(), score);
+            LOGF(info, "distance[{}] = {:.2f}, rawscore = {} / expected {}", d, dist, _tfmd.getRawScore().value(),
+                 score);
+            EXPECT_DOUBLE_EQ(_tfmd.getRawScore().value(), score);
         }
         EXPECT_EQ(hits, hit_vector.cend());
         EXPECT_TRUE(iterator->isAtEnd());

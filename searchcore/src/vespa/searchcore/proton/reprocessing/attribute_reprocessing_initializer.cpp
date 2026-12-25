@@ -10,7 +10,7 @@
 #include <vespa/searchcore/proton/common/i_indexschema_inspector.h>
 #include <vespa/searchlib/attribute/attributevector.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.reprocessing.attribute_reprocessing_initializer");
 
 using namespace search::index;
@@ -29,10 +29,6 @@ namespace {
 
 constexpr search::SerialNum ATTRIBUTE_INIT_SERIAL = 1;
 
-const char* toStr(bool value) {
-    return (value ? "true" : "false");
-}
-
 FilterAttributeManager::AttributeSet getAttributeSetToPopulate(const ARIConfig& newCfg, const ARIConfig& oldCfg,
                                                                const IDocumentTypeInspector& inspector,
                                                                search::SerialNum             serialNum) {
@@ -45,8 +41,8 @@ FilterAttributeManager::AttributeSet getAttributeSetToPopulate(const ARIConfig& 
         bool               unchangedField = inspector.hasUnchangedField(name);
         search::SerialNum  flushedSerialNum = newCfg.getAttrMgr()->getFlushedSerialNum(name);
         bool               populateAttribute = !inOldAttrMgr && unchangedField && (flushedSerialNum < serialNum);
-        LOG(debug, "getAttributeSetToPopulate(): name='%s', inOldAttrMgr=%s, unchangedField=%s, populate=%s",
-            name.c_str(), toStr(inOldAttrMgr), toStr(unchangedField), toStr(populateAttribute));
+        LOGF(debug, "getAttributeSetToPopulate(): name='{}', inOldAttrMgr={}, unchangedField={}, populate={}", name,
+             inOldAttrMgr, unchangedField, populateAttribute);
         if (populateAttribute) {
             attrsToPopulate.insert(name);
         }
@@ -84,11 +80,10 @@ std::vector<IReprocessingRewriter::SP> getFieldsToPopulate(const ARIConfig& newC
         bool wasStringIndexField = oldIndexschemaInspector.isStringIndex(name);
         bool populateField =
             !inNewAttrMgr && unchangedField && !wasStringIndexField && isUpdateableInMemoryOnly(name, attrCfg);
-        LOG(debug,
-            "getFieldsToPopulate(): name='%s', inNewAttrMgr=%s, unchangedField=%s, "
-            "wasStringIndexField=%s, dataType=%s, populate=%s",
-            name.c_str(), toStr(inNewAttrMgr), toStr(unchangedField), toStr(wasStringIndexField),
-            attrCfg.basicType().asString(), toStr(populateField));
+        LOGF(debug,
+             "getFieldsToPopulate(): name='{}', inNewAttrMgr={}, unchangedField={}, "
+             "wasStringIndexField={}, dataType={}, populate={}",
+             name, inNewAttrMgr, unchangedField, wasStringIndexField, attrCfg.basicType().asString(), populateField);
         if (populateField) {
             fieldsToPopulate.push_back(std::make_shared<DocumentFieldPopulator>(name, guard.getSP(), subDbName));
         }

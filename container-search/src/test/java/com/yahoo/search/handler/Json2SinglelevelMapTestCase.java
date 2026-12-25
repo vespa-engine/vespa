@@ -50,7 +50,7 @@ public class Json2SinglelevelMapTestCase {
     void testParameterSubstitutionOfAJsonObject() {
         Map<String, String> m = parse("""
                                       {
-                                        "yql": "select * from sources * where wand(terms, @q_terms)",
+                                        "yql": "select * where wand(terms, @q_terms)",
                                         "q_terms": { "7128": 34, "2622": 18 }
                                       }
                                       """);
@@ -65,7 +65,7 @@ public class Json2SinglelevelMapTestCase {
     void testParameterSubstitutionOfAJsonArray() {
         Map<String, String> m = parse("""
                                       {
-                                        "yql": "select * from sources * where wand(terms, @q_terms)",
+                                        "yql": "select * where wand(terms, @q_terms)",
                                         "q_terms": [ [7128, 34], [2622, 18] ]
                                       }
                                       """);

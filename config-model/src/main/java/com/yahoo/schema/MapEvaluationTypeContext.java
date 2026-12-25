@@ -2,6 +2,7 @@
 package com.yahoo.schema;
 
 import com.google.common.collect.ImmutableMap;
+import com.yahoo.schema.ranking.TypedRankFeature;
 import com.yahoo.searchlib.ranking.features.FeatureNames;
 import com.yahoo.schema.expressiontransforms.OnnxModelTransformer;
 import com.yahoo.schema.expressiontransforms.TokenTransformer;
@@ -12,7 +13,6 @@ import com.yahoo.searchlib.rankingexpression.parser.ParseException;
 import com.yahoo.searchlib.rankingexpression.rule.Arguments;
 import com.yahoo.searchlib.rankingexpression.rule.ExpressionNode;
 import com.yahoo.searchlib.rankingexpression.rule.FunctionReferenceContext;
-import com.yahoo.searchlib.rankingexpression.rule.NameNode;
 import com.yahoo.searchlib.rankingexpression.rule.ReferenceNode;
 import com.yahoo.tensor.TensorType;
 import com.yahoo.tensor.evaluation.TypeContext;
@@ -41,6 +41,10 @@ import java.util.stream.Collectors;
  */
 public class MapEvaluationTypeContext extends FunctionReferenceContext implements TypeContext<Reference> {
 
+    private final static Map<String, TypedRankFeature> typedRankFeatures =
+            TypedRankFeature.all().stream().collect(Collectors.toMap(TypedRankFeature::name,
+                                                                     feature -> feature));
+
     private final Optional<MapEvaluationTypeContext> parent;
 
     private final Map<Reference, TensorType> featureTypes = new HashMap<>();
@@ -56,17 +60,12 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
     private final SortedSet<Reference> queryFeaturesNotDeclared;
     private boolean tensorsAreUsed;
 
-    /** Names of the fields which can be used with elementwise(matches(field),...), or empty if unknown */
-    private Optional<Set<String>> elementwiseMatchesFields = Optional.empty();
+    /** Names of the fields with type "array of struct" or "map" which the backend implements as
+        "parallel arrays"; these can be used with e.g. elementwise(matches(field),...) */
+    private Optional<Set<String>> arrayOfStructFields = Optional.empty();
 
     MapEvaluationTypeContext(ImmutableMap<String, ExpressionFunction> functions, Map<Reference, TensorType> featureTypes) {
-        super(functions);
-        this.parent = Optional.empty();
-        this.featureTypes.putAll(featureTypes);
-        this.currentResolutionCallStack =  new ArrayDeque<>();
-        this.queryFeaturesNotDeclared = new TreeSet<>();
-        tensorsAreUsed = false;
-        globallyResolvedTypes = new HashMap<>();
+        this(functions, null, Optional.empty(), featureTypes, new ArrayDeque<>(), new TreeSet<>(), false, new HashMap<>());
     }
 
     private MapEvaluationTypeContext(Map<String, ExpressionFunction> functions,
@@ -87,8 +86,8 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
     }
 
     /** Sets the names of the (array of struct or map) fields which can be used with elementwise(matches(field),...) */
-    public void setElementwiseMatchesFields(Set<String> fields) {
-        this.elementwiseMatchesFields = Optional.of(Set.copyOf(fields));
+    public void setArrayOfStructFields(Set<String> fields) {
+        this.arrayOfStructFields = Optional.of(Set.copyOf(fields));
     }
 
     public void setType(Reference reference, TensorType type) {
@@ -224,6 +223,12 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
                 }
             }
 
+            // A bare identifier with the name of a feature which requires arguments, and which is not a constant,
+            // an input or a function: the arguments are missing. ReferenceNode.type() prefixes the message with
+            // "<name> is invalid: ", so it does not repeat the name.
+            if (isFeatureMissingArguments(reference))
+                throw new IllegalArgumentException("not a constant, input or function, and as a feature it must have arguments");
+
             // We do not know what this is - since we do not have complete knowledge about the match features
             // in Java we must assume this is a match feature and return the double type - which is the type of
             // all match features
@@ -298,179 +303,16 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
         return Optional.of(TokenTransformer.createTensorType(reference.name(), size));
     }
 
-    private static ExpressionNode getArgExp(Reference reference, int idx) {
-        if (reference.arguments().size() > idx) {
-            return reference.arguments().expressions().get(idx);
-        }
-        return null;
-    }
-
-    /**
-     * There are 9 features which may return (non-empty) tensor type:
-     * - tensorFromLabels
-     * - tensorFromLabelsWithOffset
-     * - tensorFromWeightedSet
-     * - tensorFromStructs
-     * - closest
-     * - elementwise
-     * - queryTermDocumentFrequency
-     * - bm25_for_labels
-     * - matches_for_labels
-     * This returns the type of those features if this is a reference to either of them, or empty otherwise.
-     */
+    /** Returns the type if the given reference is a rank feature which returns a tensor, or empty otherwise. */
     private Optional<TensorType> tensorFeatureType(Reference reference) {
-        if (reference.name().equals("queryTermDocumentFrequency")) {
-            if (reference.arguments().size() != 1)
-                throw new IllegalArgumentException(reference.name() + " must have one argument");
-            return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("term").build());
-        }
-        if (reference.name().equals("bm25_for_labels")) {
-            if (reference.arguments().size() != 1)
-                throw new IllegalArgumentException(reference.name() + " must have one argument");
-            return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("label").build());
-        }
-        if (reference.name().equals("matches_for_labels")) {
-            if (reference.arguments().size() > 1)
-                throw new IllegalArgumentException(reference.name() + " must have zero or one argument");
-            return Optional.of(new TensorType.Builder(TensorType.Value.FLOAT).mapped("label").build());
-        }
-        if ( ! reference.name().equals("tensorFromLabels") &&
-             ! reference.name().equals("tensorFromLabelsWithOffset") &&
-             ! reference.name().equals("tensorFromWeightedSet") &&
-             ! reference.name().equals("tensorFromStructs") &&
-             ! reference.name().equals("elementwise") &&
-             ! reference.name().equals("closest"))
-        {
-            return Optional.empty();
-        }
-        ExpressionNode arg0 = getArgExp(reference, 0);
-        ExpressionNode arg1 = getArgExp(reference, 1);
-        ExpressionNode arg2 = getArgExp(reference, 2);
-        ExpressionNode arg3 = getArgExp(reference, 3);
-
-        if (reference.name().equals("closest")) {
-            if (arg0 == null || reference.arguments().size() > 2)
-                throw new IllegalArgumentException(reference.name() + " must have one or two arguments");
-            // note: the second argument is the label of a NN operator, so not used here.
-            if (arg0 instanceof ReferenceNode argRefNode) {
-                var argRef = argRefNode.reference();
-                if (argRef.isIdentifier()) {
-                    var attrFeature = FeatureNames.asAttributeFeature(argRef.name());
-                    TensorType attrTT = featureTypes.get(attrFeature);
-                    if (attrTT != null && attrTT.rank() > 0) {
-                        TensorType mapped = attrTT.mappedSubtype();
-                        if (mapped.rank() > 0) {
-                            return Optional.of(mapped);
-                        } else {
-                            throw new IllegalArgumentException("Unexpected tensor type " + attrTT + " for " + attrFeature + " used by " + reference);
-                        }
-                    }
-                }
-            }
-            throw new IllegalArgumentException("The first argument of " + reference.name() +
-                                               " must be the name of a tensor attribute, not " + arg0);
-        }
-
-        String dimension = null;
-        var cellType = TensorType.Value.DOUBLE;
-
-        if (reference.name().equals("elementwise")) {
-            // arg1 is required to name the dimension
-            if (arg1 == null || reference.arguments().size() > 3)
-                throw new IllegalArgumentException(reference + " must have two or three arguments");
-            if (arg2 != null) {
-                cellType = TensorType.Value.fromId(arg2.toString());
-            } else if (isElementwiseMatches(arg0)) {
-                cellType = TensorType.Value.FLOAT;
-            }
-            validateElementwiseMatches(arg0);
-        }
-        if (reference.name().equals("tensorFromStructs")) {
-            int numArgs = reference.arguments().size();
-            if (numArgs < 4 || numArgs > 8) {
-                throw new IllegalArgumentException(reference + " should have 4-8 arguments, not " + numArgs + ": (attribute(myarray), mykeyfield1[, ...[, mykeyfield5]], myvaluefield, celltype)");
-            }
-            if ( ! (arg0 instanceof ReferenceNode arg0ref && FeatureNames.isAttributeFeature(arg0ref.reference()))) {
-                throw new IllegalArgumentException("Bad first argument of " + reference.name() +
-                                                   " must be an attribute feature, not " + arg0);
-            }
-            int numKeys = numArgs - 3;
-            cellType = TensorType.Value.fromId(String.valueOf(getArgExp(reference, numArgs - 1)));
-            var builder = new TensorType.Builder(cellType);
-            for (int i = 0; i < numKeys; i++) {
-                builder.mapped(String.valueOf(getArgExp(reference, 1 + i)));
-            }
-            return Optional.of(builder.build());
-        }
-        if (reference.name().equals("tensorFromLabels") ||
-            reference.name().equals("tensorFromWeightedSet") ||
-            reference.name().equals("tensorFromLabelsWithOffset"))
-        {
-            if (arg0 instanceof ReferenceNode arg0ref && FeatureNames.isSimpleFeature(arg0ref.reference())) {
-                if (arg1 == null) {
-                    // default
-                    dimension = arg0ref.reference().arguments().expressions().get(0).toString();
-                }
-            } else {
-                throw new IllegalArgumentException("The first argument of " + reference.name() +
-                                                   " must be a simple feature, not " + arg0);
-            }
-        }
-
-        // fill dimension from second argument if present:
-        if (arg1 != null) {
-            if ((arg1 instanceof NameNode) ||
-                (arg1 instanceof ReferenceNode ref1 && ref1.reference().isIdentifier()))
-            {
-                dimension = arg1.toString();
-            } else  {
-                throw new IllegalArgumentException("The second argument of " + reference.name() +
-                                                   " must be a dimension name, not " + arg1);
-            }
-        }
-
-        if (reference.name().equals("tensorFromLabelsWithOffset")) {
-            int numArgs = reference.arguments().size();
-            if (numArgs != 3) {
-                throw new IllegalArgumentException(reference + " must have 3 arguments, not " + numArgs + ": (attribute(myarray), label-dimension, offset-dimension)");
-            }
-
-            var builder = new TensorType.Builder(TensorType.Value.FLOAT);
-            // the first dimension is already checked
-            builder.mapped(dimension);
-            if ((arg2 instanceof NameNode) || (arg2 instanceof ReferenceNode ref2 && ref2.reference().isIdentifier())) {
-                  // it is safe to add a second dimension
-                  builder.mapped(arg2.toString());
-            } else  {
-                  throw new IllegalArgumentException("The third argument of " + reference.name() +
-                          " must be a dimension name, not " + arg2);
-            }
-            return Optional.of(builder.build());
-        }
-
-        if (dimension == null) {
-            throw new IllegalArgumentException("Missing dimension name for " + reference.name());
-        }
-
-        // TODO: allow different cell types in more cases
-        return Optional.of(new TensorType.Builder(cellType).mapped(dimension).build());
+        var feature = typedRankFeatures.get(reference.name());
+        if (feature == null || isFeatureMissingArguments(reference)) return Optional.empty();
+        return feature.type(reference, featureTypes, arrayOfStructFields);
     }
 
-    private static boolean isElementwiseMatches(ExpressionNode arg0) {
-        return arg0 instanceof ReferenceNode arg0ref && arg0ref.reference().name().equals("matches");
-    }
-
-    /** Validates that elementwise(matches(field),...) refers to an array of struct or map field */
-    private void validateElementwiseMatches(ExpressionNode arg0) {
-        if ( ! isElementwiseMatches(arg0)) return;
-        var matches = ((ReferenceNode)arg0).reference();
-        if (matches.arguments().size() != 1 || matches.output() != null)
-            throw new IllegalArgumentException("matches must have exactly one argument, naming " +
-                                               "an array of struct or map field");
-        if (elementwiseMatchesFields.isEmpty()) return;
-        String fieldName = matches.arguments().expressions().get(0).toString();
-        if ( ! elementwiseMatchesFields.get().contains(fieldName))
-            throw new IllegalArgumentException("field '" + fieldName + "' is not an array of struct or map field");
+    private boolean isFeatureMissingArguments(Reference reference) {
+        var feature = typedRankFeatures.get(reference.name());
+        return reference.isIdentifier() && feature != null && feature.requiresArguments();
     }
 
     /** Binds the given list of formal arguments to their actual values */
@@ -486,7 +328,7 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
 
     /**
      * Returns an unmodifiable view of the query features which was requested but for which we have no type info
-     * (such that they default to TensorType.empty), shared between all instances of this
+     * (such that they default to TensorType.empty()), shared between all instances of this
      * involved in resolving a particular rank profile.
      */
     public SortedSet<Reference> queryFeaturesNotDeclared() {
@@ -506,7 +348,7 @@ public class MapEvaluationTypeContext extends FunctionReferenceContext implement
                                                    queryFeaturesNotDeclared,
                                                    tensorsAreUsed,
                                                    globallyResolvedTypes);
-        context.elementwiseMatchesFields = elementwiseMatchesFields;
+        context.arrayOfStructFields = arrayOfStructFields;
         return context;
     }
 

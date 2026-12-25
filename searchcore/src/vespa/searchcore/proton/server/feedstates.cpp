@@ -18,7 +18,9 @@
 #include <vespa/vespalib/util/lambdatask.h>
 #include <vespa/vespalib/util/shared_operation_throttler.h>
 
-#include <vespa/log/log.h>
+#include <cinttypes>
+
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.feedstates");
 
 using proton::bucketdb::IBucketDBHandler;
@@ -27,7 +29,6 @@ using search::transactionlog::Packet;
 using search::transactionlog::client::RPC;
 using vespalib::Executor;
 using vespalib::IDestructorCallback;
-using vespalib::make_string;
 using vespalib::makeLambdaTask;
 using vespalib::SharedOperationThrottler;
 
@@ -48,12 +49,12 @@ void handleProgress(TlsReplayProgress& progress, SerialNum currentSerial) {
 }
 
 class TransactionLogReplayPacketHandler : public IReplayPacketHandler {
-    IFeedView*&                                        _feed_view_ptr; // Pointer can be changed in executor thread.
-    IBucketDBHandler&                                  _bucketDBHandler;
-    IReplayConfig&                                     _replay_config;
-    FeedConfigStore&                                   _config_store;
-    IIncSerialNum&                                     _inc_serial_num;
-    CommitTimeTracker                                  _commitTimeTracker;
+    IFeedView*&       _feed_view_ptr; // Pointer can be changed in document db main executor thread.
+    IBucketDBHandler& _bucketDBHandler;
+    IReplayConfig&    _replay_config;
+    FeedConfigStore&  _config_store;
+    IIncSerialNum&    _inc_serial_num;
+    CommitTimeTracker _commitTimeTracker;
     std::shared_ptr<SharedOperationThrottler>          _throttler;
     std::unique_ptr<feedtoken::ReplayFeedTokenFactory> _replay_feed_token_factory;
 
@@ -111,8 +112,7 @@ public:
     void check_serial_num(search::SerialNum serial_num) override {
         auto exp_serial_num = _inc_serial_num.inc_serial_num();
         if (exp_serial_num != serial_num) {
-            LOG(warning, "Expected replay serial number %" PRIu64 ", got serial number %" PRIu64, exp_serial_num,
-                serial_num);
+            LOGF(warning, "Expected replay serial number {}, got serial number {}", exp_serial_num, serial_num);
             CHECK(exp_serial_num == serial_num);
         }
     }
@@ -149,8 +149,8 @@ void PacketDispatcher::handlePacket(PacketWrapper& wrap) {
 }
 
 void PacketDispatcher::handleEntry(const Packet::Entry& entry) {
-    // Called by handlePacket() in executor thread.
-    LOG(spam, "replay packet entry: entrySerial(%" PRIu64 "), entryType(%u)", entry.serial(), entry.type());
+    // Called by handlePacket() in document db main executor thread.
+    LOGF(spam, "replay packet entry: entrySerial({}), entryType({})", entry.serial(), entry.type());
 
     auto entry_serial_num = entry.serial();
     _packet_handler->check_serial_num(entry_serial_num);

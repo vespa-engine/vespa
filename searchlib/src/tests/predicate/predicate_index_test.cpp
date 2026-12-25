@@ -6,7 +6,6 @@
 #include <vespa/searchlib/predicate/predicate_tree_annotator.h>
 #include <vespa/searchlib/util/data_buffer_writer.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/searchlib/predicate/simple_index.hpp>
 #include <vespa/vespalib/btree/btreeiterator.hpp>
@@ -104,6 +103,7 @@ TEST(PredicateIndexTest, require_that_indexing_the_same_empty_document_multiple_
     index.indexEmptyDocument(2);
     index.commit();
     EXPECT_EQ(1u, index.getZeroConstraintDocs().size());
+    index.removeDocument(2);
     index.indexEmptyDocument(2);
     index.commit();
     EXPECT_EQ(1u, index.getZeroConstraintDocs().size());

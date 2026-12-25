@@ -4,19 +4,17 @@
 
 #include <vespa/check_require.h>
 #include <vespa/eval/eval/fast_value.h>
-#include <vespa/eval/eval/tensor_spec.h>
 #include <vespa/eval/eval/value.h>
-#include <vespa/eval/eval/value_codec.h>
 #include <vespa/searchlib/fef/featureexecutor.h>
 #include <vespa/searchlib/fef/onnx_model.h>
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/util/issue.h>
 #include <vespa/vespalib/util/stash.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <cctype>
+#include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.onnx_feature");
 
 using search::fef::Blueprint;
@@ -29,11 +27,8 @@ using vespalib::Issue;
 using vespalib::Stash;
 using vespalib::eval::FastValueBuilderFactory;
 using vespalib::eval::Onnx;
-using vespalib::eval::TensorSpec;
 using vespalib::eval::Value;
-using vespalib::eval::value_from_spec;
 using vespalib::eval::ValueType;
-using vespalib::make_string_short::fmt;
 
 namespace search::features {
 
@@ -49,7 +44,7 @@ std::string normalize_name(const std::string& name, const char* context) {
         }
     }
     if (result != name) {
-        LOG(warning, "normalized %s name: '%s' -> '%s'", context, name.c_str(), result.c_str());
+        LOGF(warning, "normalized {} name: '{}' -> '{}'", context, name, result);
     }
     return result;
 }
@@ -60,8 +55,7 @@ std::string my_dry_run(const Onnx& model, const Onnx::WireInfo& wire) {
         Onnx::EvalContext      context(model, wire);
         std::vector<Value::UP> inputs;
         for (const auto& input_type : wire.vespa_inputs) {
-            TensorSpec spec(input_type.to_spec());
-            inputs.push_back(value_from_spec(spec, FastValueBuilderFactory::get()));
+            inputs.push_back(FastValueBuilderFactory::get().make_empty(input_type));
         }
         for (size_t i = 0; i < inputs.size(); ++i) {
             context.bind_param(i, *inputs[i]);
@@ -131,7 +125,7 @@ bool OnnxBlueprint::setup(const IIndexEnvironment& env, const ParameterList& par
     for (const auto& model_input : _model->inputs()) {
         auto input_feature = model_cfg->input_feature(model_input.name);
         if (!input_feature.has_value()) {
-            input_feature = fmt("rankingExpression(\"%s\")", normalize_name(model_input.name, "input").c_str());
+            input_feature = std::format("rankingExpression(\"{}\")", normalize_name(model_input.name, "input"));
         }
         if (auto maybe_input = defineInput(input_feature.value(), AcceptInput::OBJECT)) {
             const FeatureType& feature_input = maybe_input.value();
@@ -166,7 +160,7 @@ bool OnnxBlueprint::setup(const IIndexEnvironment& env, const ParameterList& par
             return fail("onnx model dry-run failed: %s", error_msg.c_str());
         }
     } else {
-        LOG(warning, "dry-run disabled for onnx model '%s'", model_cfg->name().c_str());
+        LOGF(warning, "dry-run disabled for onnx model '{}'", model_cfg->name());
     }
     return true;
 }

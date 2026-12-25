@@ -13,8 +13,8 @@
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/objects/nbostream.h>
 #include <vespa/vespalib/util/issue.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <optional>
 
 using namespace search::features;
@@ -24,7 +24,6 @@ using search::feature_t;
 using vespalib::Issue;
 using vespalib::eval::FastValueBuilderFactory;
 using vespalib::eval::TensorSpec;
-using vespalib::make_string_short::fmt;
 
 using BPSP = Blueprint::SP;
 
@@ -190,7 +189,7 @@ struct SimpleRankFixture {
     Properties            overrides;
     MatchData::UP         match_data;
     RankProgram           program;
-    static std::string expr_feature(const std::string& name) { return fmt("rankingExpression(%s)", name.c_str()); }
+    static std::string expr_feature(const std::string& name) { return std::format("rankingExpression({})", name); }
     SimpleRankFixture()
         : factory(),
           indexEnv(),

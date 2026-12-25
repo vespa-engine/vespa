@@ -26,9 +26,8 @@ class DocumentMetaStoreSaver : public search::AttributeSaver {
 public:
     using KeyComp = documentmetastore::LidGidKeyComparator;
     using DocId = documentmetastore::IStore::DocId;
-    using GidIterator =
-        vespalib::btree::BTreeConstIterator<documentmetastore::GidToLidMapKey, vespalib::btree::BTreeNoLeafData,
-                                            vespalib::btree::NoAggregated, const KeyComp&>;
+    using GidIterator = vespalib::btree::BTreeConstIterator<documentmetastore::GidToLidMapKey, void,
+                                                            vespalib::btree::NoAggregated, const KeyComp&>;
     using MetadataView = std::span<const RawDocumentMetadata>;
 
 private:

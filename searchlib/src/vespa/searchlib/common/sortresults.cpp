@@ -8,6 +8,7 @@
 #include <vespa/searchcommon/attribute/i_sort_blob_writer.h>
 #include <vespa/searchcommon/attribute/iattributecontext.h>
 #include <vespa/searchlib/attribute/make_sort_blob_writer.h>
+#include <vespa/searchlib/attribute/map_lookup_sort_blob_writer.h>
 #include <vespa/vespalib/util/array.h>
 #include <vespa/vespalib/util/issue.h>
 
@@ -15,15 +16,19 @@
 
 using vespalib::Issue;
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".search.attribute.sortresults");
 
 using search::RankedHit;
 using search::attribute::IAttributeContext;
 using search::attribute::IAttributeVector;
+using search::attribute::make_map_lookup_sort_blob_writer;
 using search::attribute::make_sort_blob_writer;
 using search::common::FieldSortSpec;
 using search::common::SortSpec;
+using search::common::sortspec::map_key_attribute_name;
+using search::common::sortspec::map_value_attribute_name;
+using search::common::sortspec::ParsedSortSpec;
 using vespalib::alloc::Alloc;
 using namespace vespalib;
 
@@ -173,10 +178,30 @@ bool FastS_SortSpec::Add(IAttributeContext& vecMan, const FieldSortSpec& field_s
         return false;
     }
 
-    uint32_t                type = ASC_VECTOR;
-    const IAttributeVector* vector(nullptr);
+    uint32_t                                            type = ASC_VECTOR;
+    const IAttributeVector*                             vector(nullptr);
+    std::unique_ptr<search::attribute::ISortBlobWriter> sort_blob_writer;
 
-    if (field_sort_spec._is_rank_feature) {
+    if (field_sort_spec._map_key.has_value()) {
+        // The key is part of the field reference, so _field is the map name. No attribute has that
+        // name; the value and the key live in the struct-field attributes.
+        type = (field_sort_spec.is_ascending()) ? ASC_VECTOR : DESC_VECTOR;
+        auto value_name = map_value_attribute_name(field_sort_spec._field);
+        auto key_name = map_key_attribute_name(field_sort_spec._field);
+        // The value is copied into the sort blob immediately, as in ordinary string sorting.
+        // The key handle is compared for the whole query, so only m.key needs a stable enum.
+        vector = vecMan.getAttribute(value_name);
+        if (!vector) {
+            Issue::report("sort spec: Attribute vector '%s' is not valid. Skipped in sorting", value_name.c_str());
+            return false;
+        }
+        const auto* key_vector = vecMan.getAttributeStableEnum(key_name);
+        if (!key_vector) {
+            Issue::report("sort spec: Attribute vector '%s' is not valid. Skipped in sorting", key_name.c_str());
+            return false;
+        }
+        sort_blob_writer = make_map_lookup_sort_blob_writer(*key_vector, *vector, field_sort_spec);
+    } else if (field_sort_spec._is_rank_feature) {
         type = (field_sort_spec.is_ascending()) ? ASC_FEATURE : DESC_FEATURE;
     } else if ((field_sort_spec._field.size() == 6) && (field_sort_spec._field == "[rank]")) {
         type = (field_sort_spec.is_ascending()) ? ASC_RANK : DESC_RANK;
@@ -198,14 +223,15 @@ bool FastS_SortSpec::Add(IAttributeContext& vecMan, const FieldSortSpec& field_s
         }
     }
 
-    auto sort_blob_writer = field_sort_spec._is_rank_feature ? std::unique_ptr<search::attribute::ISortBlobWriter>()
-                                                             : make_sort_blob_writer(vector, field_sort_spec);
+    if (!field_sort_spec._map_key.has_value() && !field_sort_spec._is_rank_feature) {
+        sort_blob_writer = make_sort_blob_writer(vector, field_sort_spec);
+    }
     if (vector != nullptr && !sort_blob_writer) {
         return false;
     }
 
-    LOG(spam, "SortSpec: adding vector (%s)'%s'", (field_sort_spec.is_ascending()) ? "+" : "-",
-        field_sort_spec._field.c_str());
+    LOGF(spam, "SortSpec: adding vector ({})'{}'", (field_sort_spec.is_ascending()) ? "+" : "-",
+         field_sort_spec._field);
 
     _vectors.emplace_back(type, vector, std::move(sort_blob_writer));
 
@@ -396,16 +422,36 @@ FastS_SortSpec::~FastS_SortSpec() {
     freeSortData();
 }
 
+void FastS_SortSpec::prefetch_enum_guards(IAttributeContext& attr_ctx, const ParsedSortSpec& sort_spec) {
+    for (const auto& field : sort_spec) {
+        if (field._map_key.has_value()) {
+            attr_ctx.getAttributeStableEnum(map_key_attribute_name(field._field_or_name));
+            attr_ctx.getAttribute(map_value_attribute_name(field._field_or_name));
+        }
+    }
+}
+
 bool FastS_SortSpec::Init(const std::string& sortStr, IAttributeContext& vecMan) {
-    LOG(spam, "sortStr = %s", sortStr.c_str());
+    LOGF(spam, "sortStr = {}", sortStr);
+    ParsedSortSpec parsed;
+    try {
+        parsed = ParsedSortSpec(sortStr);
+    } catch (const std::exception&) {
+        Issue::report("Failed parsing sortspec: %s", sortStr.c_str());
+        return true;
+    }
+    return Init(parsed, vecMan);
+}
+
+bool FastS_SortSpec::Init(const ParsedSortSpec& parsed, IAttributeContext& vecMan) {
     bool retval(true);
     try {
-        _sortSpec = SortSpec(sortStr, _ucaFactory);
+        _sortSpec = SortSpec(parsed, _ucaFactory);
         for (auto it(_sortSpec.begin()); retval && (it != _sortSpec.end()); it++) {
             retval = Add(vecMan, *it);
         }
     } catch (const std::exception& e) {
-        Issue::report("Failed parsing sortspec: %s", sortStr.c_str());
+        Issue::report("Failed parsing sortspec: %s", parsed.getSpec().c_str());
         return retval;
     }
 

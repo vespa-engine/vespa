@@ -65,10 +65,10 @@ schema rankproperties {
       constant(b) tensor(y[3]) : [3,4,5]
     }
     function inline usea() {
-      expression: constant(a)*1.0
+      constant(a)*1.0
     }
     function inline useb() {
-      expression: usea + constant(b)
+      usea + constant(b)
     }
     first-phase {
       expression: sum(nativeFieldMatch + useb)
@@ -77,7 +77,7 @@ schema rankproperties {
 
   rank-profile withconstants2 inherits withconstants1 {
     function inline usec() {
-      expression: constant(a)+constant(b)
+      constant(a)+constant(b)
     }
     first-phase {
       expression: sum(nativeFieldMatch + usec)

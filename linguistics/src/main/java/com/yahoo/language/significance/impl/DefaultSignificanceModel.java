@@ -12,10 +12,10 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- *
- * @author MariusArhaug
+ * @author Marius Arhaug
  */
 public class DefaultSignificanceModel implements SignificanceModel {
+
     private final long corpusSize;
     private final Map<String, Long> frequencies;
 
@@ -39,16 +39,16 @@ public class DefaultSignificanceModel implements SignificanceModel {
     }
 
     @Override
+    public String getId() {
+        return this.id;
+    }
+
+    @Override
     public DocumentFrequency documentFrequency(String word) {
         if (frequencies.containsKey(word)) {
             return new DocumentFrequency(frequencies.get(word), corpusSize);
         }
         return new DocumentFrequency(1, corpusSize);
-    }
-
-    @Override
-    public String getId() {
-        return this.id;
     }
 
 }

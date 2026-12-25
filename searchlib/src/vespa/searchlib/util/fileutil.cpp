@@ -15,16 +15,16 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 
+#include <format>
 #include <stdexcept>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.util.fileutil");
 
 using vespalib::FileDescriptor;
 using vespalib::GenericHeader;
 using vespalib::getLastErrorString;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 
 namespace search::fileutil {
 
@@ -65,20 +65,19 @@ LoadedMmap::LoadedMmap(const std::string& fileName) : LoadedBuffer(nullptr, 0), 
                         }
                     }
                     if (badHeader) {
-                        throw IllegalStateException(make_string("bad file header: %s", fileName.c_str()));
+                        throw IllegalStateException(std::format("bad file header: {}", fileName));
                     }
                 } else {
-                    throw IllegalStateException(make_string("Failed mmaping '%s' of size %" PRIu64 " errno(%d)",
-                                                            fileName.c_str(), static_cast<uint64_t>(sz), errno));
+                    throw IllegalStateException(std::format("Failed mmaping '{}' of size {} errno({})", fileName,
+                                                            static_cast<uint64_t>(sz), errno));
                 }
             }
         } else {
             throw IllegalStateException(
-                make_string("Failed fstat '%s' of fd %d with result = %d", fileName.c_str(), fd.fd(), res));
+                std::format("Failed fstat '{}' of fd {} with result = {}", fileName, fd.fd(), res));
         }
     } else {
-        throw IllegalStateException(
-            make_string("Failed opening '%s' for reading errno(%d)", fileName.c_str(), errno));
+        throw IllegalStateException(std::format("Failed opening '{}' for reading errno({})", fileName, errno));
     }
 }
 
@@ -95,8 +94,8 @@ std::unique_ptr<FastOS_FileInterface> FileUtil::openFile(const std::string& file
     auto file = std::make_unique<Fast_BufferedFile>();
     file->EnableDirectIO();
     if (!file->OpenReadOnly(fileName.c_str())) {
-        LOG(error, "could not open %s: %s", file->GetFileName(), getLastErrorString().c_str());
-        throw IllegalStateException(make_string("Failed opening '%s' for direct IO reading.", file->GetFileName()));
+        LOGF(error, "could not open {}: {}", file->GetFileName(), getLastErrorString());
+        throw IllegalStateException(std::format("Failed opening '{}' for direct IO reading.", file->GetFileName()));
     }
     return file;
 }
@@ -108,17 +107,17 @@ LoadedBuffer::UP FileUtil::loadFile(const std::string& fileName) {
     auto        data = std::make_unique<LoadedMmap>(fileName);
     FastOS_File file(fileName.c_str());
     if (!file.OpenReadOnly()) {
-        LOG(error, "could not open %s: %s", file.GetFileName(), getLastErrorString().c_str());
+        LOGF(error, "could not open {}: {}", file.GetFileName(), getLastErrorString());
     }
     return data;
 }
 
 void FileReaderBase::handleError(ssize_t numRead, size_t wanted) {
     if (numRead == 0) {
-        throw std::runtime_error(vespalib::make_string("Trying to read past EOF of file %s", _file->GetFileName()));
+        throw std::runtime_error(std::format("Trying to read past EOF of file {}", _file->GetFileName()));
     } else {
         throw std::runtime_error(
-            vespalib::make_string("Partial read(%zd of %zu) of file %s", numRead, wanted, _file->GetFileName()));
+            std::format("Partial read({} of {}) of file {}", numRead, wanted, _file->GetFileName()));
     }
 }
 

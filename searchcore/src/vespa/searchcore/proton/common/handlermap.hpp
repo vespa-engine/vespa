@@ -6,6 +6,7 @@
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/sequence.h>
 
+#include <format>
 #include <map>
 #include <string>
 #include <vector>
@@ -18,7 +19,7 @@ namespace proton {
  */
 template <typename T> class HandlerMap {
 private:
-    using HandlerSP = typename std::shared_ptr<T>;
+    using HandlerSP = std::shared_ptr<T>;
     using StdMap = std::map<DocTypeName, HandlerSP>;
 
     StdMap _handlers;
@@ -86,8 +87,8 @@ public:
     /**
      * Convenience typedefs.
      */
-    using iterator = typename StdMap::iterator;
-    using const_iterator = typename StdMap::const_iterator;
+    using iterator = StdMap::iterator;
+    using const_iterator = StdMap::const_iterator;
 
     /**
      * Constructs a new instance of this class.
@@ -106,7 +107,7 @@ public:
     HandlerSP putHandler(const DocTypeName& docTypeNameVer, const HandlerSP& handler) {
         if (!handler) {
             throw vespalib::IllegalArgumentException(
-                vespalib::make_string("Handler is null for docType '%s'", docTypeNameVer.toString().c_str()));
+                std::format("Handler is null for docType '{}'", docTypeNameVer.toString()));
         }
         auto it = _handlers.find(docTypeNameVer);
         if (it == _handlers.end()) {

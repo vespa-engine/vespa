@@ -22,6 +22,7 @@ vespa_define_module(
     src/tests/docsummary/attribute_tokens_dfw
     src/tests/docsummary/copy_dfw
     src/tests/docsummary/document_id_dfw
+    src/tests/docsummary/juniper_query_adapter
     src/tests/docsummary/tokens_converter
     src/tests/docsummary/query_term_filter_factory
     src/tests/docsummary/result_class

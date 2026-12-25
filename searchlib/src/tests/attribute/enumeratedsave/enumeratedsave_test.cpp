@@ -582,7 +582,7 @@ SearchContextPtr EnumeratedSaveTest::getSearch(AttributePtr& v) {
 
 MemAttr::SP EnumeratedSaveTest::saveMem(AttributeVector& v) {
     MemAttr::SP res(new MemAttr);
-    EXPECT_TRUE(v.save(*res, v.getBaseFileName()));
+    EXPECT_TRUE(v.save(*res, v.getBaseFileName().full_path()));
     return res;
 }
 
@@ -590,7 +590,7 @@ void EnumeratedSaveTest::saveMemDuringCompaction(AttributeVector& v) {
     MemAttr::SP res(new MemAttr);
     auto*       enum_store_base = v.getEnumStoreBase();
     if (enum_store_base != nullptr) {
-        auto saver = v.onInitSave(v.getBaseFileName());
+        auto saver = v.onInitSave(v.getBaseFileName().full_path());
         // Simulate compaction
         enum_store_base->inc_compaction_count();
         auto save_result = saver->save(*res);
@@ -603,7 +603,7 @@ void EnumeratedSaveTest::checkMem(AttributeVector& v, const MemAttr& e, const st
     auto* esb = v.getEnumStoreBase();
     if (esb == nullptr || esb->get_dictionary().get_has_btree_dictionary()) {
         MemAttr m;
-        EXPECT_TRUE(v.save(m, v.getBaseFileName()));
+        EXPECT_TRUE(v.save(m, v.getBaseFileName().full_path()));
         ASSERT_TRUE(m == e);
     } else {
         // Save without sorting unique values, load into temporary
@@ -623,7 +623,7 @@ void EnumeratedSaveTest::checkMem(AttributeVector& v, const MemAttr& e, const st
         EXPECT_NE(0u, v2->size_on_disk());
         EXPECT_NE(zero_flush_duration, v2->last_flush_duration());
         MemAttr m2;
-        EXPECT_TRUE(v2->save(m2, v.getBaseFileName()));
+        EXPECT_TRUE(v2->save(m2, v.getBaseFileName().full_path()));
         ASSERT_TRUE(m2 == e);
         auto v3 = AttributeFactory::createAttribute(make_attr_name("convert"), v.getConfig());
         EXPECT_TRUE(v3->load());
@@ -636,7 +636,7 @@ MemAttr::SP EnumeratedSaveTest::saveBoth(AttributePtr v) {
     EXPECT_TRUE(v->save());
     EXPECT_NE(0u, v->size_on_disk());
     EXPECT_NE(zero_flush_duration, v->last_flush_duration());
-    std::string  basename = v->getBaseFileName();
+    std::string  basename = v->getBaseFileName().full_path();
     AttributePtr v2 = make(v->getConfig(), basename, true);
     EXPECT_TRUE(v2->load());
     EXPECT_EQ(v->size_on_disk(), v2->size_on_disk());

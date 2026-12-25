@@ -8,10 +8,9 @@
 #include <vespa/fnet/frt/target.h>
 #include <vespa/fnet/transport.h>
 #include <vespa/vespalib/util/size_literals.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/threadstackexecutor.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".translogclient");
 
 using namespace std::chrono_literals;
@@ -132,9 +131,9 @@ int32_t TransLogClient::rpc(FRT_RPCRequest* req) {
         _target->InvokeSync(req, NEVER);
         if (req->GetErrorCode() == FRTE_NO_ERROR) {
             retval = (req->GetReturn()->GetValue(0)._intval32);
-            LOG(debug, "rpc %s = %d", req->GetMethodName(), retval);
+            LOGF(debug, "rpc {} = {}", req->GetMethodName(), retval);
         } else {
-            LOG(warning, "%s: error(%d): %s", req->GetMethodName(), req->GetErrorCode(), req->GetErrorMessage());
+            LOGF(warning, "{}: error({}): {}", req->GetMethodName(), req->GetErrorCode(), req->GetErrorMessage());
         }
     } else {
         retval = -6;
@@ -174,14 +173,14 @@ void TransLogClient::do_visitCallbackRPC(FRT_RPCRequest* req) {
     FRT_Values& ret = *req->GetReturn();
     const char* domainName = params[0]._string._str;
     int32_t     sessionId(params[1]._intval32);
-    LOG(spam, "visitCallback(%s, %d)(%d)", domainName, sessionId, params[2]._data._len);
+    LOGF(spam, "visitCallback({}, {})({})", domainName, sessionId, params[2]._data._len);
     Session* session(findSession(domainName, sessionId));
     if (session != nullptr) {
         Packet packet(params[2]._data._buf, params[2]._data._len);
         retval = session->visit(packet);
     }
     ret.AddInt32(retval);
-    LOG(debug, "visitCallback(%s, %d)=%d done", domainName, sessionId, retval);
+    LOGF(debug, "visitCallback({}, {})={} done", domainName, sessionId, static_cast<int32_t>(retval));
 }
 
 void TransLogClient::do_eofCallbackRPC(FRT_RPCRequest* req) {
@@ -190,14 +189,14 @@ void TransLogClient::do_eofCallbackRPC(FRT_RPCRequest* req) {
     FRT_Values& ret = *req->GetReturn();
     const char* domainName = params[0]._string._str;
     int32_t     sessionId(params[1]._intval32);
-    LOG(debug, "eofCallback(%s, %d)", domainName, sessionId);
+    LOGF(debug, "eofCallback({}, {})", domainName, sessionId);
     Session* session(findSession(domainName, sessionId));
     if (session != nullptr) {
         session->eof();
         retval = 0;
     }
     ret.AddInt32(retval);
-    LOG(debug, "eofCallback(%s, %d)=%d done", domainName, sessionId, retval);
+    LOGF(debug, "eofCallback({}, {})={} done", domainName, sessionId, static_cast<int32_t>(retval));
 }
 
 void TransLogClient::visitCallbackRPC_hook(FRT_RPCRequest* req) {

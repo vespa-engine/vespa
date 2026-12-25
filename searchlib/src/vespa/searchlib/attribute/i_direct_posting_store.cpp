@@ -2,9 +2,15 @@
 
 #include "i_direct_posting_store.h"
 
+#include <vespa/searchcommon/attribute/iattributevector.h>
+
 #include <charconv>
+#include <type_traits>
 
 namespace search {
+
+static_assert(std::is_same_v<IDirectPostingStore::EnumHandle, attribute::IAttributeVector::EnumHandle>);
+
 namespace {
 class StringAsKey final : public IDirectPostingStore::LookupKey {
 public:

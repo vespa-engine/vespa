@@ -96,7 +96,8 @@ public class DomConfigPayloadBuilder {
         return namespacePattern.matcher(namespace).matches();
     }
 
-    private String extractName(Element element) {
+    /** Returns the name of the config field which the given element sets: its tag name, with dashed names in camel case. */
+    public static String extractName(Element element) {
         String initial = element.getNodeName();
         if (initial.indexOf('-') < 0) {
             return initial;

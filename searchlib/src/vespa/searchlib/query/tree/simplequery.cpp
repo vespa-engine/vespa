@@ -58,6 +58,8 @@ SimpleNearestNeighborTerm::~SimpleNearestNeighborTerm() = default;
 
 SimpleSparseTensorWandTerm::~SimpleSparseTensorWandTerm() = default;
 
+SimpleSparseTensorDotProductTerm::~SimpleSparseTensorDotProductTerm() = default;
+
 SimpleFuzzyTerm::~SimpleFuzzyTerm() = default;
 
 SimpleInTerm::~SimpleInTerm() = default;

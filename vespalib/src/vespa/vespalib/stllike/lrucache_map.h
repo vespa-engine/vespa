@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <limits>
+#include <utility>
 #include <vector>
 
 namespace vespalib {
@@ -38,20 +39,20 @@ template <typename K, typename V, typename H = vespalib::hash<K>, typename EQ = 
 };
 
 template <typename P> class lrucache_map : private P::HashTable {
-    using HashTable = typename P::HashTable;
-    using V = typename P::Value;
-    using K = typename P::Key;
-    using LV = typename P::LV;
-    using internal_iterator = typename HashTable::iterator;
-    using next_t = typename HashTable::next_t;
-    using NodeStore = typename HashTable::NodeStore;
+    using HashTable = P::HashTable;
+    using V = P::Value;
+    using K = P::Key;
+    using LV = P::LV;
+    using internal_iterator = HashTable::iterator;
+    using next_t = HashTable::next_t;
+    using NodeStore = HashTable::NodeStore;
 
 protected:
     static constexpr size_t UNLIMITED = std::numeric_limits<size_t>::max();
 
 public:
-    using insert_result = typename HashTable::insert_result;
-    using value_type = typename P::value_type;
+    using insert_result = HashTable::insert_result;
+    using value_type = P::value_type;
 
     class iterator {
     public:
@@ -104,6 +105,8 @@ public:
     [[nodiscard]] bool empty() const noexcept { return HashTable::empty(); }
     [[nodiscard]] iterator begin() noexcept { return iterator(this, _head); }
     [[nodiscard]] iterator end() noexcept { return iterator(this, LinkedValueBase::npos); }
+    /// Hash bucket the key currently maps to; only meaningful until the table is resized. For testing.
+    [[nodiscard]] size_t bucket_of(const K& key) const noexcept { return HashTable::bucket_of(key); }
 
     /**
      * This fetches the object without modifying the lru list.
@@ -125,6 +128,17 @@ public:
      * Erase object pointed to by iterator.
      */
     iterator erase(const iterator& it);
+
+    /**
+     * Erases the object with the given key iff it exists, using a single hash table
+     * lookup. before_erase(const V&) is invoked on the object right before it is removed.
+     * Returns true iff an object was erased.
+     *
+     * before_erase must not modify this map (no insert, erase, trim, find_and_ref etc.),
+     * as the located element is erased directly afterwards without a new lookup.
+     * If before_erase throws, the map is left unchanged.
+     */
+    template <typename F> bool erase_if_present(const K& key, F&& before_erase);
 
     /**
      * Trims the cache size so that it is within its capacity limits. Since
@@ -167,10 +181,13 @@ public:
     [[nodiscard]] V* find_and_lazy_ref(const K& key);
 
     /**
-     * Returns an iterator to the element with the given key iff it exists, without
-     * updating the LRU. Otherwise returns end().
+     * Returns a pointer to the object with the given key iff it exists, without
+     * updating the LRU. Otherwise returns nullptr.
+     * The pointer is invalidated by any subsequent structural modification of the
+     * map (insert, erase, trim etc.); writing through a non-const pointer is fine.
      */
-    [[nodiscard]] iterator find_no_ref(const K& key);
+    [[nodiscard]] const V* find_no_ref(const K& key) const;
+    [[nodiscard]] V* find_no_ref(const K& key);
 
     /**
      * Return the object with the given key. If it does not exist an empty one will be created.
@@ -215,6 +232,8 @@ private:
      */
     void move(NodeStore&& oldStore) override;
     void ref(const internal_iterator& it);
+    /// Unlinks and erases the element at it, which must be in the chain of bucket h.
+    void erase_internal(next_t h, const internal_iterator& it);
     insert_result insert(value_type&& value);
     void removeOld();
     /**

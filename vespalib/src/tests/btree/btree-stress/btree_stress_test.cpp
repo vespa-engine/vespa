@@ -157,11 +157,11 @@ public:
 
 template <typename Params> class Fixture : public testing::Test {
 protected:
-    using IntStore = typename Params::IntStore;
-    using MyCompare = typename Params::MyCompare;
-    using MyTree = typename Params::MyTree;
-    using MyTreeIterator = typename MyTree::Iterator;
-    using MyTreeConstIterator = typename MyTree::ConstIterator;
+    using IntStore = Params::IntStore;
+    using MyCompare = Params::MyCompare;
+    using MyTree = Params::MyTree;
+    using MyTreeIterator = MyTree::Iterator;
+    using MyTreeConstIterator = MyTree::ConstIterator;
     using KeyStore = IntStore;
     using ValueStore = IntStore;
     GenerationHandler             _generationHandler;

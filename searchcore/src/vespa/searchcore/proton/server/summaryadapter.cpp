@@ -6,9 +6,7 @@
 #include <vespa/searchcore/proton/docsummary/summarymanager.h>
 #include <vespa/vespalib/objects/nbostream.h>
 
-#include <cinttypes>
-
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.summaryadapter");
 
 using namespace document;
@@ -32,8 +30,8 @@ ISummaryManager& SummaryAdapter::imgr() const {
 
 void SummaryAdapter::put(SerialNum serialNum, const DocumentIdT lid, const Document& doc) {
     if (!ignore(serialNum)) {
-        LOG(spam, "SummaryAdapter::put(serialnum = '%" PRIu64 "', lid = %u, docId = '%s', document = '%s')",
-            serialNum, lid, doc.getId().toString().c_str(), doc.toString(true).c_str());
+        LOGF(spam, "SummaryAdapter::put(serialnum = '{}', lid = {}, docId = '{}', document = '{}')", serialNum, lid,
+             doc.getId().toString(), doc.toString(true));
         _mgr->putDocument(serialNum, lid, doc);
         _lastSerial = serialNum;
     }
@@ -41,8 +39,7 @@ void SummaryAdapter::put(SerialNum serialNum, const DocumentIdT lid, const Docum
 
 void SummaryAdapter::put(SerialNum serialNum, const DocumentIdT lid, const vespalib::nbostream& os) {
     if (!ignore(serialNum)) {
-        LOG(spam, "SummaryAdapter::put(serialnum = '%" PRIu64 "', lid = %u, stream size = '%zd')", serialNum, lid,
-            os.size());
+        LOGF(spam, "SummaryAdapter::put(serialnum = '{}', lid = {}, stream size = '{}')", serialNum, lid, os.size());
         _mgr->putDocument(serialNum, lid, os);
         _lastSerial = serialNum;
     }
@@ -50,7 +47,7 @@ void SummaryAdapter::put(SerialNum serialNum, const DocumentIdT lid, const vespa
 
 void SummaryAdapter::remove(SerialNum serialNum, const DocumentIdT lid) {
     if (!ignore(serialNum + 1)) {
-        LOG(spam, "SummaryAdapter::remove(serialnum = '%" PRIu64 "', lid = %u)", serialNum, lid);
+        LOGF(spam, "SummaryAdapter::remove(serialnum = '{}', lid = {})", serialNum, lid);
         _mgr->removeDocument(serialNum, lid);
         _lastSerial = serialNum;
     }
@@ -59,8 +56,8 @@ void SummaryAdapter::remove(SerialNum serialNum, const DocumentIdT lid) {
 void SummaryAdapter::move(SerialNum serialNum, const DocumentIdT prevLid, const DocumentIdT lid,
                           const Document& doc) {
     if (!ignore(serialNum)) {
-        LOG(spam, "SummaryAdapter::move(serialnum = '%" PRIu64 "', prevLid = %u, lid = %u, docId = '%s')", serialNum,
-            prevLid, lid, doc.getId().toString().c_str());
+        LOGF(spam, "SummaryAdapter::move(serialnum = '{}', prevLid = {}, lid = {}, docId = '{}')", serialNum, prevLid,
+             lid, doc.getId().toString());
         _mgr->moveDocument(serialNum, prevLid, lid, doc);
         _lastSerial = serialNum;
     }
@@ -76,10 +73,10 @@ const search::IDocumentStore& SummaryAdapter::getDocumentStore() const {
     return imgr().getBackingStore();
 }
 
-std::unique_ptr<Document> SummaryAdapter::get(const DocumentIdT lid, const DocumentTypeRepo& repo) {
-    auto result = imgr().getBackingStore().read(lid, repo);
-    LOG(spam, "SummaryAdapter::get(lid = %u, docId = '%s', document = '%s')", lid,
-        (result ? result->getId().toString().c_str() : "null"), (result ? result->toString(true).c_str() : "null"));
+std::unique_ptr<Document> SummaryAdapter::get(const DocumentIdT lid, const DocumentTypeRepo& repo, bool allowCache) {
+    auto result = imgr().getBackingStore().read(lid, repo, allowCache);
+    LOGF(spam, "SummaryAdapter::get(lid = {}, docId = '{}', document = '{}')", lid,
+         (result ? result->getId().toString() : "null"), (result ? result->toString(true) : "null"));
     return result;
 }
 

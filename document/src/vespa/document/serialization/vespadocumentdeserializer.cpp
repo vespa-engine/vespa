@@ -36,6 +36,8 @@
 #include <vespa/vespalib/util/backtrace.h>
 #include <vespa/vespalib/util/compressor.h>
 
+#include <format>
+
 #include <vespa/log/log.h>
 LOG_SETUP(".vespadocumentdeserializer");
 
@@ -48,7 +50,6 @@ using vespalib::nbostream;
 using vespalib::Slime;
 using vespalib::compression::CompressionConfig;
 using vespalib::eval::FastValueBuilderFactory;
-using vespalib::make_string_short::fmt;
 
 namespace document {
 
@@ -106,7 +107,7 @@ const DocumentType* VespaDocumentDeserializer::readDocType(const DocumentType& g
     if (guess.getName() != type_name) {
         const DocumentType* type = _repo.getDocumentTypeRepo().getDocumentType(type_name);
         if (!type) {
-            throw DocumentTypeNotFoundException(std::string(type_name), VESPA_STRLOC);
+            throw DocumentTypeNotFoundException(std::string(type_name), VESPA_STRLOC_F);
         }
         return type;
     }
@@ -132,7 +133,7 @@ void VespaDocumentDeserializer::read(Document& value) {
     if (version < 8 || version > 8) {
         asciistream msg;
         msg << "Unrecognized serialization version " << version;
-        throw DeserializeException(msg.str(), VESPA_STRLOC);
+        throw DeserializeException(msg.str(), VESPA_STRLOC_F);
     }
 
     uint32_t data_size = readValue<uint32_t>(_stream);
@@ -142,7 +143,7 @@ void VespaDocumentDeserializer::read(Document& value) {
     if (data_start_size - _stream.size() != data_size) {
         asciistream msg;
         msg << "Length mismatch. Was " << data_start_size - _stream.size() << ", expected " << data_size << ".";
-        throw DeserializeException(msg.str(), VESPA_STRLOC);
+        throw DeserializeException(msg.str(), VESPA_STRLOC_F);
     }
 }
 
@@ -171,7 +172,7 @@ void VespaDocumentDeserializer::read(MapFieldValue& value) {
 
 namespace {
 template <typename T> struct ValueType {
-    using Type = typename T::Number;
+    using Type = T::Number;
 };
 template <> struct ValueType<BoolFieldValue> {
     using Type = bool;
@@ -229,7 +230,7 @@ void VespaDocumentDeserializer::read(PredicateFieldValue& value) {
     if (size != stored_size) {
         throw DeserializeException("Specified slime size don't match actual "
                                    "slime size.",
-                                   VESPA_STRLOC);
+                                   VESPA_STRLOC_F);
     }
     value = PredicateFieldValue(std::move(slime));
     _stream.adjustReadPos(size);
@@ -260,7 +261,7 @@ void VespaDocumentDeserializer::read(StringFieldValue& value) {
     uint8_t coding = readValue<uint8_t>(_stream);
     size_t  size = getInt1_4Bytes(_stream);
     if (size == 0) {
-        throw DeserializeException("invalid zero string length", VESPA_STRLOC);
+        throw DeserializeException("invalid zero string length", VESPA_STRLOC_F);
     }
     string_view val(_stream.peek(), size - 1);
     _stream.adjustReadPos(size);
@@ -290,9 +291,10 @@ void readFieldInfo(nbostream& input, SerializableArray::EntryMap& field_info, si
         const uint32_t id = getInt1_4Bytes(input);
         const uint32_t size = getInt2_4_8Bytes(input);
         if (size_t(offset) + size > max_buffer_extent) [[unlikely]] {
-            throw DeserializeException(fmt("Field (id=%u, offset=%u, size=%u) extends beyond max buffer extent (%zu)",
-                                           id, offset, size, max_buffer_extent),
-                                       VESPA_STRLOC);
+            throw DeserializeException(
+                std::format("Field (id={}, offset={}, size={}) extends beyond max buffer extent ({})", id, offset,
+                            size, max_buffer_extent),
+                VESPA_STRLOC_F);
         }
         field_info.emplace_back(id, size, offset);
         offset += size;
@@ -314,14 +316,15 @@ ByteBuffer deCompress(CompressionConfig::Type compression, uint32_t uncompressed
     try {
         decompress(compression, uncompressedLength, compressed, unCompressed, false);
     } catch (const std::runtime_error& e) {
-        throw DeserializeException(fmt("Document was compressed with code unknown code %d", compression),
-                                   VESPA_STRLOC);
+        throw DeserializeException(
+            std::format("Document was compressed with unknown code {}", static_cast<uint8_t>(compression)),
+            VESPA_STRLOC_F);
     }
 
     if (unCompressed.getDataLen() != (size_t)uncompressedLength) {
-        throw DeserializeException(fmt("Did not decompress to the expected length: had %lu, wanted %d, got %zu",
-                                       compressed.size(), uncompressedLength, unCompressed.getDataLen()),
-                                   VESPA_STRLOC);
+        throw DeserializeException(std::format("Did not decompress to the expected length: had {}, wanted {}, got {}",
+                                               compressed.size(), uncompressedLength, unCompressed.getDataLen()),
+                                   VESPA_STRLOC_F);
     }
     CHECK(newSerialization.getBuffer() == unCompressed.getData());
     LOG_ASSERT(uncompressedLength == newSerialization.getRemaining());
@@ -342,16 +345,16 @@ void VespaDocumentDeserializer::readStructNoReset(StructFieldValue& value) {
         uncompressed_size = getInt2_4_8Bytes(_stream);
     }
     if (is_compressed && (compression_type != CompressionConfig::LZ4)) [[unlikely]] {
-        throw DeserializeException(fmt("Unsupported compression type: %u", static_cast<uint8_t>(compression_type)),
-                                   VESPA_STRLOC);
+        throw DeserializeException(
+            std::format("Unsupported compression type: {}", static_cast<uint8_t>(compression_type)), VESPA_STRLOC_F);
     }
     // Must read field info _prior_ to checking remaining stream size against
     // data_size, as the field info size is not counted as part of data_size.
     readFieldInfo(_stream, field_info, is_compressed ? uncompressed_size : data_size);
     if (data_size > _stream.size()) [[unlikely]] {
         throw DeserializeException(
-            fmt("Struct size (%zu) is greater than remaining buffer size (%zu)", data_size, _stream.size()),
-            VESPA_STRLOC);
+            std::format("Struct size ({}) is greater than remaining buffer size ({})", data_size, _stream.size()),
+            VESPA_STRLOC_F);
     }
     if (data_size > 0) {
         ByteBuffer buffer =
@@ -408,9 +411,9 @@ void VespaDocumentDeserializer::read(TensorFieldValue& value) {
 std::unique_ptr<vespalib::eval::Value> VespaDocumentDeserializer::readTensor() {
     size_t length = _stream.getInt1_4Bytes();
     if (length > _stream.size()) {
-        throw DeserializeException(
-            fmt("Stream failed size(%zu), needed(%zu) to deserialize tensor field value", _stream.size(), length),
-            VESPA_STRLOC);
+        throw DeserializeException(std::format("Stream failed size({}), needed({}) to deserialize tensor field value",
+                                               _stream.size(), length),
+                                   VESPA_STRLOC_F);
     }
     std::unique_ptr<vespalib::eval::Value> tensor;
     if (length != 0) {
@@ -418,10 +421,10 @@ std::unique_ptr<vespalib::eval::Value> VespaDocumentDeserializer::readTensor() {
         try {
             tensor = vespalib::eval::decode_value(wrapStream, FastValueBuilderFactory::get());
         } catch (const vespalib::eval::DecodeValueException& e) {
-            throw DeserializeException("tensor value decode failed", e, VESPA_STRLOC);
+            throw DeserializeException("tensor value decode failed", e, VESPA_STRLOC_F);
         }
         if (wrapStream.size() != 0) {
-            throw DeserializeException("Leftover bytes deserializing tensor field value.", VESPA_STRLOC);
+            throw DeserializeException("Leftover bytes deserializing tensor field value.", VESPA_STRLOC_F);
         }
     }
     _stream.adjustReadPos(length);

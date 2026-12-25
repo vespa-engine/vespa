@@ -12,18 +12,15 @@
 #include <vespa/document/util/serializableexceptions.h>
 #include <vespa/eval/eval/fast_value.h>
 #include <vespa/eval/eval/operation.h>
-#include <vespa/eval/eval/tensor_spec.h>
 #include <vespa/eval/eval/value.h>
-#include <vespa/eval/eval/value_codec.h>
 #include <vespa/vespalib/stllike/asciistream.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/xmlstream.h>
 
+#include <format>
 #include <ostream>
 
 using vespalib::IllegalArgumentException;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 using vespalib::eval::CellType;
 using vespalib::eval::FastValueBuilderFactory;
 using vespalib::eval::Value;
@@ -50,7 +47,7 @@ join_fun_t getJoinFunction(TensorModifyUpdate::Operation operation) {
     case Operation::MULTIPLY:
         return vespalib::eval::operation::Mul::f;
     default:
-        throw IllegalArgumentException("Bad operation", VESPA_STRLOC);
+        throw IllegalArgumentException("Bad operation", VESPA_STRLOC_F);
     }
 }
 
@@ -65,7 +62,7 @@ std::string getJoinFunctionName(TensorModifyUpdate::Operation operation) {
     case Operation::MULTIPLY:
         return "multiply";
     default:
-        throw IllegalArgumentException("Bad operation", VESPA_STRLOC);
+        throw IllegalArgumentException("Bad operation", VESPA_STRLOC_F);
     }
 }
 
@@ -132,8 +129,8 @@ bool TensorModifyUpdate::operator==(const ValueUpdate& other) const {
 void TensorModifyUpdate::checkCompatibility(const Field& field) const {
     if (!field.getDataType().isTensor()) {
         throw IllegalArgumentException(
-            make_string("Cannot perform tensor modify update on non-tensor field '%s'", field.getName().data()),
-            VESPA_STRLOC);
+            std::format("Cannot perform tensor modify update on non-tensor field '{}'", field.getName()),
+            VESPA_STRLOC_F);
     }
 }
 
@@ -158,9 +155,7 @@ std::unique_ptr<Value> TensorModifyUpdate::apply_to(const Value&               o
 namespace {
 
 std::unique_ptr<Value> create_empty_tensor(const ValueType& type) {
-    const auto&                factory = FastValueBuilderFactory::get();
-    vespalib::eval::TensorSpec empty_spec(type.to_spec());
-    return vespalib::eval::value_from_spec(empty_spec, factory);
+    return FastValueBuilderFactory::get().make_empty(type);
 }
 
 } // namespace
@@ -181,8 +176,8 @@ bool TensorModifyUpdate::applyTo(FieldValue& value) const {
         }
     } else {
         std::string err =
-            make_string("Unable to perform a tensor modify update on a '%s' field value", value.className());
-        throw IllegalStateException(err, VESPA_STRLOC);
+            std::format("Unable to perform a tensor modify update on a '{}' field value", value.className());
+        throw IllegalStateException(err, VESPA_STRLOC_F);
     }
     return true;
 }
@@ -212,8 +207,8 @@ void verifyCellsTensorIsSparse(const vespalib::eval::Value* cellsTensor) {
         return;
     }
     std::string err =
-        make_string("Expected cells tensor to be sparse, but has type '%s'", cellsTensor->type().to_spec().c_str());
-    throw IllegalStateException(err, VESPA_STRLOC);
+        std::format("Expected cells tensor to be sparse, but has type '{}'", cellsTensor->type().to_spec());
+    throw IllegalStateException(err, VESPA_STRLOC_F);
 }
 
 TensorModifyUpdate::Operation decode_operation(uint8_t encoded_op) {
@@ -222,7 +217,7 @@ TensorModifyUpdate::Operation decode_operation(uint8_t encoded_op) {
     if (op >= static_cast<uint8_t>(TensorModifyUpdate::Operation::MAX_NUM_OPERATIONS)) {
         vespalib::asciistream msg;
         msg << "Unrecognized tensor modify update operation " << static_cast<uint32_t>(op);
-        throw DeserializeException(msg.str(), VESPA_STRLOC);
+        throw DeserializeException(msg.str(), VESPA_STRLOC_F);
     }
     return static_cast<TensorModifyUpdate::Operation>(op);
 }
@@ -248,8 +243,8 @@ void TensorModifyUpdate::deserialize(const DocumentTypeRepo& repo, const DataTyp
     if (tensor->isA(FieldValue::Type::TENSOR)) {
         _tensor.reset(static_cast<TensorFieldValue*>(tensor.release()));
     } else {
-        std::string err = make_string("Expected tensor field value, got a '%s' field value", tensor->className());
-        throw IllegalStateException(err, VESPA_STRLOC);
+        std::string err = std::format("Expected tensor field value, got a '{}' field value", tensor->className());
+        throw IllegalStateException(err, VESPA_STRLOC_F);
     }
     VespaDocumentDeserializer deserializer(repo, stream, Document::getNewestSerializationVersion());
     deserializer.read(*_tensor);

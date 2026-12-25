@@ -12,7 +12,7 @@
 
 #include <cstring>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.zcposoccrandread");
 
 using search::ComprFileReadContext;
@@ -83,7 +83,7 @@ ZcPosOccRandRead::createIterator(const DictionaryLookupResult& lookup_result, co
     uint64_t        memOffset = reinterpret_cast<unsigned long>(cmem) & 7;
     const uint64_t* mem = reinterpret_cast<const uint64_t*>(cmem - memOffset) +
                           (memOffset * 8 + lookup_result.bitOffset - handle._bitOffsetMem) / 64;
-    int bitOffset = (memOffset * 8 + lookup_result.bitOffset - handle._bitOffsetMem) & 63;
+    int             bitOffset = (memOffset * 8 + lookup_result.bitOffset - handle._bitOffsetMem) & 63;
 
     Position start(mem, bitOffset);
     return create_zc_posocc_iterator(true, lookup_result.counts, start, lookup_result.counts._bitLength,
@@ -180,7 +180,7 @@ bool ZcPosOccRandRead::open(const std::string& name, const TuneFileRandRead& tun
     }
     bool res = _file->OpenReadOnly(name.c_str());
     if (!res) {
-        LOG(error, "could not open %s: %s", _file->GetFileName(), getLastErrorString().c_str());
+        LOGF(error, "could not open {}: {}", _file->GetFileName(), getLastErrorString());
         return false;
     }
     _fileSize = _file->getSize();

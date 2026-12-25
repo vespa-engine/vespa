@@ -8,7 +8,8 @@
 #include <vespa/searchlib/fef/test/indexenvironmentbuilder.h>
 #include <vespa/searchlib/fef/test/queryenvironment.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using search::feature_t;
 using namespace search::fef;
@@ -112,7 +113,7 @@ TEST(RawScoreTest, require_that_setup_can_be_done_on_index_field) {
     RawScoreBlueprint      f1;
     IndexFixture           f2;
     DummyDependencyHandler deps(f1);
-    f1.setName(vespalib::make_string("%s(foo)", f1.getBaseName().c_str()));
+    f1.setName(std::format("{}(foo)", f1.getBaseName()));
     EXPECT_TRUE(((Blueprint&)f1).setup(f2.indexEnv, std::vector<std::string>(1, "foo")));
 }
 
@@ -120,7 +121,7 @@ TEST(RawScoreTest, require_that_setup_can_be_done_on_attribute_field) {
     RawScoreBlueprint      f1;
     IndexFixture           f2;
     DummyDependencyHandler deps(f1);
-    f1.setName(vespalib::make_string("%s(bar)", f1.getBaseName().c_str()));
+    f1.setName(std::format("{}(bar)", f1.getBaseName()));
     EXPECT_TRUE(((Blueprint&)f1).setup(f2.indexEnv, std::vector<std::string>(1, "bar")));
 }
 
@@ -128,7 +129,7 @@ TEST(RawScoreTest, require_that_setup_fails_for_unknown_field) {
     RawScoreBlueprint      f1;
     IndexFixture           f2;
     DummyDependencyHandler deps(f1);
-    f1.setName(vespalib::make_string("%s(unknown)", f1.getBaseName().c_str()));
+    f1.setName(std::format("{}(unknown)", f1.getBaseName()));
     EXPECT_TRUE(!((Blueprint&)f1).setup(f2.indexEnv, std::vector<std::string>(1, "unknown")));
 }
 

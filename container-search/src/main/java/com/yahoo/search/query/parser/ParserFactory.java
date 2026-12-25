@@ -31,7 +31,8 @@ public final class ParserFactory {
 
     /**
      * Creates a {@link Parser} appropriate for the given <code>Query.Type</code>, providing the Parser with access to
-     * the {@link ParserEnvironment} given.
+     * a copy of the {@link ParserEnvironment} given. The given environment is not modified, so a parser may
+     * create sub-parsers from its own environment without the sub-parser's query type leaking back into it.
      *
      * @param type        the query type for which to create a Parser
      * @param environment the environment settings to attach to the Parser
@@ -43,7 +44,7 @@ public final class ParserFactory {
         // With some more effort the various parsers for the same syntax could be merged into one
         // since the variance is covered in environment.getType which is accessible to the parsers.
         type.validate();
-        environment.setType(type);
+        environment = ParserEnvironment.fromParserEnvironment(environment).setType(type);
         if (type.getSyntax() == QueryType.Syntax.advanced)
             return new AdvancedParser(environment);
         if (type.getSyntax() == QueryType.Syntax.json)

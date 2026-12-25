@@ -26,6 +26,8 @@ class QueryBuilder {
                                                                  QueryStackIterator&           queryRep);
     std::unique_ptr<QueryNode> build_sparse_tensor_wand_query_node(const QueryNodeResultFactory& factory,
                                                                    QueryStackIterator&           queryRep);
+    std::unique_ptr<QueryNode> build_sparse_tensor_dot_product_query_node(const QueryNodeResultFactory& factory,
+                                                                          QueryStackIterator&           queryRep);
     void populate_multi_term(Normalizing string_normalize_mode, MultiTerm& mt, QueryStackIterator& queryRep);
     std::unique_ptr<QueryNode> build_dot_product_term(const QueryNodeResultFactory& factory,
                                                       QueryStackIterator&           queryRep);

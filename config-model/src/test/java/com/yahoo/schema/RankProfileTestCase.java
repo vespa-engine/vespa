@@ -139,7 +139,7 @@ public class RankProfileTestCase extends AbstractSchemaTestCase {
                 "  }",
                 "  rank-profile child inherits parent {",
                 "    function function2() {",
-                "      expression: attribute(field1) + 5",
+                "      attribute(field1) + 5",
                 "    }",
                 "    first-phase {",
                 "      expression: function2() * function1()",
@@ -163,7 +163,7 @@ public class RankProfileTestCase extends AbstractSchemaTestCase {
                 "      expression: function1()",
                 "    }",
                 "    function function1() {",
-                "      expression: attribute(field1) + 7",
+                "      attribute(field1) + 7",
                 "    }",
                 "    summary-features {",
                 "      function1",
@@ -445,16 +445,16 @@ rank-profile feature_logging {
         expression: fakeRankResult
     }
     function query_field_cosine_similarity(field_name, query_tensor, dimension) {
-        expression: cosine_similarity(attribute(field_name), query_tensor, dimension)
+        cosine_similarity(attribute(field_name), query_tensor, dimension)
     }
     function query_field_cos_distances(field_name, query_tensor, dimension){
-        expression: max(1 - query_field_cosine_similarity(field_name, query_tensor, dimension), 0.0)
+        max(1 - query_field_cosine_similarity(field_name, query_tensor, dimension), 0.0)
     }
     function query_field_acos_distances(field_name, query_tensor, dimension) {
-        expression: acos(query_field_cosine_similarity(field_name, query_tensor, dimension))
+        acos(query_field_cosine_similarity(field_name, query_tensor, dimension))
     }
     function query_field_closeness(field_name, query_tensor, dimension) {
-        expression: reduce(1/(1+query_field_acos_distances(field_name, query_tensor, dimension)), max)
+        reduce(1/(1+query_field_acos_distances(field_name, query_tensor, dimension)), max)
     }
     summary-features {
         query_field_closeness(embeddings, query(query_embedding), d1)
@@ -871,7 +871,7 @@ rank-profile feature_logging {
             schema test {
               document test {}
               rank-profile parent {
-                function title_bm25() { expression: 1.0 }
+                function title_bm25() { 1.0 }
                 sort-features {
                   title_bm25
                 }
@@ -881,7 +881,7 @@ rank-profile feature_logging {
                 sort-features {}
               }
               rank-profile replaced inherits parent {
-                function other_key() { expression: 2.0 }
+                function other_key() { 2.0 }
                 sort-features: other_key
               }
             }
@@ -913,7 +913,7 @@ rank-profile feature_logging {
                   document test {}
                   rank-profile test {
                     function tensor_key() {
-                      expression: tensor(x[1]):[1]
+                      tensor(x[1]):[1]
                     }
                     sort-features { tensor_key }
                   }
@@ -936,7 +936,7 @@ rank-profile feature_logging {
             schema test {
               document test {}
               rank-profile test {
-                function foo() { expression: 1.0 }
+                function foo() { 1.0 }
                 sort-features {
                   foo
                   nativeRank

@@ -15,9 +15,10 @@
 #include <vespa/searchlib/queryeval/orsearch.h>
 #include <vespa/searchlib/queryeval/weighted_set_term_search.h>
 #include <vespa/vespalib/objects/visit.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
+
+#include <format>
 
 namespace search {
 
@@ -181,7 +182,7 @@ void AttributeWeightedSetBlueprint::visitMembers(vespalib::ObjectVisitor& visito
     visitor.openStruct("terms", "TermList");
     for (size_t i = 0; i < _contexts.size(); ++i) {
         const ISearchContext* context = _contexts[i];
-        visitor.openStruct(vespalib::make_string("[%zu]", i), "Term");
+        visitor.openStruct(std::format("[{}]", i), "Term");
         visitor.visitBool("valid", context->valid());
         if (context->valid()) {
             bool isString = (_attr.isStringType() && _attr.hasEnum());

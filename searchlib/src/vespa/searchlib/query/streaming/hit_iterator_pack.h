@@ -14,7 +14,7 @@ namespace search::streaming {
  * phrase and same element query nodes.
  */
 class HitIteratorPack {
-    using iterator = typename std::vector<HitIterator>::iterator;
+    using iterator = std::vector<HitIterator>::iterator;
     using FieldElement = HitIterator::FieldElement;
     std::vector<HitIterator> _iterators;
     std::vector<HitList>     _hit_lists;

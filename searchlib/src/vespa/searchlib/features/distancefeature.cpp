@@ -18,7 +18,7 @@
 
 #include <limits>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.distancefeature");
 
 using namespace search::fef;
@@ -54,7 +54,7 @@ void ConvertRawscoreToDistance::execute(uint32_t docId) {
     for (const auto& elem : _bundle.elements()) {
         const TermFieldMatchData* tfmd = _md->resolveTermField(elem.handle);
         if (tfmd->has_ranking_data(docId)) {
-            feature_t invdist = tfmd->getRawScore();
+            feature_t invdist = tfmd->getRawScore().value_or(0.0);
             feature_t converted = elem.calc ? elem.calc->function().to_distance(invdist) : ((1.0 / invdist) - 1.0);
             min_distance = std::min(min_distance, converted);
         } else if (elem.calc) {
@@ -203,7 +203,7 @@ bool DistanceBlueprint::setup(const IIndexEnvironment& env, const ParameterList&
         } else if (arg == "field") {
             arg = params[1].getValue();
         } else {
-            LOG(error, "first argument must be 'field' or 'label', but was '%s'", arg.c_str());
+            LOGF(error, "first argument must be 'field' or 'label', but was '{}'", arg);
             return false;
         }
     }
@@ -228,9 +228,9 @@ bool DistanceBlueprint::setup(const IIndexEnvironment& env, const ParameterList&
         }
     }
     if (env.getFieldByName(arg) == nullptr) {
-        LOG(error, "unknown field '%s' for rank feature %s\n", arg.c_str(), getName().c_str());
+        LOGF(error, "unknown field '{}' for rank feature {}\n", arg, getName());
     } else {
-        LOG(error, "field '%s' must be an attribute for rank feature %s\n", arg.c_str(), getName().c_str());
+        LOGF(error, "field '{}' must be an attribute for rank feature {}\n", arg, getName());
     }
     return false;
 }
@@ -259,20 +259,19 @@ FeatureExecutor& DistanceBlueprint::createExecutor(const IQueryEnvironment& env,
     for (auto loc_ptr : env.getAllLocations()) {
         if (_use_geo_pos && loc_ptr && loc_ptr->location.valid()) {
             if (loc_ptr->field_name == _attr_name || loc_ptr->field_name == _field_name) {
-                LOG(debug, "found loc from query env matching '%s'", _attr_name.c_str());
+                LOGF(debug, "found loc from query env matching '{}'", _attr_name);
                 matching_locs.push_back(loc_ptr);
             } else {
-                LOG(debug, "found loc(%s) from query env not matching arg(%s)", loc_ptr->field_name.c_str(),
-                    _attr_name.c_str());
+                LOGF(debug, "found loc({}) from query env not matching arg({})", loc_ptr->field_name, _attr_name);
                 other_locs.push_back(loc_ptr);
             }
         }
     }
     if (matching_locs.empty() && other_locs.empty()) {
-        LOG(debug, "createExecutor: no valid locations");
+        LOGF(debug, "createExecutor: no valid locations");
         return stash.create<GeoGCDExecutor>(matching_locs, nullptr);
     }
-    LOG(debug, "createExecutor: valid location, attribute='%s'", _attr_name.c_str());
+    LOGF(debug, "createExecutor: valid location, attribute='{}'", _attr_name);
     if (_use_geo_pos) {
         pos = env.getAttributeContext().getAttribute(_attr_name);
         if (pos != nullptr) {
@@ -289,7 +288,8 @@ FeatureExecutor& DistanceBlueprint::createExecutor(const IQueryEnvironment& env,
             Issue::report("distance feature: The position attribute '%s' was not found.", _attr_name.c_str());
         }
     }
-    LOG(debug, "use '%s' locations with pos=%p", matching_locs.empty() ? "other" : "matching", pos);
+    LOGF(debug, "use '{}' locations with pos={}", matching_locs.empty() ? "other" : "matching",
+         static_cast<const void*>(pos));
     return stash.create<GeoGCDExecutor>(matching_locs.empty() ? other_locs : matching_locs, pos);
 }
 

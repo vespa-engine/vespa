@@ -17,10 +17,19 @@ public interface ConfigActivationListener {
     /**
      * Configs has been activated for an application: Either an application
      * has been deployed for the first time, or it has been externally or internally redeployed.
+     * Called while holding the application lock, so this must be fast.
      *
      * Must be thread-safe.
      */
     void configActivated(ApplicationVersions application);
+
+    /**
+     * Called after {@link #configActivated(ApplicationVersions)}, without holding the application lock.
+     * Work that may take some time should be done here.
+     *
+     * Must be thread-safe.
+     */
+    void afterConfigActivated(ApplicationId applicationId);
 
     /**
      * Application has been removed.

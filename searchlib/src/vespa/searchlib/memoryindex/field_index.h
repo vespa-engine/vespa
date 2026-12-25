@@ -41,7 +41,7 @@ public:
     using PostingListStore =
         vespalib::btree::BTreeStore<uint32_t, PostingListEntryType, vespalib::btree::NoAggregated,
                                     std::less<uint32_t>, vespalib::btree::BTreeDefaultTraits>;
-    using PostingListKeyDataType = typename PostingListStore::KeyDataType;
+    using PostingListKeyDataType = PostingListStore::KeyDataType;
 
 private:
     PostingListStore _postingListStore;

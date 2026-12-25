@@ -88,13 +88,12 @@ public:
 
 template <class DataT> class PostingListSearchContextT : public PostingListSearchContext {
 protected:
-    using DataType = DataT;
-    using Traits = PostingListTraits<DataType>;
-    using PostingStore = typename Traits::PostingStoreType;
-    using Posting = typename Traits::Posting;
+    using Traits = PostingListTraits<DataT>;
+    using PostingStore = Traits::PostingStoreType;
+    using Posting = Traits::Posting;
     using AtomicEntryRef = vespalib::datastore::AtomicEntryRef;
     using EntryRef = vespalib::datastore::EntryRef;
-    using FrozenView = typename PostingStore::BTreeType::FrozenView;
+    using FrozenView = PostingStore::BTreeType::FrozenView;
     using ExecuteInfo = queryeval::ExecuteInfo;
 
     const PostingStore& _posting_store;
@@ -103,7 +102,7 @@ protected:
      */
     PostingListMerger<DataT> _merger;
 
-    static constexpr bool merged_array_has_weight = !std::is_same_v<DataT, vespalib::btree::BTreeNoLeafData>;
+    static constexpr bool merged_array_has_weight = !std::is_same_v<DataT, void>;
 
     PostingListSearchContextT(const IEnumStoreDictionary& dictionary, uint32_t docIdLimit, uint64_t numValues,
                               const PostingStore& posting_store, bool useBitVector,
@@ -132,7 +131,7 @@ protected:
 template <typename BaseSC, typename BaseSC2, typename AttrT>
 class PostingSearchContext : public BaseSC, public BaseSC2 {
 public:
-    using EnumStore = typename AttrT::EnumStore;
+    using EnumStore = AttrT::EnumStore;
 
 protected:
     const AttrT&     _toBeSearched;
@@ -156,7 +155,7 @@ PostingSearchContext<BaseSC, BaseSC2, AttrT>::PostingSearchContext(BaseSC&& base
 template <typename BaseSC, typename BaseSC2, typename AttrT>
 PostingSearchContext<BaseSC, BaseSC2, AttrT>::~PostingSearchContext() = default;
 
-extern template class PostingListSearchContextT<vespalib::btree::BTreeNoLeafData>;
+extern template class PostingListSearchContextT<void>;
 extern template class PostingListSearchContextT<int32_t>;
 
 } // namespace search::attribute

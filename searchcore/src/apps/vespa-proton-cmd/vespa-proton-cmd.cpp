@@ -9,12 +9,12 @@
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/host_name.h>
 #include <vespa/vespalib/util/signalhandler.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/time.h>
 
 #include <sys/time.h>
 
 #include <cstdlib>
+#include <format>
 #include <thread>
 
 #include <vespa/log/log.h>
@@ -180,10 +180,9 @@ public:
             if (found < 1) {
                 specs = sbmirror.lookup(rtcPattern);
 
-                std::string msg = vespalib::make_string("found no RTC named '%s' (list follows):\n", id.c_str());
+                auto msg = std::format("found no RTC named '{}' (list follows):\n", id);
                 for (size_t j = 0; j < specs.size(); ++j) {
-                    msg += vespalib::make_string("RTC name %s with connection spec %s\n", specs[j].first.c_str(),
-                                                 specs[j].second.c_str());
+                    msg += std::format("RTC name {} with connection spec {}\n", specs[j].first, specs[j].second);
                 }
                 throw std::runtime_error(msg);
             }

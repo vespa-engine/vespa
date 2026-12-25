@@ -64,6 +64,15 @@ public class SchemaInfoTest {
     }
 
     @Test
+    void testPredicateBounds() {
+        var schemaA = SchemaInfoTester.createSchemaInfoFromConfig().schemas().get("a");
+        assertEquals(Optional.of(new Field.PredicateBounds(0, 100000)), schemaA.fields().get("field4").predicateBounds());
+        assertEquals(Optional.of(Field.PredicateBounds.unbounded), schemaA.fields().get("field5").predicateBounds(),
+                     "Bounds not set in config are the full long range");
+        assertEquals(Optional.empty(), schemaA.fields().get("field2").predicateBounds());
+    }
+
+    @Test
     void testInputExpression() {
         var schemaA = SchemaInfoTester.createSchemaInfoFromConfig().schemas().get("a");
         assertEquals(Optional.of("embed(e5, @input)"), schemaA.fields().get("field3").inputExpression());

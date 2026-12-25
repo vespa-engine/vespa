@@ -36,9 +36,8 @@ public:
     using ReferenceStoreIndices = vespalib::TypeStableVectorBase<AtomicEntryRef>;
     // Class used to map from target lid to source lids
     using ReverseMapping =
-        vespalib::btree::BTreeStore<uint32_t, vespalib::btree::BTreeNoLeafData, vespalib::btree::NoAggregated,
-                                    std::less<uint32_t>, vespalib::btree::BTreeDefaultTraits,
-                                    vespalib::btree::NoAggrCalc>;
+        vespalib::btree::BTreeStore<uint32_t, void, vespalib::btree::NoAggregated, std::less<uint32_t>,
+                                    vespalib::btree::BTreeDefaultTraits, vespalib::btree::NoAggrCalc>;
     using TargetLids = ReferenceMappings::TargetLids;
     // Class used to map from target lid to source lids
     using ReverseMappingRefs = ReferenceMappings::ReverseMappingRefs;

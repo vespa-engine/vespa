@@ -24,20 +24,18 @@ public interface HostProvisioner {
     }
 
     /**
+     * Prepares allocation of a list of clusters in anticipation of subsequent prepares.
+     * This can be used to e.g. spawn provisioning in parallel to save overall time.
+     */
+    default void earlyPrepare(List<ClusterSpec> clusters, ProvisionContext context) {}
+
+    /**
      * Prepares allocation of a set of hosts with a given type, common id and the amount.
      *
      * @param  cluster the cluster to allocate nodes to
      * @param  context the context in which this provisioning is made
      * @return the specification of the allocated hosts
      */
-    default List<HostSpec> prepare(ClusterSpec cluster, ProvisionContext context) {
-        return prepare(cluster, cluster.capacity(), context);
-    }
-
-    @Deprecated // TODO: Remove after October 2026
-    default List<HostSpec> prepare(ClusterSpec cluster, Capacity capacity, ProvisionContext context) {
-        cluster = cluster.builder().capacity(capacity).build();
-        return prepare(cluster, context);
-    }
+    List<HostSpec> prepare(ClusterSpec cluster, ProvisionContext context);
 
 }

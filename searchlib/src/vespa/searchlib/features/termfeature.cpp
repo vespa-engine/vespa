@@ -9,7 +9,8 @@
 #include <vespa/searchlib/fef/itermdata.h>
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/util/stash.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using namespace search::fef;
 
@@ -46,7 +47,7 @@ void TermBlueprint::visitDumpFeatures(const search::fef::IIndexEnvironment& env,
     int numTerms = atoi(env.getProperties().lookup(getBaseName(), "numTerms").get("5").c_str());
     for (int term = 0; term < numTerms; ++term) {
         search::fef::FeatureNameBuilder fnb;
-        fnb.baseName(getBaseName()).parameter(vespalib::make_string("%d", term));
+        fnb.baseName(getBaseName()).parameter(std::format("{}", term));
         visitor.visitDumpFeature(fnb.output("connectedness").buildName());
         visitor.visitDumpFeature(fnb.output("significance").buildName());
         visitor.visitDumpFeature(fnb.output("weight").buildName());

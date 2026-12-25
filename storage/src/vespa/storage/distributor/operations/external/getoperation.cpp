@@ -10,7 +10,8 @@
 #include <vespa/storageapi/message/persistence.h>
 #include <vespa/vdslib/state/clusterstate.h>
 #include <vespa/vdslib/state/nodestate.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".distributor.operations.external.get");
@@ -122,10 +123,9 @@ void GetOperation::onStart(DistributorStripeMessageSender& sender) {
         LOG(debug, "No useful bucket copies for get on document %s. Returning without document",
             _msg->getDocumentId().toString().c_str());
         MBUS_TRACE(_msg->getTrace(), 1,
-                   vespalib::make_string("GetOperation: no replicas available for bucket %s in cluster state '%s', "
-                                         "returning as Not Found",
-                                         _msg->getBucket().toString().c_str(),
-                                         _bucketSpace.getClusterState().toString().c_str()));
+                   std::format("GetOperation: no replicas available for bucket {} in cluster state '{}', "
+                               "returning as Not Found",
+                               _msg->getBucket().toString(), _bucketSpace.getClusterState().toString()));
         sendReply(sender);
     }
 }

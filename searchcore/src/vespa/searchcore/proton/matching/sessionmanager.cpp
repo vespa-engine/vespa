@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <mutex>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".sessionmanager");
 
 using search::grouping::GroupingSession;
@@ -31,7 +31,7 @@ protected:
 };
 
 template <typename T> struct SessionCache : SessionCacheBase {
-    using EntryUP = typename T::UP;
+    using EntryUP = T::UP;
     vespalib::lrucache_map<vespalib::LruParam<SessionId, EntryUP>> _cache;
 
     explicit SessionCache(uint32_t max_size) : _cache(max_size) {}
@@ -85,7 +85,7 @@ template <typename T> struct SessionCache : SessionCacheBase {
 };
 
 template <typename T> struct SessionMap : SessionCacheBase {
-    using EntrySP = typename T::SP;
+    using EntrySP = T::SP;
     vespalib::hash_map<SessionId, EntrySP> _map;
 
     void insert(EntrySP session) {
@@ -147,7 +147,7 @@ template <typename T> struct SessionMap : SessionCacheBase {
 };
 
 void SessionCacheBase::entryDropped(const SessionId& id) {
-    LOG(debug, "Session cache is full, dropping entry to fit session '%s'", id.c_str());
+    LOGF(debug, "Session cache is full, dropping entry to fit session '{}'", id);
     _stats.numDropped++;
 }
 

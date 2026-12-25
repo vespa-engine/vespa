@@ -23,22 +23,22 @@ class ReaderBase;
 template <typename B, typename M> class MultiValueEnumAttribute : public MultiValueAttribute<B, M> {
 protected:
     using AtomicEntryRef = vespalib::datastore::AtomicEntryRef;
-    using Change = typename B::BaseClass::Change;
-    using DocId = typename B::BaseClass::DocId;
-    using EnumHandle = typename B::BaseClass::EnumHandle;
-    using LoadedVector = typename B::BaseClass::LoadedVector;
-    using ValueModifier = typename B::BaseClass::ValueModifier;
-    using WeightedEnum = typename B::BaseClass::WeightedEnum;
+    using Change = B::BaseClass::Change;
+    using DocId = B::BaseClass::DocId;
+    using EnumHandle = B::BaseClass::EnumHandle;
+    using LoadedVector = B::BaseClass::LoadedVector;
+    using ValueModifier = B::BaseClass::ValueModifier;
+    using WeightedEnum = B::BaseClass::WeightedEnum;
 
-    using DocIndices = typename MultiValueAttribute<B, M>::DocumentValues;
+    using DocIndices = MultiValueAttribute<B, M>::DocumentValues;
     using EnumIndex = IEnumStore::Index;
-    using EnumStore = typename B::EnumStore;
-    using EnumStoreBatchUpdater = typename B::EnumStoreBatchUpdater;
+    using EnumStore = B::EnumStore;
+    using EnumStoreBatchUpdater = B::EnumStoreBatchUpdater;
     using EnumVector = IEnumStore::EnumVector;
-    using MultiValueMapping = typename MultiValueAttribute<B, M>::MultiValueMapping;
-    using WeightedIndex = typename MultiValueAttribute<B, M>::MultiValueType;
-    using WeightedIndexArrayRef = typename MultiValueAttribute<B, M>::MultiValueArrayRef;
-    using WeightedIndexVector = typename MultiValueAttribute<B, M>::ValueVector;
+    using MultiValueMapping = MultiValueAttribute<B, M>::MultiValueMapping;
+    using WeightedIndex = MultiValueAttribute<B, M>::MultiValueType;
+    using WeightedIndexArrayRef = MultiValueAttribute<B, M>::MultiValueArrayRef;
+    using WeightedIndexVector = MultiValueAttribute<B, M>::ValueVector;
 
     // from MultiValueAttribute
     bool extractChangeData(const Change& c, EnumIndex& idx) override; // EnumIndex is ValueType. Use EnumStore

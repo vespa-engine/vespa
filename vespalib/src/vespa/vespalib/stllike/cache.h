@@ -97,8 +97,8 @@ template <typename P> class cache {
         std::atomic<size_t> _capacity_bytes;
 
     public:
-        using KeyT = typename P::Key;
-        using ValueT = typename P::Value; // Not to be confused with P::value_type, which is a std::pair
+        using KeyT = P::Key;
+        using ValueT = P::Value; // Not to be confused with P::value_type, which is a std::pair
 
         SizeConstrainedLru(cache& owner, size_t capacity_bytes);
         ~SizeConstrainedLru() override;
@@ -109,8 +109,6 @@ template <typename P> class cache {
         [[nodiscard]] bool has_key(const KeyT& key) const noexcept;
         // Precondition: key does not already exist in the mapping
         void insert_and_update_size(const KeyT& key, ValueT value);
-        // Fetches an existing key from the cache _without_ updating the LRU ordering.
-        [[nodiscard]] const typename P::Value& get_existing(const KeyT& key) const;
 
         const KeyT* last_key_or_nullptr() const noexcept;
 
@@ -118,7 +116,18 @@ template <typename P> class cache {
         // implies the mapping has been updated by consuming `value` (i.e. its contents
         // has been std::move()'d away and it is now in a logically empty state).
         // Otherwise, both the mapping and `value` remains unmodified and false is returned.
+        // Replacing an existing entry also updates its LRU position. If the entry grows,
+        // the segment is trimmed to stay within its capacity (which may evict the entry itself).
         [[nodiscard]] bool try_replace_and_update_size(const KeyT& key, ValueT& value);
+
+        // Returns true iff `key` existed in the mapping prior to the call, which also
+        // implies the mapping has been updated by consuming `value` (i.e. its contents
+        // has been std::move()'d away and it is now in a logically empty state).
+        // Otherwise, both the mapping and `value` remains unmodified and false is returned.
+        // Updating an existing entry does _not_ update its LRU position. If the entry grows,
+        // the segment is trimmed to stay within its capacity (which may evict the entry itself).
+        [[nodiscard]] bool try_update(const KeyT& key, ValueT& value);
+
         // Iff `key` was present in the mapping prior to the call, its entry is removed
         // from the mapping and true is returned. Otherwise, the mapping remains unmodified
         // and false is returned.
@@ -127,6 +136,10 @@ template <typename P> class cache {
         // This also updates the underlying LRU order.
         // Otherwise, `val_out` is not modified and false is returned.
         [[nodiscard]] bool try_get_and_ref(const KeyT& key, ValueT& val_out);
+        // Iff element exists in cache, assigns `val_out` the stored value and returns true.
+        // This does _not_ update the underlying LRU order.
+        // Otherwise, `val_out` is not modified and false is returned.
+        [[nodiscard]] bool try_get_no_ref(const KeyT& key, ValueT& val_out) const;
 
         // Trims the cache segment so that after the call the following holds:
         //   size_bytes() <= capacity() && size() <= maxElements()
@@ -157,7 +170,7 @@ template <typename P> class cache {
 
     class ProbationarySegmentLru final : public SizeConstrainedLru {
     public:
-        using KeyT = typename SizeConstrainedLru::KeyT;
+        using KeyT = SizeConstrainedLru::KeyT;
 
         ProbationarySegmentLru(cache& owner, size_t capacity_bytes);
         ~ProbationarySegmentLru() override;
@@ -177,13 +190,13 @@ template <typename P> class cache {
     };
 
 protected:
-    using BackingStore = typename P::BackingStore;
-    using Hash = typename P::Hash;
-    using K = typename P::Key;
-    using V = typename P::Value;
-    using SizeK = typename P::SizeK;
-    using SizeV = typename P::SizeV;
-    using value_type = typename P::value_type;
+    using BackingStore = P::BackingStore;
+    using Hash = P::Hash;
+    using K = P::Key;
+    using V = P::Value;
+    using SizeK = P::SizeK;
+    using SizeV = P::SizeV;
+    using value_type = P::value_type;
 
 public:
     using key_type = K;
@@ -297,10 +310,27 @@ public:
     [[nodiscard]] V read(const K& key, BackingStoreArgs&&... backing_store_args);
 
     /**
+     * Return the cached value for key if present, without updating LRU order, SLRU
+     * segment placement or the LFU frequency sketch. Otherwise read it from the
+     * backing store without inserting it into the cache.
+     *
+     * Hit/miss stats are not updated; keys not found in the backing store are still
+     * counted as non-existing. On a cache hit the per-key store lock is not taken
+     * (as for read()); on a miss it is held while reading from the backing store.
+     */
+    template <typename... BackingStoreArgs>
+    [[nodiscard]] V read_no_populate(const K& key, BackingStoreArgs&&... backing_store_args);
+
+    /**
      * Update the cache and write through to backing store.
      * Object is then put at head of LRU list.
      */
     void write(const K& key, V value);
+
+    /**
+     * Notify the cache that value was updated in the backing store.
+     */
+    void updated(const K& key);
 
     /**
      * Tell if an object with given key exists in the cache.

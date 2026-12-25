@@ -3,11 +3,11 @@
 #include "createbucketoperation.h"
 
 #include <vespa/check_require.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using document::BucketId;
 using document::DocumentTypeRepo;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -28,7 +28,7 @@ void CreateBucketOperation::deserialize(vespalib::nbostream& is, const DocumentT
 }
 
 std::string CreateBucketOperation::toString() const {
-    return make_string("CreateBucket(%s, serialNum=%" PRIu64 ")", _bucketId.toString().c_str(), getSerialNum());
+    return std::format("CreateBucket({}, serialNum={})", _bucketId.toString(), getSerialNum());
 }
 
 } // namespace proton

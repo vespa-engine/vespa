@@ -50,6 +50,7 @@ import com.yahoo.prelude.query.RankItem;
 import com.yahoo.prelude.query.RegExpItem;
 import com.yahoo.prelude.query.SameElementItem;
 import com.yahoo.prelude.query.SegmentingRule;
+import com.yahoo.prelude.query.SparseTensorDotProductItem;
 import com.yahoo.prelude.query.SparseTensorWandItem;
 import com.yahoo.prelude.query.StringRangeItem;
 import com.yahoo.prelude.query.Substring;
@@ -77,7 +78,6 @@ import com.yahoo.slime.SlimeUtils;
 import com.yahoo.slime.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -87,6 +87,7 @@ import java.util.function.Function;
 
 import static com.yahoo.search.yql.YqlParser.MAX_EDIT_DISTANCE;
 import static com.yahoo.search.yql.YqlParser.PREFIX_LENGTH;
+import static com.yahoo.search.yql.YqlParser.QUANTIZE_QUERY;
 import static com.yahoo.slime.Type.ARRAY;
 import static com.yahoo.slime.Type.BOOL;
 import static com.yahoo.slime.Type.DOUBLE;
@@ -137,6 +138,7 @@ import static com.yahoo.search.yql.YqlParser.RANKED;
 import static com.yahoo.search.yql.YqlParser.SAME_ELEMENT;
 import static com.yahoo.search.yql.YqlParser.SCORE_THRESHOLD;
 import static com.yahoo.search.yql.YqlParser.SIGNIFICANCE;
+import static com.yahoo.search.yql.YqlParser.SPARSE_TENSOR_DOT_PRODUCT;
 import static com.yahoo.search.yql.YqlParser.SPARSE_TENSOR_WAND;
 import static com.yahoo.search.yql.YqlParser.STEM;
 import static com.yahoo.search.yql.YqlParser.SUBSTRING;
@@ -184,6 +186,7 @@ public class SelectParser implements Parser {
     private static final String GRAMMAR_SYNTAX = "grammar." + QueryType.SYNTAX;
     private static final String GRAMMAR_PROFILE = "grammar." + QueryType.PROFILE;
     private static final String ALLOW_EMPTY = "allowEmpty";
+    private static final String MATCH_EMPTY = "matchEmpty";
 
     Parsable query;
     private final ParserEnvironment environment;
@@ -198,7 +201,7 @@ public class SelectParser implements Parser {
     private IndexNameExpander indexNameExpander = new IndexNameExpander();
     private boolean insideSameElement = false;
 
-    private static final List<String> FUNCTION_CALLS = List.of(WAND, WEIGHTED_SET, DOT_PRODUCT, GEO_BOUNDING_BOX, GEO_LOCATION, NEAREST_NEIGHBOR, SPARSE_TENSOR_WAND, PREDICATE, RANK, WEAK_AND);
+    private static final List<String> FUNCTION_CALLS = List.of(WAND, WEIGHTED_SET, DOT_PRODUCT, GEO_BOUNDING_BOX, GEO_LOCATION, NEAREST_NEIGHBOR, SPARSE_TENSOR_WAND, SPARSE_TENSOR_DOT_PRODUCT, PREDICATE, RANK, WEAK_AND);
     private static final Set<String> OPERATOR_KEYS = Set.of(AND, AND_NOT, CONTAINS, EQ, IN, MATCHES, NOT, OR, RANGE);
     private static final Set<String> COMPOSITE_LEAF_KEYS = Set.of(PHRASE, NEAR, ONEAR, EQUIV, FUZZY, ALTERNATIVES);
 
@@ -483,11 +486,12 @@ public class SelectParser implements Parser {
             case GEO_LOCATION -> buildGeoLocation(key, value);
             case NEAREST_NEIGHBOR -> buildNearestNeighbor(key, value);
             case SPARSE_TENSOR_WAND -> buildSparseTensorWand(key, value);
+            case SPARSE_TENSOR_DOT_PRODUCT -> buildSparseTensorDotProduct(key, value);
             case PREDICATE -> buildPredicate(key, value);
             case RANK -> buildRank(key, value);
             case WEAK_AND -> buildWeakAnd(key, value);
             default ->
-                    throw newUnexpectedArgumentException(key, DOT_PRODUCT, NEAREST_NEIGHBOR, SPARSE_TENSOR_WAND, RANK, WAND, WEAK_AND, WEIGHTED_SET, PREDICATE);
+                    throw newUnexpectedArgumentException(key, DOT_PRODUCT, NEAREST_NEIGHBOR, SPARSE_TENSOR_WAND, SPARSE_TENSOR_DOT_PRODUCT, RANK, WAND, WEAK_AND, WEIGHTED_SET, PREDICATE);
         };
     }
 
@@ -712,6 +716,10 @@ public class SelectParser implements Parser {
                     boolean allowApproximate = annotation_value.asBool();
                     item.setAllowApproximate(allowApproximate);
                 }
+                if (QUANTIZE_QUERY.equals(annotation_name)) {
+                    boolean quantizeQueryTensor = annotation_value.asBool();
+                    item.setQuantizeQuery(quantizeQueryTensor);
+                }
                 if (LABEL.equals(annotation_name)) {
                     item.setLabel(annotation_value.asString());
                 }
@@ -733,6 +741,23 @@ public class SelectParser implements Parser {
         if (scoreThreshold != null) {
             item.setScoreThreshold(scoreThreshold);
         }
+        return leafStyleSettings(getAnnotations(value), item);
+    }
+
+    private Item buildSparseTensorDotProduct(String key, Inspector value) {
+        HashMap<Integer, Inspector> children = childMap(value);
+        Preconditions.checkArgument(children.size() == 2, "Expected 2 arguments, got %s.", children.size());
+        String field = children.get(0).asString();
+        Inspector labels = children.get(1);
+        if (labels.type() != OBJECT)
+            throw newUnexpectedArgumentException(labels.type(), OBJECT);
+        SparseTensorDotProductItem item = new SparseTensorDotProductItem(indexFactsSession.getCanonicName(field));
+        labels.traverse((ObjectTraverser) (label, weight) -> {
+            if (weight.type() != LONG && weight.type() != DOUBLE)
+                throw new IllegalArgumentException("Expected a numeric weight for label '" + label + "', but got " +
+                                                   weight.type());
+            item.addLabel(label, weight.asDouble());
+        });
         return leafStyleSettings(getAnnotations(value), item);
     }
 
@@ -1361,6 +1386,11 @@ public class SelectParser implements Parser {
         String grammar = getAnnotation(GRAMMAR, annotations, String.class, "linguistics");
 
         QueryType queryType = buildQueryType(grammar, annotations);
+        if (queryType.getProfile() == null && field != null && insideSameElement) {
+            // Inside sameElement the field name is relative to the enclosing field, so the sub-parser
+            // cannot resolve its linguistics profile: Resolve it here, where we know the full name.
+            queryType = queryType.setProfile(linguisticsProfileFor(field));
+        }
 
         // 6. Handle grammar:raw specially
         if (GRAMMAR_RAW.equals(grammar)) {
@@ -1388,12 +1418,24 @@ public class SelectParser implements Parser {
             throw new IllegalArgumentException("Parsing '" + wordData + "' produced no result.");
         }
 
+        boolean matchEmpty = getBoolAnnotation(MATCH_EMPTY, annotations, Boolean.TRUE);
+        if ( ! matchEmpty && item instanceof CompositeItem composite && composite.getItemCount() == 0)
+            return new FalseItem();
+
         // 8. Mark language if explicitly set or non-default
         if (explicitLanguage || language != Language.ENGLISH)
             setLanguageRecursively(item, language);
 
         // 9. Propagate item-level annotations
         propagateTextAnnotations(annotations, item);
+
+        // A phrase requested by the grammar is explicit, so language-based rewrites must not relax it
+        if (queryType.getComposite() == QueryType.Composite.phrase) {
+            if (item instanceof PhraseItem phrase)
+                phrase.setExplicit(true);
+            else if (item instanceof PhraseSegmentItem segment) // a single word which was segmented
+                segment.setExplicit(true);
+        }
 
         // 10. Set composite-specific annotations
         if (queryType.getComposite() == QueryType.Composite.weakAnd && item instanceof WeakAndItem weakAndItem) {
@@ -1442,11 +1484,11 @@ public class SelectParser implements Parser {
         return item;
     }
 
-    /** Returns the linguistics profile for the given field, checking query-assigned profile first. */
+    /** Returns the linguistics profile for the given field, relative to any enclosing sameElement, checking query-assigned profile first. */
     private String linguisticsProfileFor(String field) {
         String queryAssignedProfile = environment.getType().getProfile();
         if (queryAssignedProfile != null) return queryAssignedProfile;
-        Index index = indexFactsSession.getIndex(field);
+        Index index = indexOf(field);
         if (index == null) return null;
         return index.getLinguisticsProfile();
     }
@@ -1724,6 +1766,10 @@ public class SelectParser implements Parser {
         insideSameElement = prevInsideSameElement;
         swapIndexCreator(prev);
 
+        Inspector label = getAnnotationMap(value).get(LABEL);
+        if (label != null) {
+            sameElement.setLabel(label.asString());
+        }
         return sameElement;
     }
 

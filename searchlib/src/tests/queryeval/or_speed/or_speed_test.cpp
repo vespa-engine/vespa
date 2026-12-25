@@ -11,9 +11,9 @@
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/benchmark_timer.h>
 #include <vespa/vespalib/util/stash.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <cmath>
+#include <format>
 #include <random>
 #include <vector>
 
@@ -21,7 +21,6 @@ using namespace vespalib;
 using namespace search;
 using namespace search::queryeval;
 using TMD = search::fef::TermFieldMatchData;
-using vespalib::make_string_short::fmt;
 using Impl = OrSearch::StrictImpl;
 
 double             budget = 5.0;
@@ -373,8 +372,8 @@ TEST(OrSpeed, or_seek_unpack) {
                     setup.add(part, use_array, need_unpack);
                 }
                 for (auto impl : {Impl::PLAIN, Impl::HEAP}) {
-                    SCOPED_TRACE(fmt("impl: %s, optimize: %s, part: %zu, unpack: %d", impl_str(impl),
-                                     bool_str(optimize), part, unpack));
+                    SCOPED_TRACE(std::format("impl: {}, optimize: {}, part: {}, unpack: {}", impl_str(impl),
+                                             bool_str(optimize), part, unpack));
                     setup.verify_seek_unpack(impl, true, optimize);
                 }
             }

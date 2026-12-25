@@ -13,7 +13,6 @@
 #include <vespa/check_require.h>
 #include <vespa/searchlib/common/bitvector.h>
 #include <vespa/vespalib/util/execution_profiler.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <optional>
 #include <span>

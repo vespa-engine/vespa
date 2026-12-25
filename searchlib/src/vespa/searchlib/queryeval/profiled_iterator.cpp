@@ -7,13 +7,11 @@
 
 #include <vespa/searchlib/common/bitvector.h>
 #include <vespa/vespalib/util/classname.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/vespalib/objects/visit.hpp>
 
+#include <format>
 #include <typeindex>
-
-using vespalib::make_string_short::fmt;
 
 namespace search::queryeval {
 
@@ -27,7 +25,7 @@ std::string name_of(const SearchIterator& search) {
 }
 
 std::unique_ptr<SearchIterator> create(Profiler& profiler, std::unique_ptr<SearchIterator> search, auto ctor_token) {
-    std::string prefix = fmt("%s%s", search->make_id_ref_str().c_str(), name_of(*search).c_str());
+    std::string prefix = std::format("{}{}", search->make_id_ref_str(), name_of(*search));
     return std::make_unique<ProfiledIterator>(
         profiler, std::move(search), profiler.resolve(prefix + "::initRange"), profiler.resolve(prefix + "::doSeek"),
         profiler.resolve(prefix + "::doUnpack"), profiler.resolve(prefix + "::get_hits"),

@@ -300,8 +300,8 @@ public:
     auto mapToken(const IDirectPostingStore::LookupResult& term, const IDirectPostingStore& store,
                   vespalib::datastore::EntryRef dict_snapshot) const {
         std::vector<TokenT> result;
-        store.collect_folded(term.enum_idx, dict_snapshot,
-                             [&](vespalib::datastore::EntryRef ref) { result.emplace_back(ref.ref()); });
+        store.collect_folded(term.enum_handle, dict_snapshot,
+                             [&](IDirectPostingStore::EnumHandle handle) { result.emplace_back(handle); });
         return result;
     }
     TokenT getToken(uint32_t docid) const { return _attr.getEnum(docid); }
@@ -315,7 +315,7 @@ public:
     auto mapToken(const IDirectPostingStore::LookupResult& term, const IDirectPostingStore& store,
                   vespalib::datastore::EntryRef) const {
         std::vector<TokenT> result;
-        result.emplace_back(store.get_integer_value(term.enum_idx));
+        result.emplace_back(store.get_integer_value(term.enum_handle));
         return result;
     }
     TokenT getToken(uint32_t docid) const { return _attr.getInt(docid); }

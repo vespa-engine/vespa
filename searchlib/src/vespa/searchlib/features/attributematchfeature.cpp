@@ -14,7 +14,7 @@
 #include <vespa/vespalib/util/stash.h>
 using vespalib::Issue;
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.attributematchfeature");
 
 using namespace search::attribute;
@@ -78,11 +78,11 @@ AttributeMatchExecutor<T>::Computer::Computer(const IQueryEnvironment& env, Attr
             }
         }
     }
-    LOG(debug,
-        "attributeMatch(%s): weightedSet(%s), numAttributeTerms(%u), totalAttrTermWeight(%u), numTerms(%u), "
-        "totalTermWeight(%u), totalTermSignificance(%f)",
-        _params.attrInfo->name().c_str(), _params.weightedSet ? "true" : "false", _numAttrTerms, _totalAttrTermWeight,
-        getNumTerms(), _totalTermWeight, _totalTermSignificance);
+    LOGF(debug,
+         "attributeMatch({}): weightedSet({}), numAttributeTerms({}), totalAttrTermWeight({}), numTerms({}), "
+         "totalTermWeight({}), totalTermSignificance({})",
+         _params.attrInfo->name(), _params.weightedSet, _numAttrTerms, _totalAttrTermWeight, getNumTerms(),
+         _totalTermWeight, _totalTermSignificance);
 }
 
 template <typename T> void AttributeMatchExecutor<T>::Computer::reset() {
@@ -121,12 +121,12 @@ template <typename T> void AttributeMatchExecutor<T>::Computer::run(uint32_t doc
         _valueCount = _params.attribute->getValueCount(docId);
     }
 
-    LOG(debug,
-        "attributeMatch(%s)::Computer::run(): matches(%u), totalWeight(%d), maxWeight(%d), "
-        "normalizedWeightedWeight(%f), "
-        "weightSum(%d), valueCount(%u), matchedTermWeight(%u), matchedTermSignificance(%f)",
-        _params.attrInfo->name().c_str(), _matches, _totalWeight, _maxWeight, _normalizedWeightedWeight, _weightSum,
-        _valueCount, _matchedTermWeight, _matchedTermSignificance);
+    LOGF(debug,
+         "attributeMatch({})::Computer::run(): matches({}), totalWeight({}), maxWeight({}), "
+         "normalizedWeightedWeight({}), "
+         "weightSum({}), valueCount({}), matchedTermWeight({}), matchedTermSignificance({})",
+         _params.attrInfo->name(), _matches, _totalWeight, _maxWeight, _normalizedWeightedWeight, _weightSum,
+         _valueCount, _matchedTermWeight, _matchedTermSignificance);
 }
 
 template <typename T> feature_t AttributeMatchExecutor<T>::Computer::getAverageWeight() const {
@@ -207,7 +207,7 @@ AttributeMatchExecutor<T>::AttributeMatchExecutor(const IQueryEnvironment& env, 
 }
 
 template <typename T> void AttributeMatchExecutor<T>::execute(uint32_t docId) {
-    // LOG(debug, "Execute for field '%s':", _params.attrInfo->name().c_str());
+    // LOGF(debug, "Execute for field '{}':", _params.attrInfo->name());
     _cmp.reset();
     _cmp.run(docId);
 

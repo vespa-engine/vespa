@@ -13,7 +13,8 @@
 #include <vespa/storageapi/message/state.h>
 #include <vespa/vdslib/state/clusterstate.h>
 #include <vespa/vespalib/util/host_name.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".storage.cluster_controller_api_rpc_service");
@@ -136,10 +137,10 @@ namespace {
 std::shared_ptr<const lib::ClusterStateBundle> decode_bundle_from_params(const FRT_Values& params) {
     const uint32_t uncompressed_length = params[1]._intval32;
     if (uncompressed_length > ClusterControllerApiRpcService::StateBundleMaxUncompressedSize) {
-        throw std::range_error(vespalib::make_string("RPC ClusterStateBundle uncompressed size (%u) is "
-                                                     "greater than max size (%u)",
-                                                     uncompressed_length,
-                                                     ClusterControllerApiRpcService::StateBundleMaxUncompressedSize));
+        throw std::range_error(std::format("RPC ClusterStateBundle uncompressed size ({}) is "
+                                           "greater than max size ({})",
+                                           uncompressed_length,
+                                           ClusterControllerApiRpcService::StateBundleMaxUncompressedSize));
     }
     SlimeClusterStateBundleCodec codec;
     EncodedClusterStateBundle    encoded_bundle;

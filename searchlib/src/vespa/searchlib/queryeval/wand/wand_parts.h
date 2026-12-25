@@ -13,20 +13,17 @@
 #include <vespa/searchlib/queryeval/searchiterator.h>
 #include <vespa/vespalib/objects/objectvisitor.h>
 #include <vespa/vespalib/util/priority_queue.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
-#include <cmath>
+#include <format>
 
-namespace search::queryeval::wand {
-using score_t = int64_t;
-}
 namespace search::queryeval {
 template <typename ScoreT> class WeakAndHeapT;
 }
-namespace search::queryeval::wand {
 
+namespace search::queryeval::wand {
 //-----------------------------------------------------------------------------
 
+using score_t = int64_t; // the default score-tracking type
 using docid_t = uint32_t;
 using ref_t = uint16_t;
 
@@ -73,16 +70,13 @@ template <typename ScoreT>
 struct CommonMatchParamsT {
     using WeakAndHeap = WeakAndHeapT<ScoreT>;
 
-    WeakAndHeap&     scores;
-    const uint32_t   scoresAdjustFrequency;
-    const uint32_t   docid_limit;
+    WeakAndHeap&   scores;
+    const uint32_t scoresAdjustFrequency;
+    const uint32_t docid_limit;
     CommonMatchParamsT(WeakAndHeap& scores_in) noexcept
         : CommonMatchParamsT(scores_in, DEFAULT_PARALLEL_WAND_SCORES_ADJUST_FREQUENCY, 0) {}
-    CommonMatchParamsT(WeakAndHeap& scores_in, uint32_t scoresAdjustFrequency_in,
-                uint32_t docid_limit_in) noexcept
-        : scores(scores_in),
-          scoresAdjustFrequency(scoresAdjustFrequency_in),
-          docid_limit(docid_limit_in) {}
+    CommonMatchParamsT(WeakAndHeap& scores_in, uint32_t scoresAdjustFrequency_in, uint32_t docid_limit_in) noexcept
+        : scores(scores_in), scoresAdjustFrequency(scoresAdjustFrequency_in), docid_limit(docid_limit_in) {}
 };
 
 using CommonMatchParams = CommonMatchParamsT<wand::score_t>;
@@ -93,14 +87,10 @@ using CommonMatchParams = CommonMatchParamsT<wand::score_t>;
 struct MatchParams : public CommonMatchParams {
     StopWordStrategy stop_words;
     MatchParams(WeakAndHeap& scores_in) noexcept
-      : CommonMatchParams(scores_in),
-        stop_words(StopWordStrategy::none())
-    {}
+        : CommonMatchParams(scores_in), stop_words(StopWordStrategy::none()) {}
     MatchParams(WeakAndHeap& scores_in, StopWordStrategy stop_word_strategy, uint32_t scoresAdjustFrequency_in,
                 uint32_t docid_limit_in) noexcept
-      : CommonMatchParams(scores_in, scoresAdjustFrequency_in, docid_limit_in),
-        stop_words(stop_word_strategy)
-    {}
+        : CommonMatchParams(scores_in, scoresAdjustFrequency_in, docid_limit_in), stop_words(stop_word_strategy) {}
 };
 
 /**
@@ -179,6 +169,12 @@ struct AttrInput {
     docid_t get_initial_docid(ref_t) const noexcept { return SearchIterator::beginId(); }
 };
 
+/*
+ * Used to sort terms (VectorizedState) by "probability that term is not a hit * max score for term" , i.e.,
+ * by the largest expected drop in max upper bound per seek.
+ * This is used as the order for the right-heap "past" in the DualHeap, where it allows us to get the term
+ * that we expect to decrease the current max upper bound the most.
+ */
 template <typename Input> struct MaxSkipOrder {
     double                      estNumDocs;
     const Input&                input;
@@ -203,7 +199,7 @@ namespace {
 
 template <typename ITR, typename F>
 [[maybe_unused]] std::string do_stringify(const std::string& title, ITR begin, ITR end, const F& f) {
-    std::string result = vespalib::make_string("[%s]{", title.c_str());
+    std::string result = std::format("[{}]{{", title);
     for (ITR pos = begin; pos != end; ++pos) {
         if (pos != begin) {
             result.append(", ");
@@ -284,7 +280,7 @@ std::vector<ref_t> VectorizedState<IteratorPack>::init_state(const Input& input,
 template <typename IteratorPack> std::string VectorizedState<IteratorPack>::stringify_docid() const {
     auto range = assemble(Ident(), NumericOrder(_docId.size()));
     return do_stringify("state{docid}", range.begin(), range.end(), [this](ref_t ref) {
-        return vespalib::make_string("%u:%u/%u", ref, _docId[ref], _iteratorPack.get_docid(ref));
+        return std::format("{}:{}/{}", ref, _docId[ref], _iteratorPack.get_docid(ref));
     });
 }
 
@@ -360,6 +356,45 @@ struct DocIdOrder {
 
 //-----------------------------------------------------------------------------
 
+/*
+ * A DualHeap is an array of ref_t that consists of
+ * - a left-heap "future" at the beginning (min-heap using DocIdOrder, yields lowest docid),
+ * - an array "present" in the middle
+ * - a right-heap "past" at the end (min-heap using std::less, indirectly yields highest priority w.r.t MaxSkipOrder):
+ *
+ * We start at candidate docid 0 in the algorithm, and hence, everything lies in the future:
+ *
+ * |                                 left-heap "future"                              |||
+ * |                                  ordered by docid                               |||
+ * |                                     not a match                                 |||
+ * |---------------------------------------------------------------------------------|||
+ *
+ * In general, the DualHeap looks as follows:
+ *
+ * |    left-heap "future"     |      array "present"      |     right-heap "past"     |
+ * |     ordered by docid      |                           |    ordered by priority    |
+ * |        not a match        | match for candidate docid |       maybe a match       |
+ * |---------------------------|---------------------------|---------------------------|
+ *  Example:      9    7                6    6    6              2    4    3    3
+ *
+ * The left-heap "future" replaces having to sort the terms by the docid,
+ * and the "present" array and the right-heap "past" replace finding and handling a pivot term, i.e.,
+ * the first term where the accumulated sum of maximum scores exceeds the threshold.
+ *
+ * Instead, the algorithm maintains the "max upper bound := sum_{present + past} max score":
+ *                             | <----------------- max upper bound -----------------> |
+ * This corresponds to the accumulated sum that determines the pivot term.
+ *
+ * Whether the candidate is a potential WAND hit depends on "upper bound := sum_{present} max score":
+ *                             | <----- upper bound -----> |
+ * This corresponds to the mass that actually lies on the pivot term.
+ *
+ * If "max upper bound" is above the threshold, we have to step the "past" iterators and find:
+ * A) match: see if that moves "upper bound" above the threshold, i.e., find a potential hit for WAND.
+ * B) no match: decreases "max upper bound", if it drops enough we can skip ahead.
+ * Because we want to skip the candidate docid as quickly as possible, B) is preferred, and
+ * the right-heap "past" sorts the terms by what is expected to make "max upper bound" drop the most.
+ */
 template <typename FutureHeap, typename PastHeap> class DualHeap {
 private:
     DocIdOrder         _futureCmp;
@@ -431,12 +466,12 @@ template <typename FutureHeap, typename PastHeap> void DualHeap<FutureHeap, Past
 template <typename FutureHeap, typename PastHeap> std::string DualHeap<FutureHeap, PastHeap>::stringify() const {
     return "Heaps: " +
            do_stringify("future", _future, _present,
-                        [this](ref_t ref) { return vespalib::make_string("%u@%u", ref, _futureCmp.get_pos(ref)); }) +
+                        [this](ref_t ref) { return std::format("{}@{}", ref, _futureCmp.get_pos(ref)); }) +
            " " +
            do_stringify("present", _present, _past,
-                        [this](ref_t ref) { return vespalib::make_string("%u@%u", ref, _futureCmp.get_pos(ref)); }) +
+                        [this](ref_t ref) { return std::format("{}@{}", ref, _futureCmp.get_pos(ref)); }) +
            " " + do_stringify("past", _past, _trash, [this](ref_t ref) {
-               return vespalib::make_string("%u@%u", ref, _futureCmp.get_pos(ref));
+               return std::format("{}@{}", ref, _futureCmp.get_pos(ref));
            });
 }
 //-----------------------------------------------------------------------------
@@ -517,12 +552,19 @@ struct GreaterThanEqual {
 
 //-----------------------------------------------------------------------------
 
+/**
+ * The WAND algorithm, using integer scores (wand::score_t aka int64_t)
+ */
 class Algorithm {
+public:
+    using ScoreT = wand::score_t;
+
 private:
     docid_t _candidate;
-    score_t _upperBound;
-    score_t _maxUpperBound;
-    score_t _partial_score;
+    ScoreT  _upperBound;    // sum of maximum scores for terms in the "present", i.e., that match candidate
+    ScoreT  _maxUpperBound; // sum of maximum scores for terms in the "present" or "past",
+                            // i.e., that match or might match candidate
+    ScoreT _partial_score;
 
     template <typename VectorizedTerms> bool step_term(VectorizedTerms& terms, ref_t ref) {
         terms.docId(ref) = terms.seek(ref, _candidate);
@@ -567,11 +609,11 @@ private:
     }
 
     template <typename VectorizedTerms, typename Heaps, typename Scorer, typename AboveThreshold>
-    bool check_present_score(VectorizedTerms& terms, Heaps& heaps, score_t& max_score, const Scorer& scorer,
+    bool check_present_score(VectorizedTerms& terms, Heaps& heaps, ScoreT& max_score, const Scorer& scorer,
                              AboveThreshold&& aboveThreshold) {
         ref_t* end = heaps.present_end();
         for (ref_t* ref = heaps.present_begin(); ref != end; ++ref) {
-            score_t term_score = scorer.calculateScore(terms, *ref, _candidate);
+            ScoreT term_score = scorer.calculateScore(terms, *ref, _candidate);
             _partial_score += term_score;
             max_score -= (terms.maxScore(*ref) - term_score);
             if (!aboveThreshold(max_score)) {
@@ -582,12 +624,12 @@ private:
     }
 
     template <typename VectorizedTerms, typename Heaps, typename Scorer, typename AboveThreshold>
-    bool check_past_score(VectorizedTerms& terms, Heaps& heaps, score_t& max_score, const Scorer& scorer,
+    bool check_past_score(VectorizedTerms& terms, Heaps& heaps, ScoreT& max_score, const Scorer& scorer,
                           AboveThreshold&& aboveThreshold) {
         while (heaps.has_past() && !aboveThreshold(_partial_score)) {
             heaps.pop_past();
             if (step_term(terms, heaps.last_present())) {
-                score_t term_score = scorer.calculateScore(terms, heaps.last_present(), _candidate);
+                ScoreT term_score = scorer.calculateScore(terms, heaps.last_present(), _candidate);
                 _partial_score += term_score;
                 max_score -= (terms.maxScore(heaps.last_present()) - term_score);
             } else {
@@ -622,16 +664,19 @@ public:
     }
 
     docid_t get_candidate() const { return _candidate; }
-    score_t get_upper_bound() const { return _upperBound; }
+    ScoreT get_upper_bound() const { return _upperBound; }
 
     template <typename VectorizedTerms, typename Heaps>
     void set_candidate(VectorizedTerms& terms, Heaps& heaps, docid_t candidate) {
         _candidate = candidate;
+        // Move everything with docid < candidate into the present...
         while (heaps.has_future() && terms.docId(heaps.future()) < candidate) {
             heaps.pop_future();
             _maxUpperBound += terms.maxScore(heaps.first_present());
         }
+        // ...and then into the past.
         discard_candidate(heaps); // will reset upper bound
+        // Move everything with docid == candidate into the present.
         while (heaps.has_future() && terms.docId(heaps.future()) == candidate) {
             heaps.pop_future();
             _upperBound += terms.maxScore(heaps.first_present());
@@ -642,9 +687,16 @@ public:
     template <typename VectorizedTerms, typename Heaps, typename AboveThreshold>
     bool solve_wand_constraint(VectorizedTerms& terms, Heaps& heaps, AboveThreshold&& aboveThreshold) {
         while (!aboveThreshold(_upperBound)) {
+            // Sum of "present" maximum scores currently does not guarantee a potential WAND hit.
             if (aboveThreshold(_maxUpperBound)) {
+                // Sum of "present" and "past" maximum scores reaches threshold.
+                // We have to step "past" iterators to see if candidate is a potential WAND hit.
+                // Step the iterator that we expect to decrease _maxUpperBound the most.
                 step_optimal_term(terms, heaps);
             } else if (heaps.has_future()) {
+                // Sum of "present" maximum scores for candidate cannot possibly reach threshold
+                // (even if all terms from the "past" matched the candidate).
+                // Step to the next candidate.
                 step_candidate(terms, heaps);
             } else {
                 return false;
@@ -668,7 +720,7 @@ public:
     template <typename VectorizedTerms, typename Heaps, typename Scorer, typename AboveThreshold>
     bool check_score(VectorizedTerms& terms, Heaps& heaps, const Scorer& scorer, AboveThreshold&& aboveThreshold) {
         _partial_score = 0;
-        score_t max_score = _maxUpperBound;
+        ScoreT max_score = _maxUpperBound;
         if (check_present_score(terms, heaps, max_score, scorer, aboveThreshold)) {
             if (check_past_score(terms, heaps, max_score, scorer, aboveThreshold)) {
                 return aboveThreshold(_partial_score);
@@ -678,8 +730,8 @@ public:
     }
 
     template <typename VectorizedTerms, typename Heaps, typename Scorer>
-    score_t get_full_score(VectorizedTerms& terms, Heaps& heaps, const Scorer& scorer) {
-        score_t score = _partial_score;
+    ScoreT get_full_score(VectorizedTerms& terms, Heaps& heaps, const Scorer& scorer) {
+        ScoreT score = _partial_score;
         while (heaps.has_past()) {
             heaps.pop_any_past();
             if (step_term(terms, heaps.last_present())) {

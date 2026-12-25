@@ -70,9 +70,11 @@ public:
     /**
      * Make a Document from a stored serialized data blob.
      * @param lid The local ID associated with the document.
+     * @param allowCache If false, bypass the cache so the document is not pulled into it.
      * @return NULL if there is no document associated with the lid.
      **/
-    virtual DocumentUP read(DocumentIdT lid, const document::DocumentTypeRepo& repo) const = 0;
+    virtual DocumentUP read(DocumentIdT lid, const document::DocumentTypeRepo& repo,
+                            bool allowCache = true) const = 0;
     virtual void visit(const LidVector& lidVector, const document::DocumentTypeRepo& repo,
                        IDocumentVisitor& visitor) const;
 
@@ -99,10 +101,13 @@ public:
     virtual void move(uint64_t syncToken, DocumentIdT fromLid, DocumentIdT toLid, const document::Document& doc);
 
     /**
-     * Flush all in-memory updates to disk.
+     * Flush in-memory data to disk. Called by flush thread.
      **/
     virtual void flush(uint64_t syncToken) = 0;
 
+    /**
+     * Prepare to flush in-memory data to disk. Called by document db summary executor.
+     **/
     virtual uint64_t initFlush(uint64_t synctoken) = 0;
 
     /**

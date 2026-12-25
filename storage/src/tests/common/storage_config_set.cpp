@@ -22,7 +22,8 @@
 #include <vespa/storage/config/config-stor-status.h>
 #include <vespa/storage/config/config-stor-visitordispatcher.h>
 #include <vespa/storage/visiting/config-stor-visitor.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 namespace storage {
 
@@ -144,7 +145,7 @@ void StorageConfigSet::set_node_index(uint16_t node_index) {
 
 void StorageConfigSet::set_slobrok_config_port(int slobrok_port) {
     SlobroksConfigBuilder::Slobrok slobrok;
-    slobrok.connectionspec = vespalib::make_string("tcp/localhost:%d", slobrok_port);
+    slobrok.connectionspec = std::format("tcp/localhost:{}", slobrok_port);
     _slobroks_config->slobrok.clear();
     _slobroks_config->slobrok.emplace_back(std::move(slobrok));
 }

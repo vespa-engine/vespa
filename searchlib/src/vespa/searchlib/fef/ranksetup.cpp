@@ -10,11 +10,9 @@
 #include <vespa/check_require.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/util/issue.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <algorithm>
-
-using vespalib::make_string_short::fmt;
+#include <format>
 
 namespace {
 class VisitorAdapter : public search::fef::IDumpFeatureVisitor {
@@ -86,6 +84,8 @@ RankSetup::RankSetup(const BlueprintFactory& factory, const IIndexEnvironment& i
       _filter_first_upper_limit(0.2),
       _filter_first_exploration(0.01),
       _exploration_slack(0.0),
+      _prefetch_tensors(false),
+      _quantize_query(false),
       _target_hits_max_adjustment_factor(20.0),
       _weakand_stop_word_adjust_limit(matching::WeakAndStopWordAdjustLimit::DEFAULT_VALUE),
       _weakand_stop_word_drop_limit(matching::WeakAndStopWordDropLimit::DEFAULT_VALUE),
@@ -152,6 +152,7 @@ void RankSetup::configure() {
     set_filter_first_exploration(matching::FilterFirstExploration::lookup(_indexEnv.getProperties()));
     set_exploration_slack(matching::ExplorationSlack::lookup(_indexEnv.getProperties()));
     set_prefetch_tensors(matching::TensorsPrefetch::lookup(_indexEnv.getProperties()));
+    set_quantize_query(matching::QuantizeQuery::lookup(_indexEnv.getProperties()));
     set_target_hits_max_adjustment_factor(matching::TargetHitsMaxAdjustmentFactor::lookup(_indexEnv.getProperties()));
     set_fuzzy_matching_algorithm(matching::FuzzyAlgorithm::lookup(_indexEnv.getProperties()));
     set_weakand_stop_word_adjust_limit(matching::WeakAndStopWordAdjustLimit::lookup(_indexEnv.getProperties()));
@@ -215,7 +216,7 @@ bool RankSetup::compile() {
             _firstPhaseRankFeature = parser.featureName();
             _first_phase_resolver->addSeed(_firstPhaseRankFeature);
         } else {
-            std::string e = fmt("invalid feature name for first phase rank: '%s'", _firstPhaseRankFeature.c_str());
+            std::string e = std::format("invalid feature name for first phase rank: '{}'", _firstPhaseRankFeature);
             _warnings.emplace_back(e);
             _compileError = true;
         }
@@ -226,7 +227,7 @@ bool RankSetup::compile() {
             _secondPhaseRankFeature = parser.featureName();
             _second_phase_resolver->addSeed(_secondPhaseRankFeature);
         } else {
-            std::string e = fmt("invalid feature name for second phase rank: '%s'", _secondPhaseRankFeature.c_str());
+            std::string e = std::format("invalid feature name for second phase rank: '{}'", _secondPhaseRankFeature);
             _warnings.emplace_back(e);
             _compileError = true;
         }
@@ -288,7 +289,7 @@ void RankSetup::check_sort_features() {
     const auto& specs = _sort_resolver->getExecutorSpecs();
     for (const auto& [seed, ref] : _sort_resolver->getSeedMap()) {
         if (specs[ref.executor].output_types[ref.output].is_object()) {
-            _warnings.emplace_back(fmt("sort feature '%s' must produce a double, not an object", seed.c_str()));
+            _warnings.emplace_back(std::format("sort feature '{}' must produce a double, not an object", seed));
             _compileError = true;
         }
         // Only what this sort feature depends on, not what it shares a resolver with.
@@ -296,7 +297,7 @@ void RankSetup::check_sort_features() {
         for (const auto& spec : selected->getExecutorSpecs()) {
             const auto& base = spec.blueprint->getBaseName();
             if (base == "firstPhaseRank" || base == "firstPhaseMax") {
-                _warnings.emplace_back(fmt("sort feature '%s' cannot depend on %s", seed.c_str(), base.c_str()));
+                _warnings.emplace_back(std::format("sort feature '{}' cannot depend on {}", seed, base));
                 _compileError = true;
             }
         }

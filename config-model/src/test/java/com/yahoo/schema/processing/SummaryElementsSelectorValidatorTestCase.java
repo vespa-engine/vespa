@@ -225,7 +225,7 @@ public class SummaryElementsSelectorValidatorTestCase {
                       query(qpos) tensor<float>(xy[2])
                     }
                     function dist_scores() {
-                      expression: 1/(1+euclidean_distance(query(qpos), attribute(pos), xy))
+                      1/(1+euclidean_distance(query(qpos), attribute(pos), xy))
                     }
                   }
                   """));
@@ -253,7 +253,7 @@ public class SummaryElementsSelectorValidatorTestCase {
                         query(qpos) tensor<float>(xy[2])
                       }
                       function dist_scores() {
-                        expression: 1/(1+euclidean_distance(query(qpos), attribute(pos), xy))
+                        1/(1+euclidean_distance(query(qpos), attribute(pos), xy))
                       }
                       summary-features {
                         dist_scores

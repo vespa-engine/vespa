@@ -12,11 +12,10 @@
 #include <vespa/vespalib/btree/btreeroot.hpp>
 #include <vespa/vespalib/btree/btreestore.hpp>
 
-#include <cinttypes>
 #include <map>
 #include <set>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("postinglist_test");
 
 namespace search {
@@ -69,10 +68,9 @@ protected:
     std::vector<RandomValue> _randomValues;
 
     using IntKeyStore = vespalib::datastore::DataStore<int>;
-    using AttributePosting = vespalib::btree::BTreeKeyData<uint32_t, vespalib::btree::BTreeNoLeafData>;
-    using PostingList =
-        vespalib::btree::BTreeStore<uint32_t, vespalib::btree::BTreeNoLeafData, vespalib::btree::NoAggregated,
-                                    std::less<uint32_t>, vespalib::btree::BTreeDefaultTraits>;
+    using AttributePosting = vespalib::btree::BTreeKeyData<uint32_t, void>;
+    using PostingList = vespalib::btree::BTreeStore<uint32_t, void, vespalib::btree::NoAggregated,
+                                                    std::less<uint32_t>, vespalib::btree::BTreeDefaultTraits>;
     using PostingListNodeAllocator = PostingList::NodeAllocatorType;
     using PostingIdx = vespalib::datastore::EntryRef;
     using StoreIndex = vespalib::datastore::EntryRef;
@@ -169,16 +167,11 @@ void AttributePostingListTest::allocTree() {
 
 void AttributePostingListTest::freeTree(bool verbose) {
     (void)verbose;
-    LOG(info,
-        "freeTree before clear: %" PRIu64 " (%" PRIu64 " held)"
-        ", %zu leaves",
-        static_cast<uint64_t>(_intNodeAlloc->getMemoryUsage().allocatedBytes()),
-        static_cast<uint64_t>(_intNodeAlloc->getMemoryUsage().allocatedBytesOnHold()),
-        _intTree->size(*_intNodeAlloc));
+    LOGF(info, "freeTree before clear: {} ({} held), {} leaves", _intNodeAlloc->getMemoryUsage().allocatedBytes(),
+         _intNodeAlloc->getMemoryUsage().allocatedBytesOnHold(), _intTree->size(*_intNodeAlloc));
     _intTree->clear(*_intNodeAlloc);
-    LOG(info, "freeTree before unhold: %" PRIu64 " (%" PRIu64 " held)",
-        static_cast<uint64_t>(_intNodeAlloc->getMemoryUsage().allocatedBytes()),
-        static_cast<uint64_t>(_intNodeAlloc->getMemoryUsage().allocatedBytesOnHold()));
+    LOGF(info, "freeTree before unhold: {} ({} held)", _intNodeAlloc->getMemoryUsage().allocatedBytes(),
+         _intNodeAlloc->getMemoryUsage().allocatedBytesOnHold());
     _intNodeAlloc->freeze();
     _intPostings->freeze();
     _intNodeAlloc->assign_generation(_handler.getCurrentGeneration());
@@ -187,9 +180,8 @@ void AttributePostingListTest::freeTree(bool verbose) {
     _handler.incGeneration();
     _intNodeAlloc->reclaim_memory(_handler.get_oldest_used_generation());
     _intPostings->reclaim_memory(_handler.get_oldest_used_generation());
-    LOG(info, "freeTree after unhold: %" PRIu64 " (%" PRIu64 " held)",
-        static_cast<uint64_t>(_intNodeAlloc->getMemoryUsage().allocatedBytes()),
-        static_cast<uint64_t>(_intNodeAlloc->getMemoryUsage().allocatedBytesOnHold()));
+    LOGF(info, "freeTree after unhold: {} ({} held)", _intNodeAlloc->getMemoryUsage().allocatedBytes(),
+         _intNodeAlloc->getMemoryUsage().allocatedBytesOnHold());
     delete _stlTree;
     _stlTree = nullptr;
     delete _intTree;
@@ -212,7 +204,7 @@ void AttributePostingListTest::fillRandomValues(unsigned int count, unsigned int
 
     mvmax = 100;
     mvcount2 = mvcount * (mvmax * (mvmax - 1)) / 2;
-    LOG(info, "Filling %u+%u random values", count, mvcount2);
+    LOGF(info, "Filling {}+{} random values", count, mvcount2);
     _randomValues.clear();
     _randomValues.reserve(count);
     _randomGenerator.srand48(42);
@@ -257,7 +249,7 @@ void AttributePostingListTest::insertRandomValues(Tree& tree, TreeManager& treeM
     RandomValuesVector::iterator i;
     RandomValuesVector::iterator ie;
 
-    LOG(info, "insertRandomValues start");
+    LOGF(info, "insertRandomValues start");
     ie = values.end();
     for (i = values.begin(); i != ie; ++i) {
         Tree::Iterator itr = tree.find(StoreIndex(), treeMgr, IntComp(valueHandle, i->_value));
@@ -278,7 +270,7 @@ void AttributePostingListTest::insertRandomValues(Tree& tree, TreeManager& treeM
         /* TODO: Insert docid to postinglist */
         PostingIdx                    oldIdx = itr.getData();
         PostingIdx                    newIdx = oldIdx;
-        AttributePosting              newPosting(i->_docId, vespalib::btree::BTreeNoLeafData());
+        AttributePosting              newPosting(i->_docId);
         std::vector<AttributePosting> additions;
         std::vector<uint32_t>         removals;
         additions.push_back(newPosting);
@@ -330,7 +322,7 @@ void AttributePostingListTest::insertRandomValues(Tree& tree, TreeManager& treeM
         }
     }
     ASSERT_TRUE(tree.isValid(treeMgr, IntComp(valueHandle)));
-    LOG(info, "insertRandomValues done");
+    LOGF(info, "insertRandomValues done");
 }
 
 void AttributePostingListTest::removeRandomValues(Tree& tree, TreeManager& treeMgr, ValueHandle& valueHandle,
@@ -339,7 +331,7 @@ void AttributePostingListTest::removeRandomValues(Tree& tree, TreeManager& treeM
     RandomValuesVector::iterator i;
     RandomValuesVector::iterator ie;
 
-    LOG(info, "removeRandomValues start");
+    LOGF(info, "removeRandomValues start");
     ie = values.end();
     for (i = values.begin(); i != ie; ++i) {
         Tree::Iterator itr = tree.find(StoreIndex(), treeMgr, IntComp(valueHandle, i->_value));
@@ -406,7 +398,7 @@ void AttributePostingListTest::removeRandomValues(Tree& tree, TreeManager& treeM
         }
     }
     ASSERT_TRUE(tree.isValid(treeMgr, IntComp(valueHandle)));
-    LOG(info, "removeRandomValues done");
+    LOGF(info, "removeRandomValues done");
 }
 
 void AttributePostingListTest::lookupRandomValues(Tree& tree, TreeManager& treeMgr, const ValueHandle& valueHandle,
@@ -415,7 +407,7 @@ void AttributePostingListTest::lookupRandomValues(Tree& tree, TreeManager& treeM
     RandomValuesVector::iterator i;
     RandomValuesVector::iterator ie;
 
-    LOG(info, "lookupRandomValues start");
+    LOGF(info, "lookupRandomValues start");
     ie = values.end();
     for (i = values.begin(); i != ie; ++i) {
         Tree::Iterator itr = tree.find(StoreIndex(), treeMgr, IntComp(valueHandle, i->_value));
@@ -455,11 +447,11 @@ void AttributePostingListTest::lookupRandomValues(Tree& tree, TreeManager& treeM
             }
         }
     }
-    LOG(info, "lookupRandomValues done");
+    LOGF(info, "lookupRandomValues done");
 }
 
 void AttributePostingListTest::doCompactEnumStore(Tree& tree, TreeManager& treeMgr, ValueHandle& valueHandle) {
-    LOG(info, "doCompactEnumStore start");
+    LOGF(info, "doCompactEnumStore start");
 
     Tree::Iterator i = tree.begin(treeMgr);
 
@@ -484,12 +476,12 @@ void AttributePostingListTest::doCompactEnumStore(Tree& tree, TreeManager& treeM
     _handler.incGeneration();
     valueHandle.reclaim_memory(_handler.get_oldest_used_generation());
 
-    LOG(info, "doCompactEnumStore done");
+    LOGF(info, "doCompactEnumStore done");
 }
 
 void AttributePostingListTest::doCompactPostingList(Tree& tree, TreeManager& treeMgr, PostingList& postings,
                                                     PostingListNodeAllocator& postingsAlloc) {
-    LOG(info, "doCompactPostingList start");
+    LOGF(info, "doCompactPostingList start");
 
 #if 0
     Tree::Iterator i(tree.begin(treeMgr));
@@ -502,7 +494,7 @@ void AttributePostingListTest::doCompactPostingList(Tree& tree, TreeManager& tre
     (void)postingsAlloc;
 #endif
 
-    LOG(info, "doCompactPostingList done");
+    LOGF(info, "doCompactPostingList done");
 }
 
 void AttributePostingListTest::bumpGeneration(Tree& tree, ValueHandle& valueHandle, PostingList& postings,

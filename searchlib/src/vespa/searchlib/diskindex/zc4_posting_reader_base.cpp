@@ -7,9 +7,7 @@
 #include <vespa/check_require.h>
 #include <vespa/searchlib/index/docidandfeatures.h>
 
-#include <cinttypes>
-
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.zc4_posting_reader_base");
 
 namespace search::diskindex {
@@ -91,11 +89,11 @@ void Zc4PostingReaderBase::L1Skip::check(const Zc4PostingReaderBase& rb, const s
     if (decode_features) {
         _features_pos += (_zc_decoder.decode42() + 1);
         if (_features_pos != no_skip.get_features_pos()) {
-            LOG(error,
-                "Inconsistency in posting list file '%s', word '%s', docid %u, level %s, after read features_pos != "
-                "no_skip.get_fatures_pos() (%" PRIu64 " != %" PRIu64 ")",
-                rb._readContext.get_file_name().c_str(), rb._word.c_str(), _doc_id, level_name.c_str(), _features_pos,
-                no_skip.get_features_pos());
+            LOGF(error,
+                 "Inconsistency in posting list file '{}', word '{}', docid {}, level {}, after read features_pos "
+                 "!= no_skip.get_fatures_pos() ({} != {})",
+                 rb._readContext.get_file_name(), rb._word, _doc_id, level_name, _features_pos,
+                 no_skip.get_features_pos());
         }
         CHECK(_features_pos == no_skip.get_features_pos());
     }

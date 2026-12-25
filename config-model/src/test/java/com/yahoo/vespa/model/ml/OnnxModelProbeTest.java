@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -49,6 +50,39 @@ public class OnnxModelProbeTest {
         } finally {
             IOUtils.recursiveDeleteDir(appDir.append(ApplicationPackage.MODELS_GENERATED_DIR).toFile());
             IOUtils.recursiveDeleteDir(storedAppDir.toFile());
+        }
+    }
+
+    @Test
+    void testProbeResultsAreCached() {
+        Path appDir = Path.fromString("src/test/cfg/application/onnx_probe");
+        try {
+            FilesApplicationPackage app = FilesApplicationPackage.fromDir(appDir.toFile(), Map.of());
+            OnnxModelInfo modelInfo = OnnxModelInfo.load("files/dynamic_model.onnx", app, false);
+            AtomicInteger probeCount = new AtomicInteger();
+            TensorType probedType = TensorType.fromSpec("tensor<float>(d0[1],d1[2],d2[2])");
+            modelInfo.setProber((a, path, output, inputs, landlock) -> {
+                probeCount.incrementAndGet();
+                // Simulate a failed probe for batch size 2
+                return inputs.get("input1").dimensions().get(0).size().get() == 1 ? probedType : TensorType.empty;
+            });
+
+            Map<String, TensorType> inputTypes = Map.of(
+                    "input1", TensorType.fromSpec("tensor<float>(d0[1],d1[2])"),
+                    "input2", TensorType.fromSpec("tensor<float>(d0[1],d1[2])"));
+            for (int i = 0; i < 3; i++)
+                assertEquals(probedType, modelInfo.getTensorType("out", inputTypes));
+            assertEquals(1, probeCount.get());
+
+            // Failed (empty) probe results are also cached
+            Map<String, TensorType> otherInputTypes = Map.of(
+                    "input1", TensorType.fromSpec("tensor<float>(d0[2],d1[2])"),
+                    "input2", TensorType.fromSpec("tensor<float>(d0[2],d1[2])"));
+            TensorType fallbackType = modelInfo.getTensorType("out", otherInputTypes);
+            assertEquals(fallbackType, modelInfo.getTensorType("out", otherInputTypes));
+            assertEquals(2, probeCount.get());
+        } finally {
+            IOUtils.recursiveDeleteDir(appDir.append(ApplicationPackage.MODELS_GENERATED_DIR).toFile());
         }
     }
 

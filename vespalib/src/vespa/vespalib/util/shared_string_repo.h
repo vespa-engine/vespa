@@ -14,6 +14,7 @@
 #include <cctype>
 #include <limits>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -125,6 +126,8 @@ private:
 
         VESPA_DLL_LOCAL void make_entries(size_t hint);
         VESPA_DLL_LOCAL uint32_t make_entry(const AltKey& alt_key);
+        // Must be called with _lock held.
+        VESPA_DLL_LOCAL std::optional<uint32_t> find_locked(const AltKey& alt_key);
 
     public:
         Partition();
@@ -132,6 +135,7 @@ private:
         VESPA_DLL_LOCAL void find_leaked_entries(size_t my_idx) const;
         VESPA_DLL_LOCAL Stats stats() const;
         VESPA_DLL_LOCAL uint32_t resolve(const AltKey& alt_key);
+        VESPA_DLL_LOCAL std::optional<uint32_t> find(const AltKey& alt_key);
         VESPA_DLL_LOCAL std::string as_string(uint32_t idx) const;
         VESPA_DLL_LOCAL void copy(uint32_t idx);
         VESPA_DLL_LOCAL void reclaim(uint32_t idx);
@@ -139,10 +143,19 @@ private:
 
     std::array<Partition, NUM_PARTS> _partitions;
 
+    // Partition and partition key for a string that does not get a direct id.
+    struct PartKey {
+        uint32_t part;
+        AltKey   alt_key;
+    };
+    VESPA_DLL_LOCAL static PartKey make_part_key(std::string_view str) noexcept;
+    VESPA_DLL_LOCAL static string_id make_id(uint32_t part, uint32_t local_idx) noexcept;
+
     SharedStringRepo();
     ~SharedStringRepo();
 
     string_id resolve(std::string_view str);
+    std::optional<string_id> find(std::string_view str);
     std::string as_string(string_id id);
     string_id copy(string_id id);
     void reclaim(string_id id);
@@ -161,6 +174,7 @@ public:
     private:
         string_id _id;
         explicit Handle(string_id weak_id) : _id(_repo.copy(weak_id)) {}
+        Handle(string_id owned_id, access_token) noexcept : _id(owned_id) {}
         static Handle handle_from_number_slow(int64_t value);
 
     public:
@@ -200,6 +214,14 @@ public:
             return Handle(string_id(value + 1));
         }
         static std::string string_from_id(string_id weak_id) { return _repo.as_string(weak_id); }
+        // Returns a handle for the string if it is already present, without adding it.
+        static std::optional<Handle> find(std::string_view str) {
+            auto id = _repo.find(str);
+            if (!id.has_value()) {
+                return std::nullopt;
+            }
+            return Handle(id.value(), access_token());
+        }
         ~Handle() { _repo.reclaim(_id); }
     };
 

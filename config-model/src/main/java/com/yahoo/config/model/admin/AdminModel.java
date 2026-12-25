@@ -11,6 +11,7 @@ import com.yahoo.config.model.builder.xml.ConfigModelId;
 import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.config.model.producer.AnyConfigProducer;
 import com.yahoo.config.model.producer.TreeConfigProducer;
+import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.vespa.model.admin.Admin;
 import com.yahoo.vespa.model.builder.xml.dom.DomAdminV2Builder;
 import com.yahoo.vespa.model.builder.xml.dom.DomAdminV4Builder;
@@ -95,6 +96,15 @@ public class AdminModel extends ConfigModel {
                 ((ApplicationConfigProducerRoot)parent).setupAdmin(model.admin);
             }
         }
+
+        @Override
+        public List<ClusterSpec> collectAllocationRequests(Element element, ConfigModelContext context) {
+            // v2 in hosted behaves as v4, see doBuild().
+            if (context.getDeployState().isHosted()) {
+                return new BuilderV4().collectAllocationRequests(element, context);
+            }
+            return super.collectAllocationRequests(element, context);
+        }
     }
 
     public static class BuilderV4 extends ConfigModelBuilder<AdminModel> {
@@ -122,6 +132,18 @@ public class AdminModel extends ConfigModel {
             if (parent instanceof ApplicationConfigProducerRoot) {
                 ((ApplicationConfigProducerRoot)parent).setupAdmin(model.admin);
             }
+        }
+
+        @Override
+        public List<ClusterSpec> collectAllocationRequests(Element element, ConfigModelContext context) {
+            var domBuilder = new DomAdminV4Builder(context,
+                                                   context.getDeployState().getProperties().multitenant(),
+                                                   context.getDeployState().getProperties().configServerSpecs(),
+                                                   // Avoid creating and passing realistic ContainerModels here
+                                                   // as it has side-effects.  Fortunately these models aren't needed
+                                                   // to reconstruct realistic allocation requests.
+                                                   List.of());
+            return domBuilder.collectAllocationRequests(element);
         }
     }
 

@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <limits>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.predicate.predicate_blueprint");
 #include <vespa/searchlib/predicate/predicate_range_term_expander.h>
 
@@ -45,7 +45,7 @@ void pushValueDictionaryEntry(const Entry& entry, const SimpleIndex<vespalib::da
     auto               iterator = interval_index.lookup(feature);
     if (iterator.valid()) {
         size_t sz = interval_index.getPostingListSize(iterator.getData());
-        LOG(debug, "postinglist(%s) = (%d).size = %ld", hash_str.c_str(), iterator.getData().ref(), sz);
+        LOGF(debug, "postinglist({}) = ({}).size = {}", hash_str, iterator.getData().ref(), sz);
         interval_entries.push_back({iterator.getData(), entry.getSubQueryBitmap(), sz, feature});
     }
 }

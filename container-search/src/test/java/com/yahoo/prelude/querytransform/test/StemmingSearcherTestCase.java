@@ -154,7 +154,7 @@ public class StemmingSearcherTestCase {
     void testUserInputDropsTermsWithEmptyStems() {
         var linguistics = new StopwordDroppingLinguistics("dropme");
         var indexModel = createDefaultIndexModelWithStemming();
-        var yql = "select * from sources * where ({grammar: 'all'}userInput(@query))";
+        var yql = "select * where ({grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) +
                               "&query=" + QueryTestCase.httpEncode("dropme document"));
 
@@ -171,7 +171,7 @@ public class StemmingSearcherTestCase {
     void testUserInputDoesNotCollapseToEmpty() {
         var linguistics = new StopwordDroppingLinguistics("dropme");
         var indexModel = createDefaultIndexModelWithStemming();
-        var yql = "select * from sources * where ({grammar: 'all'}userInput(@query))";
+        var yql = "select * where ({grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) +
                               "&query=" + QueryTestCase.httpEncode("dropme"));
 
@@ -296,7 +296,7 @@ public class StemmingSearcherTestCase {
         schema.addIndex(index);
         var indexModel = new IndexModel(schema);
         var linguistics = new OpenNlpLinguistics();
-        var yql = "select * from sources * where {targetHits: 500}userInput(@query)";
+        var yql = "select * where {targetHits: 500}userInput(@query)";
         var input = "˘͈ᵕ˘͈ meaning in english";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) + "&query=" + QueryTestCase.httpEncode(input));
         var result = search(linguistics, indexModel, query);
@@ -363,13 +363,13 @@ public class StemmingSearcherTestCase {
         var mockLinguistics = new MockLinguistics();
 
         // Assign profile=p1 by schema
-        var yql = "select * from sources * where userInput(@query)";
+        var yql = "select * where userInput(@query)";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) + "&query=" + QueryTestCase.httpEncode("hello"));
         search(mockLinguistics, indexModel, query);
         assertEquals("p1", mockLinguistics.lastLinguisticsProfile);
 
         // Assign profile=p2 by model.type
-        yql = "select * from sources * where userInput(@query)";
+        yql = "select * where userInput(@query)";
         query = new Query("?yql=" + QueryTestCase.httpEncode(yql) + "&query=" + QueryTestCase.httpEncode("hello") +
                           "&model.type.profile=p2&model.type.isYqlDefault");
         search(mockLinguistics, indexModel, query);
@@ -377,7 +377,7 @@ public class StemmingSearcherTestCase {
                      "Query setting overrides profile from schema");
 
         // Assign profile=p3 by grammar.type
-        yql = "select * from sources * where {grammar.profile:'p3'}userInput(@query)";
+        yql = "select * where {grammar.profile:'p3'}userInput(@query)";
         query = new Query("?yql=" + QueryTestCase.httpEncode(yql) + "&query=" + QueryTestCase.httpEncode("hello"));
         search(mockLinguistics, indexModel, query);
         assertEquals("p3", mockLinguistics.lastLinguisticsProfile,
@@ -440,7 +440,7 @@ public class StemmingSearcherTestCase {
         schema.addIndex(index);
         var indexModel = new IndexModel(schema);
         var linguistics = new OpenNlpLinguistics();
-        var yql = "select * from sources * where " +
+        var yql = "select * where " +
                   "({language: 'fr', grammar: 'all'}userInput(@query)) or " +
                   "({language: 'en', grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) + "&query=" + QueryTestCase.httpEncode("machine"));
@@ -459,7 +459,7 @@ public class StemmingSearcherTestCase {
         schema.addIndex(index);
         var indexModel = new IndexModel(schema);
         var linguistics = new OpenNlpLinguistics();
-        var yql = "select * from sources * where " +
+        var yql = "select * where " +
                   "({language: 'de', grammar: 'all'}userInput(@query)) or " +
                   "({language: 'fr', grammar: 'all'}userInput(@query)) or " +
                   "({language: 'en', grammar: 'all'}userInput(@query))";
@@ -482,7 +482,7 @@ public class StemmingSearcherTestCase {
         schema.addIndex(index);
         var indexModel = new IndexModel(schema);
         var linguistics = new OpenNlpLinguistics();
-        var yql = "select * from sources * where " +
+        var yql = "select * where " +
                   "({language: 'en', grammar: 'all'}userInput(@query)) or " +
                   "({language: 'fr', grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) + "&query=" + QueryTestCase.httpEncode("machine"));
@@ -501,7 +501,7 @@ public class StemmingSearcherTestCase {
         schema.addIndex(index);
         var indexModel = new IndexModel(schema);
         var linguistics = new OpenNlpLinguistics();
-        var yql = "select * from sources * where ({language: 'fr', grammar: 'all'}userInput(@query))";
+        var yql = "select * where ({language: 'fr', grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) + "&query=" + QueryTestCase.httpEncode("machine"));
         var result = search(linguistics, indexModel, query);
         if (result.hits().getError() != null)
@@ -517,7 +517,7 @@ public class StemmingSearcherTestCase {
         schema.addIndex(index);
         var indexModel = new IndexModel(schema);
         var linguistics = new OpenNlpLinguistics();
-        var yql = "select * from sources * where ({grammar: 'all'}userInput(@query))";
+        var yql = "select * where ({grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) + "&query=" + QueryTestCase.httpEncode("machine"));
         var result = search(linguistics, indexModel, query);
         if (result.hits().getError() != null)
@@ -534,7 +534,7 @@ public class StemmingSearcherTestCase {
         schema.addIndex(index);
         var indexModel = new IndexModel(schema);
         var linguistics = new OpenNlpLinguistics();
-        var yql = "select * from sources * where ({grammar: 'all'}userInput(@query))";
+        var yql = "select * where ({grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) +
                               "&query=" + QueryTestCase.httpEncode("machine") +
                               "&language=de");
@@ -553,7 +553,7 @@ public class StemmingSearcherTestCase {
         schema.addIndex(index);
         var indexModel = new IndexModel(schema);
         var linguistics = new OpenNlpLinguistics();
-        var yql = "select * from sources * where " +
+        var yql = "select * where " +
                   "({language: 'fr', grammar: 'all'}userInput(@query)) or " +
                   "({grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) + "&query=" + QueryTestCase.httpEncode("machine"));
@@ -573,7 +573,7 @@ public class StemmingSearcherTestCase {
         schema.addIndex(index);
         var indexModel = new IndexModel(schema);
         var linguistics = new OpenNlpLinguistics();
-        var yql = "select * from sources * where " +
+        var yql = "select * where " +
                   "({language: 'fr', grammar: 'all'}userInput(@query)) or " +
                   "({language: 'fr', grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) + "&query=" + QueryTestCase.httpEncode("machine"));

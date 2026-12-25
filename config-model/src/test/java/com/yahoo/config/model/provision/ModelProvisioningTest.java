@@ -69,7 +69,7 @@ import static com.yahoo.config.provision.NodeResources.Architecture;
 import static com.yahoo.config.provision.NodeResources.DiskSpeed;
 import static com.yahoo.config.provision.NodeResources.StorageType;
 import static com.yahoo.vespa.defaults.Defaults.getDefaults;
-import static com.yahoo.vespa.model.Host.memoryOverheadGb;
+import static com.yahoo.vespa.model.Host.memoryOverheadGiB;
 import static com.yahoo.vespa.model.utils.ResourceUtils.GiB;
 import static com.yahoo.vespa.model.test.utils.ApplicationPackageUtils.generateSchemas;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -2502,7 +2502,7 @@ public class ModelProvisioningTest {
         ProtonConfig cfg = getProtonConfig(model, cluster.getSearchNodes().get(0).getConfigId());
         assertEquals(2000, cfg.flush().memory().maxtlssize()); // from config override
         assertEquals(1000, cfg.flush().memory().maxmemory()); // from explicit tuning
-        assertEquals((long) ((128 - memoryOverheadGb) * GiB * 0.08), cfg.flush().memory().each().maxmemory()); // from default node flavor tuning
+        assertEquals((long) ((128 - memoryOverheadGiB) * GiB * 0.08), cfg.flush().memory().each().maxmemory()); // from default node flavor tuning
     }
 
     @Test
@@ -2516,15 +2516,30 @@ public class ModelProvisioningTest {
         assertMaxHeapSizeForClusterController(multipleContentClusters(1, 2), hosted, 128);
         assertMaxHeapSizeForClusterController(multipleContentClusters(60, 2), hosted, 165);
         assertMaxHeapSizeForClusterController(multipleContentClusters(300, 2), hosted, 353);
-        assertMaxHeapSizeForClusterController(multipleContentClusters(600, 2), hosted, 400);
+        assertMaxHeapSizeForClusterController(multipleContentClusters(348, 2), hosted, 390);
+        assertMaxHeapSizeForClusterController(multipleContentClusters(900, 2), hosted, 750);
+
+        // Threshold and adjustment factor for many nodes set by feature flags
+        var properties = new TestProperties()
+                .setClusterControllerHeapManyNodesThreshold(350)
+                .setClusterControllerHeapAdjustmentFactorManyNodes(1.0);
+        assertMaxHeapSizeForClusterController(multipleContentClusters(300, 2), hosted, properties, 353);
+        assertMaxHeapSizeForClusterController(multipleContentClusters(348, 2), hosted, properties, 390);
+        assertMaxHeapSizeForClusterController(multipleContentClusters(349, 2), hosted, properties, 478);
     }
 
     private void assertMaxHeapSizeForClusterController(String services,
                                                        boolean hostedVespa, int expected) {
+        assertMaxHeapSizeForClusterController(services, hostedVespa, new TestProperties(), expected);
+    }
+
+    private void assertMaxHeapSizeForClusterController(String services, boolean hostedVespa,
+                                                       TestProperties properties, int expected) {
         var tester = new VespaModelTester();
         tester.setHosted(hostedVespa);
+        tester.setModelProperties(properties);
         tester.addHosts(new NodeResources(1, 3, 10, 1), 4);
-        tester.addHosts(new NodeResources(1, 128, 100, 0.3), 605);
+        tester.addHosts(new NodeResources(1, 128, 100, 0.3), 905);
         var deployStatebuilder = deployStateWithClusterEndpoints("foo.indexing", "bar.indexing");
         var model = tester.createModel(Zone.defaultZone(), services, true, false, false,
                                        NodeResources.unspecified(), 0, Optional.empty(),
@@ -2619,7 +2634,7 @@ public class ModelProvisioningTest {
         Set<ContainerEndpoint> endpoints = Arrays.stream(cluster)
                                                  .map(c -> new ContainerEndpoint(c,
                                                                                  ApplicationClusterEndpoint.Scope.zone,
-                                                                                 List.of(c + ".example.com")))
+                                                                                 List.of(c + ".example.invalid")))
                                                  .collect(Collectors.toSet());
         return new DeployState.Builder().endpoints(endpoints);
     }
@@ -2701,7 +2716,7 @@ public class ModelProvisioningTest {
         var sidecar = SidecarSpec.builder()
                 .id(0)
                 .name("test-sidecar")
-                .image(DockerImage.fromString("example.com/test/sidecar:1.0"))
+                .image(DockerImage.fromString("example.invalid/test/sidecar:1.0"))
                 .minCpu(1)
                 .build();
 
@@ -2715,9 +2730,9 @@ public class ModelProvisioningTest {
             }
             @Override
             public List<SidecarSpec> getSidecars(ApplicationId application, Version vespaVersion, ClusterSpec.Id clusterId,
-                                                 NodeResources minNodeResources, Set<String> neededSidecars) {
+                                                 NodeResources minNodeResources, Set<String> sidecarNames) {
                 applicationSeenByProvider.set(application);
-                return neededSidecars.contains(SidecarProvider.TRITON_SIDECAR_NAME) ? List.of(sidecar) : List.of();
+                return sidecarNames.contains(SidecarProvider.TRITON_SIDECAR_NAME) ? List.of(sidecar) : List.of();
             }
         };
         var deployStateBuilder = deployStateWithClusterEndpoints("container1")
@@ -2751,38 +2766,6 @@ public class ModelProvisioningTest {
 
         assertEquals("high-cpu", model.provisioned().clusters().get(ClusterSpec.Id.from("container1")).profile().get());
         assertEquals("large-storage", model.provisioned().clusters().get(ClusterSpec.Id.from("content1")).profile().get());
-    }
-
-    @Test
-    public void test_docker_image_on_nodes_is_rejected_in_public_systems() {
-        String xml = """
-                <?xml version='1.0' encoding='utf-8' ?>
-                <services>
-                  <container version='1.0' id='container1'>
-                    <nodes count='2'/>
-                  </container>
-                  <content version='1.0' id='content1'>
-                    <redundancy>1</redundancy>
-                    <documents/>
-                    <nodes count='2' docker-image='example.com/vespa/custom'/>
-                  </content>
-                </services>
-                """;
-
-        VespaModelTester tester = new VespaModelTester();
-        tester.addHosts(9);
-
-        var e = assertThrows(IllegalArgumentException.class,
-                             () -> tester.createModel(new Zone(SystemName.Public, Environment.prod, RegionName.defaultName()),
-                                                      xml, true, deployStateWithClusterEndpoints("container1")));
-        assertTrue(Exceptions.toMessageString(e).contains("Specifying 'docker-image' on <nodes> is not supported in Vespa Cloud"),
-                   Exceptions.toMessageString(e));
-
-        // The attribute is still honored in non-public hosted systems
-        VespaModel model = tester.createModel(new Zone(SystemName.main, Environment.prod, RegionName.defaultName()),
-                                              xml, true, deployStateWithClusterEndpoints("container1"));
-        assertEquals(Optional.of(DockerImage.fromString("example.com/vespa/custom")),
-                     model.provisioned().clusters().get(ClusterSpec.Id.from("content1")).dockerImageRepo());
     }
 
 }

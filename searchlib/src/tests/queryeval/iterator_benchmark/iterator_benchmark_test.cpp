@@ -14,7 +14,6 @@
 #include <vespa/vespalib/util/benchmark_timer.h>
 #include <vespa/vespalib/util/exception.h>
 #include <vespa/vespalib/util/stride.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <cmath>
 #include <concepts>
@@ -34,8 +33,6 @@ using namespace vespalib;
 
 using search::fef::MatchData;
 using search::index::Schema;
-
-using vespalib::make_string_short::fmt;
 
 const std::string     field_name = "myfield";
 double                budget_sec = 1.0;
@@ -394,10 +391,10 @@ struct Sample {
     bool operator<(const Sample& rhs) const noexcept { return value < rhs.value; }
     std::string str() const noexcept {
         if (other == value) {
-            return fmt("%g", value);
+            return std::format("{:g}", value);
         }
         auto fs = [](bool forced) { return forced ? "_FS" : ""; };
-        return fmt("%g%s(%g%s)", value, fs(forced_strict), other, fs(!forced_strict));
+        return std::format("{:g}{}({:g}{})", value, fs(forced_strict), other, fs(!forced_strict));
     }
 };
 

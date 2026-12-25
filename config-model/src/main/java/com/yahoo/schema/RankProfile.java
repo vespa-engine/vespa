@@ -49,7 +49,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -1456,10 +1455,10 @@ public class RankProfile implements Cloneable {
                                                 Map<Reference, TensorType> featureTypes) {
         MapEvaluationTypeContext context = new MapEvaluationTypeContext(getExpressionFunctions(), featureTypes);
         if (schema != null) {
-            context.setElementwiseMatchesFields(Stream.concat(allFields(), allImportedFields())
-                                                      .filter(RankProfile::isArrayOfStructOrMap)
-                                                      .map(ImmutableSDField::getName)
-                                                      .collect(Collectors.toSet()));
+            context.setArrayOfStructFields(Stream.concat(allFields(), allImportedFields())
+                                                   .filter(RankProfile::isArrayOfStructOrMap)
+                                                   .map(ImmutableSDField::getName)
+                                                   .collect(Collectors.toSet()));
         }
 
         constants().forEach((k, v) -> context.setType(k, v.type()));

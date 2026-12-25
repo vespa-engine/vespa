@@ -10,6 +10,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace proton {
 
@@ -27,7 +28,7 @@ public:
     addDocumentDB(const DocTypeName& docTypeName, document::BucketSpace bucketSpace, const std::string& configId,
                   const std::shared_ptr<BootstrapConfig>&  bootstrapConfig,
                   const std::shared_ptr<DocumentDBConfig>& documentDBConfig, InitializeThreads initializeThreads) = 0;
-    virtual void removeDocumentDB(const DocTypeName& docTypeName) = 0;
+    virtual void remove_document_dbs(const std::vector<DocTypeName>& doc_type_names) = 0;
     virtual void applyConfig(const std::shared_ptr<BootstrapConfig>& bootstrapConfig) = 0;
 };
 

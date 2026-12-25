@@ -3,8 +3,20 @@ package=ai.vespa.embedding.config
 # GGUF embedding model
 embeddingModel model
 
-# Maximum number of model layers to run on GPU (default: 0 = CPU-only).
-gpuLayers int default=0
+# The multimodal projector of the embedding model, which lets the model embed images.
+# llama.cpp calls it mmproj.
+# The projector must have a vision encoder: with a projector of audio only, llama.cpp rejects every image.
+# It is an array of at most one projector, since configgen supports no optional model field.
+# The array holds a struct, since configgen gives no model reference for the elements of a model array.
+multimodalProjector[].model model
+
+# The minimum and maximum number of tokens an image becomes (default: 0 = the projector's default).
+imageMinTokens int default=0
+imageMaxTokens int default=0
+
+# Maximum number of model layers to run on GPU (default: -1 = llama.cpp default, 0 = no layers on GPU).
+# The default uses a GPU if there is one.
+gpuLayers int default=-1
 
 # Set pooling type for embeddings (default: UNSPECIFIED, UNSPECIFIED = model default).
 poolingType enum {UNSPECIFIED, NONE, MEAN, CLS, LAST, RANK} default=UNSPECIFIED
@@ -15,7 +27,8 @@ physicalMaxBatchSize int default=-1
 # Set the logical maximum batch size (default: -1 = use runtime default).
 logicalMaxBatchSize int default=-1
 
-# Continuous batching mode (default: false).
+# Whether to batch sequences continuously.
+# Has no effect, since llama.cpp batches sequences continuously by default.
 continuousBatching bool default=false
 
 # Set the size of the prompt context (default: 0 = loaded from model).
@@ -37,16 +50,32 @@ parallel int default=1
 threads double default=0
 
 # Set the number of threads to use during batch and prompt processing (default: 0 = use runtime default).
-# - If 0>, the the number of threads as an absolute value.
+# - If >0, the number of threads as an absolute value.
 # - If 0, use runtime default.
 # - If <0, the number of threads as a ratio of the cpu cores, e.g. -1 for all cores.
 batchThreads double default=0
 
-# Prefix to prepend to prompt (if in query context)
-prependQuery string default=""
+# Query templates, such as "query: {text}".
+# A template holds {text}, {image} or both, each once, and the templates must have different placeholders.
+# The embedder uses the template whose placeholders are exactly the input's modalities,
+# so a template with {text} and {image} is not used for text alone.
+# A query without a matching template uses the template "{text}", "{image}" or "{text} {image}".
+promptTemplateQuery[] string
 
-# Prefix to prepend to prompt (if in document context)
-prependDocument string default=""
+# Document templates, as promptTemplateQuery is for queries.
+promptTemplateDocument[] string
+
+# True to put each input, in its query or document template, into the model's own chat template as the user message.
+# The chat template adds its generation prompt after the user message, such as "<|im_start|>assistant\n".
+# The model's GGUF file holds the chat template.
+applyChatTemplate bool default=false
+
+# The system message of the chat template for queries.
+# An empty value sends no system message, and the chat template may then add a default system message of its own.
+systemPromptQuery string default=""
+
+# The system message of the chat template for documents, as systemPromptQuery is for queries.
+systemPromptDocument string default=""
 
 # Normalize output embeddings
 normalize bool default=false

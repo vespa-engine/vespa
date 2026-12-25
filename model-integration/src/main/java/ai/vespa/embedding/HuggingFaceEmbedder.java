@@ -132,8 +132,13 @@ public class HuggingFaceEmbedder extends AbstractComponent implements Embedder {
 
         var resolver = new OnnxExternalDataResolver(modelHelper);
         var modelPath = resolver.resolveOnnxModel(embedderConfig.transformerModelReference()).toString();
-        var onnxOpts = OnnxEvaluatorOptions.of(onnxConfig).withAttentionMask(embedderConfig.transformerAttentionMask()).withMaxTokens(maxLength);
-        onnxOpts = runtimePooling(embedderConfig).map(onnxOpts::withRuntimePooling).orElse(onnxOpts);
+        // The first dimension of an embedder's model is a batch of texts.
+        var onnxOpts = OnnxEvaluatorOptions.builder(onnxConfig)
+                .setFirstDimensionIsBatch(true)
+                .setPaddingAttentionMask(embedderConfig.transformerAttentionMask())
+                .setPaddingMaxTokens(maxLength)
+                .setRuntimePooling(runtimePooling(embedderConfig))
+                .build();
         evaluator = onnx.evaluatorOf(modelPath, onnxOpts);
 
         this.analysis = analyze(evaluator, embedderConfig);
@@ -204,7 +209,7 @@ public class HuggingFaceEmbedder extends AbstractComponent implements Embedder {
 
     private HuggingFaceEmbedder.HFEmbeddingResult evaluate(Context context, String text) {
         var start = System.nanoTime();
-        var encoding = tokenizer.encode(text, context.getLanguage());
+        var encoding = tokenizer.encodeWithoutOverflow(text, context.getLanguage());
         runtime.sampleSequenceLength(encoding.ids().size(), context);
         runtime.samplePaddedSequenceLength(evaluator.paddedLength(encoding.ids().size()), context);
         Tensor inputSequence = createTensorRepresentation(encoding.ids(), "d1").expand("d0");
@@ -224,7 +229,7 @@ public class HuggingFaceEmbedder extends AbstractComponent implements Embedder {
             inputs = Map.of(analysis.inputIdsName(), inputSequence);
         }
         IndexedTensor tokenEmbeddings = (IndexedTensor) evaluator
-                .evaluate(inputs, OnnxEmbedderTimeout.remainingOrThrow(context))
+                .evaluate(inputs, OnnxEmbedderDeadline.deadlineOrThrow(context))
                 .get(analysis.outputName());
         long[] resultShape = tokenEmbeddings.shape();
         // The shape is [batch, sequence, embedding], or [batch, embedding] if the output is already pooled

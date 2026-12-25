@@ -2,7 +2,7 @@
 
 #include "health_adapter.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
+#include <format>
 
 namespace proton {
 
@@ -20,7 +20,7 @@ vespalib::HealthProducer::Health HealthAdapter::getHealth() const {
             if (msg.size() > 0) {
                 msg.append(", ");
             }
-            msg.append(vespalib::make_string("%s: %s", r.getComponent().c_str(), r.getMessage().c_str()));
+            msg.append(std::format("{}: {}", r.getComponent(), r.getMessage()));
         }
     }
     if (ok) {

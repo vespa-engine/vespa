@@ -223,18 +223,19 @@ void Fixture::initViewSet(ViewSet& views) {
     using IndexConfig = proton::index::IndexConfig;
     RankingAssetsRepo ranking_assets_repo_source(_constantValueFactory, {}, {}, {});
     auto matchers = std::make_shared<Matchers>(_clock.nowRef(), _queryLimiter, ranking_assets_repo_source);
-    auto indexMgr = make_shared<IndexManager>(BASE_DIR, std::shared_ptr<search::diskindex::IPostingListCache>(),
+    auto indexMgr = make_shared<IndexManager>(BASE_DIR, DocTypeName("test"),
+                                              std::shared_ptr<search::diskindex::IPostingListCache>(),
                                               IndexConfig(searchcorespi::index::WarmupConfig(), 2), Schema(), 1,
                                               views._reconfigurer, views._service.write(), _summaryExecutor,
                                               TuneFileIndexManager(), TuneFileAttributes(), views._fileHeaderContext);
     auto attrMgr = make_shared<AttributeManager>(
-        BASE_DIR, "test.subdb", TuneFileAttributes(), views._fileHeaderContext,
+        BASE_DIR, DocTypeAndSubDbName::create("test", "subdb"), TuneFileAttributes(), views._fileHeaderContext,
         std::make_shared<search::attribute::Interlock>(), views._service.write().field_writer(),
         views._service.write().shared(), views._hwInfo);
-    auto summaryMgr =
-        make_shared<SummaryManager>(_summaryExecutor, search::LogDocumentStore::Config(), search::GrowStrategy(),
-                                    BASE_DIR, TuneFileSummary(), views._fileHeaderContext, views._noTlSyncer,
-                                    search::IBucketizer::SP(), std::shared_ptr<const search::IDocumentIdProvider>());
+    auto summaryMgr = make_shared<SummaryManager>(
+        _summaryExecutor, search::LogDocumentStore::Config(), search::GrowStrategy(), BASE_DIR,
+        DocTypeAndSubDbName::create("test", "0.ready"), TuneFileSummary(), views._fileHeaderContext,
+        views._noTlSyncer, search::IBucketizer::SP(), std::shared_ptr<const search::IDocumentIdProvider>());
     auto metaStore = make_shared<DocumentMetaStoreContext>(make_shared<bucketdb::BucketDBOwner>());
     auto indexWriter = std::make_shared<IndexWriter>(indexMgr);
     auto attrWriter = std::make_shared<AttributeWriter>(attrMgr);
@@ -324,10 +325,11 @@ void MyFastAccessFeedView::init() {
     StoreOnlyFeedView::Context              storeOnlyCtx(summaryAdapter, schema, _dmsc, repo, _pendingLidsForCommit,
                                                          *_gidToLidChangeHandler, _writeService);
     StoreOnlyFeedView::PersistentParams     params(1, 1, DocTypeName(DOC_TYPE), 0, SubDbType::NOTREADY);
-    auto mgr = make_shared<AttributeManager>(BASE_DIR, "test.subdb", TuneFileAttributes(), _fileHeaderContext,
-                                             std::make_shared<search::attribute::Interlock>(),
-                                             _writeService.field_writer(), _writeService.shared(), _hwInfo);
-    auto writer = std::make_shared<AttributeWriter>(mgr);
+    auto                                    mgr =
+        make_shared<AttributeManager>(BASE_DIR, DocTypeAndSubDbName::create("test", "subdb"), TuneFileAttributes(),
+                                      _fileHeaderContext, std::make_shared<search::attribute::Interlock>(),
+                                      _writeService.field_writer(), _writeService.shared(), _hwInfo);
+    auto                        writer = std::make_shared<AttributeWriter>(mgr);
     FastAccessFeedView::Context fastUpdateCtx(writer, _docIdLimit);
     _feedView.set(std::make_shared<FastAccessFeedView>(std::move(storeOnlyCtx), params, fastUpdateCtx));
 }

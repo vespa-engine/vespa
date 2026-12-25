@@ -8,7 +8,7 @@
 #include <vespa/fastos/file.h>
 #include <vespa/vespalib/data/databuffer.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".search.docstore.randreaders");
 
 using vespalib::getLastErrorString;
@@ -23,8 +23,7 @@ DirectIORandRead::DirectIORandRead(const std::string& fileName)
     _file->EnableDirectIO();
     if (_file->OpenReadOnly()) {
         if (!_file->GetDirectIORestrictions(_alignment, _granularity, _maxChunkSize)) {
-            LOG(debug, "Direct IO setup failed for file %s due to %s", _file->GetFileName(),
-                getLastErrorString().c_str());
+            LOGF(debug, "Direct IO setup failed for file {} due to {}", _file->GetFileName(), getLastErrorString());
         }
     } else {
         throw SummaryException("Failed opening data file", *_file, VESPA_STRLOC);

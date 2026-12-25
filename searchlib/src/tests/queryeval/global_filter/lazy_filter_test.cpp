@@ -18,8 +18,8 @@
 #include <vespa/searchlib/queryeval/lazy_filter.h>
 #include <vespa/searchlib/test/mock_attribute_manager.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <vector>
 
 using namespace search;
@@ -342,8 +342,8 @@ public:
     }
     Blueprint::UP create_range_blueprint(const FieldSpec& field_spec, const std::string& from,
                                          const std::string& to) {
-        search::query::SimpleNumberTerm term(vespalib::make_string("[%s;%s]", from.c_str(), to.c_str()),
-                                             field_spec.getName(), 0, search::query::Weight(1));
+        search::query::SimpleNumberTerm term(std::format("[{};{}]", from, to), field_spec.getName(), 0,
+                                             search::query::Weight(1));
         return _factory.createBlueprint(_request_context, field_spec, term, _mdl);
     }
 };

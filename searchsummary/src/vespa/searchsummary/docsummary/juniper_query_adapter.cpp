@@ -141,6 +141,8 @@ bool JuniperQueryAdapter::Traverse(juniper::IQueryVisitor* v) const {
         case search::ParseItem::ITEM_PREDICATE_QUERY:
         case search::ParseItem::ITEM_SAME_ELEMENT:
         case search::ParseItem::ITEM_NEAREST_NEIGHBOR:
+        case search::ParseItem::ITEM_SPARSE_TENSOR_WAND:
+        case search::ParseItem::ITEM_SPARSE_TENSOR_DOT_PRODUCT:
         case search::ParseItem::ITEM_GEO_LOCATION_TERM:
         case search::ParseItem::ITEM_FUZZY:
         case search::ParseItem::ITEM_STRING_IN:

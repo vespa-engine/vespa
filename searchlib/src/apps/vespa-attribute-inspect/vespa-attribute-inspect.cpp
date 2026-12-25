@@ -30,7 +30,7 @@ public:
 };
 
 void LoadAttribute::load(const AttributePtr& ptr) {
-    std::cout << "loading attribute: " << ptr->getBaseFileName() << std::endl;
+    std::cout << "loading attribute: " << ptr->getBaseFileName().full_path() << std::endl;
     ptr->load();
     std::cout << "attribute successfully loaded" << std::endl;
 }

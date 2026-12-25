@@ -6,9 +6,10 @@
 #include <vespa/searchlib/fef/onnx_models.h>
 #include <vespa/searchlib/fef/ranking_expressions.h>
 #include <vespa/vespalib/util/issue.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
+
+#include <format>
 
 namespace proton {
 
@@ -16,7 +17,6 @@ using matching::Matcher;
 using matching::MatchingStats;
 using search::fef::OnnxModels;
 using search::fef::RankingExpressions;
-using namespace vespalib::make_string_short;
 
 Matchers::Matchers(const std::atomic<vespalib::steady_time>& now_ref, matching::QueryLimiter& queryLimiter,
                    const search::fef::RankingAssetsRepo& rankingAssetsRepo)
@@ -53,11 +53,11 @@ std::shared_ptr<Matcher> Matchers::lookup(const std::string& name) const {
     auto found = _rpmap.find(name);
     if (found == _rpmap.end()) {
         if (_default) {
-            vespalib::Issue::report(fmt("Failed to find rank-profile '%s'. Falling back to 'default'", name.c_str()));
+            vespalib::Issue::report(std::format("Failed to find rank-profile '{}'. Falling back to 'default'", name));
             return _default;
         } else {
             vespalib::Issue::report(
-                fmt("Failed to find rank-profile '%s'. Most likely a configuration issue.", name.c_str()));
+                std::format("Failed to find rank-profile '{}'. Most likely a configuration issue.", name));
             return _fallback;
         }
     }

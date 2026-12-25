@@ -70,7 +70,7 @@ public:
 };
 
 template <typename Tree> void ScanWithIterator<Tree>::operator()(std::vector<bool>& bv) {
-    using ConstIterator = typename Tree::ConstIterator;
+    using ConstIterator = Tree::ConstIterator;
     ConstIterator itr(BTreeNode::Ref(), this->_tree.getAllocator());
     itr.lower_bound(this->_tree.getRoot(), this->_startval);
     while (itr.valid() && itr.getKey() < this->_endval) {
@@ -88,7 +88,7 @@ public:
 };
 
 template <typename Tree> void ScanWithFunctor<Tree>::operator()(std::vector<bool>& bv) {
-    using ConstIterator = typename Tree::ConstIterator;
+    using ConstIterator = Tree::ConstIterator;
     ConstIterator start(BTreeNode::Ref(), this->_tree.getAllocator());
     ConstIterator end(BTreeNode::Ref(), this->_tree.getAllocator());
     start.lower_bound(this->_tree.getRoot(), this->_startval);
@@ -101,7 +101,7 @@ template <typename Tree> void ScanWithFunctor<Tree>::operator()(std::vector<bool
 template <typename Traits> void ScanSpeed::work_loop(ScanMethod scan_method) {
     vespalib::GenerationHandler g;
     using Tree = BTree<int, int, vespalib::btree::NoAggregated, std::less<int>, Traits>;
-    using Builder = typename Tree::Builder;
+    using Builder = Tree::Builder;
     Tree    tree;
     Builder builder(tree.getAllocator());
     size_t  numEntries = 1000000;

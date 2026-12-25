@@ -25,4 +25,5 @@ public class Utils {
         String rest = content.substring(firstNewline + 1).stripTrailing().stripIndent();
         return (firstLine + "\n" + rest).strip();
     }
+
 }

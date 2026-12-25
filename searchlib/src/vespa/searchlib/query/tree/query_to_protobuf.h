@@ -417,6 +417,29 @@ private:
         item->set_allow_approximate(node.get_allow_approximate());
         item->set_explore_additional_hits(node.get_explore_additional_hits());
         item->set_distance_threshold(node.get_distance_threshold());
+        if (node.get_quantize_query().has_value()) {
+            item->set_quantize_query(*node.get_quantize_query());
+        }
+        const auto& src_hnsw_params = node.get_hnsw_params();
+        // `distance_threshold` and `explore_additional_hits` HNSW params are set above
+        if (src_hnsw_params.approximate_threshold.has_value()) {
+            item->set_approximate_threshold(*src_hnsw_params.approximate_threshold);
+        }
+        if (src_hnsw_params.exploration_slack.has_value()) {
+            item->set_exploration_slack(*src_hnsw_params.exploration_slack);
+        }
+        if (src_hnsw_params.filter_first_exploration.has_value()) {
+            item->set_filter_first_exploration(*src_hnsw_params.filter_first_exploration);
+        }
+        if (src_hnsw_params.filter_first_threshold.has_value()) {
+            item->set_filter_first_threshold(*src_hnsw_params.filter_first_threshold);
+        }
+        if (src_hnsw_params.post_filter_threshold.has_value()) {
+            item->set_post_filter_threshold(*src_hnsw_params.post_filter_threshold);
+        }
+        if (src_hnsw_params.target_hits_max_adjustment_factor.has_value()) {
+            item->set_target_hits_max_adjustment_factor(*src_hnsw_params.target_hits_max_adjustment_factor);
+        }
     }
 
     void visit(SparseTensorWandTerm& node) override {
@@ -425,6 +448,18 @@ private:
         item->set_query_tensor_name(node.get_query_tensor_name());
         item->set_target_num_hits(node.get_target_num_hits());
         item->set_score_threshold(node.get_score_threshold());
+    }
+
+    void visit(SparseTensorDotProductTerm& node) override {
+        auto* item = _item_stack.back()->mutable_item_sparse_tensor_dot_product();
+        copyTermState(node, item->mutable_properties());
+        auto* labels = item->mutable_weighted_labels();
+        labels->Reserve(node.num_labels());
+        for (const auto& [label, weight] : node.get_labels()) {
+            auto* weighted_label = labels->Add();
+            weighted_label->set_value(label);
+            weighted_label->set_weight(weight);
+        }
     }
 
     void visit(TrueQueryNode&) override { _item_stack.back()->mutable_item_true(); }

@@ -172,7 +172,7 @@ template <uint8_t MaxEdits> struct MatchAlgorithm {
      */
     template <DfaMatcher Matcher, typename SuccessorT>
     static MatchResult match(const Matcher& matcher, std::string_view source, SuccessorT& successor_out) {
-        using StateType = typename Matcher::StateType;
+        using StateType = Matcher::StateType;
         Utf8Reader u8_reader(source.data(), source.size());
         uint32_t   n_prefix_chars = static_cast<uint32_t>(successor_out.size()); // Don't touch any existing prefix
         uint32_t   char_after_prefix = 0;
@@ -218,7 +218,7 @@ template <uint8_t MaxEdits> struct MatchAlgorithm {
      * exact same semantics as the successor-emitting `match()` overload.
      */
     template <DfaMatcher Matcher> static MatchResult match(const Matcher& matcher, std::string_view source) {
-        using StateType = typename Matcher::StateType;
+        using StateType = Matcher::StateType;
         Utf8Reader u8_reader(source.data(), source.size());
         StateType  state = matcher.start();
         while (u8_reader.hasMore()) {

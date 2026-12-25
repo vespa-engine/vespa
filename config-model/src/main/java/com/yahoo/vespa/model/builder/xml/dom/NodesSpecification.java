@@ -3,15 +3,12 @@ package com.yahoo.vespa.model.builder.xml.dom;
 
 import com.yahoo.collections.Pair;
 import com.yahoo.component.Version;
-import com.yahoo.config.application.api.DeployLogger;
 import com.yahoo.config.model.ConfigModelContext;
-import com.yahoo.config.model.deploy.DeployState;
 import com.yahoo.config.provision.AzName;
 import com.yahoo.config.provision.Capacity;
 import com.yahoo.config.provision.CloudAccount;
 import com.yahoo.config.provision.CloudResourceTags;
 import com.yahoo.config.provision.ClusterInfo;
-import com.yahoo.config.provision.ClusterMembership;
 import com.yahoo.config.provision.ClusterResources;
 import com.yahoo.config.provision.ClusterSpec;
 import com.yahoo.config.provision.DockerImage;
@@ -20,13 +17,10 @@ import com.yahoo.config.provision.NodeResources;
 import com.yahoo.config.provision.SidecarSpec;
 import com.yahoo.config.provision.ZoneEndpoint;
 import com.yahoo.text.XML;
-import com.yahoo.vespa.model.HostResource;
-import com.yahoo.vespa.model.HostSystem;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.ToDoubleFunction;
@@ -56,8 +50,6 @@ public class NodesSpecification {
      */
     private final boolean required;
 
-    private final boolean canFail;
-
     private final boolean exclusive;
 
     /** The repo part of a docker image (without tag), optional */
@@ -76,14 +68,12 @@ public class NodesSpecification {
 
     private final String profile;
 
-    private ClusterSpec cluster;
-
     private NodesSpecification(ClusterResources min,
                                ClusterResources max,
                                IntRange groupSize,
                                double maxCostFactor,
                                boolean dedicated, Version version,
-                               boolean required, boolean canFail, boolean exclusive,
+                               boolean required, boolean exclusive,
                                Optional<DockerImage> dockerImageRepo,
                                CloudAccount cloudAccount,
                                CloudResourceTags cloudResourceTags,
@@ -111,7 +101,6 @@ public class NodesSpecification {
         this.dedicated = dedicated;
         this.version = version;
         this.required = required;
-        this.canFail = canFail;
         this.exclusive = exclusive;
         this.dockerImageRepo = dockerImageRepo;
         this.cloudAccount = Objects.requireNonNull(cloudAccount);
@@ -121,12 +110,11 @@ public class NodesSpecification {
         this.profile = profile;
     }
 
-    static NodesSpecification create(boolean dedicated, boolean canFail, Version version,
+    static NodesSpecification create(boolean dedicated, Version version,
                                      ModelElement nodesElement, Optional<DockerImage> dockerImageRepo,
                                      CloudAccount cloudAccount,
                                      CloudResourceTags cloudResourceTags,
-                                     List<AzName> availabilityZones,
-                                     DeployState deployState) {
+                                     List<AzName> availabilityZones) {
         var resolvedElement = resolveElement(nodesElement);
         var resourceConstraints = toResourceConstraints(resolvedElement);
         var maxCostFactor = resolvedElement.optionalChild("resources")
@@ -140,9 +128,8 @@ public class NodesSpecification {
                                       dedicated,
                                       version,
                                       resolvedElement.booleanAttribute("required", false),
-                                      canFail,
                                       resolvedElement.booleanAttribute("exclusive", false),
-                                      dockerImageToUse(resolvedElement, dockerImageRepo, deployState),
+                                      dockerImageRepo,
                                       cloudAccount,
                                       cloudResourceTags,
                                       availabilityZones,
@@ -190,14 +177,12 @@ public class NodesSpecification {
     /** Returns a requirement for dedicated nodes taken from the given <code>nodes</code> element */
     public static NodesSpecification from(ModelElement nodesElement, ConfigModelContext context) {
         return create(true,
-                      ! context.getDeployState().getProperties().isBootstrap(),
                       context.getDeployState().getWantedNodeVespaVersion(),
                       nodesElement,
                       context.getDeployState().getWantedDockerImageRepo(),
                       context.getDeployState().getProperties().getCloudAccount(),
                       context.getDeployState().getProperties().cloudResourceTags(),
-                      context.availabilityZones(),
-                      context.getDeployState());
+                      context.availabilityZones());
     }
 
     /**
@@ -211,14 +196,12 @@ public class NodesSpecification {
         ModelElement nodesElement = parentElement.child("nodes");
         if (nodesElement == null) return Optional.empty();
         return Optional.of(create(nodesElement.booleanAttribute("dedicated", false),
-                                  ! context.getDeployState().getProperties().isBootstrap(),
                                   context.getDeployState().getWantedNodeVespaVersion(),
                                   nodesElement,
                                   context.getDeployState().getWantedDockerImageRepo(),
                                   context.getDeployState().getProperties().getCloudAccount(),
                                   context.getDeployState().getProperties().cloudResourceTags(),
-                                  context.availabilityZones(),
-                                  context.getDeployState()));
+                                  context.availabilityZones()));
     }
 
     /** Returns a requirement from <code>count</code> non-dedicated nodes in one group. */
@@ -230,7 +213,6 @@ public class NodesSpecification {
                                       false,
                                       context.getDeployState().getWantedNodeVespaVersion(),
                                       false,
-                                      ! context.getDeployState().getProperties().isBootstrap(),
                                       false,
                                       context.getDeployState().getWantedDockerImageRepo(),
                                       context.getDeployState().getProperties().getCloudAccount(),
@@ -249,7 +231,6 @@ public class NodesSpecification {
                                       true,
                                       context.getDeployState().getWantedNodeVespaVersion(),
                                       false,
-                                      ! context.getDeployState().getProperties().isBootstrap(),
                                       false,
                                       context.getDeployState().getWantedDockerImageRepo(),
                                       context.getDeployState().getProperties().getCloudAccount(),
@@ -279,7 +260,6 @@ public class NodesSpecification {
                                       true,
                                       context.getDeployState().getWantedNodeVespaVersion(),
                                       allContent.stream().anyMatch(content -> content.required),
-                                      ! context.getDeployState().getProperties().isBootstrap(),
                                       false,
                                       context.getDeployState().getWantedDockerImageRepo(),
                                       context.getDeployState().getProperties().getCloudAccount(),
@@ -293,7 +273,6 @@ public class NodesSpecification {
     public ClusterResources maxResources() { return max; }
     public IntRange groupSize() { return groupSize; }
     public double maxCostFactor() { return maxCostFactor; }
-    public Optional<DockerImage> dockerImageRepo() { return dockerImageRepo; }
 
     /**
      * Returns whether this requires dedicated nodes.
@@ -320,41 +299,37 @@ public class NodesSpecification {
         return Optional.ofNullable(profile);
     }
 
-    public Map<HostResource, ClusterMembership> provision(HostSystem hostSystem,
-                                                          ClusterSpec.Type clusterType,
-                                                          ClusterSpec.Id clusterId,
-                                                          DeployState deployState,
-                                                          boolean stateful,
-                                                          ClusterInfo clusterInfo) {
-        return provision(hostSystem, clusterType, clusterId, ZoneEndpoint.defaultEndpoint, deployState, stateful, clusterInfo, List.of());
+    public ClusterSpec makeClusterSpec(ClusterSpec.Type clusterType,
+                                                 ClusterSpec.Id clusterId,
+                                                 boolean stateful,
+                                                 ClusterInfo clusterInfo) {
+        return makeClusterSpec(clusterType, clusterId, ZoneEndpoint.defaultEndpoint, stateful, clusterInfo, List.of());
     }
 
-    public Map<HostResource, ClusterMembership> provision(HostSystem hostSystem,
-                                                          ClusterSpec.Type clusterType,
-                                                          ClusterSpec.Id clusterId,
-                                                          ZoneEndpoint zoneEndpoint,
-                                                          DeployState deployState,
-                                                          boolean stateful,
-                                                          ClusterInfo info,
-                                                          List<SidecarSpec> sidecars) {
-        var capacity = Capacity.from(min, max, groupSize, maxCostFactor, required, canFail, cloudAccount, cloudResourceTags, info);
-        cluster = ClusterSpec.builder(clusterType, clusterId, capacity, version)
-                .exclusive(exclusive)
-                .dockerImageRepository(dockerImageRepo)
-                .loadBalancerSettings(zoneEndpoint)
-                .stateful(stateful)
-                .sidecars(sidecars)
-                .availabilityZones(availabilityZones)
-                .profile(profile)
-                .build();
-
-        return hostSystem.allocateHosts(cluster, deployState);
-    }
-
-    public ClusterSpec cluster() {
-        if (cluster == null)
-            throw new IllegalStateException("cluster() can only be accessed after calling provision()");
-        return cluster;
+    /**
+     * Returns the cluster to allocate hosts to for this specification.
+     *
+     * @param sidecarsOrNull the sidecars of the cluster, or null if unknown, as when collecting allocation requests
+     */
+    public ClusterSpec makeClusterSpec(ClusterSpec.Type clusterType,
+                                       ClusterSpec.Id clusterId,
+                                       ZoneEndpoint zoneEndpoint,
+                                       boolean stateful,
+                                       ClusterInfo clusterInfo,
+                                       List<SidecarSpec> sidecarsOrNull) {
+        var capacity = Capacity.from(min, max, groupSize, maxCostFactor, required);
+        return ClusterSpec.builder(clusterType, clusterId, capacity, version)
+                          .exclusive(exclusive)
+                          .dockerImageRepository(dockerImageRepo)
+                          .loadBalancerSettings(zoneEndpoint)
+                          .stateful(stateful)
+                          .sidecars(sidecarsOrNull)
+                          .availabilityZones(availabilityZones)
+                          .profile(profile)
+                          .cloudAccount(cloudAccount)
+                          .cloudResourceTags(cloudResourceTags)
+                          .clusterInfo(clusterInfo)
+                          .build();
     }
 
     private static Pair<NodeResources, NodeResources> nodeResources(ModelElement nodesElement) {
@@ -501,15 +476,6 @@ public class NodesSpecification {
         return new IllegalArgumentException("referenced service '" + referenceId + "' is not defined");
     }
 
-    private static Optional<DockerImage> dockerImageToUse(ModelElement nodesElement, Optional<DockerImage> dockerImage, DeployState deployState) {
-        String dockerImageFromElement = nodesElement.stringAttribute("docker-image");
-        if (dockerImageFromElement == null) return dockerImage;
-        var system = deployState.zone().system();
-        if (deployState.isHosted() && (system.isPublicCloudLike() || system.isKubernetesLike()))
-            throw new IllegalArgumentException("Specifying 'docker-image' on <nodes> is not supported in Vespa Cloud");
-        return Optional.of(DockerImage.fromString(dockerImageFromElement));
-    }
-
     /** Parses a value ("value") or value range ("[min-value, max-value]") */
     private static Pair<Double, Double> toRange(String name, ModelElement element, double defaultValue, ToDoubleFunction<String> valueParser) {
         String s = element.stringAttribute(name);
@@ -540,4 +506,5 @@ public class NodesSpecification {
         return "specification of " + (dedicated ? "dedicated " : "") +
                (min.equals(max) ? min : "min " + min + " max " + max);
     }
+
 }

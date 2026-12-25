@@ -324,6 +324,56 @@ public class QueryCanonicalizerTestCase {
 
     @Test
     void testNegativeOnly() {
+        NotItem not = new NotItem();
+        not.addNegativeItem(new WordItem("negative"));
+        assertCanonicalized("-negative", null, not);
+    }
+
+    @Test
+    void testEmptyPositiveAndNegative() {
+        NotItem not = new NotItem();
+        not.addPositiveItem(new WeakAndItem());
+        not.addNegativeItem(new WordItem("negative"));
+        assertCanonicalized("-negative", null, not);
+    }
+
+    @Test
+    void testPositiveIsANestedNegativeAsPositiveItem() {
+        NotItem parentNot = new NotItem();
+        NotItem childNot = new NotItem();
+        childNot.addPositiveItem(new WordItem("childPositive"));
+        childNot.addNegativeItem(new WordItem("childNegative"));
+        parentNot.addPositiveItem(childNot);
+        parentNot.addNegativeItem(new WordItem("parentNegative"));
+        assertCanonicalized("+childPositive -childNegative -parentNegative", null, parentNot);
+    }
+
+    @Test
+    void testPositiveIsANestedNegativeWithEmptyPositiveAsPositiveItem() {
+        NotItem parentNot = new NotItem();
+        NotItem childNot = new NotItem();
+        childNot.addPositiveItem(new WeakAndItem());
+        childNot.addNegativeItem(new WordItem("childNegative"));
+        parentNot.addPositiveItem(childNot);
+        parentNot.addNegativeItem(new WordItem("parentNegative"));
+        assertCanonicalized("-childNegative -parentNegative", null, parentNot);
+    }
+
+    @Test
+    void testPositiveIsANestedNegativeAsNegativeItem() {
+        NotItem parentNot = new NotItem();
+        NotItem childNot = new NotItem();
+        childNot.addPositiveItem(new WordItem("childPositive"));
+        childNot.addNegativeItem(new WordItem("childNegative"));
+
+        parentNot.addPositiveItem(new WordItem("parentPositive"));
+        parentNot.addNegativeItem(childNot);
+        parentNot.addNegativeItem(new WordItem("parentNegative"));
+        assertCanonicalized("+parentPositive -(+childPositive -childNegative) -parentNegative", null, parentNot);
+    }
+
+    @Test
+    void testNegativeOnlyChild() {
         CompositeItem root = new AndItem();
         NotItem not = new NotItem();
 

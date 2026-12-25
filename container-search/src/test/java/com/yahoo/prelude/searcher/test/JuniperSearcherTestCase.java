@@ -1,33 +1,30 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package com.yahoo.prelude.searcher.test;
 
+import static com.yahoo.prelude.searcher.test.JuniperSearcherTester.createExecution;
+import static com.yahoo.prelude.searcher.test.JuniperSearcherTester.createResult;
+import static com.yahoo.prelude.searcher.test.JuniperSearcherTester.createSearchChain;
+import static com.yahoo.prelude.searcher.test.JuniperSearcherTester.createSearcher;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import com.yahoo.component.ComponentId;
 import com.yahoo.component.chain.Chain;
-import com.yahoo.container.QrSearchersConfig;
 import com.yahoo.data.access.simple.Value;
-import com.yahoo.prelude.Index;
-import com.yahoo.prelude.IndexFacts;
-import com.yahoo.prelude.IndexModel;
-import com.yahoo.prelude.SearchDefinition;
 import com.yahoo.search.Query;
 import com.yahoo.search.Result;
 import com.yahoo.prelude.fastsearch.FastHit;
 import com.yahoo.search.Searcher;
 import com.yahoo.search.result.Hit;
 import com.yahoo.search.result.Relevance;
+import com.yahoo.search.schema.DocumentSummary;
+import com.yahoo.search.schema.Schema;
+import com.yahoo.search.schema.SchemaInfo;
 import com.yahoo.search.searchchain.testutil.DocumentSourceSearcher;
-import com.yahoo.prelude.searcher.JuniperSearcher;
 import com.yahoo.search.searchchain.Execution;
 import org.junit.jupiter.api.Test;
 
-import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Tests juniper highlighting
@@ -35,82 +32,6 @@ import java.util.Map;
  * @author Steinar Knutsen
  */
 public class JuniperSearcherTestCase {
-
-    /**
-     * Creates a search chain which always returns a result with one hit containing information given in this
-     *
-     * @param sdName the search definition type of the returned hit
-     * @param content the content of the "dynteaser" field of the returned hit
-     */
-    private Chain<Searcher> createSearchChain(String sdName, Object content) {
-        JuniperSearcher searcher = new JuniperSearcher(new ComponentId("test"),
-                                                       new QrSearchersConfig(new QrSearchersConfig.Builder()));
-
-        DocumentSourceSearcher docsource = new DocumentSourceSearcher();
-        addResult(new Query("?query=12"), sdName, content, docsource);
-        addResult(new Query("?query=12&bolding=false"), sdName, content, docsource);
-        return new Chain<>(searcher, docsource);
-    }
-
-    private void addResult(Query query, String sdName, Object content, DocumentSourceSearcher docsource) {
-        Result r = new Result(query);
-        FastHit hit = new FastHit();
-        hit.setId("http://abc.html");
-        hit.setRelevance(new Relevance(1));
-        hit.setField(Hit.SDDOCNAME_FIELD, sdName);
-        hit.setField("dynteaser", content);
-        r.hits().add(hit);
-        docsource.addResult(query, r);
-    }
-
-    /** Creates a result of the search definiton "one" */
-    private Result createResult(Object content) {
-        return createResult("one", content, true);
-    }
-
-    private Result createResult(String sdName, String content) {
-        return createResult(sdName, content, true);
-    }
-
-    private Result createResult(String sdName, Object content, boolean bolding) {
-        Chain<Searcher> chain = createSearchChain(sdName, content);
-        Query query = new Query("?query=12");
-        if ( ! bolding)
-            query = new Query("?query=12&bolding=false");
-        Execution execution = createExecution(chain);
-        Result result = execution.search(query);
-        execution.fill(result);
-        return result;
-    }
-
-    private Execution createExecution(Chain<Searcher> chain) {
-        Map<String, List<String>> clusters = new LinkedHashMap<>();
-        Collection<SearchDefinition> searchDefs = List.of(createSearchDefinitionOne(), createSearchDefinitionTwo());
-        IndexModel indexModel = new IndexModel(clusters, searchDefs);
-        return new Execution(chain, Execution.Context.createContextStub(new IndexFacts(indexModel)));
-    }
-
-    private SearchDefinition createSearchDefinitionOne() {
-        SearchDefinition one = new SearchDefinition("one");
-
-        Index dynteaser = new Index("dynteaser");
-        dynteaser.setDynamicSummary(true);
-        one.addIndex(dynteaser);
-
-        Index bigteaser = new Index("bigteaser");
-        dynteaser.setHighlightSummary(true);
-        one.addIndex(bigteaser);
-
-        Index otherteaser = new Index("otherteaser");
-        otherteaser.setDynamicSummary(true);
-        one.addIndex(otherteaser);
-
-        return one;
-    }
-
-    private SearchDefinition createSearchDefinitionTwo() {
-        return new SearchDefinition("two");
-    }
 
     @Test
     void testFieldRewriting() {
@@ -137,7 +58,7 @@ public class JuniperSearcherTestCase {
 
     @Test
     void testNoRewritingDueToSearchDefinition() {
-        Result check = createResult("two", "\u001FXYZ\u001F\u001EQWE\u001FJKL\u001FASD&");
+        Result check = createResult("two", "\u001FXYZ\u001F\u001EQWE\u001FJKL\u001FASD&", true);
         assertEquals(1, check.getHitCount());
         assertEquals("\u001FXYZ\u001F\u001EQWE\u001FJKL\u001FASD&",
                 check.hits().get(0).getField("dynteaser").toString());
@@ -267,6 +188,59 @@ public class JuniperSearcherTestCase {
         Result check = createResult("\u001eTest \u001fkommunikations\u001f\u001ffehler\u001f");
         assertEquals(1, check.getHitCount());
         assertEquals("<sep />Test <hi>kommunikationsfehler</hi>",  check.hits().get(0).getField("dynteaser").toString());
+    }
+
+    @Test
+    void testHighlightFieldsFromSchemaInfo() {
+        var schema = new Schema.Builder("three")
+                .add(new DocumentSummary.Builder("first")
+                             .add(new DocumentSummary.Field.Builder("inFirst", "string").setHighlight(true).build())
+                             .add(new DocumentSummary.Field.Builder("inBoth", "string").setHighlight(true).build())
+                             .add(new DocumentSummary.Field("plain", "string"))
+                             .build())
+                .add(new DocumentSummary.Builder("second")
+                             .add(new DocumentSummary.Field.Builder("inBoth", "string").setHighlight(true).build())
+                             .add(new DocumentSummary.Field.Builder("inSecond", "string").setHighlight(true).build())
+                             .build())
+                .build();
+        var schemaInfo = new SchemaInfo(List.of(schema), List.of());
+        String raw = "\u001Fa\u001F\u001Eb";
+        var highlighted = List.of("inFirst", "inBoth", "inSecond");
+        var fields = List.of("inFirst", "inBoth", "inSecond", "plain");
+
+        Hit bolded = highlight(schemaInfo, "three", fields, raw, true);
+        for (String field : highlighted)
+            assertEquals("<hi>a</hi><sep />b", bolded.getField(field).toString(), field);
+        assertEquals(raw, bolded.getField("plain").toString(), "fields without highlight are not touched");
+
+        Hit unbolded = highlight(schemaInfo, "three", fields, raw, false);
+        for (String field : highlighted)
+            assertEquals("a...b", unbolded.getField(field).toString(), field);
+        assertEquals(raw, unbolded.getField("plain").toString(), "fields without highlight are not touched");
+
+        Hit otherSchema = highlight(schemaInfo, "four", fields, raw, true);
+        for (String field : fields)
+            assertEquals(raw, otherSchema.getField(field).toString(), "unknown schemas are not touched");
+    }
+
+    private Hit highlight(SchemaInfo schemaInfo, String schemaName, List<String> fieldNames, String content, boolean bolding) {
+        var searcher = createSearcher(schemaInfo);
+        var docsource = new DocumentSourceSearcher();
+        Query query = new Query(bolding ? "?query=12" : "?query=12&bolding=false");
+        Result r = new Result(query);
+        FastHit hit = new FastHit();
+        hit.setId("http://abc.html");
+        hit.setRelevance(new Relevance(1));
+        hit.setField(Hit.SDDOCNAME_FIELD, schemaName);
+        for (String fieldName : fieldNames)
+            hit.setField(fieldName, content);
+        r.hits().add(hit);
+        docsource.addResult(query, r);
+        Execution execution = createExecution(new Chain<>(searcher, docsource));
+        Result result = execution.search(query);
+        execution.fill(result);
+        assertEquals(1, result.getHitCount());
+        return result.hits().get(0);
     }
 
 }

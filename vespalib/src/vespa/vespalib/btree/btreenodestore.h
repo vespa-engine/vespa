@@ -27,8 +27,8 @@ class BTreeNodeBufferType : public datastore::BufferType<EntryType, FrozenBtreeN
     using ParentType = datastore::BufferType<EntryType, FrozenBtreeNode<EntryType>>;
     using ParentType::_arraySize;
     using ParentType::empty_entry;
-    using EntryCount = typename ParentType::EntryCount;
-    using CleanContext = typename ParentType::CleanContext;
+    using EntryCount = ParentType::EntryCount;
+    using CleanContext = ParentType::CleanContext;
 
 public:
     BTreeNodeBufferType(uint32_t min_entries, uint32_t max_entries) : ParentType(1, min_entries, max_entries) {}
@@ -45,8 +45,8 @@ public:
     using RefType = DataStoreType::RefType;
     using InternalNodeType = BTreeInternalNode<KeyT, AggrT, INTERNAL_SLOTS>;
     using LeafNodeType = BTreeLeafNode<KeyT, DataT, AggrT, LEAF_SLOTS>;
-    using InternalNodeTypeRefPair = typename InternalNodeType::RefPair;
-    using LeafNodeTypeRefPair = typename LeafNodeType::RefPair;
+    using InternalNodeTypeRefPair = InternalNodeType::RefPair;
+    using LeafNodeTypeRefPair = LeafNodeType::RefPair;
     using EntryRef = datastore::EntryRef;
     using CompactionStrategy = datastore::CompactionStrategy;
 
@@ -64,84 +64,86 @@ public:
     ~BTreeNodeStore();
 
     void disableFreeLists() noexcept { _store.disableFreeLists(); }
-    void disable_entry_hold_list() { _store.disable_entry_hold_list(); }
+    void disable_entry_hold_list() noexcept { _store.disable_entry_hold_list(); }
 
-    static bool isValidRef(EntryRef ref) noexcept { return ref.valid(); }
+    [[nodiscard]] static bool isValidRef(EntryRef ref) noexcept { return ref.valid(); }
 
-    bool isLeafRef(EntryRef ref) const noexcept {
+    [[nodiscard]] bool isLeafRef(EntryRef ref) const noexcept {
         RefType iRef(ref);
         return _store.getTypeId(iRef.bufferId()) == NODETYPE_LEAF;
     }
 
-    const InternalNodeType* mapInternalRef(EntryRef ref) const noexcept {
+    [[nodiscard]] const InternalNodeType* mapInternalRef(EntryRef ref) const noexcept {
         RefType iRef(ref);
         return _store.getEntry<InternalNodeType>(iRef);
     }
 
-    InternalNodeType* mapInternalRef(EntryRef ref) noexcept {
+    [[nodiscard]] InternalNodeType* mapInternalRef(EntryRef ref) noexcept {
         RefType iRef(ref);
         return _store.getEntry<InternalNodeType>(iRef);
     }
 
-    const LeafNodeType* mapLeafRef(EntryRef ref) const noexcept {
+    [[nodiscard]] const LeafNodeType* mapLeafRef(EntryRef ref) const noexcept {
         RefType iRef(ref);
         return _store.getEntry<LeafNodeType>(iRef);
     }
 
-    LeafNodeType* mapLeafRef(EntryRef ref) noexcept {
+    [[nodiscard]] LeafNodeType* mapLeafRef(EntryRef ref) noexcept {
         RefType iRef(ref);
         return _store.getEntry<LeafNodeType>(iRef);
     }
 
-    template <typename NodeType> const NodeType* mapRef(EntryRef ref) const noexcept {
+    template <typename NodeType> [[nodiscard]] const NodeType* mapRef(EntryRef ref) const noexcept {
         RefType iRef(ref);
         return _store.getEntry<NodeType>(iRef);
     }
 
-    template <typename NodeType> NodeType* mapRef(EntryRef ref) noexcept {
+    template <typename NodeType> [[nodiscard]] NodeType* mapRef(EntryRef ref) noexcept {
         RefType iRef(ref);
         return _store.getEntry<NodeType>(iRef);
     }
 
-    LeafNodeTypeRefPair allocNewLeafNode() { return _store.allocator<LeafNodeType>(NODETYPE_LEAF).alloc(); }
+    [[nodiscard]] LeafNodeTypeRefPair allocNewLeafNode() {
+        return _store.allocator<LeafNodeType>(NODETYPE_LEAF).alloc();
+    }
 
-    LeafNodeTypeRefPair allocLeafNode() {
+    [[nodiscard]] LeafNodeTypeRefPair allocLeafNode() {
         return _store.freeListAllocator<LeafNodeType, BTreeNodeReclaimer>(NODETYPE_LEAF).alloc();
     }
 
-    LeafNodeTypeRefPair allocNewLeafNodeCopy(const LeafNodeType& rhs) {
+    [[nodiscard]] LeafNodeTypeRefPair allocNewLeafNodeCopy(const LeafNodeType& rhs) {
         return _store.allocator<LeafNodeType>(NODETYPE_LEAF).alloc(rhs);
     }
 
-    LeafNodeTypeRefPair allocLeafNodeCopy(const LeafNodeType& rhs) {
+    [[nodiscard]] LeafNodeTypeRefPair allocLeafNodeCopy(const LeafNodeType& rhs) {
         return _store.freeListAllocator<LeafNodeType, BTreeNodeReclaimer>(NODETYPE_LEAF).alloc(rhs);
     }
 
-    InternalNodeTypeRefPair allocNewInternalNode() {
+    [[nodiscard]] InternalNodeTypeRefPair allocNewInternalNode() {
         return _store.allocator<InternalNodeType>(NODETYPE_INTERNAL).alloc();
     }
 
-    InternalNodeTypeRefPair allocInternalNode() {
+    [[nodiscard]] InternalNodeTypeRefPair allocInternalNode() {
         return _store.freeListAllocator<InternalNodeType, BTreeNodeReclaimer>(NODETYPE_INTERNAL).alloc();
     }
 
-    InternalNodeTypeRefPair allocNewInternalNodeCopy(const InternalNodeType& rhs) {
+    [[nodiscard]] InternalNodeTypeRefPair allocNewInternalNodeCopy(const InternalNodeType& rhs) {
         return _store.allocator<InternalNodeType>(NODETYPE_INTERNAL).alloc(rhs);
     }
 
-    InternalNodeTypeRefPair allocInternalNodeCopy(const InternalNodeType& rhs) {
+    [[nodiscard]] InternalNodeTypeRefPair allocInternalNodeCopy(const InternalNodeType& rhs) {
         return _store.freeListAllocator<InternalNodeType, BTreeNodeReclaimer>(NODETYPE_INTERNAL).alloc(rhs);
     }
 
     void hold_entry(EntryRef ref) { _store.hold_entry(ref); }
 
-    std::unique_ptr<vespalib::datastore::CompactingBuffers>
+    [[nodiscard]] std::unique_ptr<vespalib::datastore::CompactingBuffers>
     start_compact_worst(const CompactionStrategy& compaction_strategy);
 
     void assign_generation(Generation current_gen) { _store.assign_generation(current_gen); }
 
     // Inherit doc from DataStoreBase
-    datastore::MemoryStats getMemStats() const noexcept { return _store.getMemStats(); }
+    [[nodiscard]] datastore::MemoryStats getMemStats() const noexcept { return _store.getMemStats(); }
 
     // Inherit doc from DataStoreBase
     void reclaim_memory(Generation oldest_used_gen) { _store.reclaim_memory(oldest_used_gen); }
@@ -149,12 +151,12 @@ public:
     void reclaim_all_memory() { _store.reclaim_all_memory(); }
 
     // Inherit doc from DataStoreBase
-    vespalib::MemoryUsage getMemoryUsage() const noexcept { return _store.getMemoryUsage(); }
+    [[nodiscard]] vespalib::MemoryUsage getMemoryUsage() const noexcept { return _store.getMemoryUsage(); }
 
     // Inherit doc from DataStoreT
-    bool getCompacting(EntryRef ref) noexcept { return _store.getCompacting(ref); }
+    [[nodiscard]] bool getCompacting(EntryRef ref) noexcept { return _store.getCompacting(ref); }
 
-    bool has_held_buffers() const noexcept { return _store.has_held_buffers(); }
+    [[nodiscard]] bool has_held_buffers() const noexcept { return _store.has_held_buffers(); }
 
     template <typename FunctionType> void foreach_key(EntryRef ref, FunctionType func) const {
         if (!ref.valid()) {
@@ -181,7 +183,7 @@ public:
 
 extern template class BTreeNodeStore<uint32_t, uint32_t, NoAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
                                      BTreeDefaultTraits::LEAF_SLOTS>;
-extern template class BTreeNodeStore<uint32_t, BTreeNoLeafData, NoAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
+extern template class BTreeNodeStore<uint32_t, void, NoAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
                                      BTreeDefaultTraits::LEAF_SLOTS>;
 extern template class BTreeNodeStore<uint32_t, int32_t, MinMaxAggregated, BTreeDefaultTraits::INTERNAL_SLOTS,
                                      BTreeDefaultTraits::LEAF_SLOTS>;
@@ -194,7 +196,7 @@ extern template class BTreeNodeBufferType<
 extern template class BTreeNodeBufferType<
     BTreeLeafNode<uint32_t, uint32_t, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>>;
 extern template class BTreeNodeBufferType<
-    BTreeLeafNode<uint32_t, BTreeNoLeafData, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>>;
+    BTreeLeafNode<uint32_t, void, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>>;
 extern template class BTreeNodeBufferType<
     BTreeLeafNode<uint32_t, int32_t, MinMaxAggregated, BTreeDefaultTraits::LEAF_SLOTS>>;
 
@@ -215,8 +217,8 @@ extern template class BufferType<
     BTreeLeafNode<uint32_t, uint32_t, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>,
     FrozenBtreeNode<BTreeLeafNode<uint32_t, uint32_t, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>>>;
 extern template class BufferType<
-    BTreeLeafNode<uint32_t, BTreeNoLeafData, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>,
-    FrozenBtreeNode<BTreeLeafNode<uint32_t, BTreeNoLeafData, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>>>;
+    BTreeLeafNode<uint32_t, void, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>,
+    FrozenBtreeNode<BTreeLeafNode<uint32_t, void, NoAggregated, BTreeDefaultTraits::LEAF_SLOTS>>>;
 extern template class BufferType<
     BTreeLeafNode<uint32_t, int32_t, MinMaxAggregated, BTreeDefaultTraits::LEAF_SLOTS>,
     FrozenBtreeNode<BTreeLeafNode<uint32_t, int32_t, MinMaxAggregated, BTreeDefaultTraits::LEAF_SLOTS>>>;

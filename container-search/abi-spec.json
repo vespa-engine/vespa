@@ -421,6 +421,7 @@
       "public int encode(java.nio.ByteBuffer, com.yahoo.prelude.query.SerializationContext)",
       "protected void encodeThis(java.nio.ByteBuffer, com.yahoo.prelude.query.SerializationContext)",
       "protected int encodingArity()",
+      "protected void appendHeadingString(java.lang.StringBuilder)",
       "protected void appendBodyString(java.lang.StringBuilder)",
       "protected boolean shouldParenthesize()",
       "public com.yahoo.prelude.query.CompositeItem clone()",
@@ -472,7 +473,8 @@
     ],
     "methods" : [
       "public void <init>(long, long)",
-      "public final java.lang.String toString()",
+      "public java.lang.String toString()",
+      "public static com.yahoo.prelude.query.DocumentFrequency from(com.yahoo.language.significance.DocumentFrequency)",
       "public final int hashCode()",
       "public final boolean equals(java.lang.Object)",
       "public long frequency()",
@@ -807,6 +809,7 @@
       "public static final enum com.yahoo.prelude.query.Item$ItemType LABEL_WRAPPER",
       "public static final enum com.yahoo.prelude.query.Item$ItemType STRING_RANGE",
       "public static final enum com.yahoo.prelude.query.Item$ItemType SPARSE_TENSOR_WAND",
+      "public static final enum com.yahoo.prelude.query.Item$ItemType SPARSE_TENSOR_DOT_PRODUCT",
       "public final int code"
     ]
   },
@@ -1105,6 +1108,7 @@
       "public double getDistanceThreshold()",
       "public int getHnswExploreAdditionalHits()",
       "public boolean getAllowApproximate()",
+      "public java.lang.Boolean getQuantizeQuery()",
       "public java.lang.String getQueryTensorName()",
       "public java.lang.Double getHnswApproximateThreshold()",
       "public java.lang.Double getHnswExplorationSlack()",
@@ -1119,6 +1123,7 @@
       "public void setDistanceThreshold(double)",
       "public void setHnswExploreAdditionalHits(int)",
       "public void setAllowApproximate(boolean)",
+      "public void setQuantizeQuery(java.lang.Boolean)",
       "public void setHnswApproximateThreshold(java.lang.Double)",
       "public void setHnswExplorationSlack(java.lang.Double)",
       "public void setHnswFilterFirstExploration(java.lang.Double)",
@@ -1605,6 +1610,8 @@
       "public java.util.List getElementFilter()",
       "public void setElementFilter(java.util.List)",
       "public int getNumWords()",
+      "public int getUniqueID()",
+      "public void setUniqueID(int)",
       "public boolean equals(java.lang.Object)",
       "public int hashCode()"
     ],
@@ -1732,6 +1739,34 @@
       "public void setDocumentFrequency(com.yahoo.prelude.query.DocumentFrequency)",
       "public java.util.Optional getDocumentFrequency()",
       "public boolean hasUniqueID()"
+    ],
+    "fields" : [ ]
+  },
+  "com.yahoo.prelude.query.SparseTensorDotProductItem" : {
+    "superClass" : "com.yahoo.prelude.query.SimpleTaggableItem",
+    "interfaces" : [ ],
+    "attributes" : [
+      "public"
+    ],
+    "methods" : [
+      "public void <init>(java.lang.String)",
+      "public java.lang.String getIndexName()",
+      "public void setIndexName(java.lang.String)",
+      "public void addLabel(java.lang.String, double)",
+      "public java.lang.Double getLabelWeight(java.lang.String)",
+      "public java.util.Map getLabels()",
+      "public int getNumLabels()",
+      "public com.yahoo.prelude.query.Item$ItemType getItemType()",
+      "public java.lang.String getName()",
+      "public int getTermCount()",
+      "public int encode(java.nio.ByteBuffer, com.yahoo.prelude.query.SerializationContext)",
+      "protected void appendBodyString(java.lang.StringBuilder)",
+      "public void disclose(com.yahoo.prelude.query.textualrepresentation.Discloser)",
+      "public com.yahoo.prelude.query.SparseTensorDotProductItem clone()",
+      "public boolean equals(java.lang.Object)",
+      "public int hashCode()",
+      "public bridge synthetic com.yahoo.prelude.query.Item clone()",
+      "public bridge synthetic java.lang.Object clone()"
     ],
     "fields" : [ ]
   },
@@ -2719,7 +2754,8 @@
       "public static final com.yahoo.processing.request.CompoundName PARAM_DEFAULT_MAX_HITS",
       "public static final com.yahoo.processing.request.CompoundName PARAM_DEFAULT_MAX_GROUPS",
       "public static final com.yahoo.processing.request.CompoundName PARAM_DEFAULT_PRECISION_FACTOR",
-      "public static final com.yahoo.processing.request.CompoundName GROUPING_GLOBAL_MAX_GROUPS"
+      "public static final com.yahoo.processing.request.CompoundName GROUPING_GLOBAL_MAX_GROUPS",
+      "public static final com.yahoo.processing.request.CompoundName PARAM_ENUM_OPTIMIZATION"
     ]
   },
   "com.yahoo.search.grouping.GroupingRequest" : {
@@ -2858,7 +2894,9 @@
       "public void <init>(java.util.List)",
       "public java.util.List getArgs()",
       "public java.lang.String toString()",
-      "public com.yahoo.search.grouping.request.FilterExpression copy()"
+      "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
+      "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
   },
@@ -2921,6 +2959,7 @@
       "public void <init>(java.lang.String)",
       "public com.yahoo.search.grouping.request.AttributeFunction copy()",
       "public java.lang.String getAttributeName()",
+      "public void setAttributeName(java.lang.String)",
       "public bridge synthetic com.yahoo.search.grouping.request.GroupingExpression copy()"
     ],
     "fields" : [ ]
@@ -2955,6 +2994,7 @@
       "public void <init>(java.lang.String)",
       "public com.yahoo.search.grouping.request.AttributeValue copy()",
       "public java.lang.String getAttributeName()",
+      "public void setAttributeName(java.lang.String)",
       "public bridge synthetic com.yahoo.search.grouping.request.GroupingExpression copy()"
     ],
     "fields" : [ ]
@@ -3271,6 +3311,29 @@
     ],
     "fields" : [ ]
   },
+  "com.yahoo.search.grouping.request.FastSearchMapDecodeFunction" : {
+    "superClass" : "com.yahoo.search.grouping.request.DocumentValue",
+    "interfaces" : [ ],
+    "attributes" : [
+      "public"
+    ],
+    "methods" : [
+      "public void <init>(java.lang.String, java.lang.String)",
+      "public void <init>(java.lang.String, java.lang.String, java.lang.String)",
+      "public com.yahoo.search.grouping.request.FastSearchMapDecodeFunction copy()",
+      "public java.lang.String getFieldName()",
+      "public java.lang.String getLookupName()",
+      "public java.lang.String getName()",
+      "public java.lang.String getAttributeName()",
+      "public java.lang.String getSeparator()",
+      "public java.util.Optional getValueType()",
+      "public void setValueType(com.yahoo.search.schema.Field$Type)",
+      "public bridge synthetic com.yahoo.search.grouping.request.GroupingExpression copy()"
+    ],
+    "fields" : [
+      "public static final java.lang.String DEFAULT_SEPARATOR"
+    ]
+  },
   "com.yahoo.search.grouping.request.FilterExpression" : {
     "superClass" : "java.lang.Object",
     "interfaces" : [ ],
@@ -3281,7 +3344,9 @@
     "methods" : [
       "public void <init>()",
       "public abstract java.lang.String toString()",
-      "public abstract com.yahoo.search.grouping.request.FilterExpression copy()"
+      "public abstract com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public abstract com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
+      "public abstract void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
   },
@@ -3464,7 +3529,9 @@
       "public com.yahoo.search.grouping.request.GroupingExpression getExpression()",
       "public java.util.List getArgs()",
       "public java.lang.String toString()",
-      "public com.yahoo.search.grouping.request.FilterExpression copy()"
+      "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
+      "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
   },
@@ -3524,7 +3591,9 @@
       "public void <init>(com.yahoo.search.grouping.request.GroupingExpression)",
       "public com.yahoo.search.grouping.request.GroupingExpression getExpression()",
       "public java.lang.String toString()",
-      "public com.yahoo.search.grouping.request.FilterExpression copy()"
+      "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
+      "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
   },
@@ -4088,7 +4157,9 @@
       "public void <init>(com.yahoo.search.grouping.request.FilterExpression)",
       "public com.yahoo.search.grouping.request.FilterExpression getExpression()",
       "public java.lang.String toString()",
-      "public com.yahoo.search.grouping.request.FilterExpression copy()"
+      "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
+      "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
   },
@@ -4129,7 +4200,9 @@
       "public void <init>(java.util.List)",
       "public java.util.List getArgs()",
       "public java.lang.String toString()",
-      "public com.yahoo.search.grouping.request.FilterExpression copy()"
+      "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
+      "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
   },
@@ -4177,7 +4250,9 @@
       "public boolean getUpperInclusive()",
       "public com.yahoo.search.grouping.request.GroupingExpression getExpression()",
       "public java.lang.String toString()",
-      "public com.yahoo.search.grouping.request.FilterExpression copy()"
+      "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
+      "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
   },
@@ -4264,7 +4339,9 @@
       "public java.lang.String getPattern()",
       "public com.yahoo.search.grouping.request.GroupingExpression getExpression()",
       "public java.lang.String toString()",
-      "public com.yahoo.search.grouping.request.FilterExpression copy()"
+      "public com.yahoo.search.grouping.request.FilterExpression copy()",
+      "public com.yahoo.search.grouping.request.FilterExpression transform(java.util.function.UnaryOperator)",
+      "public void visitExpressions(com.yahoo.search.grouping.request.ExpressionVisitor)"
     ],
     "fields" : [ ]
   },
@@ -5786,6 +5863,7 @@
       "public void setParent(com.yahoo.search.Query)",
       "public void setSources(java.lang.String)",
       "public java.util.Set getSources()",
+      "public java.util.Set getExcludedSources()",
       "public void setRestrict(java.lang.String)",
       "public java.util.Set getRestrict()",
       "public void setExecution(com.yahoo.search.searchchain.Execution)",
@@ -6812,6 +6890,7 @@
       "public void clearAll(com.yahoo.processing.request.CompoundName, java.util.Map)",
       "public java.util.Map listProperties(com.yahoo.processing.request.CompoundName, java.util.Map, com.yahoo.processing.request.Properties)",
       "public boolean isComplete(java.lang.StringBuilder, java.util.Map)",
+      "public void setParentQuery(com.yahoo.search.Query)",
       "public com.yahoo.search.query.profile.QueryProfileProperties clone()",
       "public bridge synthetic com.yahoo.search.query.Properties clone()",
       "public bridge synthetic com.yahoo.processing.request.Properties clone()",
@@ -7183,6 +7262,7 @@
     "methods" : [
       "public void <init>(java.lang.String, com.yahoo.search.query.profile.compiled.CompiledQueryProfileRegistry, com.yahoo.language.process.Embedder, java.util.Map, com.yahoo.search.query.Properties)",
       "public void <init>(java.lang.String, com.yahoo.search.query.profile.compiled.CompiledQueryProfileRegistry, java.util.Map, java.util.Map, com.yahoo.search.query.Properties)",
+      "public void <init>(java.lang.String, com.yahoo.search.query.profile.compiled.CompiledQueryProfileRegistry, java.util.Map, java.util.Map, com.yahoo.search.query.Properties, java.util.Optional)",
       "public java.lang.String destination()",
       "public static com.yahoo.search.query.profile.types.ConversionContext empty()"
     ],
@@ -9225,6 +9305,20 @@
     ],
     "fields" : [ ]
   },
+  "com.yahoo.search.schema.DocumentSummary$Field$Builder" : {
+    "superClass" : "java.lang.Object",
+    "interfaces" : [ ],
+    "attributes" : [
+      "public"
+    ],
+    "methods" : [
+      "public void <init>(java.lang.String, java.lang.String)",
+      "public void <init>(java.lang.String, com.yahoo.search.schema.DocumentSummary$Field$Type)",
+      "public com.yahoo.search.schema.DocumentSummary$Field$Builder setHighlight(boolean)",
+      "public com.yahoo.search.schema.DocumentSummary$Field build()"
+    ],
+    "fields" : [ ]
+  },
   "com.yahoo.search.schema.DocumentSummary$Field$Type" : {
     "superClass" : "java.lang.Enum",
     "interfaces" : [ ],
@@ -9271,6 +9365,7 @@
       "public void <init>(java.lang.String, com.yahoo.search.schema.DocumentSummary$Field$Type)",
       "public java.lang.String name()",
       "public com.yahoo.search.schema.DocumentSummary$Field$Type type()",
+      "public boolean isHighlight()",
       "public boolean equals(java.lang.Object)",
       "public int hashCode()",
       "public java.lang.String toString()"
@@ -9339,6 +9434,7 @@
       "public com.yahoo.search.schema.Field$Builder setIndex(boolean)",
       "public com.yahoo.search.schema.Field$Builder addFastMapSearch(java.lang.String)",
       "public com.yahoo.search.schema.Field$Builder addFastMapSearch(com.yahoo.search.schema.Field$FastMapSearchFields)",
+      "public com.yahoo.search.schema.Field$Builder setPredicateBounds(long, long)",
       "public com.yahoo.search.schema.Field build()"
     ],
     "fields" : [ ]
@@ -9399,6 +9495,26 @@
       "public static final enum com.yahoo.search.schema.Field$MatchType WORD",
       "public static final enum com.yahoo.search.schema.Field$MatchType EXACT",
       "public static final enum com.yahoo.search.schema.Field$MatchType GRAM"
+    ]
+  },
+  "com.yahoo.search.schema.Field$PredicateBounds" : {
+    "superClass" : "java.lang.Record",
+    "interfaces" : [ ],
+    "attributes" : [
+      "public",
+      "final",
+      "record"
+    ],
+    "methods" : [
+      "public void <init>(long, long)",
+      "public final java.lang.String toString()",
+      "public final int hashCode()",
+      "public final boolean equals(java.lang.Object)",
+      "public long lowerBound()",
+      "public long upperBound()"
+    ],
+    "fields" : [
+      "public static final com.yahoo.search.schema.Field$PredicateBounds unbounded"
     ]
   },
   "com.yahoo.search.schema.Field$ReferenceFieldType" : {
@@ -9525,8 +9641,9 @@
       "public boolean isIndex()",
       "public boolean hasFastMapSearch()",
       "public com.yahoo.search.schema.Field$MatchType matchType()",
-      "public java.util.Optional explanation()",
       "public java.util.Optional inputExpression()",
+      "public java.util.Optional explanation()",
+      "public java.util.Optional predicateBounds()",
       "public java.util.List fastMapSearches()",
       "public java.util.Optional fastMapSearch(java.lang.String)",
       "public boolean equals(java.lang.Object)",

@@ -462,62 +462,59 @@ template class BTreeNodeT<AtomicEntryRef, EnumTreeTraits::INTERNAL_SLOTS>;
 
 template class BTreeNodeTT<AtomicEntryRef, AtomicEntryRef, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS>;
 
-template class BTreeNodeTT<AtomicEntryRef, BTreeNoLeafData, NoAggregated, EnumTreeTraits::LEAF_SLOTS>;
+template class BTreeNodeTT<AtomicEntryRef, void, NoAggregated, EnumTreeTraits::LEAF_SLOTS>;
 
 template class BTreeInternalNode<AtomicEntryRef, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS>;
 
-template class BTreeLeafNode<AtomicEntryRef, BTreeNoLeafData, NoAggregated, EnumTreeTraits::LEAF_SLOTS>;
+template class BTreeLeafNode<AtomicEntryRef, void, NoAggregated, EnumTreeTraits::LEAF_SLOTS>;
 
 template class BTreeLeafNode<AtomicEntryRef, AtomicEntryRef, NoAggregated, EnumTreeTraits::LEAF_SLOTS>;
 
-template class BTreeLeafNodeTemp<AtomicEntryRef, BTreeNoLeafData, NoAggregated, EnumTreeTraits::LEAF_SLOTS>;
+template class BTreeLeafNodeTemp<AtomicEntryRef, void, NoAggregated, EnumTreeTraits::LEAF_SLOTS>;
 
 template class BTreeLeafNodeTemp<AtomicEntryRef, AtomicEntryRef, NoAggregated, EnumTreeTraits::LEAF_SLOTS>;
 
-template class BTreeNodeStore<AtomicEntryRef, BTreeNoLeafData, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS,
+template class BTreeNodeStore<AtomicEntryRef, void, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS,
                               EnumTreeTraits::LEAF_SLOTS>;
 
 template class BTreeNodeStore<AtomicEntryRef, AtomicEntryRef, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS,
                               EnumTreeTraits::LEAF_SLOTS>;
 
-template class BTreeRoot<AtomicEntryRef, BTreeNoLeafData, NoAggregated, const EntryComparatorWrapper, EnumTreeTraits>;
+template class BTreeRoot<AtomicEntryRef, void, NoAggregated, const EntryComparatorWrapper, EnumTreeTraits>;
 
 template class BTreeRoot<AtomicEntryRef, AtomicEntryRef, NoAggregated, const EntryComparatorWrapper, EnumTreeTraits>;
 
-template class BTreeRootT<AtomicEntryRef, BTreeNoLeafData, NoAggregated, const EntryComparatorWrapper,
-                          EnumTreeTraits>;
+template class BTreeRootT<AtomicEntryRef, void, NoAggregated, const EntryComparatorWrapper, EnumTreeTraits>;
 
 template class BTreeRootT<AtomicEntryRef, AtomicEntryRef, NoAggregated, const EntryComparatorWrapper, EnumTreeTraits>;
 
-template class BTreeRootBase<AtomicEntryRef, BTreeNoLeafData, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS,
+template class BTreeRootBase<AtomicEntryRef, void, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS,
                              EnumTreeTraits::LEAF_SLOTS>;
 
 template class BTreeRootBase<AtomicEntryRef, AtomicEntryRef, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS,
                              EnumTreeTraits::LEAF_SLOTS>;
 
-template class BTreeNodeAllocator<AtomicEntryRef, BTreeNoLeafData, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS,
+template class BTreeNodeAllocator<AtomicEntryRef, void, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS,
                                   EnumTreeTraits::LEAF_SLOTS>;
 
 template class BTreeNodeAllocator<AtomicEntryRef, AtomicEntryRef, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS,
                                   EnumTreeTraits::LEAF_SLOTS>;
 
-template class BTreeIteratorBase<AtomicEntryRef, BTreeNoLeafData, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS,
+template class BTreeIteratorBase<AtomicEntryRef, void, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS,
                                  EnumTreeTraits::LEAF_SLOTS, EnumTreeTraits::PATH_SIZE>;
 template class BTreeIteratorBase<AtomicEntryRef, AtomicEntryRef, NoAggregated, EnumTreeTraits::INTERNAL_SLOTS,
                                  EnumTreeTraits::LEAF_SLOTS, EnumTreeTraits::PATH_SIZE>;
 
-template class BTreeConstIterator<AtomicEntryRef, BTreeNoLeafData, NoAggregated, const EntryComparatorWrapper,
-                                  EnumTreeTraits>;
+template class BTreeConstIterator<AtomicEntryRef, void, NoAggregated, const EntryComparatorWrapper, EnumTreeTraits>;
 
 template class BTreeConstIterator<AtomicEntryRef, AtomicEntryRef, NoAggregated, const EntryComparatorWrapper,
                                   EnumTreeTraits>;
 
-template class BTreeIterator<AtomicEntryRef, BTreeNoLeafData, NoAggregated, const EntryComparatorWrapper,
-                             EnumTreeTraits>;
+template class BTreeIterator<AtomicEntryRef, void, NoAggregated, const EntryComparatorWrapper, EnumTreeTraits>;
 template class BTreeIterator<AtomicEntryRef, AtomicEntryRef, NoAggregated, const EntryComparatorWrapper,
                              EnumTreeTraits>;
 
-template class BTree<AtomicEntryRef, BTreeNoLeafData, NoAggregated, const EntryComparatorWrapper, EnumTreeTraits>;
+template class BTree<AtomicEntryRef, void, NoAggregated, const EntryComparatorWrapper, EnumTreeTraits>;
 template class BTree<AtomicEntryRef, AtomicEntryRef, NoAggregated, const EntryComparatorWrapper, EnumTreeTraits>;
 
 } // namespace vespalib::btree

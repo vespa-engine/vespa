@@ -9,7 +9,6 @@
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/stllike/hash_set.h>
 #include <vespa/vespalib/util/issue.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
@@ -18,7 +17,7 @@
 #include <cmath>
 #include <ostream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.utils");
 
 using vespalib::Issue;
@@ -142,7 +141,7 @@ feature_t calculate_legacy_significance(const ITermData& termData) {
     }
 
     feature_t signif = calculate_legacy_significance(df);
-    LOG(debug, "calculate_legacy_significance %" PRIu64 " %" PRIu64 " = %e", df.frequency, df.count, signif);
+    LOGF(debug, "calculate_legacy_significance {} {} = {:e}", df.frequency, df.count, signif);
     return signif;
 }
 
@@ -155,8 +154,8 @@ const search::fef::Table* lookupTable(const search::fef::IIndexEnvironment& env,
     std::string               tn3 = env.getProperties().lookup(featureName, table, fieldName).get(tn2);
     const search::fef::Table* retval = env.getTableManager().getTable(tn3);
     if (retval == nullptr) {
-        LOG(warning, "Could not find the %s '%s' to be used for field '%s' in feature '%s'", table.c_str(),
-            tn3.c_str(), fieldName.c_str(), featureName.c_str());
+        LOGF(warning, "Could not find the {} '{}' to be used for field '{}' in feature '{}'", table, tn3, fieldName,
+             featureName);
     }
     return retval;
 }

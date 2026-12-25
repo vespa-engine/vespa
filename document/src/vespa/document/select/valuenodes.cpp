@@ -17,6 +17,7 @@
 
 #include <sys/time.h>
 
+#include <format>
 #include <iomanip>
 #include <string>
 
@@ -689,7 +690,7 @@ FunctionValueNode::FunctionValueNode(std::string_view name, std::unique_ptr<Valu
     } else if (name == "abs") {
         _function = ABS;
     } else {
-        throw ParsingFailedException("No function '" + std::string(name) + "' exists.", VESPA_STRLOC);
+        throw ParsingFailedException("No function '" + std::string(name) + "' exists.", VESPA_STRLOC_F);
     }
 }
 
@@ -733,7 +734,7 @@ std::unique_ptr<Value> FunctionValueNode::getValue(std::unique_ptr<Value> val) c
         break;
     }
     case Value::Type::Bucket: {
-        throw ParsingFailedException("No function calls are allowed on value of type bucket", VESPA_STRLOC);
+        throw ParsingFailedException("No function calls are allowed on value of type bucket", VESPA_STRLOC_F);
         break;
     }
 
@@ -859,7 +860,7 @@ ArithmeticValueNode::ArithmeticValueNode(std::unique_ptr<ValueNode> left, std::s
             return;
         }
     }
-    throw ParsingFailedException("Arithmetic operator '" + std::string(op) + "' does not exist.", VESPA_STRLOC);
+    throw ParsingFailedException("Arithmetic operator '" + std::string(op) + "' does not exist.", VESPA_STRLOC_F);
 }
 
 const char* ArithmeticValueNode::getOperatorName() const {
@@ -1090,7 +1091,7 @@ std::unique_ptr<FunctionValueNode> FieldExprNode::convert_to_function_call() con
     // the function is to be invoked.
     if ((_left_expr == nullptr) || (_left_expr->_left_expr == nullptr)) {
         throw vespalib::IllegalArgumentException(
-            vespalib::make_string("Cannot call function '%s' directly on document type", _right_expr.c_str()));
+            std::format("Cannot call function '{}' directly on document type", _right_expr));
     }
     auto        lhs = _left_expr->convert_to_field_value();
     const auto& function_name = _right_expr;

@@ -8,7 +8,8 @@ namespace search {
 
 class ChunkFormatV1 : public ChunkFormat {
 public:
-    enum { VERSION = 0 };
+    static constexpr uint8_t VERSION = 0;
+
     ChunkFormatV1(vespalib::nbostream& is, uint32_t expectedCrc, vespalib::MemoryDataStore* memory_data_store);
     ChunkFormatV1(size_t maxSize);
 
@@ -22,7 +23,9 @@ private:
 
 class ChunkFormatV2 : public ChunkFormat {
 public:
-    enum { VERSION = 1, MAGIC = 0x5ba32de7 };
+    static constexpr uint8_t  VERSION = 1;
+    static constexpr uint32_t MAGIC = 0x5ba32de7;
+
     ChunkFormatV2(vespalib::nbostream& is, uint32_t expectedCrc, vespalib::MemoryDataStore* memory_data_store);
     ChunkFormatV2(size_t maxSize);
 

@@ -12,7 +12,7 @@
 #include "wand/parallel_weak_and_blueprint.h"
 #include "weighted_set_term_blueprint.h"
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".queryeval.create_blueprint_visitor_helper");
 
 namespace search::queryeval {
@@ -49,7 +49,7 @@ void CreateBlueprintVisitorHelper::visitPhrase(query::Phrase& n) {
     for (const query::Node* child : n.getChildren()) {
         const query::Term* term = dynamic_cast<const query::Term*>(child);
         if (!term) {
-            LOG(warning, "unexpected non-term inside phrase");
+            LOGF(warning, "unexpected non-term inside phrase");
             setResult(std::make_unique<EmptyBlueprint>());
             return;
         }
@@ -72,7 +72,7 @@ void CreateBlueprintVisitorHelper::visitWordAlternatives(query::WordAlternatives
         FieldSpec            inner = child->inner_field_spec(_field);
         fef::TermFieldHandle handle = inner.getHandle();
         if (handle == fef::IllegalHandle) {
-            LOG(debug, "no handle yet for child of WordAlternatives, allocating");
+            LOGF(debug, "no handle yet for child of WordAlternatives, allocating");
             inner = SimplePhraseBlueprint::next_child_field(_field, _global_layout);
         }
         blueprints.emplace_back(_searchable.createBlueprint(_requestContext, inner, *child, _global_layout));

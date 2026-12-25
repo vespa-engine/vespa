@@ -6,7 +6,7 @@
 #include <vespa/document/base/fieldpath.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 
-using vespalib::make_string;
+#include <format>
 
 namespace document {
 
@@ -77,10 +77,9 @@ void StructuredDataType::onBuildFieldPath(FieldPath& path, std::string_view rema
 
         path.insert(path.begin(), std::make_unique<FieldPathEntry>(fp));
     } else {
-        throw FieldNotFoundException(std::string(currFieldName),
-                                     make_string("Invalid field path '%s', no field named '%s'",
-                                                 std::string(remainFieldName).c_str(),
-                                                 std::string(currFieldName).c_str()));
+        throw FieldNotFoundException(
+            std::string(currFieldName),
+            std::format("Invalid field path '{}', no field named '{}'", remainFieldName, currFieldName));
     }
 }
 

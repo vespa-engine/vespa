@@ -176,7 +176,7 @@ public class ValidateSortingSearcherTestCase {
     void featureSortFromYqlAnnotationIsValidated() {
         var parser = new YqlParser(new ParserEnvironment());
         parser.parse(new Parsable().setQuery(
-                "select * from sources * where true order by {\"function\": \"feature\"}title_bm25 desc"));
+                "select * order by {\"function\": \"feature\"}title_bm25 desc"));
         var searcher = featureSearcher(List.of(indexed("products")), false);
         Query q = new Query("?query=a&ranking=products");
         q.getRanking().setSorting(parser.getSorting());

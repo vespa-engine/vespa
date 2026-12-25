@@ -227,10 +227,10 @@ typename NodeTypes::RegExpTerm* createRegExpTerm(const std::string& term, const 
 template <class NodeTypes>
 typename NodeTypes::NearestNeighborTerm*
 create_nearest_neighbor_term(std::string_view query_tensor_name, std::string field_name, int32_t id, Weight weight,
-                             uint32_t target_num_hits, bool allow_approximate,
+                             uint32_t target_num_hits, bool allow_approximate, std::optional<bool> quantize_query,
                              typename NodeTypes::NearestNeighborTerm::HnswParams hnsw_params) {
     return new typename NodeTypes::NearestNeighborTerm(query_tensor_name, field_name, id, weight, target_num_hits,
-                                                       allow_approximate, std::move(hnsw_params));
+                                                       allow_approximate, quantize_query, std::move(hnsw_params));
 }
 
 template <class NodeTypes>
@@ -239,6 +239,13 @@ create_sparse_tensor_wand_term(std::string_view query_tensor_name, std::string f
                                uint32_t target_num_hits, double score_threshold) {
     return new typename NodeTypes::SparseTensorWandTerm(query_tensor_name, field_name, id, weight, target_num_hits,
                                                         score_threshold);
+}
+
+template <class NodeTypes>
+typename NodeTypes::SparseTensorDotProductTerm*
+create_sparse_tensor_dot_product_term(SparseTensorDotProductTerm::Labels labels, std::string field_name, int32_t id,
+                                      Weight weight) {
+    return new typename NodeTypes::SparseTensorDotProductTerm(std::move(labels), std::move(field_name), id, weight);
 }
 
 template <class NodeTypes>
@@ -425,12 +432,13 @@ public:
     }
     typename NodeTypes::NearestNeighborTerm&
     add_nearest_neighbor_term(string_view query_tensor_name, string field_name, int32_t id, Weight weight,
-                              uint32_t target_num_hits, bool allow_approximate,
+                              uint32_t target_num_hits, bool allow_approximate, std::optional<bool> quantize_query,
                               typename NodeTypes::NearestNeighborTerm::HnswParams hnsw_params =
                                   typename NodeTypes::NearestNeighborTerm::HnswParams()) {
         adjustWeight(weight);
-        return addTerm(create_nearest_neighbor_term<NodeTypes>(
-            query_tensor_name, field_name, id, weight, target_num_hits, allow_approximate, std::move(hnsw_params)));
+        return addTerm(create_nearest_neighbor_term<NodeTypes>(query_tensor_name, field_name, id, weight,
+                                                               target_num_hits, allow_approximate, quantize_query,
+                                                               std::move(hnsw_params)));
     }
     typename NodeTypes::SparseTensorWandTerm& add_sparse_tensor_wand_term(string_view query_tensor_name,
                                                                           string field_name, int32_t id,
@@ -439,6 +447,13 @@ public:
         adjustWeight(weight);
         return addTerm(create_sparse_tensor_wand_term<NodeTypes>(query_tensor_name, field_name, id, weight,
                                                                  target_num_hits, score_threshold));
+    }
+    typename NodeTypes::SparseTensorDotProductTerm&
+    add_sparse_tensor_dot_product_term(SparseTensorDotProductTerm::Labels labels, string field_name, int32_t id,
+                                       Weight weight) {
+        adjustWeight(weight);
+        return addTerm(
+            create_sparse_tensor_dot_product_term<NodeTypes>(std::move(labels), std::move(field_name), id, weight));
     }
     typename NodeTypes::TrueQueryNode& add_true_node() { return addTerm(create_true<NodeTypes>()); }
     typename NodeTypes::FalseQueryNode& add_false_node() { return addTerm(create_false<NodeTypes>()); }

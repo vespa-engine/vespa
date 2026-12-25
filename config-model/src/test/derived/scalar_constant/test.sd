@@ -11,7 +11,7 @@ schema test {
             constant(foobar) double: 0.5
         }
         function makevector() {
-            expression: tensor(x[3]):[0.25, constant(foobar), 0.75]
+            tensor(x[3]):[0.25, constant(foobar), 0.75]
         }
         first-phase {
             expression: sum(makevector())

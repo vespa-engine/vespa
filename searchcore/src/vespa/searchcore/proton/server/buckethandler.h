@@ -35,6 +35,8 @@ private:
      */
     void deactivateAllActiveBuckets();
 
+    void drain_pending_spi_operations();
+
 public:
     /**
      * Create a new bucket handler.

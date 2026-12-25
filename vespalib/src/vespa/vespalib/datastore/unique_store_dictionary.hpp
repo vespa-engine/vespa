@@ -65,7 +65,7 @@ UniqueStoreAddResult
 UniqueStoreDictionary<BTreeDictionaryT, ParentT, HashDictionaryT>::add(const EntryComparator&    comp,
                                                                        std::function<EntryRef()> insertEntry) {
     if constexpr (has_btree_dictionary) {
-        using DataType = typename BTreeDictionaryType::DataType;
+        using DataType = BTreeDictionaryType::DataType;
         auto itr = this->_btree_dict.lowerBound(AtomicEntryRef(), comp);
         if (itr.valid() && !comp.less(EntryRef(), itr.getKey().load_relaxed())) {
             if constexpr (has_hash_dictionary) {
@@ -187,7 +187,7 @@ void UniqueStoreDictionary<BTreeDictionaryT, ParentT, HashDictionaryT>::build(st
     CHECK(refs.size() == ref_counts.size());
     CHECK(!refs.empty());
     if constexpr (has_btree_dictionary) {
-        using DataType = typename BTreeDictionaryType::DataType;
+        using DataType = BTreeDictionaryType::DataType;
         typename BTreeDictionaryType::Builder builder(this->_btree_dict.getAllocator());
         for (size_t i = 1; i < refs.size(); ++i) {
             if (ref_counts[i] != 0u) {
@@ -216,7 +216,7 @@ void UniqueStoreDictionary<BTreeDictionaryT, ParentT, HashDictionaryT>::build(st
 template <typename BTreeDictionaryT, typename ParentT, typename HashDictionaryT>
 void UniqueStoreDictionary<BTreeDictionaryT, ParentT, HashDictionaryT>::build(std::span<const EntryRef> refs) {
     if constexpr (has_btree_dictionary) {
-        using DataType = typename BTreeDictionaryType::DataType;
+        using DataType = BTreeDictionaryType::DataType;
         typename BTreeDictionaryType::Builder builder(this->_btree_dict.getAllocator());
         for (const auto& ref : refs) {
             builder.insert(AtomicEntryRef(ref), DataType());
@@ -238,7 +238,7 @@ void UniqueStoreDictionary<BTreeDictionaryT, ParentT, HashDictionaryT>::build_wi
     std::span<const EntryRef> refs, std::span<const EntryRef> payloads) {
     CHECK(refs.size() == payloads.size());
     if constexpr (has_btree_dictionary) {
-        using DataType = typename BTreeDictionaryType::DataType;
+        using DataType = BTreeDictionaryType::DataType;
         typename BTreeDictionaryType::Builder builder(this->_btree_dict.getAllocator());
         for (size_t i = 0; i < refs.size(); ++i) {
             if constexpr (std::is_same_v<DataType, AtomicEntryRef>) {

@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cinttypes>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.resource_usage_notifier");
 
 using searchcorespi::common::ResourceUsage;
@@ -104,8 +104,8 @@ void ResourceUsageNotifier::set_resource_usage(const ResourceUsage&         reso
 void ResourceUsageNotifier::warn_on_disk_capacity_changed(const DiskUsage& disk_usage) const noexcept {
     const DiskUsage& previous = _disk_usage;
     if (previous.capacity_bytes() != disk_usage.capacity_bytes()) {
-        LOG(info, "Disk capacity changed from %" PRIu64 " bytes to %" PRIu64 " bytes.", previous.capacity_bytes(),
-            disk_usage.capacity_bytes());
+        LOGF(info, "Disk capacity changed from {} bytes to {} bytes.", previous.capacity_bytes(),
+             disk_usage.capacity_bytes());
     }
 }
 

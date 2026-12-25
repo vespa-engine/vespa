@@ -15,7 +15,7 @@
 
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("translogclient_test");
 
 using namespace search;
@@ -102,13 +102,12 @@ public:
 
 RPC::Result CallBackTest::receive(const Packet& p) {
     nbostream_longlivedbuf h(p.getHandle().data(), p.getHandle().size());
-    LOG(info, "CallBackTest::receive (%zu, %zu, %zu)(%s)", h.rp(), h.size(), h.capacity(),
-        myhex(h.peek(), h.size()).c_str());
+    LOGF(info, "CallBackTest::receive ({}, {}, {})({})", h.rp(), h.size(), h.capacity(), myhex(h.peek(), h.size()));
     while (!h.empty()) {
         Packet::Entry e;
         e.deserialize(h);
-        LOG(info, "CallBackTest::receive (%zu, %zu, %zu)(%s)", h.rp(), h.size(), h.capacity(),
-            myhex(e.data().c_str(), e.data().size()).c_str());
+        LOGF(info, "CallBackTest::receive ({}, {}, {})({})", h.rp(), h.size(), h.capacity(),
+             myhex(e.data().c_str(), e.data().size()));
         _packetMap[e.serial()] = std::make_unique<ByteBuffer>(e.data().c_str(), e.data().size());
     }
     return RPC::OK;
@@ -183,9 +182,8 @@ RPC::Result CallBackUpdate::receive(const Packet& packet) {
                 try {
                     is >> *ser;
                 } catch (std::exception& ex) {
-                    LOG(warning, "Failed deserializing (%" PRId64 ", %s) bb(%zu, %zu, %zu)=%s what=%s", e.serial(),
-                        cl->name(), is.rp(), is.size(), is.capacity(), myhex(is.peek(), is.size()).c_str(),
-                        ex.what());
+                    LOGF(warning, "Failed deserializing ({}, {}) bb({}, {}, {})={} what={}", e.serial(), cl->name(),
+                         is.rp(), is.size(), is.capacity(), myhex(is.peek(), is.size()), ex.what());
                     CHECK(false);
                     return RPC::ERROR;
                 }
@@ -193,11 +191,10 @@ RPC::Result CallBackUpdate::receive(const Packet& packet) {
                 CHECK(is.empty());
                 _packetMap[e.serial()] = ser;
             } else {
-                LOG(warning, "Packet::Entry(%" PRId64 ", %s) is not a Identifiable", e.serial(), cl->name());
+                LOGF(warning, "Packet::Entry({}, {}) is not an Identifiable", e.serial(), cl->name());
             }
         } else {
-            LOG(warning, "Packet::Entry(%" PRId64 ", %d) is not recognized by vespalib::Identifiable", e.serial(),
-                e.type());
+            LOGF(warning, "Packet::Entry({}, {}) is not recognized by vespalib::Identifiable", e.serial(), e.type());
         }
     }
     return RPC::OK;
@@ -301,8 +298,8 @@ void fillDomainTest(Session* s1, const std::string& name) {
     CHECK(commit_res);
     VESPA_EXPECT_EXCEPTION(s1->commit(vespalib::ConstBufferRef(a.getHandle().data(), a.getHandle().size())),
                            std::runtime_error,
-                           "commit failed with code -2. server says: Exception during commit on " + name +
-                               " : Incoming serial number(1) must be bigger than the last one (3).");
+                           "commit failed with code -2. server says: Exception during commit on \"" + name +
+                               "\" : Incoming serial number(1) must be bigger than the last one (3).");
     EXPECT_EQ(a.size(), 1u);
     EXPECT_EQ(a.range().from(), 1u);
     EXPECT_EQ(a.range().to(), 1u);
@@ -504,7 +501,7 @@ void testVisitOverGeneratedDomain(const std::string& testDir) {
     EXPECT_EQ(0.0, getMaxSessionRunTime(tlss.tls, "test1"));
     visitDomainTest(tls, s1.get(), name);
     double maxSessionRunTime = getMaxSessionRunTime(tlss.tls, "test1");
-    LOG(info, "testVisitOverGeneratedDomain(): maxSessionRunTime=%f", maxSessionRunTime);
+    LOGF(info, "testVisitOverGeneratedDomain(): maxSessionRunTime={}", maxSessionRunTime);
     EXPECT_GT(maxSessionRunTime, 0.0);
 }
 
@@ -533,7 +530,7 @@ void partialUpdateTest(const std::string& testDir) {
     os << du;
 
     vespalib::ConstBufferRef bb(os.data(), os.size());
-    LOG(info, "DU : %s", myhex(bb.c_str(), bb.size()).c_str());
+    LOGF(info, "DU : {}", myhex(bb.c_str(), bb.size()));
     Packet::Entry e(7, du.getClass().id(), bb);
     Packet        pa(DEFAULT_PACKET_SIZE);
     pa.add(e);
@@ -599,12 +596,23 @@ TEST(TransactionLogClientTest, testRemove) {
     TLS                    tlss(testDir.getDir(), 18377, ".", fileHeaderContext, createDomainConfig(0x10000));
     TransLogClient         tls(tlss.transport, "tcp/localhost:18377");
 
-    std::string name("test-delete");
+    std::string name("test_delete");
     createDomainTest(tls, name);
     auto s1 = openDomainTest(tls, name);
     fillDomainTest(s1.get(), name);
     visitDomainTest(tls, s1.get(), name);
     ASSERT_TRUE(tls.remove(name));
+}
+
+TEST(TransactionLogClientTest, testBadDomain) {
+    test::DirectoryHandler testDir("testbaddomain");
+    DummyFileHeaderContext fileHeaderContext;
+    TLS                    tlss(testDir.getDir(), 18377, ".", fileHeaderContext, createDomainConfig(0x10000));
+    TransLogClient         tls(tlss.transport, "tcp/localhost:18377");
+
+    std::string name("bad-domain");
+    ASSERT_FALSE(tls.create(name));
+    ASSERT_FALSE(tls.remove(name));
 }
 
 namespace {
@@ -710,7 +718,7 @@ void testSendingAlotOfDataAsync(const std::string& testDir) {
     const unsigned int NUM_PACKETS = 1000;
     const unsigned int NUM_ENTRIES = 100;
     const unsigned int TOTAL_NUM_ENTRIES = NUM_PACKETS * NUM_ENTRIES;
-    const std::string  MANY("many-async");
+    const std::string  MANY("many_async");
     {
         DummyFileHeaderContext fileHeaderContext;
         TLS                    tlss(testDir, 18377, ".", fileHeaderContext, createDomainConfig(0x80000));
@@ -787,13 +795,11 @@ TEST(TransactionLogClientTest, testErase) {
         DomainStats domainStats = tlss.tls.getDomainStats();
         DomainInfo  domainInfo = domainStats["erase"];
         size_t      numParts = domainInfo.parts.size();
-        LOG(info, "%zu parts", numParts);
+        LOGF(info, "{} parts", numParts);
         for (uint32_t partId = 0; partId < numParts; ++partId) {
             const PartInfo& part = domainInfo.parts[partId];
-            LOG(info,
-                "part %u from %" PRIu64 " to %" PRIu64 ", "
-                "count %zu, numBytes %zu",
-                partId, (uint64_t)part.range.from(), (uint64_t)part.range.to(), part.numEntries, part.byteSize);
+            LOGF(info, "part {} from {} to {}, count {}, numBytes {}", partId, part.range.from(), part.range.to(),
+                 part.numEntries, part.byteSize);
         }
         ASSERT_LE(2u, numParts);
         // Erase everything before second to last domainpart file

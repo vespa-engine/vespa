@@ -36,6 +36,8 @@ namespace matching {
 class SessionManager;
 }
 
+class DocTypeAndSubDbName;
+class DocTypeName;
 class DocumentDBConfig;
 class DocumentSubDBReconfig;
 class DocumentSubDbInitializer;
@@ -80,13 +82,14 @@ public:
     IDocumentSubDB() noexcept {}
     virtual ~IDocumentSubDB() = default;
     virtual uint32_t getSubDbId() const = 0;
-    virtual std::string getName() const = 0;
+    [[nodiscard]] virtual const std::shared_ptr<const DocTypeAndSubDbName>&
+    doc_type_and_subdb_name() const noexcept = 0;
 
     virtual std::unique_ptr<DocumentSubDbInitializer> createInitializer(const DocumentDBConfig& configSnapshot,
                                                                         SerialNum               configSerialNum,
                                                                         const IndexConfig&      indexCfg) const = 0;
 
-    // Called by master thread
+    // Called by document db main executor thread
     virtual void setup(const DocumentSubDbInitializerResult& initResult) = 0;
     virtual void initViews(const DocumentDBConfig& configSnapshot) = 0;
 

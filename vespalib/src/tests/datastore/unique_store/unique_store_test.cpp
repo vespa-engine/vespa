@@ -28,16 +28,16 @@ using TestBufferStats = vespalib::datastore::test::BufferStats;
 
 template <typename UniqueStoreT> struct TestBaseValues {
     using UniqueStoreType = UniqueStoreT;
-    using ValueType = typename UniqueStoreType::EntryType;
+    using ValueType = UniqueStoreType::EntryType;
     static std::vector<ValueType> values;
 };
 
 template <typename UniqueStoreTypeAndDictionaryType> struct TestBase : public ::testing::Test {
-    using UniqueStoreType = typename UniqueStoreTypeAndDictionaryType::UniqueStoreType;
-    using EntryRefType = typename UniqueStoreType::RefType;
-    using ValueType = typename UniqueStoreType::EntryType;
-    using ValueConstRefType = typename UniqueStoreType::EntryConstRefType;
-    using ComparatorType = typename UniqueStoreType::ComparatorType;
+    using UniqueStoreType = UniqueStoreTypeAndDictionaryType::UniqueStoreType;
+    using EntryRefType = UniqueStoreType::RefType;
+    using ValueType = UniqueStoreType::EntryType;
+    using ValueConstRefType = UniqueStoreType::EntryConstRefType;
+    using ComparatorType = UniqueStoreType::ComparatorType;
     using ReferenceStoreValueType =
         std::conditional_t<std::is_same_v<ValueType, const char*>, std::string, ValueType>;
     using ReferenceStore = std::map<EntryRef, std::pair<ReferenceStoreValueType, uint32_t>>;

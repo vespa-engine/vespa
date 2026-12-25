@@ -1324,39 +1324,48 @@ public class ApplicationRepository implements com.yahoo.config.provision.Deploye
 
     public Clock clock() { return clock; }
 
-    /** Emits as a metric the time in millis spent while holding this timer, with deployment ID as dimensions. */
-    public ActionTimer timerFor(ApplicationId id, String metricName) {
-        return new ActionTimer(metric, clock, id, configserverConfig.environment(), configserverConfig.region(), metricName);
+    /**
+     * Returns a timer for a deployment action. When closed, it emits the time in millis spent while holding it
+     * as durationMetric if {@link ActionTimer#success()} was called, and increments failureMetric otherwise.
+     * Deployment ID is used as dimensions.
+     */
+    public ActionTimer timerFor(ApplicationId id, String durationMetric, String failureMetric) {
+        return new ActionTimer(metric, clock, id, configserverConfig.environment(), configserverConfig.region(),
+                               durationMetric, failureMetric);
     }
 
     public static class ActionTimer implements AutoCloseable {
 
         private final Metric metric;
         private final Clock clock;
-        private final ApplicationId id;
-        private final String environment;
-        private final String region;
-        private final String name;
+        private final Metric.Context context;
+        private final String durationMetric;
+        private final String failureMetric;
         private final Instant start;
+        private boolean success = false;
 
-        private ActionTimer(Metric metric, Clock clock, ApplicationId id, String environment, String region, String name) {
+        private ActionTimer(Metric metric, Clock clock, ApplicationId id, String environment, String region,
+                            String durationMetric, String failureMetric) {
             this.metric = metric;
             this.clock = clock;
-            this.id = id;
-            this.environment = environment;
-            this.region = region;
-            this.name = name;
+            this.context = metric.createContext(Map.of("applicationId", id.toFullString(),
+                                                       "tenantName", id.tenant().value(),
+                                                       "app", id.application().value() + "." + id.instance().value(),
+                                                       "zone", environment + "." + region));
+            this.durationMetric = durationMetric;
+            this.failureMetric = failureMetric;
             this.start = clock.instant();
         }
 
+        /** Marks the timed action as successful. Must be called before this is closed for the duration to be emitted. */
+        public void success() { success = true; }
+
         @Override
         public void close() {
-            metric.set(name,
-                       Duration.between(start, clock.instant()).toMillis(),
-                       metric.createContext(Map.of("applicationId", id.toFullString(),
-                                                   "tenantName", id.tenant().value(),
-                                                   "app", id.application().value() + "." + id.instance().value(),
-                                                   "zone", environment + "." + region)));
+            if (success)
+                metric.set(durationMetric, Duration.between(start, clock.instant()).toMillis(), context);
+            else
+                metric.add(failureMetric, 1, context);
         }
 
     }

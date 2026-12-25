@@ -5,13 +5,14 @@
 #include <vespa/storage/persistence/filestorage/filestorhandlerimpl.h>
 #include <vespa/storage/persistence/filestorage/filestormanager.h>
 #include <vespa/storage/persistence/filestorage/filestormetrics.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <gtest/gtest.h>
 #include <tests/common/dummystoragelink.h>
 #include <tests/common/testhelper.h>
 #include <tests/persistence/common/filestortestfixture.h>
 #include <tests/persistence/filestorage/forwardingmessagesender.h>
+
+#include <format>
 
 using document::BucketId;
 using document::DocumentId;
@@ -50,7 +51,7 @@ struct FeedOperationBatchingTest : FileStorTestFixture {
     }
 
     [[nodiscard]] static std::string id_str_of(uint32_t bucket_idx, uint32_t doc_idx) {
-        return vespalib::make_string("id:foo:testdoctype1:n=%u:%u", bucket_idx, doc_idx);
+        return std::format("id:foo:testdoctype1:n={}:{}", bucket_idx, doc_idx);
     }
 
     [[nodiscard]] static DocumentId id_of(uint32_t bucket_idx, uint32_t doc_idx) {

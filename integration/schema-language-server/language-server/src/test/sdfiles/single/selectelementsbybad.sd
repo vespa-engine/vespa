@@ -1,0 +1,9 @@
+schema selectelementsbybad {
+    document selectelementsbybad {
+        field tags type array<string> {
+            indexing: index | summary
+            index: enable-bm25
+            summary { select-elements-by: elementwise(bm25(tags),x,double) firstPhase }
+        }
+    }
+}

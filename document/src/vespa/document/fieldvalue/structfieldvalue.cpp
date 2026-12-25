@@ -16,13 +16,13 @@
 #include <vespa/vespalib/util/xmlstream.h>
 
 #include <algorithm>
+#include <format>
 #include <ostream>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".document.structfieldvalue");
 
 using std::vector;
-using vespalib::make_string;
 using vespalib::nbostream;
 using vespalib::nbostream_longlivedbuf;
 using namespace vespalib::xml;
@@ -253,7 +253,7 @@ void StructFieldValue::printXml(XmlOutputStream& xos) const {
     {
         double      ns = getFieldValue(getField(PositionDataType::FIELD_Y))->getAsInt() / 1.0e6;
         double      ew = getFieldValue(getField(PositionDataType::FIELD_X))->getAsInt() / 1.0e6;
-        std::string buf = make_string("%s%.6f;%s%.6f", (ns < 0 ? "S" : "N"), (ns < 0 ? (-ns) : ns),
+        std::string buf = std::format("{}{:.6f};{}{:.6f}", (ns < 0 ? "S" : "N"), (ns < 0 ? (-ns) : ns),
                                       (ew < 0 ? "W" : "E"), (ew < 0 ? (-ew) : ew));
         xos << buf;
         return;

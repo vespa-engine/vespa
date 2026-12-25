@@ -12,6 +12,7 @@ import com.yahoo.document.WeightedSetDataType;
 import com.yahoo.document.annotation.AnnotationReferenceDataType;
 import com.yahoo.documentmodel.NewDocumentReferenceDataType;
 import com.yahoo.schema.document.Attribute;
+import com.yahoo.schema.document.ComplexIndexFieldUtils;
 import com.yahoo.schema.document.FieldSet;
 import com.yahoo.schema.document.GeoPos;
 import com.yahoo.schema.document.ImmutableSDField;
@@ -56,7 +57,17 @@ public final class SchemaInfo extends Derived {
     private final Summaries summaries;
     private final IndexMode indexMode;
 
-    public enum IndexMode {INDEX, STREAMING, STORE_ONLY}
+    public enum IndexMode {
+
+        INDEX("index"), STREAMING("streaming"), STORE_ONLY("store-only");
+
+        private final String xmlValue;
+
+        IndexMode(String xmlValue) { this.xmlValue = xmlValue; }
+
+        public String xmlValue() { return xmlValue; }
+
+    }
 
     public SchemaInfo(Schema schema, String indexMode, RankProfileRegistry rankProfileRegistry, Summaries summaries) {
         this(schema, indexMode(indexMode), rankProfileRegistry, summaries);
@@ -162,6 +173,11 @@ public final class SchemaInfo extends Derived {
         }
     }
 
+    /** Returns whether the field is indexed, including struct field indexes in indexed mode, as in IndexInfo. */
+    private boolean doesIndexing(ImmutableSDField field) {
+        return indexMode == IndexMode.STREAMING ? field.doesIndexing() : ComplexIndexFieldUtils.doesIndexing(field, schema);
+    }
+
     private void addFieldConfig(ImmutableSDField field, boolean isAttribute, Optional<String> inputExpression,
                                 SchemaInfoConfig.Schema.Builder schemaBuilder) {
         var fieldBuilder = new SchemaInfoConfig.Schema.Field.Builder();
@@ -171,18 +187,23 @@ public final class SchemaInfo extends Derived {
             if (alias.getValue().equals(field.getName()))
                 fieldBuilder.alias(alias.getKey());
         }
+        boolean isIndex = doesIndexing(field);
         fieldBuilder.attribute(isAttribute);
-        fieldBuilder.index(field.doesIndexing());
-        fieldBuilder.matchType(toMatchType(field, isAttribute || field.doesIndexing()));
+        fieldBuilder.index(isIndex);
+        fieldBuilder.matchType(toMatchType(field, isAttribute || isIndex));
         field.getExplanation().ifPresent(fieldBuilder::explanation);
         inputExpression.ifPresent(fieldBuilder::inputExpression);
-        for (var fastMapFields : field.getFastMapSearches()) {
-            fieldBuilder.fastMapSearchFields(new SchemaInfoConfig.Schema.Field.FastMapSearchFields.Builder()
-                                                     .lookupName(fastMapFields.lookupName())
-                                                     .keyField(fastMapFields.keyField())
-                                                     .keyType(toTypeSpec(fastMapFields.keyType()))
-                                                     .valueField(fastMapFields.valueField())
-                                                     .valueType(toTypeSpec(fastMapFields.valueType())));
+        addPredicateBounds(field.getAttributes().get(field.getName()), fieldBuilder);
+        // An imported field reports the fast map searches of its parent field, but has no lookup attribute
+        if ( ! field.isImportedField()) {
+            for (var fastMapFields : field.getFastMapSearches()) {
+                fieldBuilder.fastMapSearchFields(new SchemaInfoConfig.Schema.Field.FastMapSearchFields.Builder()
+                                                         .lookupName(fastMapFields.lookupName())
+                                                         .keyField(fastMapFields.keyField())
+                                                         .keyType(toTypeSpec(fastMapFields.keyType()))
+                                                         .valueField(fastMapFields.valueField())
+                                                         .valueType(toTypeSpec(fastMapFields.valueType())));
+            }
         }
         schemaBuilder.field(fieldBuilder);
     }
@@ -210,7 +231,17 @@ public final class SchemaInfo extends Derived {
         fieldBuilder.attribute(true);
         fieldBuilder.index(false);
         fieldBuilder.matchType(toMatchType(field, true));
+        addPredicateBounds(attribute, fieldBuilder);
         schemaBuilder.field(fieldBuilder);
+    }
+
+    /** Sets the bounds of a predicate attribute, which are the full long range unless set in the schema. */
+    private void addPredicateBounds(Attribute attribute, SchemaInfoConfig.Schema.Field.Builder fieldBuilder) {
+        if (attribute == null || attribute.getType() != Attribute.Type.PREDICATE) {
+            return;
+        }
+        fieldBuilder.predicateLowerBound(attribute.lowerBound());
+        fieldBuilder.predicateUpperBound(attribute.upperBound());
     }
 
     private SchemaInfoConfig.Schema.Field.MatchType.Enum toMatchType(ImmutableSDField field, boolean searchable) {
@@ -250,7 +281,8 @@ public final class SchemaInfo extends Derived {
                 fieldsBuilder.name(field.getName())
                              .type(field.getType().getName())
                              .dynamic(SummaryClass.commandRequiringQuery(field.getCommand()) ||
-                                      SummaryClass.elementsSelectorRequiringQuery(field.getElementsSelector()));
+                                      SummaryClass.elementsSelectorRequiringQuery(field.getElementsSelector()))
+                             .highlight(field.isHighlight());
                 summaryBuilder.fields(fieldsBuilder);
             }
             schemaBuilder.summaryclass(summaryBuilder);

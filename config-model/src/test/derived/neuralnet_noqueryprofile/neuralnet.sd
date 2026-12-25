@@ -101,95 +101,95 @@ schema neuralnet {
         }
 
          function log10_1p(x) {
-            expression: log10(x+1)
+            log10(x+1)
         }
 
         function textScoreToUse() {
-            expression: if(isNan(attribute(normalizedTextScore)) == 1, 0, attribute(normalizedTextScore))
+            if(isNan(attribute(normalizedTextScore)) == 1, 0, attribute(normalizedTextScore))
         }
 
         function rCountToUse() {
-            expression: if(isNan(attribute(rCount)) == 1, 0, if(attribute(rCount) < 0, 0, attribute(rCount)))
+            if(isNan(attribute(rCount)) == 1, 0, if(attribute(rCount) < 0, 0, attribute(rCount)))
         }
 
         function uniqueRCountToUse() {
-            expression: if(isNan(attribute(uniqueRCount)) == 1, 0, if(attribute(uniqueRACount) < 0, 0, attribute(uniqueRACount)))
+            if(isNan(attribute(uniqueRCount)) == 1, 0, if(attribute(uniqueRACount) < 0, 0, attribute(uniqueRACount)))
         }
 
         function uvCountToUse() {
-            expression: if(isNan(attribute(uvCount)) == 1, 0, if(attribute(uvCount) < 0, 0, attribute(uvCount)))
+            if(isNan(attribute(uvCount)) == 1, 0, if(attribute(uvCount) < 0, 0, attribute(uvCount)))
         }
 
         function dvCountToUse() {
-            expression: if(isNan(attribute(dvCount)) == 1, 0, if(attribute(dvCount) < 0, 0, attribute(dvCount)))
+            if(isNan(attribute(dvCount)) == 1, 0, if(attribute(dvCount) < 0, 0, attribute(dvCount)))
         }
 
         function aVoteCountToUse() {
-            expression: if(isNan(attribute(aVoteCount)) == 1, 0, if(attribute(aVoteCount) < 0, 0, attribute(aVoteCount)))
+            if(isNan(attribute(aVoteCount)) == 1, 0, if(attribute(aVoteCount) < 0, 0, attribute(aVoteCount)))
         }
 
         function totalPR() {
-            expression: uniqueRCountToUse + query(voteToRRatio) * (uvCountToUse - dvCountToUse) - aVoteCountToUse
+            uniqueRCountToUse + query(voteToRRatio) * (uvCountToUse - dvCountToUse) - aVoteCountToUse
         }
 
         function totalvote() {
-            expression: query(reportaweight) * aVoteCountToUse + dvCountToUse + query(rweight) * uniqueRCountToUse + uvCountToUse
+            query(reportaweight) * aVoteCountToUse + dvCountToUse + query(rweight) * uniqueRCountToUse + uvCountToUse
         }
 
         function phat() {
-            expression: if (totalvote == 0, 0, ( query(rweight) * uniqueRCountToUse + uvCountToUse) / totalvote)
+            if (totalvote == 0, 0, ( query(rweight) * uniqueRCountToUse + uvCountToUse) / totalvote)
         }
 
         function nCScoreToUse() {
-            expression: if (totalPR > 0, log10(totalPR), 0)
+            if (totalPR > 0, log10(totalPR), 0)
         }
 
         function hsScoreToUse() {
-            expression: attribute(hsScore)
+            attribute(hsScore)
         }
 
         function tScoreToUse() {
-            expression: if (isNan(attribute(t)) == 1, 0.6, attribute(t))
+            if (isNan(attribute(t)) == 1, 0.6, attribute(t))
         }
 
         function relevanceScoreToUse() {
-            expression: if (isNan(attribute(relevance)) == 1, 0.254, attribute(relevance))
+            if (isNan(attribute(relevance)) == 1, 0.254, attribute(relevance))
         }
 
         function freshnessToUse() {
-            expression: if (freshness(createdAt).logscale < 0.01, 0.01, freshness(createdAt).logscale)
+            if (freshness(createdAt).logscale < 0.01, 0.01, freshness(createdAt).logscale)
         }
 
         function rankedAt() {
-            expression: now
+            now
         }
 
         function createdAtToUse() {
-            expression: if(isNan(attribute(createdAt)) == 1, rankedAt, attribute(createdAt))
+            if(isNan(attribute(createdAt)) == 1, rankedAt, attribute(createdAt))
         }
 
         function laAtToUse() {
-            expression: if(isNan(attribute(laAt)) == 1, attribute(createdAt), attribute(laAt))
+            if(isNan(attribute(laAt)) == 1, attribute(createdAt), attribute(laAt))
         }
 
         function markedAsAAtToUse() {
-            expression: if(isNan(attribute(markedAsAAt)) == 1, maxSignedSixtyFourBitInteger, attribute(markedAsAAt))
+            if(isNan(attribute(markedAsAAt)) == 1, maxSignedSixtyFourBitInteger, attribute(markedAsAAt))
         }
 
         function tdToUse() {
-            expression: pow(2, 0 - ((rankedAt - createdAtToUse) / query(decay)))
+            pow(2, 0 - ((rankedAt - createdAtToUse) / query(decay)))
         }
 
         function commentOverallScore() {
-            expression: query(textweight) * textScoreToUse  + query(communityweight) * nCScoreToUse
+            query(textweight) * textScoreToUse  + query(communityweight) * nCScoreToUse
         }
 
         function pinScore() {
-            expression: if(isNan(attribute(pinned)) == 1, 0, query(pinweight) * attribute(pinned))
+            if(isNan(attribute(pinned)) == 1, 0, query(pinweight) * attribute(pinned))
         }
 
         function freshnessRank() {
-            expression: nativeRank + freshness(createdAt)
+            nativeRank + freshness(createdAt)
         }
 
         first-phase {
@@ -214,17 +214,17 @@ schema neuralnet {
         }
 
         function get_model_weights(field) {
-            expression: if(query(field) == 0, constant(field), query(field))
+            if(query(field) == 0, constant(field), query(field))
         }
 
         function layer_0() {
-            expression: elu(xw_plus_b(nn_input, get_model_weights(W_0), get_model_weights(b_0), x))
+            elu(xw_plus_b(nn_input, get_model_weights(W_0), get_model_weights(b_0), x))
         }
         function layer_1() {
-            expression: elu(xw_plus_b(layer_0, get_model_weights(W_1), get_model_weights(b_1), hidden))
+            elu(xw_plus_b(layer_0, get_model_weights(W_1), get_model_weights(b_1), hidden))
         }
         function layer_out() {
-            expression: sum(xw_plus_b(layer_1, get_model_weights(W_out), get_model_weights(b_out), out))
+            sum(xw_plus_b(layer_1, get_model_weights(W_out), get_model_weights(b_out), out))
         }
         first-phase {
             expression: freshnessRank

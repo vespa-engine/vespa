@@ -196,7 +196,7 @@ public class TensorTransformTestCase extends AbstractSchemaTestCase {
                 "            base_constant_tensor tensor(x[1]):[0]\n"+
                 "        }\n" +
                 "        function base_tensor() {\n" +
-                "            expression: constant(base_constant_tensor)\n" +
+                "            constant(base_constant_tensor)\n" +
                 "        }\n" +
                 "    }\n" +
                 "    rank-profile test inherits base {\n" +
@@ -204,19 +204,19 @@ public class TensorTransformTestCase extends AbstractSchemaTestCase {
                 "            test_constant_tensor tensor(x[1]):[1]" +
                 "        }\n" +
                 "        function returns_tensor_with_arg(arg1) {\n" +
-                "            expression: 2.0 * arg1\n" +
+                "            2.0 * arg1\n" +
                 "        }\n" +
                 "        function wraps_returns_tensor() {\n" +
-                "            expression: returns_tensor\n" +
+                "            returns_tensor\n" +
                 "        }\n" +
                 "        function returns_tensor() {\n" +
-                "            expression: attribute(tensor_field_2)\n" +
+                "            attribute(tensor_field_2)\n" +
                 "        }\n" +
                 "        function tensor_inheriting() {\n" +
-                "            expression: base_tensor\n" +
+                "            base_tensor\n" +
                 "        }\n" +
                 "        function testexpression() {\n" +
-                "            expression: " + expression + "\n" +
+                "            " + expression + "\n" +
                 "        }\n" +
                 "    }\n" +
                 "}\n");

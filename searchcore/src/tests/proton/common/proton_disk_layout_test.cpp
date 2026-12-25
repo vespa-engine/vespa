@@ -9,9 +9,9 @@
 #include <vespa/searchlib/transactionlog/translogserver.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/io/fileutil.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <filesystem>
+#include <format>
 
 using proton::DocTypeName;
 using proton::ProtonDiskLayout;
@@ -88,7 +88,7 @@ DiskLayoutFixture::DiskLayoutFixture()
     : _fileHeaderContext(),
       _transport(),
       _tls(_transport.transport(), "tls", tlsPort, baseDir, _fileHeaderContext),
-      _tlsSpec(vespalib::make_string("tcp/localhost:%u", tlsPort)),
+      _tlsSpec(std::format("tcp/localhost:{}", tlsPort)),
       _diskLayout(_transport.transport(), baseDir, _tlsSpec) {
 }
 

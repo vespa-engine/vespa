@@ -14,7 +14,7 @@ namespace vespalib::crypto {
 // is extremely simple and does not support loading PEMs, signing or verifying.
 
 TEST(CryptoTest, generated_p256_ec_private_key_can_be_exported_to_pem_format) {
-    auto key = PrivateKey::generate_p256_ec_key();
+    auto key = PrivateKey::generate_p384_ec_key();
     auto pem = key->private_to_pem();
     EXPECT_THAT(pem, StartsWith("-----BEGIN PRIVATE KEY-----"));
 }
@@ -27,7 +27,7 @@ TEST(CryptoTest, generated_x509_certificate_can_be_exported_to_pem_format) {
                   .organizational_unit("Only the finest tests, yes")
                   .add_common_name("cooltests.example.com");
     auto subject = X509Certificate::SubjectInfo(std::move(dn));
-    auto key = PrivateKey::generate_p256_ec_key();
+    auto key = PrivateKey::generate_p384_ec_key();
     auto params = X509Certificate::Params::self_signed(std::move(subject), key);
     auto cert = X509Certificate::generate_from(std::move(params));
     auto pem = cert->to_pem();

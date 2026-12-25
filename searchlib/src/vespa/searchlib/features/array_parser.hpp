@@ -32,7 +32,7 @@ template <typename OutputType> void ArrayParser::parsePartial(const std::string&
     size_t len = input.size();
     if (len >= 2) {
         std::string_view s(input.c_str() + 1, len - 2);
-        using ValueAndIndexType = typename OutputType::value_type;
+        using ValueAndIndexType = OutputType::value_type;
         typename ValueAndIndexType::ValueType value;
         if ((input[0] == '{' && input[len - 1] == '}') || (input[0] == '(' && input[len - 1] == ')')) {
             size_t key;

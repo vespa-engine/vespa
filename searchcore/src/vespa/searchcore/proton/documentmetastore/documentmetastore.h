@@ -85,8 +85,8 @@ private:
     // Lids are stored as keys in the tree, sorted by their gid
     // counterpart.  The LidGidKeyComparator class maps from lids -> metadata by
     // using the metadata store.
-    using TreeType = vespalib::btree::BTree<documentmetastore::GidToLidMapKey, vespalib::btree::BTreeNoLeafData,
-                                            vespalib::btree::NoAggregated, const KeyComp&>;
+    using TreeType = vespalib::btree::BTree<documentmetastore::GidToLidMapKey, void, vespalib::btree::NoAggregated,
+                                            const KeyComp&>;
     using LidAndRawDocumentMetadata = std::pair<uint32_t, RawDocumentMetadata>;
 
     MetadataStore                   _metadataStore;
@@ -340,14 +340,14 @@ public:
 
 namespace vespalib::btree {
 
-extern template class BTreeIteratorBase<proton::documentmetastore::GidToLidMapKey, BTreeNoLeafData, NoAggregated,
+extern template class BTreeIteratorBase<proton::documentmetastore::GidToLidMapKey, void, NoAggregated,
                                         BTreeDefaultTraits::INTERNAL_SLOTS, BTreeDefaultTraits::LEAF_SLOTS,
                                         BTreeDefaultTraits::PATH_SIZE>;
 
-extern template class BTreeConstIterator<proton::documentmetastore::GidToLidMapKey, BTreeNoLeafData, NoAggregated,
+extern template class BTreeConstIterator<proton::documentmetastore::GidToLidMapKey, void, NoAggregated,
                                          const proton::DocumentMetaStore::KeyComp&>;
 
-extern template class BTreeIterator<proton::documentmetastore::GidToLidMapKey, BTreeNoLeafData, NoAggregated,
+extern template class BTreeIterator<proton::documentmetastore::GidToLidMapKey, void, NoAggregated,
                                     const proton::DocumentMetaStore::KeyComp&>;
 
 } // namespace vespalib::btree

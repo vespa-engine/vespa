@@ -79,7 +79,7 @@ void NearestNeighborBlueprint::AnnStats::visit(vespalib::ObjectVisitor& visitor)
 
 NearestNeighborBlueprint::NearestNeighborBlueprint(const queryeval::FieldSpec&                         field,
                                                    std::unique_ptr<search::tensor::DistanceCalculator> distance_calc,
-                                                   uint32_t target_hits, bool approximate,
+                                                   uint32_t target_hits, bool approximate, bool quantize_query,
                                                    const HnswParams& hnsw_params)
     : ComplexLeafBlueprint(field),
       _distance_calc(std::move(distance_calc)),
@@ -88,6 +88,7 @@ NearestNeighborBlueprint::NearestNeighborBlueprint(const queryeval::FieldSpec&  
       _target_hits(target_hits),
       _adjusted_target_hits(target_hits),
       _approximate(approximate),
+      _quantize_query(quantize_query),
       _hnsw_params{.explore_additional_hits = hnsw_params.explore_additional_hits,
                    .distance_threshold = convert_distance_threshold(hnsw_params.distance_threshold, *_distance_calc),
                    .global_filter_lower_limit = hnsw_params.global_filter_lower_limit,
@@ -244,8 +245,8 @@ NearestNeighborBlueprint::createLeafSearch(const search::fef::TermFieldMatchData
     }
     return ExactNearestNeighborIterator::create(
         _eval_stats, strict(), tfmd,
-        std::make_unique<search::tensor::DistanceCalculator>(_attr_tensor, _query_tensor), _distance_heap,
-        *_global_filter, _matching_phase != MatchingPhase::FIRST_PHASE);
+        std::make_unique<search::tensor::DistanceCalculator>(_attr_tensor, _query_tensor, _quantize_query),
+        _distance_heap, *_global_filter, _matching_phase != MatchingPhase::FIRST_PHASE);
 }
 
 void NearestNeighborBlueprint::install_stats(QueryEvalStats& stats) {
@@ -270,6 +271,7 @@ void NearestNeighborBlueprint::visitMembers(vespalib::ObjectVisitor& visitor) co
     visitor.visitFloat("target_hits_max_adjustment_factor", _hnsw_params.target_hits_max_adjustment_factor);
 
     visitor.visitBool("wanted_approximate", _approximate);
+    visitor.visitBool("quantize_query", _quantize_query);
     visitor.visitBool("has_index", _attr_tensor.nearest_neighbor_index());
     visitor.visitString("algorithm", to_string(_algorithm));
     if (_algorithm == Algorithm::INDEX_TOP_K_WITH_FILTER) {

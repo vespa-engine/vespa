@@ -58,7 +58,7 @@ public class ValidateFuzzySearcherTestCase {
     }
 
     private String makeQuery(String attribute, String query, int maxEditDistance, int prefixLength, boolean prefixMatch) {
-        return String.format(Locale.ROOT, "select * from sources * where %s contains ({maxEditDistance:%d,prefixLength:%d,prefix:%b}fuzzy(\"%s\"))",
+        return String.format(Locale.ROOT, "select * where %s contains ({maxEditDistance:%d,prefixLength:%d,prefix:%b}fuzzy(\"%s\"))",
                 attribute, maxEditDistance, prefixLength, prefixMatch, query);
     }
 
@@ -72,7 +72,7 @@ public class ValidateFuzzySearcherTestCase {
         Index index = new Index("myMap.value");
         index.setAttribute(true);
         index.setString(true);
-        String q = "select * from sources * where myMap contains sameElement(value contains fuzzy('fuzzy'))";
+        String q = "select * where myMap contains sameElement(value contains fuzzy('fuzzy'))";
         Result r = doSearch(searcher, q, List.of(index));
         assertNull(r.hits().getError());
     }

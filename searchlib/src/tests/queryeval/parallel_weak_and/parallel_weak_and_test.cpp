@@ -1,5 +1,6 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 #include <vespa/check_require.h>
+#include <vespa/searchlib/attribute/posting_iterator_pack.h>
 #include <vespa/searchlib/query/tree/simplequery.h>
 #include <vespa/searchlib/queryeval/docid_with_weight_search_iterator.h>
 #include <vespa/searchlib/queryeval/fake_requestcontext.h>
@@ -13,6 +14,8 @@
 #include <vespa/searchlib/test/document_weight_attribute_helper.h>
 #include <vespa/searchlib/test/weightedchildrenverifiers.h>
 #include <vespa/vespalib/gtest/gtest.h>
+
+#include <format>
 
 using namespace search::query;
 using namespace search::queryeval;
@@ -119,7 +122,7 @@ FakeResult doSearch(SearchIterator& sb, const TermFieldMatchData& tfmd) {
     for (sb.seek(1); !sb.isAtEnd(); sb.seek(sb.getDocId() + 1)) {
         sb.unpack(sb.getDocId());
         retval.doc(sb.getDocId());
-        feature_t score = tfmd.getRawScore();
+        feature_t score = tfmd.getRawScore().value();
         retval.score(score);
     }
     return retval;
@@ -270,32 +273,32 @@ struct AlgoExhaustPastFixture : public FixtureBase {
 TEST(ParallelWeakAndTest, require_that_algorithm_prunes_bad_hits_after_enough_good_ones_are_obtained) {
     AlgoSimpleFixture f; // First phase
     FakeResult        expect = FakeResult()
-                            .doc(1)
-                            .score(1 * 1 + 4 * 1)
-                            .doc(2)
-                            .score(1 * 2)
-                            .doc(3)
-                            .score(1 * 3 + 4 * 3)
-                            .doc(5)
-                            .score(1 * 5 + 4 * 5);
+                                   .doc(1)
+                                   .score(1 * 1 + 4 * 1)
+                                   .doc(2)
+                                   .score(1 * 2)
+                                   .doc(3)
+                                   .score(1 * 3 + 4 * 3)
+                                   .doc(5)
+                                   .score(1 * 5 + 4 * 5);
     EXPECT_EQ(expect, f.result);
 }
 
 TEST(ParallelWeakAndTest, require_that_algorithm_does_not_prune_hits_in_pater_matching_phases) {
     AlgoSimpleFixture f(true); // Second phase
     FakeResult        expect = FakeResult()
-                            .doc(1)
-                            .score(1 * 1 + 4 * 1)
-                            .doc(2)
-                            .score(1 * 2)
-                            .doc(3)
-                            .score(1 * 3 + 4 * 3)
-                            .doc(4)
-                            .score(1 * 4)
-                            .doc(5)
-                            .score(1 * 5 + 4 * 5)
-                            .doc(6)
-                            .score(1 * 6);
+                                   .doc(1)
+                                   .score(1 * 1 + 4 * 1)
+                                   .doc(2)
+                                   .score(1 * 2)
+                                   .doc(3)
+                                   .score(1 * 3 + 4 * 3)
+                                   .doc(4)
+                                   .score(1 * 4)
+                                   .doc(5)
+                                   .score(1 * 5 + 4 * 5)
+                                   .doc(6)
+                                   .score(1 * 6);
     EXPECT_EQ(expect, f.result);
 }
 
@@ -714,14 +717,59 @@ private:
         MatchParams match_params(_dummy_heap, _dummy_heap.getMinScore(), 1.0, 1, 0);
         std::vector<IDirectPostingStore::LookupResult> dict_entries;
         for (size_t i = 0; i < _num_children; ++i) {
-            dict_entries.push_back(_helper.dww().lookup(vespalib::make_string("%zu", i).c_str(),
-                                                        _helper.dww().get_dictionary_snapshot()));
+            dict_entries.push_back(
+                _helper.dww().lookup(std::format("{}", i).c_str(), _helper.dww().get_dictionary_snapshot()));
         }
         return create_wand(_use_dww, _tfmd, match_params, _weights, dict_entries, _helper.dww(), strict);
     }
     bool              _use_dww;
     mutable DummyHeap _dummy_heap;
 };
+
+TEST(ParallelWeakAndTest, require_that_children_are_not_sought_past_end_of_range) {
+    // both terms are needed to score above the threshold; after doc 1 they only match together in doc 20
+    WandSpecWithRealHeap spec(100, 1, 15);
+    spec.leaf(LeafSpec("A", 1).doc(1, 10).doc(5, 10).doc(10, 10).doc(20, 10));
+    spec.leaf(LeafSpec("B", 1).doc(1, 10).doc(8, 10).doc(12, 10).doc(20, 10));
+    MatchData::UP      childrenMatchData = spec.createMatchData();
+    wand::Terms        terms = spec.getTerms(childrenMatchData.get());
+    SearchIterator::UP search(ParallelWeakAndSearch::create(
+        terms, spec.matchParams, RankParams(spec.rootMatchData, std::move(childrenMatchData)), true, false));
+    constexpr uint32_t end_id = 5;
+    search->initRange(1, end_id);
+    std::vector<uint32_t> hits;
+    for (search->seek(1); !search->isAtEnd(); search->seek(search->getDocId() + 1)) {
+        hits.push_back(search->getDocId());
+    }
+    EXPECT_EQ(std::vector<uint32_t>({1}), hits);
+    for (const auto& entry : spec.getHistory()._entries) {
+        if (entry.op == "seek") {
+            EXPECT_LT(entry.docid, end_id) << entry.target << " sought past end of range";
+        }
+    }
+}
+
+TEST(ParallelWeakAndTest, require_that_posting_iterator_pack_respects_end_of_range) {
+    DocumentWeightAttributeHelper helper;
+    helper.add_docs(20);
+    helper.set_doc(3, 1, 1);
+    helper.set_doc(7, 1, 1);
+    helper.set_doc(10, 2, 1);
+    std::vector<search::DocidWithWeightIterator> iterators;
+    for (const char* term : {"1", "2"}) {
+        auto dict_entry = helper.dww().lookup(term, helper.dww().get_dictionary_snapshot());
+        helper.dww().create(dict_entry.posting_idx, iterators);
+    }
+    search::DocidWithWeightIteratorPack pack(std::move(iterators));
+    pack.initRange(1, 8);
+    EXPECT_EQ(3u, pack.get_docid(0));
+    EXPECT_EQ(search::endDocId, pack.get_docid(1)); // doc 10 is past the end of the range
+    EXPECT_EQ(7u, pack.seek(0, 4));
+    EXPECT_EQ(search::endDocId, pack.seek(0, 8));
+    pack.initRange(8, 20);
+    EXPECT_EQ(search::endDocId, pack.get_docid(0));
+    EXPECT_EQ(10u, pack.get_docid(1));
+}
 
 TEST(ParallelWeakAndTest, verify_search_iterator_conformance) {
     for (bool use_dww : {false, true}) {

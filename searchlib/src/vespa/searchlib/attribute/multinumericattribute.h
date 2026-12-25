@@ -22,21 +22,21 @@ namespace search {
  */
 template <typename B, typename M> class MultiValueNumericAttribute : public MultiValueAttribute<B, M> {
 private:
-    using T = typename B::BaseType;
-    using DocId = typename B::DocId;
-    using EnumHandle = typename B::EnumHandle;
-    using Weighted = typename B::Weighted;
-    using WeightedEnum = typename B::WeightedEnum;
-    using WeightedFloat = typename B::WeightedFloat;
-    using WeightedInt = typename B::WeightedInt;
-    using largeint_t = typename B::largeint_t;
+    using T = B::BaseType;
+    using DocId = B::DocId;
+    using EnumHandle = B::EnumHandle;
+    using Weighted = B::Weighted;
+    using WeightedEnum = B::WeightedEnum;
+    using WeightedFloat = B::WeightedFloat;
+    using WeightedInt = B::WeightedInt;
+    using largeint_t = B::largeint_t;
 
-    using Change = typename MultiValueAttribute<B, M>::Change;
-    using DocumentValues = typename MultiValueAttribute<B, M>::DocumentValues;
-    using MValueType = typename MultiValueAttribute<B, M>::ValueType; // = B::BaseType
-    using MultiValueArrayRef = typename MultiValueAttribute<B, M>::MultiValueArrayRef;
-    using MultiValueMapping = typename MultiValueAttribute<B, M>::MultiValueMapping;
-    using MultiValueType = typename MultiValueAttribute<B, M>::MultiValueType; // = B::BaseType
+    using Change = MultiValueAttribute<B, M>::Change;
+    using DocumentValues = MultiValueAttribute<B, M>::DocumentValues;
+    using MValueType = MultiValueAttribute<B, M>::ValueType; // = B::BaseType
+    using MultiValueArrayRef = MultiValueAttribute<B, M>::MultiValueArrayRef;
+    using MultiValueMapping = MultiValueAttribute<B, M>::MultiValueMapping;
+    using MultiValueType = MultiValueAttribute<B, M>::MultiValueType; // = B::BaseType
 
     bool extractChangeData(const Change& c, MValueType& data) override {
         data = static_cast<MValueType>(c._data.get());

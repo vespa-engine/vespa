@@ -11,6 +11,7 @@
 #include <vespa/document/util/serializableexceptions.h>
 #include <vespa/vespalib/objects/nbostream.h>
 
+#include <format>
 #include <ostream>
 
 #include <vespa/log/log.h>
@@ -18,7 +19,6 @@ LOG_SETUP(".document.update.fieldpathupdate");
 
 using document::select::ParsingFailedException;
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 
 namespace document {
 
@@ -86,17 +86,17 @@ void FieldPathUpdate::checkCompatibility(const FieldValue& fv, const DataType& t
     FieldPath path;
     type.buildFieldPath(path, _originalFieldPath);
     if (!getResultingDataType(path).isValueType(fv)) {
-        throw IllegalArgumentException(make_string("Cannot update a '%s' field with a '%s' value",
-                                                   getResultingDataType(path).toString().c_str(),
-                                                   fv.getDataType()->toString().c_str()),
-                                       VESPA_STRLOC);
+        throw IllegalArgumentException(std::format("Cannot update a '{}' field with a '{}' value",
+                                                   getResultingDataType(path).toString(),
+                                                   fv.getDataType()->toString()),
+                                       VESPA_STRLOC_F);
     }
 }
 
 const DataType& FieldPathUpdate::getResultingDataType(const FieldPath& path) const {
     if (path.empty()) {
         throw vespalib::IllegalStateException("Cannot get resulting data type from an empty field path",
-                                              VESPA_STRLOC);
+                                              VESPA_STRLOC_F);
     }
     return path.back().getDataType();
 }
@@ -132,7 +132,7 @@ std::unique_ptr<FieldPathUpdate> FieldPathUpdate::createInstance(const DocumentT
         update.reset(new AddFieldPathUpdate());
         break;
     default:
-        throw DeserializeException(make_string("Unknown fieldpath update type: %d", updateType), VESPA_STRLOC);
+        throw DeserializeException(std::format("Unknown fieldpath update type: {}", updateType), VESPA_STRLOC_F);
     }
     update->deserialize(repo, type, stream);
     return update;

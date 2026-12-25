@@ -17,7 +17,9 @@
 
 #include <vespa/check_require.h>
 #include <vespa/document/fieldvalue/document.h>
+#include <vespa/opentelemetry/span_attribute_names.h>
 #include <vespa/searchcorespi/common/resource_usage.h>
+#include <vespa/searchcorespi/common/tracing.h>
 #include <vespa/searchcorespi/flush/lambdaflushtask.h>
 #include <vespa/searchlib/common/create_and_freeze_times.h>
 #include <vespa/searchlib/common/i_flush_token.h>
@@ -33,7 +35,7 @@
 #include <filesystem>
 #include <sstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchcorespi.index.indexmaintainer");
 
 using document::Document;
@@ -45,6 +47,7 @@ using search::index::Schema;
 using search::index::SchemaUtil;
 using search::queryeval::ISourceSelector;
 using search::queryeval::Source;
+using searchcorespi::common::get_tracer;
 using searchcorespi::common::ResourceUsage;
 using searchcorespi::common::TransientResourceUsage;
 using std::ostringstream;
@@ -123,7 +126,7 @@ string IndexMaintainer::getFusionDir(uint32_t sourceId) const {
 
 bool IndexMaintainer::reopenDiskIndexes(ISearchableIndexCollection& coll) {
     bool hasReopenedAnything(false);
-    CHECK(_ctx.getThreadingService().master().isCurrentThread());
+    CHECK(_ctx.getThreadingService().main().isCurrentThread());
     uint32_t count = coll.getSourceCount();
     for (uint32_t i = 0; i < count; ++i) {
         IndexSearchable&  is = coll.getSearchable(i);
@@ -135,7 +138,7 @@ bool IndexMaintainer::reopenDiskIndexes(ISearchableIndexCollection& coll) {
         std::string  schemaName = IndexDiskLayout::getSchemaFileName(indexDir);
         Schema       trimmedSchema;
         if (!trimmedSchema.loadFromFile(schemaName)) {
-            LOG(error, "Could not open schema '%s'", schemaName.c_str());
+            LOGF(error, "Could not open schema '{}'", schemaName);
         }
         if (trimmedSchema != d->getSchema()) {
             auto newIndex(reloadDiskIndex(*d));
@@ -147,13 +150,13 @@ bool IndexMaintainer::reopenDiskIndexes(ISearchableIndexCollection& coll) {
 }
 
 void IndexMaintainer::updateDiskIndexSchema(const std::string& indexDir, const Schema& schema, SerialNum serialNum) {
-    // Called by a flush worker thread OR document db executor thread
+    // Called by a flush worker thread OR document db main executor thread
     LockGuard lock(_schemaUpdateLock);
     IndexWriteUtilities::updateDiskIndexSchema(indexDir, schema, serialNum);
 }
 
 void IndexMaintainer::updateIndexSchemas(IIndexCollection& coll, const Schema& schema, SerialNum serialNum) {
-    CHECK(_ctx.getThreadingService().master().isCurrentThread());
+    CHECK(_ctx.getThreadingService().main().isCurrentThread());
     uint32_t count = coll.getSourceCount();
     for (uint32_t i = 0; i < count; ++i) {
         IndexSearchable&  is = coll.getSearchable(i);
@@ -170,7 +173,7 @@ void IndexMaintainer::updateIndexSchemas(IIndexCollection& coll, const Schema& s
 }
 
 void IndexMaintainer::updateActiveFusionPrunedSchema(const Schema& schema) {
-    CHECK(_ctx.getThreadingService().master().isCurrentThread());
+    CHECK(_ctx.getThreadingService().main().isCurrentThread());
     for (;;) {
         std::shared_ptr<const Schema> activeFusionSchema;
         std::shared_ptr<const Schema> activeFusionPrunedSchema;
@@ -219,7 +222,7 @@ std::shared_ptr<IDiskIndex> IndexMaintainer::loadDiskIndex(const string& indexDi
 }
 
 std::shared_ptr<IDiskIndex> IndexMaintainer::reloadDiskIndex(const IDiskIndex& oldIndex) {
-    // Called by a flush worker thread OR document db executor thread
+    // Called by a flush worker thread OR document db main executor thread
     const string indexDir = oldIndex.getIndexDir();
     if (LOG_WOULD_LOG(event)) {
         EventLogger::diskIndexLoadStart(indexDir);
@@ -276,10 +279,10 @@ std::shared_ptr<ISearchableIndexCollection>
 getLeaf(const LockGuard& newSearchLock, const std::shared_ptr<ISearchableIndexCollection>& is, bool warn = false) {
     if (dynamic_cast<const WarmupIndexCollection*>(is.get()) != nullptr) {
         if (warn) {
-            LOG(info,
-                "Already warming up an index '%s'. Start using it immediately."
-                " This is an indication that you have configured your warmup interval too long.",
-                is->toString().c_str());
+            LOGF(info,
+                 "Already warming up an index '{}'. Start using it immediately."
+                 " This is an indication that you have configured your warmup interval too long.",
+                 is->toString());
         }
         const WarmupIndexCollection& wic(dynamic_cast<const WarmupIndexCollection&>(*is));
         return getLeaf(newSearchLock, wic.getNextIndexCollection(), warn);
@@ -294,7 +297,7 @@ getLeaf(const LockGuard& newSearchLock, const std::shared_ptr<ISearchableIndexCo
  * Caller must hold _state_lock (SL).
  */
 void IndexMaintainer::replaceSource(uint32_t sourceId, const std::shared_ptr<IndexSearchable>& source) {
-    CHECK(_ctx.getThreadingService().master().isCurrentThread());
+    CHECK(_ctx.getThreadingService().main().isCurrentThread());
     LockGuard lock(_new_search_lock);
     auto      indexes = createNewSourceCollection(lock);
     indexes->replace(sourceId, source);
@@ -311,16 +314,15 @@ void IndexMaintainer::swapInNewIndex(LockGuard& guard, std::shared_ptr<ISearchab
     (void)guard;
     if (_warmupConfig.getDuration() > vespalib::duration::zero()) {
         if (dynamic_cast<const IDiskIndex*>(&source) != nullptr) {
-            LOG(debug, "Warming up a disk index.");
+            LOGF(debug, "Warming up a disk index.");
             indexes = std::make_shared<WarmupIndexCollection>(_warmupConfig, getLeaf(guard, _source_list, true),
                                                               indexes, static_cast<IDiskIndex&>(source),
                                                               _ctx.getWarmupExecutor(), *this);
         } else {
-            LOG(debug, "No warmup needed as it is a memory index that is mapped in.");
+            LOGF(debug, "No warmup needed as it is a memory index that is mapped in.");
         }
     }
-    LOG(debug, "Replacing indexcollection :\n%s\nwith\n%s", _source_list->toString().c_str(),
-        indexes->toString().c_str());
+    LOGF(debug, "Replacing indexcollection :\n{}\nwith\n{}", _source_list->toString(), indexes->toString());
     CHECK(indexes->valid());
     _source_list = std::move(indexes);
 }
@@ -329,7 +331,7 @@ void IndexMaintainer::swapInNewIndex(LockGuard& guard, std::shared_ptr<ISearchab
  * Caller must hold _state_lock (SL).
  */
 void IndexMaintainer::appendSource(uint32_t sourceId, const std::shared_ptr<IndexSearchable>& source) {
-    CHECK(_ctx.getThreadingService().master().isCurrentThread());
+    CHECK(_ctx.getThreadingService().main().isCurrentThread());
     LockGuard lock(_new_search_lock);
     auto      indexes = createNewSourceCollection(lock);
     indexes->append(sourceId, source);
@@ -360,7 +362,7 @@ IndexMaintainer::FlushArgs& IndexMaintainer::FlushArgs::operator=(FlushArgs&&) =
 
 bool IndexMaintainer::doneInitFlush(FlushArgs* args, std::shared_ptr<IMemoryIndex>* new_index) {
     // Called by initFlush via reconfigurer
-    CHECK(_ctx.getThreadingService().master().isCurrentThread());
+    CHECK(_ctx.getThreadingService().main().isCurrentThread());
     LockGuard state_lock(_state_lock);
     args->old_index = _current_index;
     args->old_absolute_id = get_absolute_id();
@@ -374,8 +376,7 @@ bool IndexMaintainer::doneInitFlush(FlushArgs* args, std::shared_ptr<IMemoryInde
         _frozenMemoryIndexes.clear();
     }
 
-    LOG(debug, "Flushing. Id = %u. Serial num = %llu", args->old_absolute_id,
-        (unsigned long long)args->flush_serial_num);
+    LOGF(debug, "Flushing. Id = {}. Serial num = {}", args->old_absolute_id, args->flush_serial_num);
     {
         LockGuard lock(_index_update_lock);
         if (!_current_index->hasReceivedDocumentInsert() && _source_selector_changes == 0 &&
@@ -499,7 +500,7 @@ void IndexMaintainer::reconfigureAfterFlush(FlushArgs& args, std::shared_ptr<IDi
 
 bool IndexMaintainer::doneFlush(FlushArgs* args, std::shared_ptr<IDiskIndex>* disk_index) {
     // Called by doFlush via reconfigurer
-    CHECK(_ctx.getThreadingService().master().isCurrentThread());
+    CHECK(_ctx.getThreadingService().main().isCurrentThread());
     LockGuard     state_lock(_state_lock);
     IMemoryIndex& memoryIndex = *args->old_index;
     if (args->_changeGens != getChangeGens()) {
@@ -520,7 +521,7 @@ bool IndexMaintainer::doneFlush(FlushArgs* args, std::shared_ptr<IDiskIndex>* di
 
 void IndexMaintainer::scheduleFusion(const FlushIds& flushIds) {
     // Called by a flush worker thread
-    LOG(debug, "Scheduled fusion for id %u.", flushIds.back());
+    LOGF(debug, "Scheduled fusion for id {}.", flushIds.back());
     LockGuard guard(_fusion_lock);
     for (uint32_t id : flushIds) {
         _fusion_spec.flush_ids.push_back(id);
@@ -533,7 +534,7 @@ bool IndexMaintainer::canRunFusion(const FusionSpec& spec) const {
 
 bool IndexMaintainer::doneFusion(FusionArgs* args, std::shared_ptr<IDiskIndex>* new_index) {
     // Called by runFusion via reconfigurer
-    CHECK(_ctx.getThreadingService().master().isCurrentThread());
+    CHECK(_ctx.getThreadingService().main().isCurrentThread());
     LockGuard state_lock(_state_lock);
     if (args->_changeGens != getChangeGens()) {
         return false; // Must retry operation
@@ -575,7 +576,7 @@ bool IndexMaintainer::doneFusion(FusionArgs* args, std::shared_ptr<IDiskIndex>* 
 
 bool IndexMaintainer::makeSureAllRemainingWarmupIsDone(std::shared_ptr<WarmupIndexCollection> keepAlive) {
     // called by warmupDone via reconfigurer, warmupDone() doesn't wait for us
-    CHECK(_ctx.getThreadingService().master().isCurrentThread());
+    CHECK(_ctx.getThreadingService().main().isCurrentThread());
     std::shared_ptr<ISearchableIndexCollection> warmIndex;
     {
         LockGuard state_lock(_state_lock);
@@ -586,11 +587,11 @@ bool IndexMaintainer::makeSureAllRemainingWarmupIsDone(std::shared_ptr<WarmupInd
         }
     }
     if (warmIndex) {
-        LOG(info, "New index warmed up and switched in : %s", warmIndex->toString().c_str());
+        LOGF(info, "New index warmed up and switched in : {}", warmIndex->toString());
     }
-    LOG(info, "Sync warmupExecutor.");
+    LOGF(info, "Sync warmupExecutor.");
     keepAlive->drainPending();
-    LOG(info, "Now the keep alive of the warmupindexcollection should be gone.");
+    LOGF(info, "Now the keep alive of the warmupindexcollection should be gone.");
     return true;
 }
 
@@ -602,16 +603,16 @@ void IndexMaintainer::warmupDone(std::shared_ptr<WarmupIndexCollection> current)
             return makeSureAllRemainingWarmupIsDone(std::move(collection));
         });
         auto task = std::make_unique<ReconfigRunnableTask>(_ctx.getReconfigurer(), std::move(makeSure));
-        _ctx.getThreadingService().master().execute(std::move(task));
+        _ctx.getThreadingService().main().execute(std::move(task));
     } else {
-        LOG(warning, "There has arrived a new IndexCollection while replacing the active index. "
-                     "It can theoretically happen, but not very likely, so logging this as a warning.");
+        LOGF(warning, "There has arrived a new IndexCollection while replacing the active index. "
+                      "It can theoretically happen, but not very likely, so logging this as a warning.");
     }
 }
 
 void IndexMaintainer::doneSetSchema(SetSchemaArgs& args, std::shared_ptr<IMemoryIndex>& newIndex,
                                     SerialNum serial_num) {
-    CHECK(_ctx.getThreadingService().master().isCurrentThread()); // with idle index executor
+    CHECK(_ctx.getThreadingService().main().isCurrentThread()); // with idle document db index executor
     LockGuard state_lock(_state_lock);
     using SaveInfo = FixedSourceSelector::SaveInfo;
     args._oldSchema = _schema;          // Delay destruction
@@ -623,7 +624,7 @@ void IndexMaintainer::doneSetSchema(SetSchemaArgs& args, std::shared_ptr<IMemory
     bool                      dropEmptyLast = false;
     std::unique_ptr<SaveInfo> saveInfo;
 
-    LOG(info, "Making new schema. Id = %u. Serial num = %llu", oldAbsoluteId, (unsigned long long)freezeSerialNum);
+    LOGF(info, "Making new schema. Id = {}. Serial num = {}", oldAbsoluteId, freezeSerialNum);
     {
         LockGuard lock(_index_update_lock);
         _schema = args._newSchema;
@@ -678,13 +679,14 @@ bool IndexMaintainer::reconfigure(std::unique_ptr<Configure> configure) {
     // Called by a flush engine worker thread
     bool             result = false;
     ReconfigRunnable runnable(result, _ctx.getReconfigurer(), std::move(configure));
-    _ctx.getThreadingService().master().run(runnable);
+    _ctx.getThreadingService().main().run(runnable);
     return result;
 }
 
 IndexMaintainer::IndexMaintainer(const IndexMaintainerConfig& config, const IndexMaintainerContext& ctx,
                                  IIndexMaintainerOperations& operations)
     : _base_dir(config.getBaseDir()),
+      _document_type_name(config.document_type_name()),
       _warmupConfig(config.getWarmup()),
       _disk_indexes(std::make_shared<DiskIndexes>()),
       _layout(std::make_shared<IndexDiskLayout>(config.getBaseDir())),
@@ -749,14 +751,14 @@ IndexMaintainer::IndexMaintainer(const IndexMaintainerConfig& config, const Inde
     _selector->setDefaultSource(_current_index_id);
     auto sourceList = loadDiskIndexes(spec, std::make_unique<IndexCollection>(_selector));
     _current_index = operations.createMemoryIndex(_schema, *sourceList, current_serial_num());
-    LOG(debug, "Index manager created with flushed serial num %" PRIu64, flush_serial_num());
+    LOGF(debug, "Index manager created with flushed serial num {}", flush_serial_num());
     sourceList->append(_current_index_id, _current_index);
     sourceList->setCurrentIndex(_current_index_id);
     _source_list = std::move(sourceList);
     _fusion_spec = spec;
-    _ctx.getThreadingService().master().execute(
+    _ctx.getThreadingService().main().execute(
         makeLambdaTask([this, &config]() { pruneRemovedFields(_schema, config.getSerialNum()); }));
-    _ctx.getThreadingService().master().sync();
+    _ctx.getThreadingService().main().sync();
     consider_initial_urgent_flush();
 }
 
@@ -767,7 +769,10 @@ IndexMaintainer::~IndexMaintainer() {
 }
 
 std::unique_ptr<FlushTask> IndexMaintainer::initFlush(SerialNum serialNum, searchcorespi::FlushStats* stats) {
-    CHECK(_ctx.getThreadingService().master().isCurrentThread()); // while flush engine scheduler thread waits
+    CHECK(_ctx.getThreadingService().main().isCurrentThread()); // while flush engine scheduler thread waits
+    auto tracer = get_tracer();
+    auto span = tracer->StartSpan("Flush memory index",
+                                  {{vespa_opentelemetry::span_attribute_names::document_type, _document_type_name}});
     {
         LockGuard lock(_index_update_lock);
         set_current_serial_num(std::max(current_serial_num(), serialNum));
@@ -784,20 +789,30 @@ std::unique_ptr<FlushTask> IndexMaintainer::initFlush(SerialNum serialNum, searc
     bool success = _ctx.getReconfigurer().reconfigure(std::move(configure));
     CHECK(success);
     (void)success;
+    SerialNum realSerialNum = args.flush_serial_num;
+    span->SetAttribute(vespa_opentelemetry::span_attribute_names::serial, std::to_string(realSerialNum));
     if (args._skippedEmptyLast && args._extraIndexes.empty()) {
         // No memory index to flush, it was empty
         LockGuard lock(_state_lock);
         set_flush_serial_num(current_serial_num());
         set_last_flush_time(vespalib::system_clock::now());
-        LOG(debug,
-            "No memory index to flush. Update serial number and flush time to current: "
-            "flushSerialNum(%" PRIu64 "), lastFlushTime(%f)",
-            flush_serial_num(), vespalib::to_s(getLastFlushTime().time_since_epoch()));
+        LOGF(debug,
+             "No memory index to flush. Update serial number and flush time to current: "
+             "flushSerialNum({}), lastFlushTime({})",
+             flush_serial_num(), vespalib::to_s(getLastFlushTime().time_since_epoch()));
+        span->AddEvent("Skipping flush of empty memory index");
+        span->End();
         return {};
     }
-    SerialNum realSerialNum = args.flush_serial_num;
-    return makeLambdaFlushTask([this, myargs = std::move(args)]() mutable { doFlush(std::move(myargs)); },
-                               realSerialNum);
+    span->AddEvent("Done init flush");
+    return makeLambdaFlushTask(
+        [this, myargs = std::move(args), tracer(std::move(tracer)), span(std::move(span))]() mutable {
+            span->AddEvent("Starting background flush");
+            auto scope = tracer->WithActiveSpan(span);
+            doFlush(std::move(myargs));
+            span->End();
+        },
+        realSerialNum);
 }
 
 FusionSpec IndexMaintainer::getFusionSpec() {
@@ -822,6 +837,9 @@ string IndexMaintainer::doFusion(SerialNum serialNum, std::shared_ptr<search::IF
     {
         LockGuard guard(_fusion_lock);
         if (!canRunFusion(_fusion_spec)) {
+            auto tracer = get_tracer();
+            auto span = tracer->GetCurrentSpan();
+            span->AddEvent("Cannot run fusion");
             return "";
         }
         spec = _fusion_spec;
@@ -834,9 +852,9 @@ string IndexMaintainer::doFusion(SerialNum serialNum, std::shared_ptr<search::IF
     if (new_fusion_id == spec.last_fusion_id) { // Error running fusion.
         string fail_dir = getFusionDir(spec.flush_ids.back());
         if (flush_token->stop_requested()) {
-            LOG(info, "Fusion stopped for id %u, fusion dir \"%s\".", spec.flush_ids.back(), fail_dir.c_str());
+            LOGF(info, "Fusion stopped for id {}, fusion dir \"{}\".", spec.flush_ids.back(), fail_dir);
         } else {
-            LOG(warning, "Fusion failed for id %u, fusion dir \"%s\".", spec.flush_ids.back(), fail_dir.c_str());
+            LOGF(warning, "Fusion failed for id {}, fusion dir \"{}\".", spec.flush_ids.back(), fail_dir);
         }
         // Restore fusion spec.
         copy(_fusion_spec.flush_ids.begin(), _fusion_spec.flush_ids.end(), back_inserter(spec.flush_ids));
@@ -897,9 +915,9 @@ uint32_t IndexMaintainer::runFusion(const FusionSpec& fusion_spec, std::shared_p
     if (!ok) {
         string fail_dir = getFusionDir(fusion_spec.flush_ids.back());
         if (flush_token->stop_requested()) {
-            LOG(info, "Fusion stopped, fusion dir \"%s\".", fail_dir.c_str());
+            LOGF(info, "Fusion stopped, fusion dir \"{}\".", fail_dir);
         } else {
-            LOG(error, "Fusion failed, fusion dir \"%s\".", fail_dir.c_str());
+            LOGF(error, "Fusion failed, fusion dir \"{}\".", fail_dir);
         }
         fs::remove_all(fs::path(fail_dir));
         {
@@ -1004,7 +1022,7 @@ IndexMaintainer::FusionStats IndexMaintainer::getFusionStats() const {
         stats._num_unfused = _fusion_spec.flush_ids.size() + ((_fusion_spec.last_fusion_id != 0) ? 1 : 0);
         stats._canRunFusion = canRunFusion(_fusion_spec);
     }
-    LOG(debug, "Get fusion stats. Disk usage: %" PRIu64 ", maxflushed: %d", stats._disk_usage, stats._max_flushed);
+    LOGF(debug, "Get fusion stats. Disk usage: {}, maxflushed: {}", stats._disk_usage, stats._max_flushed);
     return stats;
 }
 
@@ -1022,7 +1040,7 @@ void IndexMaintainer::putDocument(uint32_t lid, const Document& doc, SerialNum s
         _current_index->insertDocument(lid, doc, on_write_done);
     } catch (const vespalib::IllegalStateException& e) {
         std::string s = "Failed inserting document :\n" + doc.toXml("  ") + "\n";
-        LOG(error, "%s", s.c_str());
+        LOGF(error, "{}", s);
         throw vespalib::IllegalStateException(s, e, VESPA_STRLOC);
     }
     _selector->setSource(lid, _current_index_id);
@@ -1044,7 +1062,7 @@ void IndexMaintainer::removeDocuments(LidVector lids, SerialNum serialNum) {
 }
 
 void IndexMaintainer::commit_and_wait() {
-    CHECK(_ctx.getThreadingService().master().isCurrentThread());
+    CHECK(_ctx.getThreadingService().main().isCurrentThread());
     vespalib::Gate gate;
     _ctx.getThreadingService().index().execute(makeLambdaTask([this, &gate]() { commit(gate); }));
     // Ensure that all index thread tasks accessing memory index have completed.
@@ -1073,7 +1091,7 @@ void IndexMaintainer::heartBeat(SerialNum serialNum) {
 
 void IndexMaintainer::compactLidSpace(uint32_t lidLimit, SerialNum serialNum) {
     CHECK(_ctx.getThreadingService().index().isCurrentThread());
-    LOG(info, "compactLidSpace(%u, %" PRIu64 ")", lidLimit, serialNum);
+    LOGF(info, "compactLidSpace({}, {})", lidLimit, serialNum);
     LockGuard lock(_index_update_lock);
     set_current_serial_num(serialNum);
     _selector->compactLidSpace(lidLimit);
@@ -1089,7 +1107,7 @@ IFlushTarget::List IndexMaintainer::getFlushTargets() {
 }
 
 void IndexMaintainer::setSchema(const Schema& schema, SerialNum serialNum) {
-    CHECK(_ctx.getThreadingService().master().isCurrentThread());
+    CHECK(_ctx.getThreadingService().main().isCurrentThread());
     pruneRemovedFields(schema, serialNum);
     auto          new_index(_operations.createMemoryIndex(schema, *_current_index, current_serial_num()));
     SetSchemaArgs args;
@@ -1104,7 +1122,7 @@ void IndexMaintainer::setSchema(const Schema& schema, SerialNum serialNum) {
 }
 
 void IndexMaintainer::pruneRemovedFields(const Schema& schema, SerialNum serialNum) {
-    CHECK(_ctx.getThreadingService().master().isCurrentThread());
+    CHECK(_ctx.getThreadingService().main().isCurrentThread());
     std::shared_ptr<ISearchableIndexCollection> new_source_list;
     auto                                        coll = getSourceCollection();
     updateIndexSchemas(*coll, schema, serialNum);

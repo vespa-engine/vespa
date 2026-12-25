@@ -1,7 +1,7 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 #include "monitoring_dump_iterator.h"
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".queryeval.monitoring_dump_iterator");
 
 namespace search::queryeval {
@@ -12,7 +12,7 @@ MonitoringDumpIterator::MonitoringDumpIterator(MonitoringSearchIterator::UP iter
 MonitoringDumpIterator::~MonitoringDumpIterator() {
     MonitoringSearchIterator::Dumper dumper(4, 25, 7, 10, 6);
     visit(dumper, "", *_search);
-    LOG(info, "Search stats: %s", dumper.toString().c_str());
+    LOGF(info, "Search stats: {}", dumper.toString());
 }
 
 void MonitoringDumpIterator::doSeek(uint32_t docId) {

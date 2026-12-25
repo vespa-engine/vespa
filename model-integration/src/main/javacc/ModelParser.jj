@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.ArrayList;
 import ai.vespa.rankingexpression.importer.ImportedModel;
 import com.yahoo.io.IOUtils;
+import com.yahoo.javacc.FunctionBodyParser;
 import com.yahoo.tensor.Tensor;
 import com.yahoo.tensor.IndexedTensor;
 import com.yahoo.tensor.MixedTensor;
@@ -57,6 +58,29 @@ public class ModelParser {
     public ModelParser(SimpleCharStream input, ImportedModel model) {
         this(input);
         this.model = model;
+    }
+
+    /**
+     * Consumes the body of a function directly from the input stream, up to and including the brace
+     * closing the body, and returns the ranking expression it contains.
+     * This must be called right after the left brace opening the body has been consumed.
+     * For compatibility, the expression may also be wrapped in "expression: ..." or "expression { ... }".
+     */
+    private String functionBody(String functionName) throws ParseException {
+        SimpleCharStream input = (SimpleCharStream)token_source.input_stream;
+        if (token.next != null) {
+            input.backup(token.next.image.length());
+        }
+        try {
+            return FunctionBodyParser.parse(input);
+        }
+        catch (java.io.IOException e) { // FastCharStream signals end of input this way
+            throw new ParseException("Unexpected end of input in the body of function '" + functionName + "'");
+        }
+        finally {
+            token.next = null;
+            jj_ntk = -1;
+        }
     }
 
 }
@@ -95,8 +119,6 @@ TOKEN :
 | < INPUTS: "inputs" >
 | < MODEL: "model" >
 | < TYPE: "type" >
-| < EXPRESSION_SL: "expression" (" ")* ":" (("{"<BRACE_SL_LEVEL_1>)|<BRACE_SL_CONTENT>)* ("\n")? >
-| < EXPRESSION_ML: "expression" (<SEARCHLIB_SKIP>)? "{" (("{"<BRACE_ML_LEVEL_1>)|<BRACE_ML_CONTENT>)* "}" >
 | < #BRACE_SL_LEVEL_1: (("{"<BRACE_SL_LEVEL_2>)|<BRACE_SL_CONTENT>)* "}" >
 | < #BRACE_SL_LEVEL_2: (("{"<BRACE_SL_LEVEL_3>)|<BRACE_SL_CONTENT>)* "}" >
 | < #BRACE_SL_LEVEL_3: <BRACE_SL_CONTENT> "}" >
@@ -199,7 +221,7 @@ void function() :
           [ parameter = identifier()         { parameters.add(parameter); }
           ( <COMMA> parameter = identifier() { parameters.add(parameter); } )* ]
       ")"
-      lbrace() expression = expression() (<NL>)* <RBRACE> )
+      (<NL>)* <LBRACE> { expression = functionBody(name); } )
     {
         model.expression(name, expression);
     }
@@ -522,18 +544,6 @@ String uriPath() : { }
 {
     ( <URI_PATH> )
     { return token.image; }
-}
-
-/** Consumes an expression token and returns its image. */
-String expression() :
-{
-    String exp;
-}
-{
-    ( <EXPRESSION_SL> { exp = token.image.substring(token.image.indexOf(":") + 1); } |
-      <EXPRESSION_ML> { exp = token.image.substring(token.image.indexOf("{") + 1,
-                                                    token.image.lastIndexOf("}")); } )
-    { return exp; }
 }
 
 /** Consumes an identifier. This must be kept in sync with all word tokens that should be parseable as identifiers. */

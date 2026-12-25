@@ -1,6 +1,7 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 #include "numericfunctionnode.h"
 
+#include <format>
 #include <stdexcept>
 
 namespace search::expression {
@@ -50,8 +51,8 @@ void NumericFunctionNode::onPrepare(bool preserveAccurateTypes) {
         } else if (getResult()->getClass().inherits(RawResultNode::classId)) {
             _handler.reset(new ScalarRawHandler(*this));
         } else {
-            throw std::runtime_error(vespalib::make_string(
-                "NumericFunctionNode::onPrepare does not handle results of type %s", getResult()->getClass().name()));
+            throw std::runtime_error(std::format("NumericFunctionNode::onPrepare does not handle results of type {}",
+                                                 getResult()->getClass().name()));
         }
     }
 }

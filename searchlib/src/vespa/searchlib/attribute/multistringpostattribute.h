@@ -24,27 +24,27 @@ class MultiValueStringPostingAttributeT
       protected PostingListAttributeSubBase<AttributeWeightPosting, typename B::LoadedVector,
                                             typename B::LoadedValueType, typename B::EnumStore> {
 public:
-    using EnumStore = typename MultiValueStringAttributeT<B, T>::EnumStore;
-    using EnumStoreBatchUpdater = typename EnumStore::BatchUpdater;
+    using EnumStore = MultiValueStringAttributeT<B, T>::EnumStore;
+    using EnumStoreBatchUpdater = EnumStore::BatchUpdater;
 
 private:
-    using LoadedVector = typename B::LoadedVector;
+    using LoadedVector = B::LoadedVector;
     using PostingParent = PostingListAttributeSubBase<AttributeWeightPosting, LoadedVector,
                                                       typename B::LoadedValueType, typename B::EnumStore>;
 
-    using ComparatorType = typename EnumStore::ComparatorType;
-    using DocId = typename MultiValueStringAttributeT<B, T>::DocId;
-    using DocIndices = typename MultiValueStringAttributeT<B, T>::DocIndices;
-    using Posting = typename PostingParent::Posting;
-    using PostingMap = typename PostingParent::PostingMap;
+    using ComparatorType = EnumStore::ComparatorType;
+    using DocId = MultiValueStringAttributeT<B, T>::DocId;
+    using DocIndices = MultiValueStringAttributeT<B, T>::DocIndices;
+    using Posting = PostingParent::Posting;
+    using PostingMap = PostingParent::PostingMap;
 
 public:
-    using PostingStore = typename PostingParent::PostingStore;
+    using PostingStore = PostingParent::PostingStore;
 
 private:
     using QueryTermSimpleUP = AttributeVector::QueryTermSimpleUP;
     using SelfType = MultiValueStringPostingAttributeT<B, T>;
-    using WeightedIndex = typename MultiValueStringAttributeT<B, T>::WeightedIndex;
+    using WeightedIndex = MultiValueStringAttributeT<B, T>::WeightedIndex;
 
     using DirectPostingStoreAdapterType =
         attribute::StringDirectPostingStoreAdapter<IDocidWithWeightPostingStore, PostingStore, EnumStore>;

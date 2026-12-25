@@ -2,16 +2,14 @@
 
 #include "common.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
-
 #include <filesystem>
+#include <format>
 #include <stdexcept>
 #include <system_error>
 
 using std::runtime_error;
 using vespalib::nbostream;
 using vespalib::nbostream_longlivedbuf;
-using vespalib::make_string_short::fmt;
 namespace fs = std::filesystem;
 
 namespace search::transactionlog {
@@ -21,7 +19,7 @@ namespace {
 void throwRangeError(SerialNum prev, SerialNum next) __attribute__((noinline));
 
 void throwRangeError(SerialNum prev, SerialNum next) {
-    throw runtime_error(fmt("The new serialnum %" PRIu64 " is not higher than the old one %" PRIu64 "", next, prev));
+    throw runtime_error(std::format("The new serialnum {} is not higher than the old one {}", next, prev));
 }
 
 } // namespace

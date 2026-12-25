@@ -11,7 +11,7 @@
 #include <vespa/searchlib/index/postinglistparams.h>
 #include <vespa/vespalib/data/fileheader.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.zcposting");
 
 namespace {
@@ -70,7 +70,7 @@ bool Zc4PostingSeqRead::open(const std::string& name, const TuneFileSeqRead& tun
             readContext.readComprBuffer();
         }
     } else {
-        LOG(error, "could not open %s: %s", _file.GetFileName(), getLastErrorString().c_str());
+        LOGF(error, "could not open {}: {}", _file.GetFileName(), getLastErrorString());
     }
     return res;
 }
@@ -231,7 +231,7 @@ bool Zc4PostingSeqWrite::open(const std::string& name, const TuneFileSeqWrite& t
     }
     bool ok = _file.OpenWriteOnly(name.c_str());
     if (!ok) {
-        LOG(error, "could not open '%s' for writing: %s", _file.GetFileName(), getLastErrorString().c_str());
+        LOGF(error, "could not open '{}' for writing: {}", _file.GetFileName(), getLastErrorString());
         // XXX may need to do something more here, I don't know what...
         return false;
     }

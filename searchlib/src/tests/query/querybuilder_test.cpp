@@ -125,7 +125,8 @@ template <class NodeTypes> Node::UP createQueryTree() {
         NearestNeighborTerm::HnswParams hnsw_params;
         hnsw_params.distance_threshold = 100100.25;
         hnsw_params.explore_additional_hits = 33;
-        builder.add_nearest_neighbor_term("query_tensor", "doc_tensor", id[3], weight[5], 7, true, hnsw_params);
+        builder.add_nearest_neighbor_term("query_tensor", "doc_tensor", id[3], weight[5], 7, true, std::nullopt,
+                                          hnsw_params);
         builder.addAndNot(2);
         {
             builder.add_true_node();
@@ -191,28 +192,28 @@ template <class NodeType> NodeType* as_node(Node* node) {
 }
 
 template <class NodeTypes> void checkQueryTreeTypes(Node* node, bool skip_negative_term_params = false) {
-    using And = typename NodeTypes::And;
-    using AndNot = typename NodeTypes::AndNot;
-    using NumberTerm = typename NodeTypes::NumberTerm;
-    using Near = typename NodeTypes::Near;
-    using ONear = typename NodeTypes::ONear;
-    using SameElement = typename NodeTypes::SameElement;
-    using Or = typename NodeTypes::Or;
-    using Phrase = typename NodeTypes::Phrase;
-    using PrefixTerm = typename NodeTypes::PrefixTerm;
-    using RangeTerm = typename NodeTypes::RangeTerm;
-    using Rank = typename NodeTypes::Rank;
-    using StringTerm = typename NodeTypes::StringTerm;
-    using SuffixTerm = typename NodeTypes::SuffixTerm;
-    using LocationTerm = typename NodeTypes::LocationTerm;
-    using DotProduct = typename NodeTypes::DotProduct;
-    using WandTerm = typename NodeTypes::WandTerm;
-    using WeakAnd = typename NodeTypes::WeakAnd;
-    using PredicateQuery = typename NodeTypes::PredicateQuery;
-    using RegExpTerm = typename NodeTypes::RegExpTerm;
-    using TrueNode = typename NodeTypes::TrueQueryNode;
-    using FalseNode = typename NodeTypes::FalseQueryNode;
-    using FuzzyTerm = typename NodeTypes::FuzzyTerm;
+    using And = NodeTypes::And;
+    using AndNot = NodeTypes::AndNot;
+    using NumberTerm = NodeTypes::NumberTerm;
+    using Near = NodeTypes::Near;
+    using ONear = NodeTypes::ONear;
+    using SameElement = NodeTypes::SameElement;
+    using Or = NodeTypes::Or;
+    using Phrase = NodeTypes::Phrase;
+    using PrefixTerm = NodeTypes::PrefixTerm;
+    using RangeTerm = NodeTypes::RangeTerm;
+    using Rank = NodeTypes::Rank;
+    using StringTerm = NodeTypes::StringTerm;
+    using SuffixTerm = NodeTypes::SuffixTerm;
+    using LocationTerm = NodeTypes::LocationTerm;
+    using DotProduct = NodeTypes::DotProduct;
+    using WandTerm = NodeTypes::WandTerm;
+    using WeakAnd = NodeTypes::WeakAnd;
+    using PredicateQuery = NodeTypes::PredicateQuery;
+    using RegExpTerm = NodeTypes::RegExpTerm;
+    using TrueNode = NodeTypes::TrueQueryNode;
+    using FalseNode = NodeTypes::FalseQueryNode;
+    using FuzzyTerm = NodeTypes::FuzzyTerm;
 
     CHECK(node);
     auto* and_node = as_node<And>(node);
@@ -341,6 +342,7 @@ template <class NodeTypes> void checkQueryTreeTypes(Node* node, bool skip_negati
     EXPECT_EQ(id[3], nearest_neighbor->getId());
     EXPECT_EQ(weight[5].percent(), nearest_neighbor->getWeight().percent());
     EXPECT_EQ(7u, nearest_neighbor->get_target_num_hits());
+    EXPECT_FALSE(nearest_neighbor->get_quantize_query().has_value());
 
     and_not = as_node<AndNot>(and_node->getChildren()[11]);
     EXPECT_EQ(2u, and_not->getChildren().size());
@@ -519,8 +521,9 @@ struct MyRegExpTerm : RegExpTerm {
 
 struct MyNearestNeighborTerm : NearestNeighborTerm {
     MyNearestNeighborTerm(std::string_view query_tensor_name, const string& field_name, int32_t i, Weight w,
-                          uint32_t target_num_hits, bool allow_approximate, HnswParams hnsw_params = HnswParams())
-        : NearestNeighborTerm(query_tensor_name, field_name, i, w, target_num_hits, allow_approximate,
+                          uint32_t target_num_hits, bool allow_approximate, std::optional<bool> quantize_query,
+                          HnswParams hnsw_params = HnswParams())
+        : NearestNeighborTerm(query_tensor_name, field_name, i, w, target_num_hits, allow_approximate, quantize_query,
                               std::move(hnsw_params)) {}
     ~MyNearestNeighborTerm() override;
 };
@@ -528,6 +531,11 @@ struct MyNearestNeighborTerm : NearestNeighborTerm {
 struct MySparseTensorWandTerm : SparseTensorWandTerm {
     using SparseTensorWandTerm::SparseTensorWandTerm;
     ~MySparseTensorWandTerm() override;
+};
+
+struct MySparseTensorDotProductTerm : SparseTensorDotProductTerm {
+    using SparseTensorDotProductTerm::SparseTensorDotProductTerm;
+    ~MySparseTensorDotProductTerm() override;
 };
 
 struct MyTrue : TrueQueryNode {
@@ -606,6 +614,8 @@ MyNearestNeighborTerm::~MyNearestNeighborTerm() = default;
 
 MySparseTensorWandTerm::~MySparseTensorWandTerm() = default;
 
+MySparseTensorDotProductTerm::~MySparseTensorDotProductTerm() = default;
+
 MyTrue::~MyTrue() = default;
 
 MyFalse::~MyFalse() = default;
@@ -643,6 +653,7 @@ struct MyQueryNodeTypes {
     using RegExpTerm = MyRegExpTerm;
     using NearestNeighborTerm = MyNearestNeighborTerm;
     using SparseTensorWandTerm = MySparseTensorWandTerm;
+    using SparseTensorDotProductTerm = MySparseTensorDotProductTerm;
     using TrueQueryNode = MyTrue;
     using FalseQueryNode = MyFalse;
     using FuzzyTerm = MyFuzzyTerm;
@@ -679,7 +690,7 @@ TEST(QueryBuilderTest, require_that_Invalid_Trees_Cannot_Be_Built) {
     ASSERT_TRUE(!builder.build().get());
     EXPECT_EQ(
         "QueryBuilderBase::addCompleteNode: QueryBuilder got invalid node structure."
-        " Incomming node is 'search::query::SimpleStringTerm', while root is non-null('search::query::SimpleAnd')",
+        " Incoming node is 'search::query::SimpleStringTerm', while root is non-null('search::query::SimpleAnd')",
         builder.error());
 
     // Adding an intermediate node after build() is also a no-op.
@@ -687,7 +698,7 @@ TEST(QueryBuilderTest, require_that_Invalid_Trees_Cannot_Be_Built) {
     ASSERT_TRUE(!builder.build().get());
     EXPECT_EQ(
         "QueryBuilderBase::addCompleteNode: QueryBuilder got invalid node structure."
-        " Incomming node is 'search::query::SimpleStringTerm', while root is non-null('search::query::SimpleAnd')",
+        " Incoming node is 'search::query::SimpleStringTerm', while root is non-null('search::query::SimpleAnd')",
         builder.error());
 }
 
@@ -948,15 +959,56 @@ template <typename NodeType> void check_sparse_tensor_wand_term(Node* node) {
     EXPECT_FALSE(term->isRanked());
 }
 
+Node::UP make_nearest_neighbor_query() {
+    QueryBuilder<SimpleQueryNodeTypes> builder;
+    NearestNeighborTerm::HnswParams    hnsw_params;
+    hnsw_params.distance_threshold = 100100.25;
+    hnsw_params.approximate_threshold = 33.0;
+    hnsw_params.exploration_slack = 44.0;
+    // `hnsw_params.prefetch_tensors` is not part of the Protobuf schema, and is not included here.
+    hnsw_params.filter_first_exploration = 55.0;
+    hnsw_params.filter_first_threshold = 66.0;
+    hnsw_params.post_filter_threshold = 77.0;
+    hnsw_params.target_hits_max_adjustment_factor = 88.0;
+    hnsw_params.explore_additional_hits = 99;
+    builder.add_nearest_neighbor_term("query_tensor", "doc_tensor", id[3], weight[5], 7, true, true, hnsw_params);
+    return builder.build();
+}
+
+template <typename NodeType> void check_nearest_neighbor_term(Node* node) {
+    auto* term = as_node<NodeType>(node);
+    ASSERT_TRUE(term != nullptr);
+    EXPECT_EQ(term->get_query_tensor_name(), "query_tensor");
+    EXPECT_EQ(term->getView(), "doc_tensor");
+    EXPECT_EQ(term->getId(), id[3]);
+    EXPECT_EQ(term->getWeight().percent(), weight[5].percent());
+    EXPECT_EQ(term->get_target_num_hits(), 7);
+    EXPECT_EQ(term->get_distance_threshold(), 100100.25);
+    EXPECT_EQ(term->get_explore_additional_hits(), 99);
+    EXPECT_TRUE(term->get_allow_approximate());
+    EXPECT_EQ(term->get_quantize_query(), std::optional{true});
+    const auto& hnsw_params = term->get_hnsw_params();
+    EXPECT_EQ(hnsw_params.distance_threshold, std::optional{100100.25});
+    EXPECT_EQ(hnsw_params.approximate_threshold, std::optional{33.0});
+    EXPECT_EQ(hnsw_params.exploration_slack, std::optional{44.0});
+    EXPECT_EQ(hnsw_params.filter_first_exploration, std::optional{55.0});
+    EXPECT_EQ(hnsw_params.filter_first_threshold, std::optional{66.0});
+    EXPECT_EQ(hnsw_params.post_filter_threshold, std::optional{77.0});
+    EXPECT_EQ(hnsw_params.target_hits_max_adjustment_factor, std::optional{88.0});
+}
+
+Node::UP roundtrip_via_protobuf_converter(Node::UP in_node) {
+    QueryToProtobuf converter;
+    auto            proto_query_tree = converter.serialize(*in_node);
+    auto            serialized_query_tree =
+        SerializedQueryTree::fromProtobuf(std::make_unique<decltype(proto_query_tree)>(proto_query_tree));
+    return serialized_query_tree->apply(QueryTreeCreator<SimpleQueryNodeTypes>());
+}
+
 } // namespace
 
 TEST(QueryBuilderTest, sparse_tensor_wand_node_survives_protobuf_round_trip) {
-    Node::UP        node = make_sparse_tensor_wand_query();
-    QueryToProtobuf converter;
-    auto            proto_query_tree = converter.serialize(*node);
-    auto            serialized_query_tree =
-        SerializedQueryTree::fromProtobuf(std::make_unique<decltype(proto_query_tree)>(proto_query_tree));
-    auto new_node = serialized_query_tree->apply(QueryTreeCreator<SimpleQueryNodeTypes>());
+    auto new_node = roundtrip_via_protobuf_converter(make_sparse_tensor_wand_query());
     check_sparse_tensor_wand_term<SparseTensorWandTerm>(new_node.get());
 }
 
@@ -968,6 +1020,56 @@ TEST(QueryBuilderTest, sparse_tensor_wand_node_can_be_replicated) {
 
 TEST(QueryBuilderTest, sparse_tensor_wand_node_cannot_be_stack_dumped) {
     Node::UP node = make_sparse_tensor_wand_query();
+    EXPECT_THROW(StackDumpCreator::create(*node), vespalib::IllegalArgumentException);
+}
+
+TEST(QueryBuilderTest, nearest_neighbor_node_survives_protobuf_round_trip) {
+    auto new_node = roundtrip_via_protobuf_converter(make_nearest_neighbor_query());
+    check_nearest_neighbor_term<NearestNeighborTerm>(new_node.get());
+}
+
+namespace {
+
+Node::UP make_sparse_tensor_dot_product_query() {
+    QueryBuilder<SimpleQueryNodeTypes> builder;
+    auto& term = builder.add_sparse_tensor_dot_product_term({{"a", 1.5}, {"b", -0.25}, {"c", 1e300}}, "doc_tensor",
+                                                            id[3], weight[5]);
+    term.setRanked(false);
+    return builder.build();
+}
+
+template <typename NodeType> void check_sparse_tensor_dot_product_term(Node* node) {
+    auto* term = as_node<NodeType>(node);
+    ASSERT_TRUE(term != nullptr);
+    SparseTensorDotProductTerm::Labels expected{{"a", 1.5}, {"b", -0.25}, {"c", 1e300}};
+    EXPECT_EQ(expected, term->get_labels());
+    EXPECT_EQ(3u, term->num_labels());
+    EXPECT_EQ("doc_tensor", term->getView());
+    EXPECT_EQ(id[3], term->getId());
+    EXPECT_EQ(weight[5].percent(), term->getWeight().percent());
+    EXPECT_FALSE(term->isRanked());
+}
+
+} // namespace
+
+TEST(QueryBuilderTest, sparse_tensor_dot_product_node_survives_protobuf_round_trip) {
+    Node::UP        node = make_sparse_tensor_dot_product_query();
+    QueryToProtobuf converter;
+    auto            proto_query_tree = converter.serialize(*node);
+    auto            serialized_query_tree =
+        SerializedQueryTree::fromProtobuf(std::make_unique<decltype(proto_query_tree)>(proto_query_tree));
+    auto new_node = serialized_query_tree->apply(QueryTreeCreator<SimpleQueryNodeTypes>());
+    check_sparse_tensor_dot_product_term<SparseTensorDotProductTerm>(new_node.get());
+}
+
+TEST(QueryBuilderTest, sparse_tensor_dot_product_node_can_be_replicated) {
+    Node::UP node = make_sparse_tensor_dot_product_query();
+    Node::UP new_node = QueryTreeCreator<MyQueryNodeTypes>::replicate(*node);
+    check_sparse_tensor_dot_product_term<MySparseTensorDotProductTerm>(new_node.get());
+}
+
+TEST(QueryBuilderTest, sparse_tensor_dot_product_node_cannot_be_stack_dumped) {
+    Node::UP node = make_sparse_tensor_dot_product_query();
     EXPECT_THROW(StackDumpCreator::create(*node), vespalib::IllegalArgumentException);
 }
 
@@ -988,7 +1090,7 @@ TEST(QueryBuilderTest, require_that_empty_intermediate_node_can_be_added) {
 }
 
 TEST(QueryBuilderTest, control_size_of_SimpleQueryStackDumpIterator) {
-    EXPECT_EQ(200u, sizeof(SimpleQueryStackDumpIterator));
+    EXPECT_EQ(208u, sizeof(SimpleQueryStackDumpIterator));
 }
 
 TEST(QueryBuilderTest, test_query_parsing_error) {

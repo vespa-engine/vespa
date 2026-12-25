@@ -16,10 +16,9 @@
 
 #include <vespa/vespalib/btree/btreenode.hpp>
 
-#include <cinttypes>
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("reference_attribute_test");
 
 using document::DocumentId;
@@ -182,8 +181,7 @@ struct ReferenceAttributeTest : public ::testing::Test {
             oldStatus = newStatus;
         }
         EXPECT_GT(iterLimit, iter);
-        LOG(info, "iter = %" PRIu64 ", memory usage %" PRIu64 ", -> %" PRIu64, iter, oldStatus.getUsed(),
-            newStatus.getUsed());
+        LOGF(info, "iter = {}, memory usage {}, -> {}", iter, oldStatus.getUsed(), newStatus.getUsed());
     }
 
     void notifyReferencedPut(const GlobalId& gid, uint32_t referencedDoc) {

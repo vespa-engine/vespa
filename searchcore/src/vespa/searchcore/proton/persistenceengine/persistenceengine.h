@@ -52,16 +52,14 @@ private:
         DocumentIterator           it;
         bool                       in_use;
         IteratorEntry(storage::spi::ReadConsistency readConsistency, const Bucket& b, FieldSetSP f,
-                      const Selection& s, IncludedVersions v, ssize_t defaultSerializedSize, bool ignoreMaxBytes)
-            : handler_sequence(),
-              it(b, std::move(f), s, v, defaultSerializedSize, ignoreMaxBytes, readConsistency),
-              in_use(false) {}
+                      const Selection& s, IncludedVersions v, ssize_t defaultSerializedSize, bool ignoreMaxBytes);
+        ~IteratorEntry();
     };
     struct BucketSpaceHash {
         std::size_t operator()(const document::BucketSpace& bucketSpace) const { return bucketSpace.getId(); }
     };
 
-    using Iterators = std::map<IteratorId, IteratorEntry*>;
+    using Iterators = std::map<IteratorId, std::shared_ptr<IteratorEntry>>;
     using BucketIdListResultV = std::vector<std::shared_ptr<BucketIdListResult>>;
     using ExtraModifiedBuckets = std::unordered_map<BucketSpace, BucketIdListResultV, BucketSpaceHash>;
 
@@ -136,7 +134,7 @@ public:
     std::unique_ptr<vespalib::IDestructorCallback>
     register_resource_usage_listener(IResourceUsageListener& listener) override;
     std::unique_ptr<vespalib::IDestructorCallback> register_executor(std::shared_ptr<BucketExecutor>) override;
-    void destroyIterators();
+    void destroy_iterators(std::unique_lock<std::shared_mutex> guard);
     void propagateSavedClusterState(BucketSpace bucketSpace, IPersistenceHandler& handler);
     void grabExtraModifiedBuckets(BucketSpace bucketSpace, IPersistenceHandler& handler);
     void populateInitialBucketDB(const std::unique_lock<std::shared_mutex>& guard, BucketSpace bucketSpace,

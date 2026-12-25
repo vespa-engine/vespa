@@ -24,14 +24,8 @@ class ElementwiseBm25Executor : public fef::FeatureExecutor {
     using QueryTerm = Bm25Utils::QueryTerm;
     using QueryTermVector = std::vector<QueryTerm>;
 
-    QueryTermVector _terms;
-    double          _avg_element_length;
-
-    // The 'k1' param determines term frequency saturation characteristics.
-    // The 'b' param adjusts the effects of the element length of the document matched compared to the average element
-    // length.
-    double                               _k1_mul_b;
-    double                               _k1_mul_one_minus_b;
+    QueryTermVector                      _terms;
+    Bm25Utils::TermScorer                _scorer;
     vespalib::hash_map<uint32_t, double> _scores; // element id -> aggregated score mapping
     ElementwiseOutput                    _output;
 

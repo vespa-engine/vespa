@@ -4,7 +4,7 @@
 
 #include "featurenamebuilder.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".fef.featurenameparser");
@@ -141,7 +141,7 @@ private:
 public:
     IsChar(char c) : _c(c) {}
     bool operator()(char c) const { return (c == _c); }
-    std::string getName() const { return vespalib::make_string("IsChar(%c)", _c); }
+    std::string getName() const { return std::format("IsChar({})", _c); }
 };
 
 template <typename A> class IsNot {
@@ -151,7 +151,7 @@ private:
 public:
     IsNot(A a) : _a(a) {}
     bool operator()(char c) { return !(_a(c)); }
-    std::string getName() const { return vespalib::make_string("IsNot(%s)", _a.getName().c_str()); }
+    std::string getName() const { return std::format("IsNot({})", _a.getName()); }
 };
 
 template <typename A, typename B> class IsEither {
@@ -162,9 +162,7 @@ private:
 public:
     IsEither(A a, B b) : _a(a), _b(b) {}
     bool operator()(char c) { return (_a(c) || _b(c)); }
-    std::string getName() const {
-        return vespalib::make_string("IsEither(%s,%s)", _a.getName().c_str(), _b.getName().c_str());
-    }
+    std::string getName() const { return std::format("IsEither({},{})", _a.getName(), _b.getName()); }
 };
 
 class IsEndQuote {

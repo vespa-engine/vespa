@@ -31,9 +31,11 @@
 #include <vespa/vespalib/util/size_literals.h>
 
 #include <filesystem>
+#include <format>
+#include <shared_mutex>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.attribute.attributevector");
 
 using vespalib::getLastErrorString;
@@ -49,7 +51,6 @@ using vespalib::GenerationGuard;
 using vespalib::IllegalStateException;
 using vespalib::alloc::MmapFileAllocator;
 using vespalib::alloc::MmapFileAllocatorFactory;
-using namespace vespalib::make_string_short;
 namespace fs = std::filesystem;
 
 namespace search {
@@ -93,7 +94,7 @@ AttributeVector::AttributeVector(std::string_view baseFileName, const Config& c)
     : _baseFileName(baseFileName),
       _config(std::make_unique<Config>(c)),
       _interlock(std::make_shared<attribute::Interlock>()),
-      _enumLock(),
+      _enumMutex(),
       _genHandler(),
       _genHolder(),
       _status(),
@@ -180,8 +181,8 @@ void AttributeVector::commit(CommitParam::UpdateStats updateStats) {
 
 void AttributeVector::commit(const CommitParam& param) {
     if (param.firstSerialNum() < getStatus().getLastSyncToken()) {
-        LOG(error, "Expected first token to be >= %" PRIu64 ", got %" PRIu64 ".", getStatus().getLastSyncToken(),
-            param.firstSerialNum());
+        LOGF(error, "Expected first token to be >= {}, got {}.", getStatus().getLastSyncToken(),
+             param.firstSerialNum());
         LOG_ABORT("should not be reached");
     }
     commit(param.getUpdateStats());
@@ -276,7 +277,7 @@ bool AttributeVector::save(std::string_view fileName) {
 }
 
 bool AttributeVector::save() {
-    return save(getBaseFileName());
+    return save(getBaseFileName().full_path());
 }
 
 bool AttributeVector::save(IAttributeSaveTarget& saveTarget, std::string_view fileName) {
@@ -304,29 +305,29 @@ attribute::AttributeHeader AttributeVector::createAttributeHeader(std::string_vi
 }
 
 bool AttributeVector::hasLoadData() const {
-    if (!exists(getBaseFileName() + ".dat")) {
+    if (!exists(getBaseFileName().full_path() + ".dat")) {
         return false;
     }
-    if (needs_idx_file() && !exists(getBaseFileName() + ".idx")) {
+    if (needs_idx_file() && !exists(getBaseFileName().full_path() + ".idx")) {
         return false;
     }
-    if (hasWeightedSetType() && !exists(getBaseFileName() + ".weight")) {
+    if (hasWeightedSetType() && !exists(getBaseFileName().full_path() + ".weight")) {
         return false;
     }
-    if (isEnumeratedSaveFormat() && !exists(getBaseFileName() + ".udat")) {
+    if (isEnumeratedSaveFormat() && !exists(getBaseFileName().full_path() + ".udat")) {
         return false;
     }
     return true;
 }
 
 bool AttributeVector::isEnumeratedSaveFormat() const {
-    std::string          datName(fmt("%s.dat", getBaseFileName().c_str()));
+    auto                 datName = std::format("{}.dat", getBaseFileName().full_path());
     Fast_BufferedFile    datFile(16_Ki);
     vespalib::FileHeader datHeader(FileSettings::DIRECTIO_ALIGNMENT);
     if (!datFile.OpenReadOnly(datName.c_str())) {
-        LOG(error, "could not open %s: %s", datFile.GetFileName(), getLastErrorString().c_str());
+        LOGF(error, "could not open {}: {}", datFile.GetFileName(), getLastErrorString());
         throw IllegalStateException(
-            fmt("Failed opening attribute data file '%s' for reading", datFile.GetFileName()));
+            std::format("Failed opening attribute data file '{}' for reading", datFile.GetFileName()));
     }
     datHeader.readFile(datFile);
 
@@ -412,9 +413,9 @@ void AttributeVector::reclaim_unused_memory() {
 }
 
 void AttributeVector::divideByZeroWarning() {
-    LOG(warning, "applyArithmetic(): "
-                 "Divide by zero is an illegal operation on integer attributes "
-                 "or weighted sets. Ignoring operation.");
+    LOGF(warning, "applyArithmetic(): "
+                  "Divide by zero is an illegal operation on integer attributes "
+                  "or weighted sets. Ignoring operation.");
 }
 
 void AttributeVector::addReservedDoc() {
@@ -529,8 +530,11 @@ void AttributeVector::clearDocs(DocId lidLow, DocId lidLimit, bool in_shrink_lid
 }
 
 attribute::EnumModifier AttributeVector::getEnumModifier() {
+    // The interlock is held while waiting for the enum lock, which waits for all stable enum
+    // guards on this attribute to be released (see SharedEnumMutex). Until then, enum modifiers for
+    // other attributes sharing the interlock wait too.
     attribute::InterlockGuard interlockGuard(*_interlock);
-    return attribute::EnumModifier(_enumLock, interlockGuard);
+    return attribute::EnumModifier(_enumMutex, interlockGuard);
 }
 
 attribute::ValueModifier AttributeVector::getValueModifier() {
@@ -552,15 +556,8 @@ std::unique_ptr<AttributeSaver> AttributeVector::onInitSave(std::string_view) {
 }
 
 bool AttributeVector::hasActiveEnumGuards() {
-    std::unique_lock<std::shared_mutex> lock(_enumLock, std::defer_lock);
-    for (size_t i = 0; i < 1000; ++i) {
-        // Note: Need to run this in loop as try_lock() is allowed to fail spuriously and return false
-        // even if the mutex is not currently locked by any other thread.
-        if (lock.try_lock()) {
-            return false;
-        }
-    }
-    return true;
+    std::unique_lock<attribute::SharedEnumMutex> lock(_enumMutex, std::try_to_lock);
+    return !lock.owns_lock();
 }
 
 IExtendAttribute* AttributeVector::getExtendInterface() {
@@ -590,7 +587,7 @@ uint64_t AttributeVector::getEstimatedSaveByteSize() const {
             udatFileSize = headerSize + fixedWidth * uniqueValueCount;
         } else {
             vespalib::MemoryUsage values_mem_usage = getEnumStoreValuesMemoryUsage();
-            size_t                unique_values_bytes = values_mem_usage.usedBytes() -
+            size_t unique_values_bytes = values_mem_usage.usedBytes() -
                                          (values_mem_usage.deadBytes() + values_mem_usage.allocatedBytesOnHold());
             size_t ref_count_mem_usage = sizeof(uint32_t) * uniqueValueCount;
             udatFileSize = headerSize + unique_values_bytes - ref_count_mem_usage;
@@ -654,20 +651,21 @@ namespace {
 
 class ReadGuard : public attribute::AttributeReadGuard {
     GenerationGuard _generationGuard;
-    using EnumGuard = std::shared_lock<std::shared_mutex>;
+    using EnumGuard = std::shared_lock<attribute::SharedEnumMutex>;
     EnumGuard _enumGuard;
 
 public:
-    ReadGuard(const attribute::IAttributeVector* attr, GenerationGuard&& generationGuard, std::shared_mutex* enumLock)
+    ReadGuard(const attribute::IAttributeVector* attr, GenerationGuard&& generationGuard,
+              attribute::SharedEnumMutex* enumMutex)
         : attribute::AttributeReadGuard(attr),
           _generationGuard(std::move(generationGuard)),
-          _enumGuard(enumLock != nullptr ? EnumGuard(*enumLock) : EnumGuard()) {}
+          _enumGuard(enumMutex != nullptr ? EnumGuard(*enumMutex) : EnumGuard()) {}
 };
 
 } // namespace
 
 std::unique_ptr<attribute::AttributeReadGuard> AttributeVector::makeReadGuard(bool stableEnumGuard) const {
-    return std::make_unique<ReadGuard>(this, _genHandler.takeGuard(), stableEnumGuard ? &_enumLock : nullptr);
+    return std::make_unique<ReadGuard>(this, _genHandler.takeGuard(), stableEnumGuard ? &_enumMutex : nullptr);
 }
 
 vespalib::MemoryUsage AttributeVector::getChangeVectorMemoryUsage() const {
@@ -685,9 +683,9 @@ bool AttributeVector::commitIfChangeVectorTooLarge() {
 void AttributeVector::logEnumStoreEvent(const char* reason, const char* stage) {
     vespalib::JSONStringer jstr;
     jstr.beginObject();
-    jstr.appendKey("path").appendString(getBaseFileName());
+    jstr.appendKey("path").appendString(getBaseFileName().full_path());
     jstr.endObject();
-    std::string eventName(fmt("%s.attribute.enumstore.%s", reason, stage));
+    auto eventName = std::format("{}.attribute.enumstore.{}", reason, stage);
     EV_STATE(eventName.c_str(), jstr.str().data());
 }
 

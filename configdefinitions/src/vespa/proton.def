@@ -552,6 +552,9 @@ replay_throttling_policy.window_size_increment int default=20
 ## A value of zero implies no enforced memory limit.
 replay_throttling_policy.memory_usage_soft_limit_bytes long default=-3
 
+## Number of document dbs that can replay transaction log at the same time.
+replay_limiter_concurrency int default = 1000
+
 ## Everything below are deprecated and ignored. Will go away at any time.
 
 ## Deprecated and ignored, will soon go away

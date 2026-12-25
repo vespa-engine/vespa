@@ -5,7 +5,7 @@
 #include "computer.h"
 #include "metrics.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
+#include <format>
 
 namespace search::features::fieldmatch {
 
@@ -60,12 +60,11 @@ bool SegmentStart::offerHistory(int previousJ, const Metrics& metrics) {
 
 std::string SegmentStart::toString() {
     if (_i == _owner->getNumQueryTerms()) {
-        return vespalib::make_string("Last segment: Complete match %f, previous j %d (%s).", _metrics.getMatch(),
-                                     _previousJ, _open ? "open" : "closed");
+        return std::format("Last segment: Complete match {}, previous j {} ({}).", _metrics.getMatch(), _previousJ,
+                           _open ? "open" : "closed");
     } else {
-        return vespalib::make_string("Segment at %d: Match %f, previous j %d, explored to %d (%s).", _i,
-                                     _metrics.getMatch(), _previousJ, _semanticDistanceExplored,
-                                     _open ? "open" : "closed");
+        return std::format("Segment at {}: Match {}, previous j {}, explored to {} ({}).", _i, _metrics.getMatch(),
+                           _previousJ, _semanticDistanceExplored, _open ? "open" : "closed");
     }
 }
 

@@ -4,7 +4,7 @@
 
 #include <vespa/searchlib/features/fieldmatchfeature.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".prod_features_fieldmatch");
 
 using namespace search::features;
@@ -859,7 +859,7 @@ void Test::testFieldMatchExecutorRemaining() {
     //------------------- extra tests -------------------//
 
     { // test with a query on an attribute field
-        LOG(info, "Query on an attribute field");
+        LOGF(info, "Query on an attribute field");
         std::string   feature = "fieldMatch(foo)";
         FtFeatureTest ft(_factory, feature);
         ft.getIndexEnv().getBuilder().addField(FieldType::INDEX, CollectionType::SINGLE, "foo");
@@ -870,7 +870,7 @@ void Test::testFieldMatchExecutorRemaining() {
     }
 
     { // test with query on another index field as well
-        LOG(info, "Query on an another index field");
+        LOGF(info, "Query on another index field");
         FtFeatureTest ft(_factory, StringList().add("fieldMatch(foo)"));
         ft.getIndexEnv().getBuilder().addField(FieldType::INDEX, CollectionType::SINGLE, "foo");
         ft.getIndexEnv().getBuilder().addField(FieldType::INDEX, CollectionType::SINGLE, "bar");
@@ -897,7 +897,7 @@ void Test::testFieldMatchExecutorRemaining() {
     }
 
     { // search on more than one document
-        LOG(info, "Query on more than one document");
+        LOGF(info, "Query on more than one document");
         FtFeatureTest ft(_factory, StringList().add("fieldMatch(foo)"));
         ft.getIndexEnv().getBuilder().addField(FieldType::INDEX, CollectionType::SINGLE, "foo");
         ft.getQueryEnv().getBuilder().addIndexNode(StringList().add("foo")); // 'a' (0)
@@ -940,7 +940,7 @@ void Test::testFieldMatchExecutorRemaining() {
     }
 
     { // test where not all hits have position information
-        LOG(info, "Not all hits have position information");
+        LOGF(info, "Not all hits have position information");
         FtFeatureTest ft(_factory, StringList().add("fieldMatch(foo)"));
         ft.getIndexEnv().getBuilder().addField(FieldType::INDEX, CollectionType::SINGLE, "foo");
         ft.getIndexEnv().getBuilder().addField(FieldType::INDEX, CollectionType::SINGLE, "bar");
@@ -1003,7 +1003,7 @@ void Test::testFieldMatchExecutorRemaining() {
     }
 
     { // invalid field length
-        LOG(info, "We have an invalid field length");
+        LOGF(info, "We have an invalid field length");
         FtFeatureTest ft(_factory, StringList().add("fieldMatch(foo)"));
         ft.getIndexEnv().getBuilder().addField(FieldType::INDEX, CollectionType::SINGLE, "foo");
         ft.getQueryEnv()
@@ -1025,7 +1025,7 @@ void Test::testFieldMatchExecutorRemaining() {
     }
 
     { // test default values when we do not have hits in the field
-        LOG(info, "Default values when we have no hits");
+        LOGF(info, "Default values when we have no hits");
         FtFeatureTest ft(_factory, StringList().add("fieldMatch(foo)"));
         ft.getIndexEnv().getBuilder().addField(FieldType::INDEX, CollectionType::SINGLE, "foo");
         ft.getQueryEnv().getBuilder().addIndexNode(StringList().add("foo")); // search on 'foo' (0)

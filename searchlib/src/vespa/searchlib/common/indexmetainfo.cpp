@@ -5,12 +5,13 @@
 #include <vespa/check_require.h>
 #include <vespa/vespalib/io/fileutil.h>
 #include <vespa/vespalib/util/guard.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <algorithm>
+#include <cinttypes>
 #include <filesystem>
+#include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".indexmetainfo");
 
 namespace {
@@ -41,29 +42,27 @@ public:
         _error = !_file.valid();
     }
     bool openFailed() {
-        LOG(warning, "could not open file for reading: %s", _name.c_str());
+        LOGF(warning, "could not open file for reading: {}", _name);
         _error = true;
         return false;
     }
     bool illegalLine() {
-        LOG(warning, "%s:%d: illegal line: %s", _name.c_str(), _line, _buf);
+        LOGF(warning, "{}:{}: illegal line: {}", _name, _line, _buf);
         _error = true;
         return false;
     }
     bool illegalArrayKey() {
-        LOG(warning, "%s:%d: illegal array key '%s'(value='%s')", _name.c_str(), _line, _lastKey.c_str(),
-            _lastValue.c_str());
+        LOGF(warning, "{}:{}: illegal array key '{}'(value='{}')", _name, _line, _lastKey, _lastValue);
         _error = true;
         return false;
     }
     bool illegalValue() {
-        LOG(warning, "%s:%d: illegal value for '%s': %s", _name.c_str(), _line, _lastKey.c_str(), _lastValue.c_str());
+        LOGF(warning, "{}:{}: illegal value for '{}': {}", _name, _line, _lastKey, _lastValue);
         _error = true;
         return false;
     }
     bool unknown() {
-        LOG(warning, "%s:%d: unknown key '%s'(value='%s')", _name.c_str(), _line, _lastKey.c_str(),
-            _lastValue.c_str());
+        LOGF(warning, "{}:{}: unknown key '{}'(value='{}')", _name, _line, _lastKey, _lastValue);
         _error = true;
         return false;
     }
@@ -158,9 +157,9 @@ std::string IndexMetaInfo::makeFileName(const std::string& baseName) {
     if (_path.length() == 0 || _path == ".") {
         return baseName;
     } else if (_path[_path.length() - 1] == '/') {
-        return vespalib::make_string("%s%s", _path.c_str(), baseName.c_str());
+        return std::format("{}{}", _path, baseName);
     }
-    return vespalib::make_string("%s/%s", _path.c_str(), baseName.c_str());
+    return std::format("{}/{}", _path, baseName);
 }
 
 IndexMetaInfo::Snapshot& IndexMetaInfo::getCreateSnapshot(uint32_t idx) {
@@ -264,7 +263,7 @@ bool IndexMetaInfo::save(const std::string& baseName) {
     std::filesystem::remove(std::filesystem::path(newName));
     vespalib::FilePointer f(fopen(newName.c_str(), "w"));
     if (!f.valid()) {
-        LOG(warning, "could not open file for writing: %s", newName.c_str());
+        LOGF(warning, "could not open file for writing: {}", newName);
         return false;
     }
     for (uint32_t i = 0; i < _snapshots.size(); ++i) {
@@ -274,23 +273,23 @@ bool IndexMetaInfo::save(const std::string& baseName) {
         fprintf(f, "snapshot.%d.dirName=%s\n", i, snap.dirName.c_str());
     }
     if (ferror(f) != 0) {
-        LOG(error, "Could not write to file %s", newName.c_str());
+        LOGF(error, "Could not write to file {}", newName);
         return false;
     }
     if (fflush(f) != 0) {
-        LOG(error, "Could not flush file %s", newName.c_str());
+        LOGF(error, "Could not flush file {}", newName);
         return false;
     }
     if (fsync(fileno(f)) != 0) {
-        LOG(error, "Could not fsync file %s", newName.c_str());
+        LOGF(error, "Could not fsync file {}", newName);
         return false;
     }
     if (fclose(f.release()) != 0) {
-        LOG(error, "Could not close file %s", newName.c_str());
+        LOGF(error, "Could not close file {}", newName);
         return false;
     }
     if (rename(newName.c_str(), fileName.c_str()) != 0) {
-        LOG(warning, "could not rename: %s->%s", newName.c_str(), fileName.c_str());
+        LOGF(warning, "could not rename: {}->{}", newName, fileName);
         return false;
     }
     vespalib::File::sync(vespalib::dirname(fileName));

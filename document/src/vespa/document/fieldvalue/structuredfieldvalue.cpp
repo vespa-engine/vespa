@@ -9,7 +9,7 @@
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".document.fieldvalue.structured");
 
 using vespalib::IllegalArgumentException;
@@ -99,30 +99,30 @@ ModificationStatus StructuredFieldValue::onIterateNested(PathRange nested, Itera
         if (fpe.getType() == FieldPathEntry::STRUCT_FIELD) {
             const Field&   field = fpe.getFieldRef();
             FieldValue::UP value = getValue(field, FieldValue::UP());
-            LOG(spam, "fieldRef = %s", field.toString().c_str());
-            LOG(spam, "fieldValueToSet = %s", value ? value->toString().c_str() : "<null>");
+            LOGF(spam, "fieldRef = {}", field.toString());
+            LOGF(spam, "fieldValueToSet = {}", value ? value->toString() : "<null>");
             ModificationStatus status = ModificationStatus::NOT_MODIFIED;
             if (value) {
                 status = value->iterateNested(nested.next(), handler);
                 if (status == ModificationStatus::REMOVED) {
-                    LOG(spam, "field exists, status = REMOVED");
+                    LOGF(spam, "field exists, status = REMOVED");
                     const_cast<StructuredFieldValue&>(*this).remove(field);
                     status = ModificationStatus::MODIFIED;
                 } else if (status == ModificationStatus::MODIFIED) {
-                    LOG(spam, "field exists, status = MODIFIED");
+                    LOGF(spam, "field exists, status = MODIFIED");
                     updateValue(field, std::move(value));
                 } else {
                     returnValue(field, std::move(value));
                 }
             } else if (handler.createMissingPath()) {
-                LOG(spam, "createMissingPath is true");
+                LOGF(spam, "createMissingPath is true");
                 status = fpe.getFieldValueToSet().iterateNested(nested.next(), handler);
                 if (status == ModificationStatus::MODIFIED) {
-                    LOG(spam, "field did not exist, status = MODIFIED");
+                    LOGF(spam, "field did not exist, status = MODIFIED");
                     updateValue(field, fpe.stealFieldValueToSet());
                 }
             } else {
-                LOG(spam, "field did not exist, returning NOT_MODIFIED");
+                LOGF(spam, "field did not exist, returning NOT_MODIFIED");
             }
             return status;
         } else {
@@ -131,9 +131,9 @@ ModificationStatus StructuredFieldValue::onIterateNested(PathRange nested, Itera
     } else {
         ModificationStatus status = handler.modify(const_cast<StructuredFieldValue&>(*this));
         if (status == ModificationStatus::REMOVED) {
-            LOG(spam, "field REMOVED");
+            LOGF(spam, "field REMOVED");
         } else if (handler.handleComplex(*this)) {
-            LOG(spam, "handleComplex");
+            LOGF(spam, "handleComplex");
             std::vector<const Field*> fieldsToRemove;
             for (const_iterator it(begin()), mt(end()); it != mt; ++it) {
                 ModificationStatus currStatus = getValue(it.field())->iterateNested(nested, handler);

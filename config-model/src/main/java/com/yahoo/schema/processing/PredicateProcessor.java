@@ -17,6 +17,7 @@ import com.yahoo.vespa.documentmodel.SummaryTransform;
 import com.yahoo.vespa.indexinglanguage.ExpressionConverter;
 import com.yahoo.vespa.indexinglanguage.expressions.ConstantExpression;
 import com.yahoo.vespa.indexinglanguage.expressions.Expression;
+import com.yahoo.vespa.indexinglanguage.expressions.LiteralBoolExpression;
 import com.yahoo.vespa.indexinglanguage.expressions.OptimizePredicateExpression;
 import com.yahoo.vespa.indexinglanguage.expressions.OutputExpression;
 import com.yahoo.vespa.indexinglanguage.expressions.ScriptExpression;
@@ -28,6 +29,7 @@ import static com.yahoo.prelude.fastsearch.VespaBackend.SORTABLE_ATTRIBUTES_SUMM
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Validates the predicate fields.
@@ -35,6 +37,9 @@ import java.util.List;
  * @author Lester Solbakken
  */
 public class PredicateProcessor extends Processor {
+
+    private static final BooleanIndexDefinition DEFAULT_OPTIONS = new BooleanIndexDefinition(
+            Optional.of(BooleanIndexDefinition.DEFAULT_ARITY), Optional.empty(), Optional.empty(), Optional.empty());
 
     public PredicateProcessor(Schema schema, DeployLogger deployLogger, RankProfileRegistry rankProfileRegistry, QueryProfiles queryProfiles) {
         super(schema, deployLogger, rankProfileRegistry, queryProfiles);
@@ -49,6 +54,9 @@ public class PredicateProcessor extends Processor {
                 }
                 if (field.doesAttributing()) {
                     Attribute attribute = field.getAttributes().get(field.getName());
+                    if (field.getIndices().isEmpty()) {
+                        addPredicateOptimizationIlScript(field, DEFAULT_OPTIONS);
+                    }
                     for (Index index : field.getIndices().values()) {
                         BooleanIndexDefinition booleanDefinition = index.getBooleanIndexDefiniton();
                         if (validate && (booleanDefinition == null ||  ! booleanDefinition.hasArity())) {
@@ -121,6 +129,12 @@ public class PredicateProcessor extends Processor {
         if (options.hasUpperBound()) {
             expressions.add(new ConstantExpression(new LongFieldValue(options.getUpperBound())));
             expressions.add(new SetVarExpression("upper_bound"));
+        }
+        var properties = schema.getDeployProperties();
+        boolean rejectPredicateOutsideBounds = properties != null && properties.featureFlags().rejectPredicateFeedOutsideBounds();
+        if (rejectPredicateOutsideBounds) {
+            expressions.add(new LiteralBoolExpression(true));
+            expressions.add(new SetVarExpression("reject_predicate_feed_outside_bounds"));
         }
         return new StatementExpression(expressions);
     }

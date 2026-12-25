@@ -7,8 +7,8 @@
 #include <vespa/searchlib/fef/test/queryenvironment.h>
 #include <vespa/searchlib/test/ft_test_app_base.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <initializer_list>
 
 using namespace search::fef;
@@ -177,7 +177,7 @@ TEST(ElementSimilarityFeatureTest, require_that_appropriate_features_are_dumped)
 
 bool try_setup(ElementSimilarityBlueprint& blueprint, const IndexFixture& index, const std::string& field) {
     DummyDependencyHandler deps(blueprint);
-    blueprint.setName(vespalib::make_string("%s(%s)", blueprint.getBaseName().c_str(), field.c_str()));
+    blueprint.setName(std::format("{}({})", blueprint.getBaseName(), field));
     return ((Blueprint&)blueprint).setup(index.indexEnv, std::vector<std::string>(1, field));
 }
 

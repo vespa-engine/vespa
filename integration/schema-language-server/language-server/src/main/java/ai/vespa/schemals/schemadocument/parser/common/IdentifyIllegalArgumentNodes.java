@@ -32,6 +32,13 @@ public class IdentifyIllegalArgumentNodes extends Identifier<Node> {
             );
         }
 
+        if (node.getLanguageType() == LanguageType.RANK_EXPRESSION
+            && node.getSchemaNode().getOriginalRankExpressionNode()
+                   instanceof ai.vespa.schemals.parser.rankingexpression.ast.BaseNode nodeAsBaseNode)
+        {
+            maybeAddToDiagnostics(diagnostics, node, nodeAsBaseNode.getIllegalArgumentException());
+        }
+
         if (node.getLanguageType() == LanguageType.GROUPING) {
             if (node.getYQLNode().getOriginalGroupingNode() instanceof ai.vespa.schemals.parser.grouping.Token) {
                 ai.vespa.schemals.parser.grouping.Token nodeAsGroupingToken 

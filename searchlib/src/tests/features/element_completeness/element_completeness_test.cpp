@@ -7,7 +7,8 @@
 #include <vespa/searchlib/fef/test/queryenvironment.h>
 #include <vespa/searchlib/test/ft_test_app_base.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using namespace search::fef;
 using namespace search::fef::test;
@@ -105,7 +106,7 @@ TEST(ElementCompletenessTest, require_that_setup_can_be_done_on_index_field) {
     ElementCompletenessBlueprint f1;
     IndexFixture                 f2;
     DummyDependencyHandler       deps(f1);
-    f1.setName(vespalib::make_string("%s(foo)", f1.getBaseName().c_str()));
+    f1.setName(std::format("{}(foo)", f1.getBaseName()));
     EXPECT_TRUE(((Blueprint&)f1).setup(f2.indexEnv, std::vector<std::string>(1, "foo")));
 }
 
@@ -113,7 +114,7 @@ TEST(ElementCompletenessTest, require_that_setup_can_not_be_done_on_attribute_fi
     ElementCompletenessBlueprint f1;
     IndexFixture                 f2;
     DummyDependencyHandler       deps(f1);
-    f1.setName(vespalib::make_string("%s(bar)", f1.getBaseName().c_str()));
+    f1.setName(std::format("{}(bar)", f1.getBaseName()));
     EXPECT_TRUE(!((Blueprint&)f1).setup(f2.indexEnv, std::vector<std::string>(1, "bar")));
 }
 
@@ -121,7 +122,7 @@ TEST(ElementCompletenessTest, require_that_default_config_parameters_are_correct
     ElementCompletenessBlueprint f1;
     IndexFixture                 f2;
     DummyDependencyHandler       deps(f1);
-    f1.setName(vespalib::make_string("%s(foo)", f1.getBaseName().c_str()));
+    f1.setName(std::format("{}(foo)", f1.getBaseName()));
     EXPECT_TRUE(((Blueprint&)f1).setup(f2.indexEnv, std::vector<std::string>(1, "foo")));
     EXPECT_EQ(1u, f1.getParams().fieldId);
     EXPECT_EQ(0.5, f1.getParams().fieldCompletenessImportance);
@@ -131,7 +132,7 @@ TEST(ElementCompletenessTest, require_that_blueprint_can_be_configured) {
     ElementCompletenessBlueprint f1;
     IndexFixture                 f2;
     DummyDependencyHandler       deps(f1);
-    f1.setName(vespalib::make_string("%s(foo)", f1.getBaseName().c_str()));
+    f1.setName(std::format("{}(foo)", f1.getBaseName()));
     f2.indexEnv.getProperties().add("elementCompleteness(foo).fieldCompletenessImportance", "0.75");
     EXPECT_TRUE(((Blueprint&)f1).setup(f2.indexEnv, std::vector<std::string>(1, "foo")));
     EXPECT_EQ(0.75, f1.getParams().fieldCompletenessImportance);

@@ -4,7 +4,7 @@
 
 #include <vespa/eval/eval/function.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.tensor_factory_blueprint");
 
 using namespace search::fef;
@@ -20,12 +20,12 @@ bool TensorFactoryBlueprint::extractSource(const std::string& source) {
     std::string error;
     bool        unwrapOk = Function::unwrap(source, _sourceType, _sourceParam, error);
     if (!unwrapOk) {
-        LOG(error, "Failed to extract source param: '%s'", error.c_str());
+        LOGF(error, "Failed to extract source param: '{}'", error);
         return false;
     }
     if (_sourceType != ATTRIBUTE_SOURCE && _sourceType != QUERY_SOURCE) {
-        LOG(error, "Expected source type '%s' or '%s', but it was '%s'", ATTRIBUTE_SOURCE.c_str(),
-            QUERY_SOURCE.c_str(), _sourceType.c_str());
+        LOGF(error, "Expected source type '{}' or '{}', but it was '{}'", ATTRIBUTE_SOURCE, QUERY_SOURCE,
+             _sourceType);
         return false;
     }
     return true;

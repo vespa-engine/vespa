@@ -31,6 +31,7 @@ public class Path {
 
     // This path
     private final HttpURL.Path path;
+    private List<String> segments;
 
     // Info about the last match
     private final Map<String, String> values = new HashMap<>();
@@ -51,14 +52,10 @@ public class Path {
         return new Path(uri, __ -> { });
     }
 
-    private boolean matchesInner(String pathSpec) {
+    private boolean matchesInner(Spec spec) {
         values.clear();
-        List<String> specElements = HttpURL.Path.parse(pathSpec).segments();
-        boolean matchPrefix = false;
-        if (specElements.size() > 1 && specElements.get(specElements.size() - 1).equals("{*}")) {
-            matchPrefix = true;
-            specElements = specElements.subList(0, specElements.size() - 1);
-        }
+        List<String> specElements = spec.elements;
+        boolean matchPrefix = spec.matchPrefix;
 
         if (matchPrefix) {
             if (path.length() < specElements.size()) return false;
@@ -67,7 +64,7 @@ public class Path {
             if (path.length() != specElements.size()) return false;
         }
 
-        List<String> segments = path.segments();
+        if (segments == null) segments = path.segments();
         for (int i = 0; i < specElements.size(); i++) {
             if (specElements.get(i).startsWith("{") && specElements.get(i).endsWith("}")) // placeholder
                 values.put(specElements.get(i).substring(1, specElements.get(i).length() - 1), segments.get(i));
@@ -93,6 +90,11 @@ public class Path {
      * @return true if the string matches, false otherwise
      */
     public boolean matches(String pathSpec) {
+        return matchesInner(Spec.of(pathSpec));
+    }
+
+    /** As {@link #matches(String)}, with a path spec parsed in advance. */
+    public boolean matches(Spec pathSpec) {
         return matchesInner(pathSpec);
     }
 
@@ -121,6 +123,32 @@ public class Path {
     @Override
     public String toString() {
         return path.toString();
+    }
+
+    /** A parsed path spec, for matching many paths against without parsing the spec each time. */
+    public static final class Spec {
+
+        private final String spec;
+        private final List<String> elements;
+        private final boolean matchPrefix;
+
+        private Spec(String spec) {
+            List<String> elements = HttpURL.Path.parse(spec).segments();
+            this.spec = spec;
+            this.matchPrefix = elements.size() > 1 && elements.get(elements.size() - 1).equals("{*}");
+            this.elements = List.copyOf(matchPrefix ? elements.subList(0, elements.size() - 1) : elements);
+        }
+
+        public static Spec of(String spec) {
+            return new Spec(spec);
+        }
+
+        /** The spec string this was parsed from. */
+        @Override
+        public String toString() {
+            return spec;
+        }
+
     }
 
 }

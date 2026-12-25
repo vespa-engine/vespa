@@ -5,7 +5,7 @@
 #include <vespa/vespalib/util/cpu_usage.h>
 #include <vespa/vespalib/util/size_literals.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.summaryengine.summaryengine");
 
 using namespace search::engine;
@@ -46,7 +46,8 @@ SummaryEngine::DocsumMetrics::DocsumMetrics()
     : metrics::MetricSet("docsum", {}, "Docsum metrics", nullptr),
       count("count", {{"logdefault"}}, "Docsum requests handled", this),
       docs("docs", {{"logdefault"}}, "Total docsums returned", this),
-      latency("latency", {{"logdefault"}}, "Docsum request latency", this) {
+      latency("latency", {{"logdefault"}},
+              "Docsum request latency (including request decoding, excluding reply encoding)", this) {
 }
 
 SummaryEngine::DocsumMetrics::~DocsumMetrics() = default;
@@ -66,12 +67,12 @@ SummaryEngine::~SummaryEngine() {
 }
 
 void SummaryEngine::close() {
-    LOG(debug, "Closing summary engine");
+    LOGF(debug, "Closing summary engine");
     {
         std::lock_guard<std::mutex> guard(_lock);
         _closed = true;
     }
-    LOG(debug, "Handshaking with task manager");
+    LOGF(debug, "Handshaking with task manager");
     _executor.sync();
 }
 
@@ -136,7 +137,7 @@ DocsumReply::UP SummaryEngine::getDocsums(DocsumRequest::UP req) {
     if (_forward_issues) {
         reply->setIssues(std::move(my_issues));
     } else {
-        my_issues->for_each_message([](const auto& msg) { LOG(warning, "unhandled issue: %s", msg.c_str()); });
+        my_issues->for_each_message([](const auto& msg) { LOGF(warning, "unhandled issue: {}", msg); });
     }
     return reply;
 }

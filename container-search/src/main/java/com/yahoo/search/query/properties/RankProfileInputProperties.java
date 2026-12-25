@@ -15,6 +15,7 @@ import com.yahoo.tensor.TensorType;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Verifies and converts properties according to any input declarations in the rank profile set on the query.
@@ -42,17 +43,13 @@ public class RankProfileInputProperties extends Properties {
             try {
                 var expectedType = typeOf(name);
                 if (expectedType != null && ! expectedType.declaredString()) {
-                    long timeLeftMs = query.getTimeLeft();
-                    var deadline = timeLeftMs > 0
-                            ? Instant.now().plusMillis(timeLeftMs)
-                            : null;
                     value = tensorConverter.convertTo(expectedType.tensorType(),
-                                                      name.last(),
                                                       value,
+                                                      name.last(),
                                                       query.getModel().getLanguage(),
                                                       context,
                                                       query.properties(),
-                                                      deadline);
+                                                      Optional.of(Instant.now().plusMillis(query.getTimeLeft())));
                 }
             }
             catch (IllegalArgumentException e) {

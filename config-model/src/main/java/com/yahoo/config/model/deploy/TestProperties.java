@@ -35,6 +35,7 @@ import static com.yahoo.vespa.model.container.ApplicationContainerCluster.defaul
  * <p>Unfortunately this has to be placed in non-test source tree since lots of code already have test code (fix later)
  *
  * @author hakonhall
+ * @author glebashnik
  */
 public class TestProperties implements ModelContext.Properties, ModelContext.FeatureFlags {
 
@@ -45,6 +46,7 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     private AthenzDomain tenantParentDomain = AthenzDomain.from("vespa.tenant");
     private Set<ContainerEndpoint> endpoints = Set.of();
     private boolean useDedicatedNodeForLogserver = false;
+    private boolean earlyProvisioning = false;
     private String jvmGCOptions = null;
     private boolean firstTimeDeployment = false;
     private String responseSequencerType = "ADAPTIVE";
@@ -82,18 +84,25 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     private boolean useTriton = false;
     private boolean tritonShareOnnxSession = false;
     private boolean tritonOnnxPooling = false;
+    private double tritonOnnxModelCostFactor = 1.5;
+    private boolean useMlModelRegistry = false;
     private OptionalInt metricsProxyHeapSizeInMib = OptionalInt.empty();
     private OptionalInt metricsProxyAdminNodeHeapSizeInMib = OptionalInt.empty();
     private boolean ignoreConnectivityChecksAtStartup = false;
+    private boolean skipConnectivityChecksAtStartup = false;
     private double searchNodeReservedMemoryFactor = 0.0;
-    private boolean failWhenConfiguringIndexedMapOfArray = true;
-    private String allowStructFieldIndex = "disallow";
+    private int searchNodeReplayConcurrency = 1000;
+    private int clusterControllerHeapManyNodesThreshold = 300;
+    private double clusterControllerHeapAdjustmentFactorManyNodes = 0.75;
+    private String allowStructFieldIndex = "allow_alone";
     private boolean requireStrictlyIncreasingClusterStateVersions = true;
     private boolean commerceDiscovery = false;
     private boolean enableLandlock = false;
     private boolean enableLegacyFeedHandler = true;
     private boolean productDiscovery = false;
-    private boolean useMlModelImportCache = false;
+    private boolean useMlModelImportCache = true;
+    private boolean summaryCacheSizePerDocumentType = false;
+    private boolean hostedEndpointTls13 = false;
     private OpenTelemetryConfiguration opentelemetrySdk = OpenTelemetrySettings.createDisabled();
 
     @Override public ModelContext.FeatureFlags featureFlags() { return this; }
@@ -114,6 +123,7 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     @Override public boolean useDedicatedNodeForLogserver() { return useDedicatedNodeForLogserver; }
     @Override public Optional<EndpointCertificateSecrets> endpointCertificateSecrets() { return endpointCertificateSecrets; }
     @Override public Optional<AthenzDomain> athenzDomain() { return Optional.ofNullable(athenzDomain); }
+    @Override public boolean earlyProvisioning() { return earlyProvisioning; }
     @Override public boolean useNonPublicEndpointForTest() { return true; }
     @Override public String responseSequencerType() { return responseSequencerType; }
     @Override public int defaultNumResponseThreads() { return responseNumThreads; }
@@ -152,11 +162,16 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     @Override public ModelContext.FeatureFlag<Boolean> useTritonFlag() { return () -> useTriton; }
     @Override public ModelContext.FeatureFlag<Boolean> tritonShareOnnxSessionFlag() { return () -> tritonShareOnnxSession; }
     @Override public ModelContext.FeatureFlag<Boolean> tritonOnnxPoolingFlag() { return () -> tritonOnnxPooling; }
+    @Override public ModelContext.FeatureFlag<Double> tritonOnnxModelCostFactorFlag() { return () -> tritonOnnxModelCostFactor; }
+    @Override public ModelContext.FeatureFlag<Boolean> useMlModelRegistryFlag() { return () -> useMlModelRegistry; }
     @Override public ModelContext.FeatureFlag<Integer> metricsProxyHeapSizeInMibFlag() { return () -> metricsProxyHeapSizeInMib.orElse(0); }
     @Override public OptionalInt metricsProxyAdminNodeHeapSizeInMib() { return metricsProxyAdminNodeHeapSizeInMib; }
     @Override public boolean ignoreConnectivityChecksAtStartup() { return ignoreConnectivityChecksAtStartup; }
+    @Override public boolean skipConnectivityChecksAtStartup() { return skipConnectivityChecksAtStartup; }
     @Override public double searchNodeReservedMemoryFactor() { return searchNodeReservedMemoryFactor; }
-    @Override public boolean failWhenConfiguringIndexedMapOfArray() { return failWhenConfiguringIndexedMapOfArray; }
+    @Override public int searchNodeReplayConcurrency() { return searchNodeReplayConcurrency; }
+    @Override public int clusterControllerHeapManyNodesThreshold() { return clusterControllerHeapManyNodesThreshold; }
+    @Override public double clusterControllerHeapAdjustmentFactorManyNodes() { return clusterControllerHeapAdjustmentFactorManyNodes; }
     @Override public String allowStructFieldIndex() { return allowStructFieldIndex; }
     @Override public boolean requireStrictlyIncreasingClusterStateVersions() { return requireStrictlyIncreasingClusterStateVersions; }
     @Override public boolean commerceDiscovery() { return commerceDiscovery; }
@@ -164,6 +179,8 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
     @Override public boolean enableLegacyFeedHandler() { return enableLegacyFeedHandler; }
     @Override public boolean productDiscovery() { return productDiscovery; }
     @Override public boolean useMlModelImportCache() { return useMlModelImportCache; }
+    @Override public boolean summaryCacheSizePerDocumentType() { return summaryCacheSizePerDocumentType; }
+    @Override public boolean hostedEndpointTls13() { return hostedEndpointTls13; }
     @Override public OpenTelemetryConfiguration opentelemetrySdk() { return opentelemetrySdk; }
 
 
@@ -237,6 +254,11 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
 
     public TestProperties setUseDedicatedNodeForLogserver(boolean useDedicatedNodeForLogserver) {
         this.useDedicatedNodeForLogserver = useDedicatedNodeForLogserver;
+        return this;
+    }
+
+    public TestProperties setEarlyProvisioning(boolean earlyProvisioning) {
+        this.earlyProvisioning = earlyProvisioning;
         return this;
     }
 
@@ -386,8 +408,33 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
         return this;
     }
 
+    public TestProperties setClusterControllerHeapManyNodesThreshold(int value) {
+        this.clusterControllerHeapManyNodesThreshold = value;
+        return this;
+    }
+
+    public TestProperties setClusterControllerHeapAdjustmentFactorManyNodes(double value) {
+        this.clusterControllerHeapAdjustmentFactorManyNodes = value;
+        return this;
+    }
+
+    public TestProperties setTritonOnnxModelCostFactor(double value) {
+        this.tritonOnnxModelCostFactor = value;
+        return this;
+    }
+
+    public TestProperties setUseMlModelRegistry(boolean value) {
+        this.useMlModelRegistry = value;
+        return this;
+    }
+
     public TestProperties setIgnoreConnectivityChecksAtStartup(boolean value) {
         this.ignoreConnectivityChecksAtStartup = value;
+        return this;
+    }
+
+    public TestProperties setSkipConnectivityChecksAtStartup(boolean value) {
+        this.skipConnectivityChecksAtStartup = value;
         return this;
     }
 
@@ -396,8 +443,8 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
         return this;
     }
 
-    public TestProperties failWhenConfiguringIndexedMapOfArray(boolean value) {
-        this.failWhenConfiguringIndexedMapOfArray = value;
+    public TestProperties setSearchNodeReplayConcurrency(int value) {
+        this.searchNodeReplayConcurrency = value;
         return this;
     }
 
@@ -426,8 +473,18 @@ public class TestProperties implements ModelContext.Properties, ModelContext.Fea
         return this;
     }
 
+    public TestProperties hostedEndpointTls13(boolean value) {
+        this.hostedEndpointTls13 = value;
+        return this;
+    }
+
     public TestProperties useMlModelImportCache(boolean value) {
         this.useMlModelImportCache = value;
+        return this;
+    }
+
+    public TestProperties summaryCacheSizePerDocumentType(boolean value) {
+        this.summaryCacheSizePerDocumentType = value;
         return this;
     }
 

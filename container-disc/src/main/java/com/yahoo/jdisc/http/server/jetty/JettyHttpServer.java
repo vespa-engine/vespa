@@ -27,6 +27,7 @@ import org.eclipse.jetty.server.handler.ContextHandlerCollection;
 import org.eclipse.jetty.server.handler.ErrorHandler;
 import org.eclipse.jetty.server.handler.StatisticsHandler;
 import org.eclipse.jetty.server.handler.gzip.GzipHandler;
+import org.eclipse.jetty.util.compression.DeflaterPool;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
 
 import javax.management.remote.JMXServiceURL;
@@ -43,6 +44,7 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
+import java.util.zip.Deflater;
 
 /**
  * @author Simon Thoresen Hult
@@ -113,7 +115,9 @@ public class JettyHttpServer extends AbstractResource implements ServerProvider 
             perConnectorHandlers.addHandler(contextHandler);
         }
 
-        var statisticsHandler = new StatisticsHandler(newGzipHandler(perConnectorHandlers));
+        var deflaterPool = newDeflaterPool(server, serverConfig.responseCompressionLevel());
+        var gzipHandler = newGzipHandler(perConnectorHandlers, deflaterPool);
+        var statisticsHandler = new StatisticsHandler(gzipHandler);
         var connectionMetricAggregator = new ConnectionMetricAggregator(serverConfig, metric, statisticsHandler);
 
 
@@ -237,8 +241,18 @@ public class JettyHttpServer extends AbstractResource implements ServerProvider 
         return new TlsClientAuthenticationEnforcer(cfg.tlsClientAuthEnforcer(), handler);
     }
 
-    private static GzipHandler newGzipHandler(Handler handler) {
+    private static DeflaterPool newDeflaterPool(Server server, int compressionLevel) {
+        if (compressionLevel < Deflater.DEFAULT_COMPRESSION || compressionLevel > Deflater.BEST_COMPRESSION)
+            throw new IllegalArgumentException("responseCompressionLevel must be between -1 and 9: " + compressionLevel);
+        if (compressionLevel == Deflater.DEFAULT_COMPRESSION)
+            return null;
+        int capacity = ((QueuedThreadPool) server.getThreadPool()).getMaxThreads();
+        return new DeflaterPool(capacity, compressionLevel, true);
+    }
+
+    private static GzipHandler newGzipHandler(Handler handler, DeflaterPool deflaterPool) {
         var h = new GzipHandler(handler);
+        h.setDeflaterPool(deflaterPool);
         h.setInflateBufferSize(8 * 1024);
         h.setIncludedMethods("GET", "POST", "PUT", "PATCH");
         return h;

@@ -188,7 +188,7 @@ public class MinimalQueryInserterTestCase {
     @Test
     void testUserLanguageIsDetectedWithUserQueryEnglishAlsoWithNonEnglishStructuredQuery() {
         Query query = new Query("search/?query=executions&yql=" +
-                                encode("select * from sources * where attribute_key contains \"我能吞下玻璃而不伤身体。\" AND userQuery()"));
+                                encode("select * where attribute_key contains \"我能吞下玻璃而不伤身体。\" AND userQuery()"));
         Result result = execution.search(query);
         assertNull(result.hits().getError());
         assertEquals(Language.ENGLISH, query.getModel().getParsingLanguage()); // by UNKNOWN -> ENGLISH
@@ -198,7 +198,7 @@ public class MinimalQueryInserterTestCase {
     @Test
     void testUserLanguageIsDetectedWithUserInputEnglishAlsoWithNonEnglishStructuredQuery() {
         Query query = new Query("search/?q=executions&yql=" +
-                                encode("select * from sources * where attribute_key contains \"我能吞下玻璃而不伤身体。\" AND userInput(@q)"));
+                                encode("select * where attribute_key contains \"我能吞下玻璃而不伤身体。\" AND userInput(@q)"));
         Result result = execution.search(query);
         assertNull(result.hits().getError());
         assertEquals(Language.ENGLISH, query.getModel().getParsingLanguage()); // by UNKNOWN -> ENGLISH
@@ -222,7 +222,7 @@ public class MinimalQueryInserterTestCase {
 
     @Test
     void testSearchFromAllSourcesWithoutUserSource() {
-        Query query = new Query("search/?query=easilyRecognizedString&yql=select%20ignoredfield%20from%20sources%20*%20where%20title%20contains%20%22madonna%22%20and%20userQuery()");
+        Query query = new Query("search/?query=easilyRecognizedString&yql=select%20ignoredfield%20where%20title%20contains%20%22madonna%22%20and%20userQuery()");
         execution.search(query);
         assertEquals("AND title:madonna (WEAKAND easilyRecognizedString)", query.getModel().getQueryTree().toString());
         assertEquals(0, query.getModel().getSources().size());
@@ -262,17 +262,51 @@ public class MinimalQueryInserterTestCase {
 
     @Test
     void testLimitAndOffset() {
-        Query query = new Query("search/?yql=select%20*%20from%20sources%20*%20where%20title%20contains%20%22madonna%22%20limit%2031offset%207");
+        Query query = new Query("search/?yql=select%20*%20from%20*%20where%20title%20contains%20%22madonna%22%20limit%2031offset%207");
         execution.search(query);
         assertEquals(7, query.getOffset());
         assertEquals(24, query.getHits());
-        assertEquals("select * from sources * where title contains \"madonna\" limit 31 offset 7",
-                query.yqlRepresentation());
+        assertEquals("select * from sources * where title contains \"madonna\" limit 31 offset 7", query.yqlRepresentation());
+    }
+
+    @Test
+    void testOmittedSources() {
+        Query query = new Query("search/?yql=select%20*%20where%20title%20contains%20%22madonna%22%20limit%2031offset%207");
+        execution.search(query);
+        assertEquals(7, query.getOffset());
+        assertEquals(24, query.getHits());
+        assertTrue(query.getModel().getSources().isEmpty());
+        assertEquals("select * from sources * where title contains \"madonna\" limit 31 offset 7", query.yqlRepresentation());
+    }
+
+    @Test
+    void testOmittedWhere() {
+        Query query = new Query("search/?yql=select%20*%20from%20sourceA%20limit%2031offset%207");
+        execution.search(query);
+        assertEquals(7, query.getOffset());
+        assertEquals(24, query.getHits());
+        assertTrue(query.getModel().getSources().contains("sourceA"));
+        assertEquals("select * from sourceA where true limit 31 offset 7", query.yqlRepresentation());
+    }
+
+    @Test
+    void testOmittedSourcesAndWhere() {
+        Query query = new Query("search/?yql=select%20*");
+        execution.search(query);
+        assertTrue(query.getModel().getSources().isEmpty());
+        assertEquals("select * from sources * where true", query.yqlRepresentation());
+    }
+
+    @Test
+    void testOmittedSourcesAndWhereWithGrouping() {
+        Query query = new Query("search/?yql=select%20*%20%7C%20all(group(a)%20each(output(count())))");
+        execution.search(query);
+        assertEquals("select * from sources * where true | all(group(a) each(output(count())))", query.yqlRepresentation());
     }
 
     @Test
     void testMaxOffset() {
-        Query query = new Query("search/?yql=select%20*%20from%20sources%20*%20where%20title%20contains%20%22madonna%22%20limit%2040031offset%2040000");
+        Query query = new Query("search/?yql=select%20*%20where%20title%20contains%20%22madonna%22%20limit%2040031offset%2040000");
         Result r = execution.search(query);
         assertEquals(1, r.hits().getErrorHit().errors().size());
         ErrorMessage e = r.hits().getErrorHit().errorIterator().next();
@@ -282,7 +316,7 @@ public class MinimalQueryInserterTestCase {
 
     @Test
     void testMaxLimit() {
-        Query query = new Query("search/?yql=select%20*%20from%20sources%20*%20where%20title%20contains%20%22madonna%22%20limit%2040000offset%207");
+        Query query = new Query("search/?yql=select%20*%20where%20title%20contains%20%22madonna%22%20limit%2040000offset%207");
         Result r = execution.search(query);
         assertEquals(1, r.hits().getErrorHit().errors().size());
         ErrorMessage e = r.hits().getErrorHit().errorIterator().next();
@@ -292,7 +326,7 @@ public class MinimalQueryInserterTestCase {
 
     @Test
     void testTimeout() {
-        Query query = new Query("search/?yql=select%20*%20from%20sources%20*%20where%20title%20contains%20%22madonna%22%20timeout%2051");
+        Query query = new Query("search/?yql=select%20*%20where%20title%20contains%20%22madonna%22%20timeout%2051");
         execution.search(query);
         assertEquals(51L, query.getTimeout());
         assertEquals("select * from sources * where title contains \"madonna\" timeout 51", query.yqlRepresentation());
@@ -380,7 +414,7 @@ public class MinimalQueryInserterTestCase {
 
     @Test
     void testAndSegmenting() {
-        Query query = new Query("?yql=select%20%2A%20from%20sources%20%2A%20where%20%5B%7B%22defaultIndex%22%3A%20%22default%22%2C%22grammar%22%3A%20%22web%22%2C%22stem%22%3A%20true%2C%22allowEmpty%22%3A%20true%7D%5DuserInput%28%40animal%29%3B&animal=m%26m%27s&tracelevel=3");
+        Query query = new Query("?yql=select%20%2A%20where%20%5B%7B%22defaultIndex%22%3A%20%22default%22%2C%22grammar%22%3A%20%22web%22%2C%22stem%22%3A%20true%2C%22allowEmpty%22%3A%20true%7D%5DuserInput%28%40animal%29%3B&animal=m%26m%27s&tracelevel=3");
         execution.search(query);
         assertEquals("select * from sources * where (default contains \"m\" AND default contains ({origin: {original: \"m\\'s\", offset: 0, length: 3}, andSegmenting: true}phrase(\"m\", \"s\")))",
                 query.yqlRepresentation());

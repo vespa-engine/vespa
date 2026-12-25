@@ -17,7 +17,7 @@
 #include <vespa/vespalib/objects/nbostream.h>
 #include <vespa/vespalib/stllike/hash_map.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.persistenceengine.document_iterator");
 
 using document::Document;
@@ -138,14 +138,14 @@ public:
           _populate_document_metadata_docids(populate_document_metadata_docids),
           _docidLimit(source.getDocIdLimit()) {
         if (!(_metaOnly || selection.empty())) {
-            LOG(spam, "ParseSelect: %s", selection.c_str());
+            LOGF(spam, "ParseSelect: {}", selection);
             _cachedSelect = source.parseSelect(selection);
             _needs_document = _cachedSelect->needs_document();
             _document_selection_always_true = _cachedSelect->is_always_true();
             if (_cachedSelect->is_always_false() || _cachedSelect->is_always_invalid()) {
                 CHECK(!_document_selection_always_true);
-                LOG(debug, "Nothing will ever match cs.allFalse = '%d', cs.allInvalid = '%d'",
-                    _cachedSelect->is_always_false(), _cachedSelect->is_always_invalid());
+                LOGF(debug, "Nothing will ever match cs.allFalse = '{}', cs.allInvalid = '{}'",
+                     _cachedSelect->is_always_false(), _cachedSelect->is_always_invalid());
                 _willAlwaysFail = true;
             } else {
                 _selectSession = _cachedSelect->createSession();
@@ -286,7 +286,7 @@ void DocumentIterator::fetchCompleteSource(const DocTypeName& doc_type_name, con
     if (metadata.empty()) {
         return;
     }
-    LOG(debug, "metadata count before filtering: %zu", metadata.size());
+    LOGF(debug, "metadata count before filtering: {}", metadata.size());
 
     Matcher matcher(source, _metaOnly, populate_document_metadata_docids,
                     _selection.getDocumentSelection().getDocumentSelection());
@@ -306,7 +306,7 @@ void DocumentIterator::fetchCompleteSource(const DocTypeName& doc_type_name, con
             }
         }
     }
-    LOG(debug, "metadata count after filtering: %zu", lidsToFetch.size());
+    LOGF(debug, "metadata count after filtering: {}", lidsToFetch.size());
 
     list.reserve(lidsToFetch.size());
     if (_metaOnly) {

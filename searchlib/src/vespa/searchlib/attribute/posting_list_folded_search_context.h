@@ -12,10 +12,10 @@ public:
 
 protected:
     using Parent = PostingListSearchContextT<DataT>;
-    using Dictionary = typename Parent::Dictionary;
+    using Dictionary = Parent::Dictionary;
     using DictionaryConstIterator = Dictionary::ConstIterator;
     using EntryRef = vespalib::datastore::EntryRef;
-    using PostingStore = typename Parent::PostingStore;
+    using PostingStore = Parent::PostingStore;
     using ExecuteInfo = queryeval::ExecuteInfo;
     using Parent::_docIdLimit;
     using Parent::_lowerDictItr;
@@ -41,7 +41,7 @@ protected:
     void fillBitVector(const ExecuteInfo&) override;
 };
 
-extern template class PostingListFoldedSearchContextT<vespalib::btree::BTreeNoLeafData>;
+extern template class PostingListFoldedSearchContextT<void>;
 extern template class PostingListFoldedSearchContextT<int32_t>;
 
 } // namespace search::attribute

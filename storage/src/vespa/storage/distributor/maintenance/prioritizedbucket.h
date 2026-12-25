@@ -3,8 +3,8 @@
 
 #include <vespa/document/bucket/bucket.h>
 #include <vespa/storage/distributor/maintenance/maintenancepriority.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <iosfwd>
 
 namespace storage::distributor {
@@ -26,8 +26,8 @@ public:
     [[nodiscard]] bool valid() const noexcept { return _bucket.getBucketId().getRawId() != 0; }
 
     std::string toString() const {
-        return vespalib::make_string("PrioritizedBucket(%s, pri %s)", _bucket.toString().c_str(),
-                                     MaintenancePriority::toString(_priority));
+        return std::format("PrioritizedBucket({}, pri {})", _bucket.toString(),
+                           MaintenancePriority::toString(_priority));
     }
 
     bool operator==(const PrioritizedBucket& other) const noexcept {

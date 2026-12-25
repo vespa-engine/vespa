@@ -185,7 +185,7 @@ TEST(PrimitiveFieldValueTest, testRaw) {
 namespace {
 
 template <typename Numeric> void testNumeric(const std::string& maxVal, bool floatingPoint) {
-    using Number = typename Numeric::Number;
+    using Number = Numeric::Number;
     Number maxValue(std::numeric_limits<Number>::max());
     // Test common fieldvalue stuff
     testCommon(Numeric(), Numeric(Number(1)), Numeric(Number(1)), Numeric(Number(maxValue)));

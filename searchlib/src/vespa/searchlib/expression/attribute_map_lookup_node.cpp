@@ -78,7 +78,7 @@ template <> struct UnwrappedType<AtomicEntryRef> {
     using type = EnumHandle;
 };
 
-template <typename T> using UnwrappedType_t = typename UnwrappedType<T>::type;
+template <typename T> using UnwrappedType_t = UnwrappedType<T>::type;
 
 template <typename KeyType, typename T> bool matching_direct_key(const KeyType& lhs, const T& rhs) {
     return lhs == rhs;

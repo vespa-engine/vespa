@@ -49,6 +49,8 @@
 #include <vespa/vespalib/util/testclock.h>
 #include <vespa/vespalib/util/threadstackexecutor.h>
 
+#include <format>
+
 using namespace cloud::config::filedistribution;
 using namespace document;
 using namespace proton::matching;
@@ -315,7 +317,7 @@ template <typename Traits> struct FixtureBase {
         init();
     }
     ~FixtureBase() {
-        _service.write().master().execute(makeLambdaTask([this]() { _subDb.close(); }));
+        _service.write().main().execute(makeLambdaTask([this]() { _subDb.close(); }));
         _service.shutdown();
     }
     void setBucketStateCalculator(const std::shared_ptr<IBucketStateCalculator>& calc) {
@@ -323,11 +325,11 @@ template <typename Traits> struct FixtureBase {
         _subDb.setBucketStateCalculator(calc, std::make_shared<vespalib::GateCallback>(gate));
         gate.await();
     }
-    template <typename FunctionType> void runInMasterAndSync(FunctionType func) {
-        proton::test::runInMasterAndSync(_service.write(), func);
+    template <typename FunctionType> void run_in_main_thread_service_and_sync(FunctionType func) {
+        proton::test::run_in_main_thread_service_and_sync(_service.write(), func);
     }
-    template <typename FunctionType> void runInMaster(FunctionType func) {
-        proton::test::runInMaster(_service.write(), func);
+    template <typename FunctionType> void run_in_main_thread_service(FunctionType func) {
+        proton::test::run_in_main_thread_service(_service.write(), func);
     }
     void init() {
         DocumentSubDbInitializer::SP task =
@@ -335,14 +337,15 @@ template <typename Traits> struct FixtureBase {
         vespalib::ThreadStackExecutor executor(1);
         initializer::TaskRunner       taskRunner(executor);
         taskRunner.runTask(task);
-        runInMasterAndSync([&]() { _subDb.initViews(*_snapshot->_cfg); });
+        run_in_main_thread_service_and_sync([&]() { _subDb.initViews(*_snapshot->_cfg); });
     }
     void basicReconfig(SerialNum serialNum) {
-        runInMasterAndSync(
+        run_in_main_thread_service_and_sync(
             [&]() { performReconfig(serialNum, make_all_attr_schema(two_attr_schema), ConfigDir2::dir()); });
     }
     void reconfig(SerialNum serialNum, Schema reconfigSchema, const std::string& reconfigConfigDir) {
-        runInMasterAndSync([&]() { performReconfig(serialNum, std::move(reconfigSchema), reconfigConfigDir); });
+        run_in_main_thread_service_and_sync(
+            [&]() { performReconfig(serialNum, std::move(reconfigSchema), reconfigConfigDir); });
     }
     void performReconfig(SerialNum serialNum, Schema reconfigSchema, const std::string& reconfigConfigDir) {
         auto newCfg =
@@ -367,7 +370,7 @@ template <typename Traits> struct FixtureBase {
         _subDb.onReprocessDone(serialNum);
     }
     void on_replay_done() {
-        runInMasterAndSync([&]() { perform_replay_done(); });
+        run_in_main_thread_service_and_sync([&]() { perform_replay_done(); });
     }
     void perform_replay_done() { _subDb.onReplayDone(); }
 
@@ -402,6 +405,7 @@ struct StoreOnlyTraits : public BaseTraitsT<one_attr_schema, ConfigDir1, CFG_SER
 
 using StoreOnlyFixture = FixtureBase<StoreOnlyTraits<SubDbType::READY>>;
 using StoreOnlyFixtureRemoved = FixtureBase<StoreOnlyTraits<SubDbType::REMOVED>>;
+using StoreOnlyFixtureNotReady = FixtureBase<StoreOnlyTraits<SubDbType::NOTREADY>>;
 
 struct FastAccessTraits : public BaseTraits {
     using Config = MyFastAccessConfig<false>;
@@ -489,6 +493,23 @@ TEST(DocumentSubDBsTest, require_that_managers_and_components_are_instantiated_i
     StoreOnlyFixtureRemoved f;
     assertStoreOnly(f._subDb);
     assertCacheCapacity(f._subDb, 0);
+}
+
+TEST(DocumentSubDBsTest, require_that_summary_cache_is_disabled_in_notready_document_subdb) {
+    StoreOnlyFixtureNotReady f;
+    assertCacheCapacity(f._subDb, 0);
+}
+
+template <typename Fixture> void requireCacheCapacityAfterReconfig(size_t expected_cache_capacity) {
+    Fixture f;
+    f.basicReconfig(10);
+    assertCacheCapacity(f._subDb, expected_cache_capacity);
+}
+
+TEST(DocumentSubDBsTest, require_that_summary_cache_is_only_enabled_in_ready_document_subdb_after_reconfig) {
+    requireCacheCapacityAfterReconfig<StoreOnlyFixture>(687194767);
+    requireCacheCapacityAfterReconfig<StoreOnlyFixtureNotReady>(0);
+    requireCacheCapacityAfterReconfig<StoreOnlyFixtureRemoved>(0);
 }
 
 TEST(DocumentSubDBsTest, require_that_managers_and_components_are_instantiated_in_fast_access_document_subdb) {
@@ -761,16 +782,14 @@ template <typename FixtureType> struct DocumentHandler {
     explicit DocumentHandler(FixtureType& f) : _f(f), _builder(get_add_fields(f.has_attr2)) {}
     static constexpr uint32_t BUCKET_USED_BITS = 8;
     static DocumentId createDocId(uint32_t docId) {
-        return DocumentId(vespalib::make_string("id:searchdocument:"
-                                                "searchdocument::%u",
-                                                docId));
+        return DocumentId(std::format("id:searchdocument:searchdocument::{}", docId));
     }
     Document::UP createEmptyDoc(uint32_t docId) {
-        auto id = vespalib::make_string("id:searchdocument:searchdocument::%u", docId);
+        auto id = std::format("id:searchdocument:searchdocument::{}", docId);
         return _builder.make_document(id);
     }
     Document::UP createDoc(uint32_t docId, int64_t attr1Value, int64_t attr2Value) {
-        auto id = vespalib::make_string("id:searchdocument:searchdocument::%u", docId);
+        auto id = std::format("id:searchdocument:searchdocument::{}", docId);
         auto doc = _builder.make_document(id);
         doc->setValue("attr1", IntFieldValue(attr1Value));
         doc->setValue("attr2", IntFieldValue(attr2Value));
@@ -801,7 +820,7 @@ template <typename FixtureType> struct DocumentHandler {
     void putDoc(PutOperation& op) {
         IFeedView::SP  feedView = _f._subDb.getFeedView();
         vespalib::Gate gate;
-        _f.runInMaster([&]() {
+        _f.run_in_main_thread_service([&]() {
             feedView->preparePut(op);
             feedView->handlePut(FeedToken(), op);
             feedView->forceCommit(CommitParam(op.getSerialNum(), CommitParam::UpdateStats::SKIP),
@@ -812,7 +831,7 @@ template <typename FixtureType> struct DocumentHandler {
     void moveDoc(MoveOperation& op) {
         IFeedView::SP  feedView = _f._subDb.getFeedView();
         vespalib::Gate gate;
-        _f.runInMaster([&]() {
+        _f.run_in_main_thread_service([&]() {
             auto onDone = std::make_shared<vespalib::GateCallback>(gate);
             feedView->handleMove(op, onDone);
             feedView->forceCommit(CommitParam(op.getSerialNum(), CommitParam::UpdateStats::SKIP), onDone);
@@ -822,7 +841,7 @@ template <typename FixtureType> struct DocumentHandler {
     void removeDoc(RemoveOperation& op) {
         IFeedView::SP  feedView = _f._subDb.getFeedView();
         vespalib::Gate gate;
-        _f.runInMaster([&]() {
+        _f.run_in_main_thread_service([&]() {
             feedView->prepareRemove(op);
             feedView->handleRemove(FeedToken(), op);
             feedView->forceCommit(CommitParam(op.getSerialNum(), CommitParam::UpdateStats::SKIP),

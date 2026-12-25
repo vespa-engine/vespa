@@ -92,8 +92,8 @@ void diversify_2(const DictRange& range_in, const PostingStore& posting, Diversi
 
     DiversityRecorder<Result> recorder(filter, result);
     DictRange                 range(range_in);
-    using DataType = typename PostingStore::DataType;
-    using KeyDataType = typename PostingStore::KeyDataType;
+    using DataType = PostingStore::DataType;
+    using KeyDataType = PostingStore::KeyDataType;
     while (range.has_next() && (result.size() < filter.getMaxTotal())) {
         typename DictRange::Next dict_entry(range);
         posting.foreach_frozen(dict_entry.get().getData().load_acquire(), [&](uint32_t key, const DataType& data) {
@@ -125,8 +125,8 @@ void diversify_single(vespalib::datastore::EntryRef posting_idx, const PostingSt
     auto filter =
         DiversityFilter::create(diversity_attr, wanted_hits, max_per_group, cutoff_max_groups, cutoff_strict);
     DiversityRecorder<Result> recorder(*filter, result);
-    using DataType = typename PostingStore::DataType;
-    using KeyDataType = typename PostingStore::KeyDataType;
+    using DataType = PostingStore::DataType;
+    using KeyDataType = PostingStore::KeyDataType;
     posting.foreach_frozen(posting_idx,
                            [&](uint32_t key, const DataType& data) { recorder.push_back(KeyDataType(key, data)); });
     if (fragments.back() < result.size()) {

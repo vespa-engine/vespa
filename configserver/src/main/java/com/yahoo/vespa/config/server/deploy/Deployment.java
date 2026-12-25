@@ -125,10 +125,13 @@ public class Deployment implements com.yahoo.config.provision.Deployment {
     public void prepare() {
         if (prepared) return;
 
-        try (ActionTimer timer = applicationRepository.timerFor(params.get().getApplicationId(), ConfigServerMetrics.DEPLOYMENT_PREPARE_MILLIS.baseName())) {
+        try (ActionTimer timer = applicationRepository.timerFor(params.get().getApplicationId(),
+                                                                ConfigServerMetrics.DEPLOYMENT_PREPARE_MILLIS.baseName(),
+                                                                ConfigServerMetrics.DEPLOYMENT_PREPARE_FAILURES.baseName())) {
             configChangeActions = sessionRepository().prepareLocalSession(session, deployLogger, params.get(), clock.instant());
             prepared = true;
             logConfigChangeActions(configChangeActions(), deployLogger);
+            timer.success();
         } catch (Exception e) {
             log.log(Level.FINE, "Preparing session " + session.getSessionId() + " failed, deleting it");
             deleteSession();
@@ -150,7 +153,9 @@ public class Deployment implements com.yahoo.config.provision.Deployment {
         waitForResourcesOrTimeout(clusters, prepareParams, session, provisioner);
 
         var applicationId = session.getApplicationId();
-        try (ActionTimer timer = applicationRepository.timerFor(applicationId, ConfigServerMetrics.DEPLOYMENT_ACTIVATE_MILLIS.baseName())) {
+        try (ActionTimer timer = applicationRepository.timerFor(applicationId,
+                                                                ConfigServerMetrics.DEPLOYMENT_ACTIVATE_MILLIS.baseName(),
+                                                                ConfigServerMetrics.DEPLOYMENT_ACTIVATE_FAILURES.baseName())) {
             var timeoutBudget = prepareParams.getTimeoutBudget().assertNotTimedOut(() -> "Timeout exceeded when trying to activate '" + applicationId + "'");
 
             applyDeferredReconfigurationOfClusters();
@@ -160,6 +165,7 @@ public class Deployment implements com.yahoo.config.provision.Deployment {
             storeReindexing(applicationId);
             storeDeploymentConfig(applicationId);
 
+            timer.success();
             return configGeneration();
         }
     }
@@ -247,7 +253,14 @@ public class Deployment implements com.yahoo.config.provision.Deployment {
         // e.g. infrastructure applications; this is called for every activation, including bootstrap.
         deploymentConfigStore.get().storeHeapDumpRedaction(applicationId, spec.heapDumpRedaction(applicationId.instance()));
 
-        if ( ! Environment.from(applicationRepository.configserverConfig().environment()).isProduction()) return;
+        var telemetryExportConfig = session.telemetryExportConfig();
+
+        // Backup and block windows apply only in production. Telemetry export applies in all environments,
+        // also when the instance is not declared in the spec (e.g. manually deployed environments).
+        if ( ! Environment.from(applicationRepository.configserverConfig().environment()).isProduction()) {
+            deploymentConfigStore.get().store(applicationId, Optional.empty(), List.of(), telemetryExportConfig);
+            return;
+        }
 
         Optional<DeploymentInstanceSpec> instanceSpec = spec.instance(applicationId.instance());
         if (instanceSpec.isEmpty()) return;
@@ -269,7 +282,6 @@ public class Deployment implements com.yahoo.config.provision.Deployment {
                         cb.window().dateRange().endTime()))
                 .toList();
 
-        var telemetryExportConfig = session.telemetryExportConfig();
         deploymentConfigStore.get().store(applicationId, backup, blockWindows, telemetryExportConfig);
     }
 
@@ -372,20 +384,25 @@ public class Deployment implements com.yahoo.config.provision.Deployment {
         ActivationContext context = new ActivationContext(session.getSessionId(), params.isBootstrap());
         AtomicReference<Exception> lastException = new AtomicReference<>();
 
-        while (true) {
-            params.getTimeoutBudget().assertNotTimedOut(
-                    () -> "Timeout exceeded while waiting for application resources of '" + session.getApplicationId() + "'" +
-                          Optional.ofNullable(lastException.get()).map(e -> ". Last exception: " + Exceptions.toMessageString(e)).orElse(""),
-                    lastException.get());
-            try (ApplicationMutex lock = provisioner.get().lock(session.getApplicationId())) {
-                // Call to activate to make sure that everything is ready, but do not commit the transaction
-                ApplicationTransaction transaction = new ApplicationTransaction(lock, new NestedTransaction());
-                var clusterHosts = clusters.stream().map(cluster -> new ClusterHosts(cluster, hostsByCluster.get(cluster.id()))).toList();
-                provisioner.get().activate(clusterHosts, context, transaction);
-                return;
-            } catch (ApplicationLockException | TransientException e) {
-                lastException.set(e);
-                Sleeper.DEFAULT.sleep(durationBetweenResourceReadyChecks.toMillis());
+        try (ActionTimer timer = applicationRepository.timerFor(session.getApplicationId(),
+                                                                ConfigServerMetrics.DEPLOYMENT_WAIT_FOR_RESOURCES_MILLIS.baseName(),
+                                                                ConfigServerMetrics.DEPLOYMENT_WAIT_FOR_RESOURCES_FAILURES.baseName())) {
+            while (true) {
+                params.getTimeoutBudget().assertNotTimedOut(
+                        () -> "Timeout exceeded while waiting for application resources of '" + session.getApplicationId() + "'" +
+                              Optional.ofNullable(lastException.get()).map(e -> ". Last exception: " + Exceptions.toMessageString(e)).orElse(""),
+                        lastException.get());
+                try (ApplicationMutex lock = provisioner.get().lock(session.getApplicationId())) {
+                    // Call to activate to make sure that everything is ready, but do not commit the transaction
+                    ApplicationTransaction transaction = new ApplicationTransaction(lock, new NestedTransaction());
+                    var clusterHosts = clusters.stream().map(cluster -> new ClusterHosts(cluster, hostsByCluster.get(cluster.id()))).toList();
+                    provisioner.get().activate(clusterHosts, context, transaction);
+                    timer.success();
+                    return;
+                } catch (ApplicationLockException | TransientException e) {
+                    lastException.set(e);
+                    Sleeper.DEFAULT.sleep(durationBetweenResourceReadyChecks.toMillis());
+                }
             }
         }
     }

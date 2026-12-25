@@ -42,6 +42,7 @@ public final class SelectInputExpression extends CompositeExpression {
 
     @Override
     public DataType setInputType(DataType inputType, TypeContext context) {
+        verifyMultipartInputsAreConsumed();
         super.setInputType(inputType, context);
 
         DataType outputType = null;
@@ -59,6 +60,7 @@ public final class SelectInputExpression extends CompositeExpression {
 
     @Override
     public DataType setOutputType(DataType outputType, TypeContext context) {
+        verifyMultipartInputsAreConsumed();
         super.setOutputType(outputType, context);
 
         for (Pair<String, Expression> entry : cases) {
@@ -80,8 +82,16 @@ public final class SelectInputExpression extends CompositeExpression {
 
     @Override
     protected void doResolve(TypeContext context) {
+        verifyMultipartInputsAreConsumed();
         for (Pair<String, Expression> entry : cases)
             context.resolve(entry.getSecond());
+    }
+
+    /** A select_input discards the value of the case it executes. */
+    private void verifyMultipartInputsAreConsumed() {
+        for (Pair<String, Expression> entry : cases)
+            MultipartExpression.verifyDiscardedValueIsNotMultipart(entry.getSecond(),
+                                                                   ", inside the case, since select_input discards the value of a case");
     }
 
     @Override

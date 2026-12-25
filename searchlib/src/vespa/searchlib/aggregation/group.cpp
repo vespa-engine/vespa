@@ -14,6 +14,8 @@
 #include <vespa/vespalib/objects/visit.hpp>
 #include <vespa/vespalib/stllike/hash_set.hpp>
 
+#include <format>
+
 namespace search::aggregation {
 
 using search::expression::AggregationRefNode;
@@ -497,10 +499,9 @@ void Group::Value::validate_id_order() const {
     if (getChildrenSize() > 1) {
         for (size_t i = 1; i < getChildrenSize(); i++) {
             if (!(_children[i]->cmpId(*_children[i - 1]) > 0)) {
-                auto msg =
-                    vespalib::make_string("Group::Value::validate_id_order: Expected %s > %s, %u children",
-                                          child_id_as_string(i, _children[i]).c_str(),
-                                          child_id_as_string(i - 1, _children[i - 1]).c_str(), getChildrenSize());
+                auto msg = std::format("Group::Value::validate_id_order: Expected {} > {}, {} children",
+                                       child_id_as_string(i, _children[i]),
+                                       child_id_as_string(i - 1, _children[i - 1]), getChildrenSize());
                 throw vespalib::IllegalArgumentException(msg);
             }
         }
@@ -584,28 +585,28 @@ void Group::Value::visitMembers(vespalib::ObjectVisitor& visitor) const {
     visitor.openStruct("orderBy", "[]");
     visit(visitor, "size", getOrderBySize());
     for (size_t i = 0; i < getOrderBySize(); i++) {
-        visit(visitor, vespalib::make_string("[%lu]", i), getOrderBy(i));
+        visit(visitor, std::format("[{}]", i), getOrderBy(i));
     }
     visitor.closeStruct();
     //    visit(visitor, "aggregationResults",    _aggregationResults);
     visitor.openStruct("aggregationresults", "[]");
     visit(visitor, "size", getAggrSize());
     for (size_t i = 0; i < getAggrSize(); i++) {
-        visit(visitor, vespalib::make_string("[%lu]", i), getAggrCP(i));
+        visit(visitor, std::format("[{}]", i), getAggrCP(i));
     }
     visitor.closeStruct();
     //    visit(visitor, "expressionResults",     _expressionResults);
     visitor.openStruct("expressionResults", "[]");
     visit(visitor, "size", getExprSize());
     for (size_t i = 0; i < getExprSize(); i++) {
-        visit(visitor, vespalib::make_string("[%lu]", i), getExprCP(i));
+        visit(visitor, std::format("[{}]", i), getExprCP(i));
     }
     visitor.closeStruct();
     // visit(visitor, "children",              _children);
     visitor.openStruct("children", "[]");
     visit(visitor, "size", getChildrenSize());
     for (size_t i = 0; i < getChildrenSize(); i++) {
-        visit(visitor, vespalib::make_string("[%lu]", i), getChild(i));
+        visit(visitor, std::format("[{}]", i), getChild(i));
     }
     visitor.closeStruct();
     visit(visitor, "tag", _tag);

@@ -68,6 +68,7 @@ struct MyDocument {
     MyDocument(int id_in) : id(id_in), vec(), vec2() {}
     MyDocument(int id_in, std::string vec_in, std::string vec2_in = "")
         : id(id_in), vec(std::move(vec_in)), vec2(std::move(vec2_in)) {}
+    ~MyDocument();
     std::unique_ptr<Document> to_document(const DocumentTypeRepo& repo, const DataType& doc_type) const {
         auto result = std::make_unique<Document>(repo, doc_type, DocumentId(get_doc_id(id)));
         result->setValue("id", std::make_unique<IntFieldValue>(id));
@@ -76,6 +77,8 @@ struct MyDocument {
         return result;
     }
 };
+
+MyDocument::~MyDocument() = default;
 
 using DocumentVector = std::vector<MyDocument>;
 
@@ -97,7 +100,7 @@ std::ostream& operator<<(std::ostream& oss, const MyHit& hit) {
 
 class RequestBuilder {
 private:
-    vdslib::Parameters                 _params;
+    vdslib::Parameters                               _params;
     QueryBuilder<SimpleQueryNodeTypes>               _builder;
     int32_t                                          _term_id;
     bool                                             _use_protobuf;
@@ -127,6 +130,7 @@ public:
         summary_class("default");
         summary_count(10);
     }
+    ~RequestBuilder();
     RequestBuilder& set_param(const std::string& key, const std::string& value) {
         _params.set(key, value);
         return *this;
@@ -150,6 +154,13 @@ public:
                                             uint32_t target_hits, double score_threshold) {
         _builder.add_sparse_tensor_wand_term(query_tensor_name, field, _term_id++, Weight(100), target_hits,
                                              score_threshold);
+        _use_protobuf = true;
+        return *this;
+    }
+    // Sparse tensor dot product is only supported by the protobuf query tree
+    RequestBuilder& sparse_tensor_dot_product_term(SparseTensorDotProductTerm::Labels labels,
+                                                   const std::string&                 field) {
+        _builder.add_sparse_tensor_dot_product_term(std::move(labels), field, _term_id++, Weight(100));
         _use_protobuf = true;
         return *this;
     }
@@ -179,6 +190,8 @@ public:
         return _params;
     }
 };
+
+RequestBuilder::~RequestBuilder() = default;
 
 struct VisitorSession {
     std::unique_ptr<SearchVisitor> search_visitor;
@@ -339,10 +352,9 @@ void check_score_threshold_raised_by_hits(SearchVisitorTest& test, bool dump_fea
         // Unpacks match data a second time for the dump processor, which must not add the hit to the heap again
         builder.dump_features();
     }
-    auto res = test.execute_query(builder.build(), {{1, "tensor(x{}):{b:4}"},
-                                                    {2, "tensor(x{}):{b:3}"},
-                                                    {3, "tensor(x{}):{a:5}"},
-                                                    {4, "tensor(x{}):{a:7}"}});
+    auto res = test.execute_query(
+        builder.build(),
+        {{1, "tensor(x{}):{b:4}"}, {2, "tensor(x{}):{b:3}"}, {3, "tensor(x{}):{a:5}"}, {4, "tensor(x{}):{a:7}"}});
     // After documents 1 and 2 the heap is full with threshold 6, so document 3 does not match
     expect_hits({{1, 8.0}, {4, 7.0}, {2, 6.0}}, *res);
 }
@@ -355,17 +367,44 @@ TEST_F(SearchVisitorTest, sparse_tensor_wand_score_threshold_is_raised_by_hits) 
 }
 
 TEST_F(SearchVisitorTest, sparse_tensor_wand_searching_fieldset_sets_raw_score_per_field) {
-    auto res = execute_query(RequestBuilder()
-                                 .rank_profile("sparse_tensor_wand")
-                                 .sparse_tensor_wand_term("qt", "vecs", 1, 0.0)
-                                 .query_tensor("qt", "tensor(x{}):{a:1,b:2}")
-                                 .build(),
-                             {{1, "tensor(x{}):{a:1}", "tensor(x{}):{b:1}"},
-                              {2, "tensor(x{}):{a:3}"},
-                              {3, "", "tensor(x{}):{a:2.5}"}});
+    auto res = execute_query(
+        RequestBuilder()
+            .rank_profile("sparse_tensor_wand")
+            .sparse_tensor_wand_term("qt", "vecs", 1, 0.0)
+            .query_tensor("qt", "tensor(x{}):{a:1,b:2}")
+            .build(),
+        {{1, "tensor(x{}):{a:1}", "tensor(x{}):{b:1}"}, {2, "tensor(x{}):{a:3}"}, {3, "", "tensor(x{}):{a:2.5}"}});
     // Rank is rawScore(vec) + 1000 * rawScore(vec2). The best field score of document 1 (2) sets the
     // threshold, which document 2 (3) raises, so document 3 (2.5) does not match.
     expect_hits({{1, 2001.0}, {2, 3.0}}, *res);
+}
+
+TEST_F(SearchVisitorTest, sparse_tensor_dot_product_ranks_documents_by_dot_product) {
+    auto res = execute_query(RequestBuilder()
+                                 .rank_profile("sparse_tensor_wand")
+                                 .sparse_tensor_dot_product_term({{"a", 1.5}, {"b", -2.0}}, "vec")
+                                 .build(),
+                             {{1, "tensor(x{}):{a:1}"},
+                              {2, "tensor(x{}):{b:3}"},
+                              {3, "tensor(x{}):{c:5}"},
+                              {4, "tensor(x{}):{a:2,b:1}"},
+                              {5},
+                              {6, "tensor(x{}):{a:0,c:1}"}});
+    // Documents 3 (no overlapping labels) and 5 (no tensor) do not match, while document 6 matches with score 0
+    expect_hits({{1, 1.5}, {4, 1.0}, {6, 0.0}, {2, -6.0}}, *res);
+}
+
+TEST_F(SearchVisitorTest, sparse_tensor_dot_product_searching_fieldset_sets_raw_score_per_field) {
+    auto res = execute_query(RequestBuilder()
+                                 .rank_profile("sparse_tensor_wand")
+                                 .sparse_tensor_dot_product_term({{"a", 1.0}, {"b", 2.0}}, "vecs")
+                                 .build(),
+                             {{1, "tensor(x{}):{a:1}", "tensor(x{}):{b:1}"},
+                              {2, "tensor(x{}):{a:3}"},
+                              {3, "", "tensor(x{}):{a:2.5}"},
+                              {4, "tensor(x{}):{c:1}"}});
+    // Rank is rawScore(vec) + 1000 * rawScore(vec2)
+    expect_hits({{3, 2500.0}, {1, 2001.0}, {2, 3.0}}, *res);
 }
 
 TEST_F(SearchVisitorTest, visitor_only_require_weak_read_consistency) {
@@ -397,6 +436,20 @@ TEST_F(SearchVisitorTest, sorting_works) {
     check_sorting(*this, "+id", {{4, 14.0}, {5, 15.0}, {7, 17.0}}, {});
     check_sorting(*this, "-badid", {{7, 17.0}, {5, 15.0}, {4, 14.0}},
                   {"Cannot locate field 'badid' in field name registry"});
+    check_sorting(*this, "+m{\"k\"}", {{7, 17.0}, {5, 15.0}, {4, 14.0}},
+                  {"Sorting by a map value is not supported in streaming search (field 'm{\"k\"}')"});
+    check_sorting(*this, "+m{\"k\"} +id", {{4, 14.0}, {5, 15.0}, {7, 17.0}},
+                  {"Sorting by a map value is not supported in streaming search (field 'm{\"k\"}')"});
+    // A spec with only spaces has no levels; the hits stay in rank order.
+    check_sorting(*this, "   ", {{7, 17.0}, {5, 15.0}, {4, 14.0}}, {});
+}
+
+TEST_F(SearchVisitorTest, malformed_sort_spec_is_reported_and_hits_stay_in_rank_order) {
+    // The container allows '-' in sort field names, the backend parser does not.
+    check_sorting(*this, "+id-x", {{7, 17.0}, {5, 15.0}, {4, 14.0}},
+                  {"Failed parsing sortspec '+id-x': Unexpected '-x' after sort level in '+id-x'"});
+    check_sorting(*this, "+id +[foo]", {{7, 17.0}, {5, 15.0}, {4, 14.0}},
+                  {"Failed parsing sortspec '+id +[foo]': Bad bracketed name in sort spec: [foo]"});
 }
 
 } // namespace streaming

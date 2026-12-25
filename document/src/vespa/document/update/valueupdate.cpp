@@ -12,8 +12,7 @@
 #include "tensor_modify_update.h"
 #include "tensor_remove_update.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
-
+#include <format>
 #include <stdexcept>
 
 namespace document {
@@ -64,7 +63,8 @@ std::unique_ptr<ValueUpdate> ValueUpdate::create(ValueUpdateType type) {
     case TensorRemove:
         return std::unique_ptr<TensorRemoveUpdate>(new TensorRemoveUpdate());
     default:
-        throw std::runtime_error(vespalib::make_string("Could not find a class for classId %d(%x)", type, type));
+        throw std::runtime_error(std::format("Could not find a class for classId {}({:x})", static_cast<int>(type),
+                                             static_cast<int>(type)));
     }
 }
 

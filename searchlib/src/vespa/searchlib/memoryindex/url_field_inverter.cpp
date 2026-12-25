@@ -11,11 +11,10 @@
 #include <vespa/searchlib/util/url.h>
 #include <vespa/vespalib/text/lowercase.h>
 #include <vespa/vespalib/text/utf8.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <stdexcept>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".memoryindex.url_field_inverter");
 
 namespace search::memoryindex {
@@ -57,7 +56,6 @@ using document::WeightedSetFieldValue;
 using search::index::Schema;
 using search::index::schema::CollectionType;
 using search::util::URL;
-using vespalib::make_string;
 
 void UrlFieldInverter::startDoc(uint32_t docId) {
     _all->startDoc(docId);
@@ -161,7 +159,7 @@ void UrlFieldInverter::processUrlOldStyle(const std::string& s, const Document& 
             _all->addWord(tokenRef, doc);
             break;
         default:
-            LOG(warning, "Ignoring unknown Uri token '%s'.", token);
+            LOGF(warning, "Ignoring unknown Uri token '{}'.", token);
         }
     }
     _hostname->addWord(HOSTNAME_END, doc);

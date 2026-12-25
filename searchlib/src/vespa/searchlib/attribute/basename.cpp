@@ -2,17 +2,38 @@
 
 #include "basename.h"
 
+#include <format>
+#include <utility>
+
 namespace search::attribute {
 
-BaseName::BaseName(std::string_view base, std::string_view name) : string(base), _name(name) {
-    if (!empty()) {
-        push_back('/');
-    }
-    append(name);
+namespace {
+
+std::string join(std::string_view base, std::string_view name) {
+    auto sep = base.empty() ? "" : "/";
+    return std::format("{}{}{}", base, sep, name);
 }
 
-BaseName::BaseName(std::string_view s) : string(s), _name(createAttributeName(s)) {
+std::pair<std::string_view, std::string_view> split(std::string_view path) {
+    auto pos = path.rfind('/');
+    if (pos == std::string_view::npos) {
+        return {"", path};
+    } else {
+        return {path.substr(0, pos), path.substr(pos + 1)};
+    }
 }
+
+} // namespace
+
+BaseName::BaseName(std::string_view base, std::string_view name) : BaseName(join(base, name)) {
+}
+
+BaseName::BaseName(std::string_view s) : _full_path(s) {
+    const auto [dir, attr] = split(_full_path);
+    _dir_path_len = dir.size();
+    _attribute_name = attr;
+}
+
 BaseName& BaseName::operator=(std::string_view s) {
     BaseName n(s);
     std::swap(*this, n);
@@ -21,22 +42,8 @@ BaseName& BaseName::operator=(std::string_view s) {
 
 BaseName::~BaseName() = default;
 
-std::string BaseName::createAttributeName(std::string_view s) {
-    size_t p(s.rfind('/'));
-    if (p == string::npos) {
-        return std::string(s);
-    } else {
-        return std::string(s.substr(p + 1));
-    }
-}
-
-std::string BaseName::getDirName() const {
-    size_t p = rfind('/');
-    if (p == string::npos) {
-        return "";
-    } else {
-        return substr(0, p);
-    }
+std::string_view BaseName::getDirName() const noexcept {
+    return std::string_view(_full_path).substr(0, _dir_path_len);
 }
 
 } // namespace search::attribute

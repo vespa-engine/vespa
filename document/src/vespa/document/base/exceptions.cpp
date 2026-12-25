@@ -4,10 +4,10 @@
 
 #include <vespa/document/datatype/datatype.h>
 #include <vespa/document/fieldvalue/document.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using vespalib::IllegalStateException;
-using vespalib::make_string_short::fmt;
 
 namespace document {
 
@@ -20,8 +20,8 @@ VESPA_IMPLEMENT_EXCEPTION_SPINE(FieldNotFoundException);
 
 InvalidDataTypeException::InvalidDataTypeException(const DataType& actual, const DataType& expected,
                                                    const std::string& location)
-    : IllegalStateException(fmt("Got %s while expecting %s. These types are not compatible.",
-                                actual.toString().c_str(), expected.toString().c_str()),
+    : IllegalStateException(std::format("Got {} while expecting {}. These types are not compatible.",
+                                        actual.toString(), expected.toString()),
                             location, 1),
       _actual(actual),
       _expected(expected) {
@@ -32,8 +32,8 @@ InvalidDataTypeException::~InvalidDataTypeException() = default;
 InvalidDataTypeConversionException::InvalidDataTypeConversionException(const DataType&    actual,
                                                                        const DataType&    expected,
                                                                        const std::string& location)
-    : IllegalStateException(
-          fmt("%s cannot be converted to %s.", actual.toString().c_str(), expected.toString().c_str()), location, 1),
+    : IllegalStateException(std::format("{} cannot be converted to {}.", actual.toString(), expected.toString()),
+                            location, 1),
       _actual(actual),
       _expected(expected) {
 }
@@ -43,7 +43,7 @@ DocumentTypeNotFoundException::DocumentTypeNotFoundException(std::string name, c
 }
 
 DataTypeNotFoundException::DataTypeNotFoundException(int id, const std::string& location)
-    : Exception(fmt("Data type with id %d not found", id), location, 1) {
+    : Exception(std::format("Data type with id {} not found", id), location, 1) {
 }
 
 DataTypeNotFoundException::DataTypeNotFoundException(const std::string& name, const std::string& location)
@@ -53,7 +53,7 @@ DataTypeNotFoundException::DataTypeNotFoundException(const std::string& name, co
 DataTypeNotFoundException::~DataTypeNotFoundException() = default;
 
 AnnotationTypeNotFoundException::AnnotationTypeNotFoundException(int id, const std::string& location)
-    : Exception(fmt("Data type with id %d not found", id), location, 1) {
+    : Exception(std::format("Data type with id {} not found", id), location, 1) {
 }
 
 FieldNotFoundException::FieldNotFoundException(std::string fieldName, const std::string& location)
@@ -63,10 +63,11 @@ FieldNotFoundException::FieldNotFoundException(std::string fieldName, const std:
 }
 
 FieldNotFoundException::FieldNotFoundException(int fieldId, int16_t serializationVersion, const std::string& location)
-    : Exception((serializationVersion < Document::getNewestSerializationVersion())
-                    ? fmt("Field with id %i (serialization version %d) not found", fieldId, serializationVersion)
-                    : fmt("Field with id %i not found", fieldId),
-                location, 1),
+    : Exception(
+          (serializationVersion < Document::getNewestSerializationVersion())
+              ? std::format("Field with id {} (serialization version {}) not found", fieldId, serializationVersion)
+              : std::format("Field with id {} not found", fieldId),
+          location, 1),
       _fieldName(),
       _fieldId(fieldId) {
 }

@@ -1,0 +1,247 @@
+// Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
+package com.yahoo.vespa.model.container.component;
+
+import ai.vespa.embedding.config.GgufEmbedderConfig;
+import com.yahoo.config.ModelReference;
+import com.yahoo.config.model.deploy.DeployState;
+import com.yahoo.language.process.Embedder;
+import com.yahoo.text.XML;
+import com.yahoo.vespa.model.container.ApplicationContainerCluster;
+import com.yahoo.vespa.model.container.ml.GgufModelSpec;
+import com.yahoo.vespa.model.container.ml.LlamacppModelOptions;
+import org.w3c.dom.Element;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static com.yahoo.text.XML.getChildValue;
+import static com.yahoo.vespa.model.container.ContainerModelEvaluation.GGUF_EMBEDDER_CLASS;
+import static com.yahoo.vespa.model.container.ContainerModelEvaluation.INTEGRATION_BUNDLE_NAME;
+import static com.yahoo.vespa.model.container.component.EmbedderPrependConfig.parsePrependElement;
+import static com.yahoo.vespa.model.container.xml.ModelIdResolver.GGUF_MODEL;
+
+/**
+ * Configuration builder for the GGUF embedder component, which embeds with a GGUF model through llama.cpp.
+ *
+ * @author ingridhabrekke
+ * @author glebashnik
+ */
+public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.Producer, EmbedderComponent {
+
+    private final ApplicationContainerCluster cluster;
+    private final ModelReference embeddingModel;
+    private final Optional<ModelReference> multimodalProjector;
+    private final Integer imageMinTokens;
+    private final Integer imageMaxTokens;
+    private final Integer maxPromptTokens;
+    private final Boolean normalize;
+    private final GgufEmbedderConfig.PoolingType.Enum poolingType;
+    private final List<PromptTemplate> promptTemplates;
+    private final Boolean applyChatTemplate;
+    private final String systemPromptQuery;
+    private final String systemPromptDocument;
+    private final Integer parallel;
+    private final Integer contextSize;
+    private final Integer logicalMaxBatchSize;
+    private final Integer physicalMaxBatchSize;
+    private final Integer gpuLayers;
+    private final Integer seed;
+    private final Double threads;
+    private final Double batchThreads;
+
+    public GgufEmbedder(ApplicationContainerCluster cluster, Element xml, DeployState state) {
+        super(GGUF_EMBEDDER_CLASS, INTEGRATION_BUNDLE_NAME, xml);
+        this.cluster = cluster;
+        var model = Model.fromXml(state, xml, "transformer-model", Set.of(GGUF_MODEL)).orElseThrow();
+        var projector = Model.fromXml(state, xml, "multimodal-projector", Set.of(GGUF_MODEL));
+        embeddingModel = model.modelReference();
+        multimodalProjector = projector.map(Model::modelReference);
+        imageMinTokens = getChildValue(xml, "image-min-tokens").map(Integer::parseInt).orElse(null);
+        imageMaxTokens = getChildValue(xml, "image-max-tokens").map(Integer::parseInt).orElse(null);
+        maxPromptTokens = getChildValue(xml, "max-tokens").map(Integer::parseInt).orElse(null);
+        normalize = getChildValue(xml, "normalize").map(Boolean::parseBoolean).orElse(null);
+        poolingType = getChildValue(xml, "pooling-strategy")
+                .map(value -> GgufEmbedderConfig.PoolingType.Enum.valueOf(value.toUpperCase(Locale.ROOT)))
+                .orElse(null);
+        var embedderName = "GGUF embedder '" + getComponentId() + "' in cluster '" + cluster.getName() + "'";
+        var prepend = parsePrependElement(xml);
+        promptTemplates = prepend == null ? parsePromptTemplates(xml, embedderName)
+                                          : prependTemplates(xml, prepend, multimodalProjector.isPresent(), embedderName);
+        applyChatTemplate = getChildValue(xml, "apply-chat-template").map(Boolean::parseBoolean).orElse(null);
+        var systemPrompt = XML.getChild(xml, "system-prompt");
+        systemPromptQuery = systemPrompt == null ? null : systemPromptText(systemPrompt, "query");
+        systemPromptDocument = systemPrompt == null ? null : systemPromptText(systemPrompt, "document");
+        parallel = getChildValue(xml, "parallel").map(Integer::parseInt).orElse(null);
+        contextSize = getChildValue(xml, "context-size").map(Integer::parseInt).orElse(null);
+        logicalMaxBatchSize = getChildValue(xml, "logical-max-batch-size").map(Integer::parseInt).orElse(null);
+        physicalMaxBatchSize = getChildValue(xml, "physical-max-batch-size").map(Integer::parseInt).orElse(null);
+        gpuLayers = getChildValue(xml, "gpu-layers").map(Integer::parseInt).orElse(null);
+        seed = getChildValue(xml, "seed").map(Integer::parseInt).orElse(null);
+        threads = getChildValue(xml, "threads").map(Double::parseDouble).orElse(null);
+        batchThreads = getChildValue(xml, "batch-threads").map(Double::parseDouble).orElse(null);
+
+        cluster.registerMlModel(new GgufModelSpec(model.mlModelFile(), projector.map(Model::mlModelFile), llamacppModelOptions()));
+    }
+
+    // The config has the defaults of the options which services.xml leaves out.
+    private LlamacppModelOptions llamacppModelOptions() {
+        var builder = new GgufEmbedderConfig.Builder();
+        getConfig(builder);
+        return LlamacppModelOptions.of(new GgufEmbedderConfig(builder));
+    }
+
+    @Override
+    public void getConfig(GgufEmbedderConfig.Builder b) {
+        b.embeddingModel(embeddingModel);
+        multimodalProjector.ifPresent(reference -> b.multimodalProjector(new GgufEmbedderConfig.MultimodalProjector.Builder().model(reference)));
+        if (imageMinTokens != null) b.imageMinTokens(imageMinTokens);
+        if (imageMaxTokens != null) b.imageMaxTokens(imageMaxTokens);
+        if (maxPromptTokens != null) b.maxPromptTokens(maxPromptTokens);
+        if (normalize != null) b.normalize(normalize);
+        if (poolingType != null) b.poolingType(poolingType);
+        for (var template : promptTemplates) {
+            if (template.isForQueries()) b.promptTemplateQuery(template.template());
+            if (template.isForDocuments()) b.promptTemplateDocument(template.template());
+        }
+        if (applyChatTemplate != null) b.applyChatTemplate(applyChatTemplate);
+        if (systemPromptQuery != null) b.systemPromptQuery(systemPromptQuery);
+        if (systemPromptDocument != null) b.systemPromptDocument(systemPromptDocument);
+        if (parallel != null) b.parallel(parallel);
+        if (contextSize != null) b.contextSize(contextSize);
+        if (logicalMaxBatchSize != null) b.logicalMaxBatchSize(logicalMaxBatchSize);
+        if (physicalMaxBatchSize != null) b.physicalMaxBatchSize(physicalMaxBatchSize);
+        if (gpuLayers != null) b.gpuLayers(gpuLayers);
+        if (seed != null) b.seed(seed);
+        if (threads != null) b.threads(threads);
+        if (batchThreads != null) b.batchThreads(batchThreads);
+    }
+
+    /**
+     * Images need the multimodal projector, and only Triton's llama.cpp backend loads one.
+     * This method assumes that the projector has a vision encoder, since the deployment cannot read the projector file.
+     * llama.cpp puts an image into the model's token sequence, so a model which takes an image also takes it
+     * with a text.
+     */
+    @Override
+    public Set<Set<Embedder.Modality>> supportedModalities() {
+        if (multimodalProjector.isEmpty() || ! cluster.usesTritonForLlamacpp())
+            return Set.of(Set.of(Embedder.Modality.TEXT));
+        return Set.of(Set.of(Embedder.Modality.TEXT), Set.of(Embedder.Modality.IMAGE),
+                      Set.of(Embedder.Modality.TEXT, Embedder.Modality.IMAGE));
+    }
+
+    /** The destination of a prompt template, where ALL is both queries and documents. */
+    private enum Destination { ALL, QUERY, DOCUMENT }
+
+    /** A prompt template for one destination, or for both. */
+    private record PromptTemplate(Destination destination, String template) {
+
+        boolean isForQueries() { return destination == Destination.QUERY || destination == Destination.ALL; }
+
+        boolean isForDocuments() { return destination == Destination.DOCUMENT || destination == Destination.ALL; }
+
+    }
+
+    /** Matches a placeholder of a prompt template, such as {text}. */
+    public static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z_][A-Za-z0-9_-]*)}");
+
+    /** Returns the modalities of the placeholders {text} and {image} in the template. */
+    public static Set<Embedder.Modality> modalitiesOf(String template) {
+        var modalities = EnumSet.noneOf(Embedder.Modality.class);
+        if (template.contains("{text}")) modalities.add(Embedder.Modality.TEXT);
+        if (template.contains("{image}")) modalities.add(Embedder.Modality.IMAGE);
+        return modalities;
+    }
+
+    /** Returns the prompt templates. An element with neither query nor document is for both destinations. */
+    private static List<PromptTemplate> parsePromptTemplates(Element xml, String embedderName) {
+        var templates = new ArrayList<PromptTemplate>();
+        for (var element : XML.getChildren(xml, "prompt-template")) {
+            var query = XML.getChild(element, "query");
+            var document = XML.getChild(element, "document");
+
+            if (query == null && document == null) {
+                templates.add(new PromptTemplate(Destination.ALL, element.getTextContent()));
+                continue;
+            }
+
+            if (query != null && document != null) {
+                // The config holds query and document templates in separate lists, so this pairing exists only here
+                var queryModalities = modalitiesOf(query.getTextContent());
+                var documentModalities = modalitiesOf(document.getTextContent());
+                if ( ! queryModalities.equals(documentModalities))
+                    throw new IllegalArgumentException(embedderName + ": the query and document templates of a <prompt-template> " +
+                                                       "must have the same placeholders, but the query template has " +
+                                                       describe(queryModalities) + " and the document template has " +
+                                                       describe(documentModalities));
+            }
+
+            if (query != null) templates.add(new PromptTemplate(Destination.QUERY, query.getTextContent()));
+
+            if (document != null) templates.add(new PromptTemplate(Destination.DOCUMENT, document.getTextContent()));
+        }
+
+        return List.copyOf(templates);
+    }
+
+    /** Returns the prompt templates which put the prefix of {@code <prepend>} before each input. */
+    private static List<PromptTemplate> prependTemplates(Element xml, EmbedderPrependConfig prepend, boolean hasProjector,
+                                                         String embedderName) {
+        // Without this check, <prepend> would replace the <prompt-template> elements without notice
+        if ( ! XML.getChildren(xml, "prompt-template").isEmpty())
+            throw new IllegalArgumentException(embedderName + ": <prepend> and <prompt-template> cannot be combined: " +
+                                               "put the prefix into the prompt templates");
+
+        for (var prefix : Stream.of(prepend.query(), prepend.document()).filter(Objects::nonNull).toList()) {
+            // A prompt template has no escape for a literal {name}
+            var placeholder = PLACEHOLDER.matcher(prefix);
+            if (placeholder.find())
+                throw new IllegalArgumentException(embedderName + ": the <prepend> prefix '" + prefix + "' cannot contain " +
+                                                   placeholder.group() + ", since prompt templates read it as a placeholder");
+        }
+
+        var templates = new ArrayList<PromptTemplate>();
+        addPrefixTemplates(templates, Destination.QUERY, prepend.query(), hasProjector);
+        addPrefixTemplates(templates, Destination.DOCUMENT, prepend.document(), hasProjector);
+        return List.copyOf(templates);
+    }
+
+    private static void addPrefixTemplates(List<PromptTemplate> templates, Destination destination, String prefix,
+                                           boolean hasProjector) {
+        // A destination without a prefix gets templates too, so that every input has a template
+        var fixedText = prefix == null || prefix.isBlank() ? "" : prefix;
+        templates.add(new PromptTemplate(destination, fixedText + "{text}"));
+        if ( ! hasProjector) return;
+
+        templates.add(new PromptTemplate(destination, fixedText + "{image}"));
+        templates.add(new PromptTemplate(destination, fixedText + "{text} {image}"));
+    }
+
+    /**
+     * Returns the system prompt of a destination.
+     * An element without query and document children is a system prompt for both destinations.
+     */
+    private static String systemPromptText(Element systemPrompt, String destination) {
+        if (XML.getChild(systemPrompt, "query") == null && XML.getChild(systemPrompt, "document") == null)
+            return systemPrompt.getTextContent();
+        return childText(systemPrompt, destination);
+    }
+
+    private static String childText(Element parent, String name) {
+        var child = XML.getChild(parent, name);
+        return child == null ? null : child.getTextContent();
+    }
+
+    private static String describe(Set<Embedder.Modality> modalities) {
+        if (modalities.isEmpty()) return "no {text} or {image}";
+        return modalities.size() == 2 ? "text and image" : modalities.iterator().next().name().toLowerCase(Locale.ROOT);
+    }
+
+}

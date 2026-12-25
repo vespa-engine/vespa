@@ -35,8 +35,6 @@ protected:
 public:
     // Whether this iterator is considered a filter, independent of attribute vector settings (ref rank: filter).
     static constexpr bool filter_search = false;
-    // Whether this iterator requires btree iterators for all tokens/terms used by the operator.
-    static constexpr bool require_btree_iterators = false;
     // Whether this supports creating a hash filter iterator;
     static constexpr bool supports_hash_filter = true;
 

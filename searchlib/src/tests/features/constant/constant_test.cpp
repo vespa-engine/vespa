@@ -11,7 +11,8 @@
 #include <vespa/searchlib/fef/test/ftlib.h>
 #include <vespa/searchlib/fef/test/indexenvironment.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using search::feature_t;
 using namespace search::fef;
@@ -25,7 +26,6 @@ using vespalib::eval::SimpleValue;
 using vespalib::eval::TensorSpec;
 using vespalib::eval::Value;
 using vespalib::eval::ValueType;
-using vespalib::make_string_short::fmt;
 
 namespace {
 
@@ -64,8 +64,8 @@ protected:
     }
     void addTypeValue(const std::string& name, const std::string& type, const std::string& value) {
         auto& props = test.getIndexEnv().getProperties();
-        auto  type_prop = fmt("constant(%s).type", name.c_str());
-        auto  value_prop = fmt("constant(%s).value", name.c_str());
+        auto  type_prop = std::format("constant({}).type", name);
+        auto  value_prop = std::format("constant({}).value", name);
         props.add(type_prop, type);
         props.add(value_prop, value);
     }

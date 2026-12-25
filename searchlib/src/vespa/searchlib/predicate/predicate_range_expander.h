@@ -4,7 +4,8 @@
 
 #include "predicate_hash.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
+#include <format>
+#include <string_view>
 
 namespace search::predicate {
 
@@ -15,12 +16,12 @@ namespace search::predicate {
  * It is tested through document_features_store_test.cpp.
  */
 class PredicateRangeExpander {
-    static void debugLog(const char* format_str, const char* msg);
+    static void debugLog(std::string_view kind, std::string_view partition);
 
     template <typename InsertIt>
     static void addEdgePartition(const char* label, uint64_t value, bool negative, InsertIt out) {
-        std::string to_hash = vespalib::make_string("%s%s%" PRIu64, label, negative ? "=-" : "=", value);
-        debugLog("Hashing edge partition %s", to_hash.c_str());
+        auto to_hash = std::format("{}{}{}", label, negative ? "=-" : "=", value);
+        debugLog("edge partition", to_hash);
         *out++ = PredicateHash::hash64(to_hash);
     }
 
@@ -33,9 +34,8 @@ class PredicateRangeExpander {
             if (negative) {
                 std::swap(to, from);
             }
-            std::string to_hash =
-                vespalib::make_string("%s%s%" PRIu64 "-%" PRIu64, label, negative ? "=-" : "=", from, to);
-            debugLog("Hashing partition %s", to_hash.c_str());
+            auto to_hash = std::format("{}{}{}-{}", label, negative ? "=-" : "=", from, to);
+            debugLog("partition", to_hash);
             *out++ = PredicateHash::hash64(to_hash);
         }
     }

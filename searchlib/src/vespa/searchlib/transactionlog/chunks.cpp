@@ -5,8 +5,8 @@
 #include <vespa/check_require.h>
 #include <vespa/vespalib/data/databuffer.h>
 #include <vespa/vespalib/util/compressor.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <stdexcept>
 
 using std::make_unique;
@@ -17,14 +17,13 @@ using vespalib::nbostream;
 using vespalib::compression::compress;
 using vespalib::compression::CompressionConfig;
 using vespalib::compression::decompress;
-using vespalib::make_string_short::fmt;
 
 namespace search::transactionlog {
 
 namespace {
 void verifyCrc(nbostream& is, Encoding::Crc crcType) {
     if (is.size() < sizeof(int32_t) * 2) {
-        throw runtime_error(fmt("Not even room for the crc and length. Only %zu bytes left", is.size()));
+        throw runtime_error(std::format("Not even room for the crc and length. Only {} bytes left", is.size()));
     }
     size_t start = is.rp();
     is.adjustReadPos(is.size() - sizeof(int32_t));
@@ -33,7 +32,7 @@ void verifyCrc(nbostream& is, Encoding::Crc crcType) {
     is.rp(start);
     int32_t crcVerify = Encoding::calcCrc(crcType, is.data() + start, is.size() - sizeof(crc));
     if (crc != crcVerify) {
-        throw runtime_error(fmt("Got bad crc : crcVerify = %d, expected %d", crcVerify, crc));
+        throw runtime_error(std::format("Got bad crc : crcVerify = {}, expected {}", crcVerify, crc));
     }
 }
 

@@ -356,7 +356,7 @@ public class QueryProfileTestCase {
     void testEscaping() {
         QueryProfile profile = new QueryProfile("test");
         var q = """
-        select * from sources * where
+        select * where
         (
             rank(
                 {grammar:"tokenize"}userInput(@query),

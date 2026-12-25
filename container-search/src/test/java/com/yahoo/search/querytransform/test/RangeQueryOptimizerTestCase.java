@@ -61,23 +61,23 @@ public class RangeQueryOptimizerTestCase {
     @Test
     void testSameElementOptimizing() {
         assertOptimizedYql("myStruct:{f1:[17;18]}",
-                           "select * from sources * where myStruct contains sameElement(f1>=17, f1<=18)");
+                           "select * where myStruct contains sameElement(f1>=17, f1<=18)");
         assertOptimizedYql("myStruct:{f1:[17;] f2:[;18]}",
-                           "select * from sources * where myStruct contains sameElement(f1>=17, f2<=18)");
+                           "select * where myStruct contains sameElement(f1>=17, f2<=18)");
 
         assertOptimizedYql("myStructArray:{f1Array:[17;18]}",
-                           "select * from sources * where myStructArray contains sameElement(f1Array>=17, f1Array<=18)");
+                           "select * where myStructArray contains sameElement(f1Array>=17, f1Array<=18)");
         assertOptimizedYql("myStructArray:{f1Array:[17;] f2Array:[;18]}",
-                           "select * from sources * where myStructArray contains sameElement(f1Array>=17, f2Array<=18)");
+                           "select * where myStructArray contains sameElement(f1Array>=17, f2Array<=18)");
     }
 
     @Test
     void testStructFieldRangeOptimizing() {
         assertOptimizedYql("AND myStruct.f1:<10;20>",
-                           "select * from sources * where myStruct.f1 > 10 and myStruct.f1 < 20");
+                           "select * where myStruct.f1 > 10 and myStruct.f1 < 20");
         // Different map entries may match each range
         assertOptimizedYql("AND myMap.value.weight:>10 myMap.value.weight:<20",
-                           "select * from sources * where myMap.value.weight > 10 and myMap.value.weight < 20");
+                           "select * where myMap.value.weight > 10 and myMap.value.weight < 20");
     }
 
     @Test
@@ -186,7 +186,7 @@ public class RangeQueryOptimizerTestCase {
 
     @Test
     void testOptimizedYQLQuery() {
-        Query query = new Query("/?query=select%20%2A%20from%20sources%20%2A%20where%20%28range%28s%2C%20100000%2C%20100000%29%20OR%20range%28t%2C%20-20000000000L%2C%20-20000000000L%29%20OR%20range%28t%2C%2030%2C%2030%29%29%3B&type=yql");
+        Query query = new Query("/?query=select%20%2A%20where%20%28range%28s%2C%20100000%2C%20100000%29%20OR%20range%28t%2C%20-20000000000L%2C%20-20000000000L%29%20OR%20range%28t%2C%2030%2C%2030%29%29%3B&type=yql");
         assertOptimized("YQL usage of the IntItem API works", "OR s:100000 t:-20000000000 t:30", query);
     }
 

@@ -52,7 +52,7 @@ public class FilterIntersectionsSearcherTest {
             Set.of("type:product", "instock:false", "tier:premium", "brand:acme"),
             Set.of("type:service", "instock:true",  "tier:premium"));
 
-    private static final String BASE_YQL = "select * from sources * where type contains \"product\""; // 4 out of 5
+    private static final String BASE_YQL = "select * where type contains \"product\""; // 4 out of 5
 
     private static final String FILTERS = """
             [{"name": "instock", "where": "instock contains \\"true\\""},

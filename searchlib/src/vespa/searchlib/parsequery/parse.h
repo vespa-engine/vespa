@@ -66,9 +66,10 @@ public:
         ITEM_NUMERIC_IN = 32,
         ITEM_LABEL_WRAPPER = 33,
         ITEM_STRING_RANGE_TERM = 34,
-        ITEM_SPARSE_TENSOR_WAND = 35, // protobuf only, never in a stack dump
+        ITEM_SPARSE_TENSOR_WAND = 35,        // protobuf only, never in a stack dump
+        ITEM_SPARSE_TENSOR_DOT_PRODUCT = 36, // protobuf only, never in a stack dump
         // sentinel, kept last: it moves up as item types are added
-        ITEM_UNDEF = 36,
+        ITEM_UNDEF = 37,
     };
 
     /*
@@ -141,6 +142,8 @@ public:
             return TermType::NEAREST_NEIGHBOR;
         case ParseItem::ITEM_SPARSE_TENSOR_WAND:
             return TermType::SPARSE_TENSOR_WAND;
+        case ParseItem::ITEM_SPARSE_TENSOR_DOT_PRODUCT:
+            return TermType::SPARSE_TENSOR_DOT_PRODUCT;
         default:
             return TermType::WORD;
         }

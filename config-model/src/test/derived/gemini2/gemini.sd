@@ -13,19 +13,19 @@ schema gemini {
     rank-profile test {
 
         function wrapper2(x) {
-            expression: x
+            x
         }
 
 		function wrapper1(x) {
-			expression: wrapper2(x)
+			wrapper2(x)
 		}
 
         function toplevel() {
-            expression: wrapper1(attribute(right))
+            wrapper1(attribute(right))
         }
 
         function interfering() {
-            expression: wrapper1(attribute(wrong))
+            wrapper1(attribute(wrong))
         }
 
     }

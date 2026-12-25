@@ -8,11 +8,11 @@
 #include <vespa/searchlib/common/fileheadercontext.h>
 #include <vespa/searchlib/util/disk_space_calculator.h>
 #include <vespa/vespalib/data/fileheader.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <filesystem>
+#include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".transactionlog.domainpart");
 
 using search::common::FileHeaderContext;
@@ -25,7 +25,6 @@ using vespalib::IllegalHeaderException;
 using vespalib::nbostream;
 using vespalib::nbostream_longlivedbuf;
 using vespalib::alloc::Alloc;
-using vespalib::make_string_short::fmt;
 
 namespace search::transactionlog {
 
@@ -44,40 +43,40 @@ void addPacket(Packet& packet, const Packet::Entry& e) __attribute__((noinline))
 bool tailOfFileIsZero(FastOS_FileInterface& file, int64_t lastKnownGoodPos) __attribute__((noinline));
 
 void addPacket(Packet& packet, const Packet::Entry& e) {
-    LOG(spam, "Adding serial #%" PRIu64 ", of type %d and size %zd into packet of size %zu and %zu bytes", e.serial(),
-        e.type(), e.data().size(), packet.size(), packet.sizeBytes());
+    LOGF(spam, "Adding serial #{}, of type {} and size {} into packet of size {} and {} bytes", e.serial(), e.type(),
+         e.data().size(), packet.size(), packet.sizeBytes());
     packet.add(e);
 }
 
 void handleSync(FastOS_FileInterface& file) {
     if (file.IsOpened() && !file.Sync()) {
         int osError = errno;
-        throw runtime_error(fmt("Failed to synchronize file '%s' of size %" PRId64 " due to '%s'. "
-                                "Does not know how to handle this so throwing an exception.",
-                                file.GetFileName(), file.getSize(), getErrorString(osError).c_str()));
+        throw runtime_error(std::format("Failed to synchronize file '{}' of size {} due to '{}'. "
+                                        "Does not know how to handle this so throwing an exception.",
+                                        file.GetFileName(), file.getSize(), getErrorString(osError)));
     }
 }
 
 string handleWriteError(const char* text, FastOS_FileInterface& file, int64_t lastKnownGoodPos, SerialNumRange range,
                         int bufLen) {
     string last(getLastErrorString());
-    string e(fmt("%s. File '%s' at position %" PRId64 " for entries [%" PRIu64 ", %" PRIu64 "] of length %u. "
-                 "OS says '%s'. Rewind to last known good position %" PRId64 ".",
-                 text, file.GetFileName(), file.getPosition(), range.from(), range.to(), bufLen, last.c_str(),
-                 lastKnownGoodPos));
-    LOG(error, "%s", e.c_str());
+    string e(std::format("{}. File '{}' at position {} for entries [{}, {}] of length {}. "
+                         "OS says '{}'. Rewind to last known good position {}.",
+                         text, file.GetFileName(), file.getPosition(), range.from(), range.to(), bufLen, last,
+                         lastKnownGoodPos));
+    LOGF(error, "{}", e);
     if (!file.SetPosition(lastKnownGoodPos)) {
         last = getLastErrorString();
-        throw runtime_error(fmt("Failed setting position %" PRId64 " of file '%s' of size %" PRId64 " : OS says '%s'",
-                                lastKnownGoodPos, file.GetFileName(), file.getSize(), last.c_str()));
+        throw runtime_error(std::format("Failed setting position {} of file '{}' of size {} : OS says '{}'",
+                                        lastKnownGoodPos, file.GetFileName(), file.getSize(), last));
     }
     handleSync(file);
     return e;
 }
 
 string getError(FastOS_FileInterface& f) {
-    return fmt("File '%s' of size %" PRId64 " has last error of '%s'.", f.GetFileName(), f.getSize(),
-               getLastErrorString().c_str());
+    return std::format("File '{}' of size {} has last error of '{}'.", f.GetFileName(), f.getSize(),
+                       getLastErrorString());
 }
 
 bool tailOfFileIsZero(FastOS_FileInterface& file, int64_t lastKnownGoodPos) {
@@ -101,20 +100,20 @@ bool handleReadError(const char* text, FastOS_FileInterface& file, ssize_t len, 
     if (rlen != -1) {
         string e;
         if (len == rlen) {
-            e = fmt("Error in data read of size %zd bytes at pos %" PRId64 " trying to read %s. ", len,
-                    file.getPosition() - rlen, text);
+            e = std::format("Error in data read of size {} bytes at pos {} trying to read {}. ", len,
+                            file.getPosition() - rlen, text);
         } else {
-            e = fmt("Short Read. Got only %zd of %zd bytes at pos %" PRId64 " trying to read %s. ", rlen, len,
-                    file.getPosition() - rlen, text);
+            e = std::format("Short Read. Got only {} of {} bytes at pos {} trying to read {}. ", rlen, len,
+                            file.getPosition() - rlen, text);
         }
         e += getError(file);
         if (!allowTruncate) {
-            LOG(error, "%s", e.c_str());
+            LOGF(error, "{}", e);
             throw runtime_error(e);
         }
         // Short read. Log error, Truncate, continue.
-        e += fmt(" Truncate to %" PRId64 " and continue", lastKnownGoodPos);
-        LOG(error, "%s", e.c_str());
+        e += std::format(" Truncate to {} and continue", lastKnownGoodPos);
+        LOGF(error, "{}", e);
         FastOS_File truncateFile(file.GetFileName());
         if (!file.Close()) {
             e += getError(file);
@@ -126,28 +125,28 @@ bool handleReadError(const char* text, FastOS_FileInterface& file, ssize_t len, 
                         if (file.SetPosition(lastKnownGoodPos)) {
                             retval = false;
                         } else {
-                            throw runtime_error(fmt("Failed setting position %" PRId64 ". %s", lastKnownGoodPos,
-                                                    getError(file).c_str()));
+                            throw runtime_error(
+                                std::format("Failed setting position {}. {}", lastKnownGoodPos, getError(file)));
                         }
                     } else {
-                        throw runtime_error(fmt("Failed reopening file after truncate: %s", getError(file).c_str()));
+                        throw runtime_error(std::format("Failed reopening file after truncate: {}", getError(file)));
                     }
                 } else {
-                    throw runtime_error(fmt("Failed closing truncated file: %s", getError(truncateFile).c_str()));
+                    throw runtime_error(std::format("Failed closing truncated file: {}", getError(truncateFile)));
                 }
             } else {
                 throw runtime_error(
-                    fmt("Failed truncating to %" PRId64 ": %s", lastKnownGoodPos, getError(truncateFile).c_str()));
+                    std::format("Failed truncating to {}: {}", lastKnownGoodPos, getError(truncateFile)));
             }
         } else {
-            throw runtime_error(fmt("Failed opening for truncating: %s", getError(file).c_str()));
+            throw runtime_error(std::format("Failed opening for truncating: {}", getError(file)));
         }
     } else {
         // Some kind of IO error throw exception.
         string errString = getLastErrorString();
-        throw runtime_error(fmt("IO error when reading %zd bytes at pos %" PRId64 "trying to read %s."
-                                " Last known good position is %" PRId64 ": %s",
-                                len, file.getPosition(), text, lastKnownGoodPos, getError(file).c_str()));
+        throw runtime_error(std::format("IO error when reading {} bytes at pos {} trying to read {}."
+                                        " Last known good position is {}: {}",
+                                        len, file.getPosition(), text, lastKnownGoodPos, getError(file)));
     }
     return retval;
 }
@@ -171,20 +170,20 @@ Packet DomainPart::readPacket(FastOS_FileInterface& transLog, SerialNumRange wan
                         }
                     }
                 } catch (const std::exception& ex) {
-                    throw runtime_error(
-                        fmt("%s : Failed creating packet for list %s(%" PRIu64 ") at pos(%" PRIu64 ", %" PRIu64 ")",
-                            ex.what(), transLog.GetFileName(), fSize, currPos, transLog.getPosition()));
+                    throw runtime_error(std::format("{} : Failed creating packet for list {}({}) at pos({}, {})",
+                                                    ex.what(), transLog.GetFileName(), fSize, currPos,
+                                                    transLog.getPosition()));
                 }
             } else {
-                throw runtime_error(fmt("Invalid entry reading file %s(%" PRIu64 ") at pos(%" PRIu64 ", %" PRIu64 ")",
-                                        transLog.GetFileName(), fSize, currPos, transLog.getPosition()));
+                throw runtime_error(std::format("Invalid entry reading file {}({}) at pos({}, {})",
+                                                transLog.GetFileName(), fSize, currPos, transLog.getPosition()));
             }
         } else {
             if (transLog.getSize() != fSize) {
                 fSize = transLog.getSize();
             } else {
-                throw runtime_error(fmt("Failed reading file %s(%" PRIu64 ") at pos(%" PRIu64 ", %" PRIu64 ")",
-                                        transLog.GetFileName(), fSize, currPos, transLog.getPosition()));
+                throw runtime_error(std::format("Failed reading file {}({}) at pos({}, {})", transLog.GetFileName(),
+                                                fSize, currPos, transLog.getPosition()));
             }
         }
         currPos = transLog.getPosition();
@@ -196,7 +195,8 @@ int64_t DomainPart::buildPacketMapping(bool allowTruncate) {
     Fast_BufferedFile transLog;
     transLog.EnableDirectIO();
     if (!transLog.OpenReadOnly(_transLog->GetFileName())) {
-        throw runtime_error(fmt("Failed opening '%s' for buffered readinf with direct io.", transLog.GetFileName()));
+        throw runtime_error(
+            std::format("Failed opening '{}' for buffered readinf with direct io.", transLog.GetFileName()));
     }
     int64_t fSize(transLog.getSize());
     int64_t currPos(0);
@@ -250,7 +250,7 @@ DomainPart::DomainPart(const string& name, const string& baseDir, SerialNum s,
       _range_to(s ? s - 1 : s),
       _sz(0),
       _byteSize(0),
-      _fileName(fmt("%s/%s-%016" PRIu64, baseDir.c_str(), name.c_str(), s)),
+      _fileName(std::format("{}/{}-{:016}", baseDir, name, s)),
       _transLog(std::make_unique<FastOS_File>(_fileName.c_str())),
       _skipList(),
       _headerLen(0),
@@ -260,12 +260,12 @@ DomainPart::DomainPart(const string& name, const string& baseDir, SerialNum s,
     if (_transLog->OpenReadOnly()) {
         int64_t currPos = buildPacketMapping(allowTruncate);
         if (!_transLog->Close()) {
-            throw runtime_error(fmt("Failed closing file '%s' after reading.", _transLog->GetFileName()));
+            throw runtime_error(std::format("Failed closing file '{}' after reading.", _transLog->GetFileName()));
         }
         if (!_transLog->OpenWriteOnlyExisting()) {
-            string e(fmt("Failed opening existing file '%s' for writing: %s", _transLog->GetFileName(),
-                         getLastErrorString().c_str()));
-            LOG(error, "%s", e.c_str());
+            string e(std::format("Failed opening existing file '{}' for writing: {}", _transLog->GetFileName(),
+                                 getLastErrorString()));
+            LOGF(error, "{}", e);
             throw runtime_error(e);
         }
         if (currPos == 0) {
@@ -276,18 +276,18 @@ DomainPart::DomainPart(const string& name, const string& baseDir, SerialNum s,
         _byteSize = currPos;
     } else {
         if (!_transLog->OpenWriteOnly()) {
-            string e(fmt("Failed opening new file '%s' for writing: '%s'", _transLog->GetFileName(),
-                         getLastErrorString().c_str()));
+            string e(std::format("Failed opening new file '{}' for writing: '{}'", _transLog->GetFileName(),
+                                 getLastErrorString()));
 
-            LOG(error, "%s", e.c_str());
+            LOGF(error, "{}", e);
             throw runtime_error(e);
         }
         writeHeader(fileHeaderContext);
         _byteSize = _headerLen;
     }
     if (!_transLog->SetPosition(_transLog->getSize())) {
-        throw runtime_error(fmt("Failed moving write pointer to the end of the file %s(%" PRIu64 ").",
-                                _transLog->GetFileName(), _transLog->getSize()));
+        throw runtime_error(std::format("Failed moving write pointer to the end of the file {}({}).",
+                                        _transLog->GetFileName(), _transLog->getSize()));
     }
     handleSync(*_transLog);
     _writtenSerial = get_range_to();
@@ -328,7 +328,7 @@ bool DomainPart::close() {
     }
     if (!retval) {
         throw runtime_error(
-            fmt("Failed closing file '%s' of size %" PRId64 ".", _transLog->GetFileName(), _transLog->getSize()));
+            std::format("Failed closing file '{}' of size {}.", _transLog->GetFileName(), _transLog->getSize()));
     }
     return retval;
 }
@@ -421,8 +421,7 @@ void DomainPart::write(FastOS_FileInterface& file, SerialNumRange range, vespali
     if (written != buf.size()) {
         throw runtime_error(handleWriteError("Failed writing the entry.", file, byteSize(), range, buf.size()));
     }
-    LOG(debug, "Wrote chunk with and %zu bytes, range[%" PRIu64 ", %" PRIu64 "]", buf.size(), range.from(),
-        range.to());
+    LOGF(debug, "Wrote chunk with and {} bytes, range[{}, {}]", buf.size(), range.from(), range.to());
     _writtenSerial = range.to();
     _byteSize.fetch_add(buf.size(), std::memory_order_release);
 }
@@ -445,10 +444,10 @@ bool DomainPart::read(FastOS_FileInterface& file, IChunk::UP& chunk, Alloc& buf,
         chunk = IChunk::create(encoding);
     } catch (const std::exception& e) {
         string msg(
-            fmt("Version mismatch. Expected 'ccitt_crc32=1' or 'xxh64=2', got %d from '%s' at position %" PRId64,
-                encoding, file.GetFileName(), lastKnownGoodPos));
+            std::format("Version mismatch. Expected 'ccitt_crc32=1' or 'xxh64=2', got {} from '{}' at position {}",
+                        encoding, file.GetFileName(), lastKnownGoodPos));
         if ((encoding == 0) && (len == 0) && tailOfFileIsZero(file, lastKnownGoodPos)) {
-            LOG(warning, "%s", msg.c_str());
+            LOGF(warning, "{}", msg);
             return handleReadError("packet version", file, sizeof(tmp), rlen, lastKnownGoodPos, allowTruncate);
         } else {
             throw runtime_error(msg);
@@ -466,8 +465,8 @@ bool DomainPart::read(FastOS_FileInterface& file, IChunk::UP& chunk, Alloc& buf,
         chunk->decode(is);
     } catch (const std::exception& e) {
         throw runtime_error(
-            fmt("Got exception during decoding of packet '%s' from file '%s' (pos=%" PRId64 ", len=%d)", e.what(),
-                file.GetFileName(), file.getPosition() - len - sizeof(len), static_cast<int>(len)));
+            std::format("Got exception during decoding of packet '{}' from file '{}' (pos={}, len={})", e.what(),
+                        file.GetFileName(), file.getPosition() - len - sizeof(len), static_cast<int>(len)));
     }
     return true;
 }

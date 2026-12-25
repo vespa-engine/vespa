@@ -212,13 +212,11 @@ public class ConfigServerBootstrap extends AbstractComponent implements Runnable
 
     // Returns the set of applications that failed to redeploy
     private List<ApplicationId> redeployApplications(List<ApplicationId> applicationIds) throws InterruptedException {
-        ExecutorService executor = Executors.newFixedThreadPool(configserverConfig.numRedeploymentThreads(),
-                                                                new DaemonThreadFactory("redeploy-apps-"));
+        ExecutorService executor = createRedeploymentExecutor();
         // Keep track of deployment status per application
         Map<ApplicationId, Future<?>> deployments = new HashMap<>();
         if (!applicationIds.isEmpty()) {
-            log.log(Level.FINE, () -> "Redeploying " + applicationIds.size() + " apps " + applicationIds + " with " +
-                    configserverConfig.numRedeploymentThreads() + " threads");
+            log.log(Level.FINE, () -> "Redeploying " + applicationIds.size() + " apps " + applicationIds);
             applicationIds.forEach(appId -> deployments.put(appId, executor.submit(() -> {
                 var start = clock.instant();
                 log.log(Level.FINE, () -> "Starting redeployment of " + appId);
@@ -237,6 +235,22 @@ public class ConfigServerBootstrap extends AbstractComponent implements Runnable
         }
 
         return failedDeployments;
+    }
+
+    private ExecutorService createRedeploymentExecutor() {
+        int numThreads = configserverConfig.numRedeploymentThreads() == 0
+                ? defaultRedeploymentThreads(Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory())
+                : configserverConfig.numRedeploymentThreads();
+        log.log(Level.INFO, "Redeploying applications using " + numThreads + " threads");
+        return Executors.newFixedThreadPool(numThreads, new DaemonThreadFactory("redeploy-apps-"));
+    }
+
+    /** Heap to reserve for each concurrent application build when bootstrapping. */
+    static final long heapBytesPerRedeploymentThread = 4L << 30;
+
+    /** One thread per processor, but no more than the heap allows, and at least one. */
+    static int defaultRedeploymentThreads(int processors, long maxHeapBytes) {
+        return Math.max(1, Math.min(processors, (int) (maxHeapBytes / heapBytesPerRedeploymentThread)));
     }
 
     private enum DeploymentStatus { inProgress, done, failed }

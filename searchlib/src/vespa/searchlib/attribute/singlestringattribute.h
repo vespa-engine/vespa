@@ -20,8 +20,8 @@ protected:
     using ChangeVector = StringAttribute::ChangeVector;
     using DocId = StringAttribute::DocId;
     using EnumHandle = StringAttribute::EnumHandle;
-    using EnumIndex = typename SingleValueEnumAttributeBase::EnumIndex;
-    using EnumStore = typename SingleValueEnumAttribute<B>::EnumStore;
+    using EnumIndex = SingleValueEnumAttributeBase::EnumIndex;
+    using EnumStore = SingleValueEnumAttribute<B>::EnumStore;
     using LoadedVector = StringAttribute::LoadedVector;
     using QueryTermSimpleUP = AttributeVector::QueryTermSimpleUP;
     using ValueModifier = StringAttribute::ValueModifier;

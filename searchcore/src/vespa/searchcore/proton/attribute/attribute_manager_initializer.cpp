@@ -3,80 +3,52 @@
 #include "attribute_manager_initializer.h"
 
 #include "attribute_collection_spec_factory.h"
+#include "attribute_initializer_task.h"
 #include "attributes_initializer_base.h"
 
+#include <vespa/opentelemetry/span_attribute_names.h>
 #include <vespa/searchcore/proton/documentmetastore/documentmetastoreattribute.h>
-#include <vespa/searchcore/proton/initializer/load_memory_usage.h>
+#include <vespa/searchcorespi/common/tracing.h>
 #include <vespa/searchcorespi/index/i_thread_service.h>
 
 #include <future>
 
-using proton::initializer::LoadMemoryUsage;
-using search::AttributeVector;
-using search::GrowStrategy;
+using opentelemetry::trace::Span;
 using search::SerialNum;
+using searchcorespi::common::get_tracer;
 using vespa::config::search::AttributesConfig;
 using vespalib::datastore::CompactionStrategy;
 
 namespace proton {
 
 using initializer::InitializerTask;
-using initializer::LoadMemoryUsage;
 
 namespace {
 
-class AttributeInitializerTask : public InitializerTask {
-private:
-    AttributeInitializer::UP                    _initializer;
-    std::shared_ptr<DocumentMetaStoreAttribute> _documentMetaStore;
-    InitializedAttributesResult&                _result;
-    LoadMemoryUsage                             _load_memory_usage;
-
-public:
-    AttributeInitializerTask(AttributeInitializer::UP                    initializer,
-                             std::shared_ptr<DocumentMetaStoreAttribute> documentMetaStore,
-                             InitializedAttributesResult&                result) noexcept
-        : _initializer(std::move(initializer)),
-          _documentMetaStore(std::move(documentMetaStore)),
-          _result(result),
-          _load_memory_usage(_initializer->get_load_memory_usage()) {}
-
-    void run() override {
-        AttributeInitializerResult result = _initializer->init();
-        if (result) {
-            AttributesInitializerBase::considerPadAttribute(*result.getAttribute(),
-                                                            _initializer->getCurrentSerialNum(),
-                                                            _documentMetaStore->getCommittedDocIdLimit());
-            _result.add(result);
-        }
-    }
-    [[nodiscard]] LoadMemoryUsage get_load_memory_usage() const noexcept override { return _load_memory_usage; }
-    void accept_visitor(initializer::InitializerTaskVisitor& visitor) override {
-        visitor.visit_attribute_initializer(*_initializer);
-        InitializerTask::accept_visitor(visitor);
-    }
-};
-
 class AttributeManagerInitializerTask : public vespalib::Executor::Task {
+    std::shared_ptr<Span>                       _span;
     std::promise<void>                          _promise;
-    search::SerialNum                           _configSerialNum;
+    SerialNum                                   _configSerialNum;
     std::shared_ptr<DocumentMetaStoreAttribute> _documentMetaStore;
-    AttributeManager::SP                        _attrMgr;
+    std::shared_ptr<AttributeManager>           _attrMgr;
     InitializedAttributesResult&                _attributesResult;
 
 public:
-    AttributeManagerInitializerTask(std::promise<void>&& promise, search::SerialNum configSerialNum,
+    AttributeManagerInitializerTask(std::shared_ptr<Span> span, std::promise<void>&& promise,
+                                    SerialNum                                   configSerialNum,
                                     std::shared_ptr<DocumentMetaStoreAttribute> documentMetaStore,
-                                    AttributeManager::SP attrMgr, InitializedAttributesResult& attributesResult);
+                                    std::shared_ptr<AttributeManager>           attrMgr,
+                                    InitializedAttributesResult&                attributesResult);
     ~AttributeManagerInitializerTask() override;
     void run() override;
 };
 
 AttributeManagerInitializerTask::AttributeManagerInitializerTask(
-    std::promise<void>&& promise, search::SerialNum configSerialNum,
-    std::shared_ptr<DocumentMetaStoreAttribute> documentMetaStore, AttributeManager::SP attrMgr,
+    std::shared_ptr<Span> span, std::promise<void>&& promise, search::SerialNum configSerialNum,
+    std::shared_ptr<DocumentMetaStoreAttribute> documentMetaStore, std::shared_ptr<AttributeManager> attrMgr,
     InitializedAttributesResult& attributesResult)
-    : _promise(std::move(promise)),
+    : _span(std::move(span)),
+      _promise(std::move(promise)),
       _configSerialNum(configSerialNum),
       _documentMetaStore(std::move(documentMetaStore)),
       _attrMgr(std::move(attrMgr)),
@@ -86,6 +58,9 @@ AttributeManagerInitializerTask::AttributeManagerInitializerTask(
 AttributeManagerInitializerTask::~AttributeManagerInitializerTask() = default;
 
 void AttributeManagerInitializerTask::run() {
+    auto tracer = get_tracer();
+    auto scope = tracer->WithActiveSpan(_span);
+    _span->AddEvent("Running attribute manager initializer task in document db main executor");
     _attrMgr->addExtraAttribute(_documentMetaStore);
     _attrMgr->addInitializedAttributes(_attributesResult.get(), 1, _configSerialNum);
     _attrMgr->pruneRemovedFields(_configSerialNum);
@@ -95,12 +70,13 @@ void AttributeManagerInitializerTask::run() {
 class AttributeInitializerTasksBuilder : public IAttributeInitializerRegistry {
 private:
     InitializerTask&                            _attrMgrInitTask;
-    InitializerTask::SP                         _documentMetaStoreInitTask;
+    std::shared_ptr<InitializerTask>            _documentMetaStoreInitTask;
     std::shared_ptr<DocumentMetaStoreAttribute> _documentMetaStore;
     InitializedAttributesResult&                _attributesResult;
 
 public:
-    AttributeInitializerTasksBuilder(InitializerTask& attrMgrInitTask, InitializerTask::SP documentMetaStoreInitTask,
+    AttributeInitializerTasksBuilder(InitializerTask&                            attrMgrInitTask,
+                                     std::shared_ptr<InitializerTask>            documentMetaStoreInitTask,
                                      std::shared_ptr<DocumentMetaStoreAttribute> documentMetaStore,
                                      InitializedAttributesResult&                attributesResult);
     ~AttributeInitializerTasksBuilder() override;
@@ -108,7 +84,7 @@ public:
 };
 
 AttributeInitializerTasksBuilder::AttributeInitializerTasksBuilder(
-    InitializerTask& attrMgrInitTask, InitializerTask::SP documentMetaStoreInitTask,
+    InitializerTask& attrMgrInitTask, std::shared_ptr<InitializerTask> documentMetaStoreInitTask,
     std::shared_ptr<DocumentMetaStoreAttribute> documentMetaStore, InitializedAttributesResult& attributesResult)
     : _attrMgrInitTask(attrMgrInitTask),
       _documentMetaStoreInitTask(std::move(documentMetaStoreInitTask)),
@@ -119,7 +95,7 @@ AttributeInitializerTasksBuilder::AttributeInitializerTasksBuilder(
 AttributeInitializerTasksBuilder::~AttributeInitializerTasksBuilder() = default;
 
 void AttributeInitializerTasksBuilder::add(AttributeInitializer::UP initializer) {
-    InitializerTask::SP attributeInitTask =
+    std::shared_ptr<InitializerTask> attributeInitTask =
         std::make_shared<AttributeInitializerTask>(std::move(initializer), _documentMetaStore, _attributesResult);
     attributeInitTask->addDependency(_documentMetaStoreInitTask);
     _attrMgrInitTask.addDependency(attributeInitTask);
@@ -134,17 +110,18 @@ std::unique_ptr<AttributeCollectionSpec> AttributeManagerInitializer::createAttr
 }
 
 AttributeManagerInitializer::AttributeManagerInitializer(
-    SerialNum configSerialNum, initializer::InitializerTask::SP documentMetaStoreInitTask,
+    SerialNum configSerialNum, std::shared_ptr<InitializerTask> documentMetaStoreInitTask,
     std::shared_ptr<DocumentMetaStoreAttribute> documentMetaStore, const AttributeManager& baseAttrMgr,
     const AttributesConfig& attrCfg, const AllocStrategy& alloc_strategy, bool fastAccessAttributesOnly,
-    searchcorespi::index::IThreadService& master, std::shared_ptr<AttributeManager::SP> attrMgrResult)
+    searchcorespi::index::IThreadService&              main_thread_service,
+    std::shared_ptr<std::shared_ptr<AttributeManager>> attrMgrResult)
     : _configSerialNum(configSerialNum),
       _documentMetaStore(documentMetaStore),
       _attrMgr(),
       _attrCfg(attrCfg),
       _alloc_strategy(alloc_strategy),
       _fastAccessAttributesOnly(fastAccessAttributesOnly),
-      _master(master),
+      _main_thread_service(main_thread_service),
       _attributesResult(),
       _attrMgrResult(std::move(attrMgrResult)) {
     addDependency(documentMetaStoreInitTask);
@@ -157,16 +134,23 @@ AttributeManagerInitializer::AttributeManagerInitializer(
 AttributeManagerInitializer::~AttributeManagerInitializer() = default;
 
 void AttributeManagerInitializer::run() {
+    auto tracer = get_tracer();
+    auto span = tracer->StartSpan(
+        "Initialize attribute manager",
+        {{vespa_opentelemetry::span_attribute_names::document_type, _attrMgr->doc_type_name().getName()},
+         {vespa_opentelemetry::span_attribute_names::subdb, _attrMgr->subdb_name()}});
+    auto               scope = tracer->WithActiveSpan(span);
     std::promise<void> promise;
     auto               future = promise.get_future();
     /*
      * Attribute manager and some its members (e.g. _attributeFieldWriter) assumes that work is performed
-     * by document db master thread and lacks locking to handle calls from multiple threads.
+     * by document db main executor thread and lacks locking to handle calls from multiple threads.
      */
-    _master.execute(std::make_unique<AttributeManagerInitializerTask>(
-        std::move(promise), _configSerialNum, _documentMetaStore, _attrMgr, _attributesResult));
+    _main_thread_service.execute(std::make_unique<AttributeManagerInitializerTask>(
+        span, std::move(promise), _configSerialNum, _documentMetaStore, _attrMgr, _attributesResult));
     future.wait();
     *_attrMgrResult = _attrMgr;
+    span->End();
 }
 
 } // namespace proton

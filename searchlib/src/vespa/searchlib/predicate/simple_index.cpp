@@ -9,7 +9,7 @@
 #include <vespa/vespalib/btree/btreestore.hpp>
 #include <vespa/vespalib/datastore/buffer_type.hpp>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.predicate.simple_index");
 
 namespace search::predicate::simpleindex {
@@ -19,7 +19,7 @@ bool log_enabled() {
 }
 
 void log_debug(std::string& str) {
-    LOG(debug, "%s", str.c_str());
+    LOGF(debug, "{}", str);
 }
 
 } // namespace search::predicate::simpleindex

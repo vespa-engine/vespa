@@ -21,9 +21,7 @@
 #include <vespa/vespalib/data/fileheader.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 
-#include <cinttypes>
-
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.attribute.attribute_initializer");
 
 using proton::initializer::LoadMemoryUsage;
@@ -121,13 +119,12 @@ AttributeHeader extractHeader(const std::string& attrFileName) {
 }
 
 void logAttributeTooNew(const AttributeHeader& header, uint64_t serialNum) {
-    LOG(info, "Attribute vector '%s' is too new (%" PRIu64 " > %" PRIu64 ")", header.getFileName().c_str(),
-        header.getCreateSerialNum(), serialNum);
+    LOGF(info, "Attribute vector '{}' is too new ({} > {})", header.getFileName(), header.getCreateSerialNum(),
+         serialNum);
 }
 
 void logAttributeTooOld(const AttributeHeader& header, uint64_t flushedSerialNum, uint64_t serialNum) {
-    LOG(info, "Attribute vector '%s' is too old (%" PRIu64 " < %" PRIu64 ")", header.getFileName().c_str(),
-        flushedSerialNum, serialNum);
+    LOGF(info, "Attribute vector '{}' is too old ({} < {})", header.getFileName(), flushedSerialNum, serialNum);
 }
 
 void logAttributeWrongType(const AttributeVector::SP& attr, const AttributeHeader& header) {
@@ -136,9 +133,9 @@ void logAttributeWrongType(const AttributeVector::SP& attr, const AttributeHeade
     std::string   extraHeaderType = extraType(header);
     std::string   cfgCollStr = collectionTypeString(cfg.collectionType(), true);
     std::string headerCollStr = collectionTypeString(header.getCollectionType(), header.getCollectionTypeParamsSet());
-    LOG(info, "Attribute vector '%s' is of wrong type (expected %s/%s/%s, got %s/%s/%s)",
-        header.getFileName().c_str(), cfg.basicType().asString(), cfgCollStr.c_str(), extraCfgType.c_str(),
-        header.getBasicType().asString(), headerCollStr.c_str(), extraHeaderType.c_str());
+    LOGF(info, "Attribute vector '{}' is of wrong type (expected {}/{}/{}, got {}/{}/{})", header.getFileName(),
+         cfg.basicType().asString(), cfgCollStr, extraCfgType, header.getBasicType().asString(), headerCollStr,
+         extraHeaderType);
 }
 
 } // namespace
@@ -184,17 +181,18 @@ AttributeVector::SP AttributeInitializer::tryLoadAttribute() const {
 bool AttributeInitializer::loadAttribute(const AttributeVectorSP& attr, search::SerialNum serialNum) const {
     CHECK(attr->hasLoadData());
     vespalib::Timer timer;
-    EventLogger::loadAttributeStart(_documentSubDbName, attr->getName());
-    auto label = _documentSubDbName + "/" + attr->getName();
+    std::string     document_type_and_subdb_name = _doc_type_and_subdb_name->combined_name();
+    EventLogger::loadAttributeStart(document_type_and_subdb_name, attr->getName());
+    auto label = document_type_and_subdb_name + "/" + attr->getName();
     MemoryUsageLogger::log("start load attribute", label);
     if (!attr->load(&_shared_executor)) {
-        LOG(warning, "Could not load attribute vector '%s' from disk. Returning empty attribute vector",
-            attr->getBaseFileName().c_str());
+        LOGF(warning, "Could not load attribute vector '{}' from disk. Returning empty attribute vector",
+             attr->getBaseFileName().full_path());
         return false;
     } else {
         attr->set_reserved_doc_values();
         attr->commit(CommitParam(serialNum, CommitParam::UpdateStats::SKIP));
-        EventLogger::loadAttributeComplete(_documentSubDbName, attr->getName(), timer.elapsed());
+        EventLogger::loadAttributeComplete(document_type_and_subdb_name, attr->getName(), timer.elapsed());
         MemoryUsageLogger::log("finish load attribute", label);
     }
     return true;
@@ -212,7 +210,7 @@ void AttributeInitializer::setupEmptyAttribute(AttributeVectorSP& attr, search::
     if (!headerTypeOK(header, attr->getConfig())) {
         logAttributeWrongType(attr, header);
     }
-    LOG(info, "Returning empty attribute vector for '%s'", attr->getBaseFileName().c_str());
+    LOGF(info, "Returning empty attribute vector for '{}'", attr->getBaseFileName().full_path());
     _factory.setupEmpty(attr, _currentSerialNum);
     attr->commit(CommitParam(serialNum, CommitParam::UpdateStats::SKIP));
 }
@@ -227,11 +225,11 @@ AttributeVector::SP AttributeInitializer::createAndSetupEmptyAttribute() const {
 }
 
 AttributeInitializer::AttributeInitializer(const std::shared_ptr<AttributeDirectory>& attrDir,
-                                           const std::string& documentSubDbName, AttributeSpec&& spec,
-                                           std::optional<uint64_t> currentSerialNum, const IAttributeFactory& factory,
-                                           vespalib::Executor& shared_executor)
+                                           std::shared_ptr<const DocTypeAndSubDbName> doc_type_and_subdb_name_in,
+                                           AttributeSpec&& spec, std::optional<uint64_t> currentSerialNum,
+                                           const IAttributeFactory& factory, vespalib::Executor& shared_executor)
     : _attrDir(attrDir),
-      _documentSubDbName(documentSubDbName),
+      _doc_type_and_subdb_name(std::move(doc_type_and_subdb_name_in)),
       _spec(std::move(spec)),
       _currentSerialNum(currentSerialNum),
       _factory(factory),

@@ -142,7 +142,18 @@ class QueryNodeConverter : public QueryVisitor {
 
     void visit(Equiv& node) override { createIntermediate(node, ParseItem::ITEM_EQUIV); }
 
-    void visit(SameElement& node) override { createIntermediate(node, ParseItem::ITEM_SAME_ELEMENT, node.getView()); }
+    void visit(SameElement& node) override {
+        if (node.getId() == 0) {
+            createIntermediate(node, ParseItem::ITEM_SAME_ELEMENT, node.getView());
+            return;
+        }
+        // A unique id (e.g. for a query item label) is only given when set, as the container does
+        append_type_and_features(ParseItem::ITEM_SAME_ELEMENT, static_cast<uint8_t>(ParseItem::IF_UNIQUEID));
+        appendCompressedPositiveNumber(node.getId());
+        appendCompressedPositiveNumber(node.getChildren().size());
+        appendString(node.getView());
+        visitNodes(node.getChildren());
+    }
 
     void visit(Phrase& node) override {
         createComplexIntermediate(node, node.getChildren(), ParseItem::ITEM_PHRASE,
@@ -311,6 +322,10 @@ class QueryNodeConverter : public QueryVisitor {
 
     void visit(SparseTensorWandTerm&) override {
         throw vespalib::IllegalArgumentException("SparseTensorWandTerm cannot be serialized as a stack dump");
+    }
+
+    void visit(SparseTensorDotProductTerm&) override {
+        throw vespalib::IllegalArgumentException("SparseTensorDotProductTerm cannot be serialized as a stack dump");
     }
 
     void visit(InTerm& node) override {

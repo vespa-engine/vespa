@@ -3,7 +3,8 @@
 #include "prod_features_test.h"
 
 #include <vespa/searchlib/features/fieldtermmatchfeature.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using namespace search::features;
 using namespace search::fef;
@@ -42,7 +43,7 @@ TEST_F(ProdFeaturesTest, test_field_term_match) {
             StringList dump;
             ie.getBuilder().addField(FieldType::INDEX, CollectionType::SINGLE, "bar");
             for (uint32_t term = 0; term < 5; ++term) {
-                std::string bn = vespalib::make_string("fieldTermMatch(bar,%u)", term);
+                auto bn = std::format("fieldTermMatch(bar,{})", term);
                 dump.add(bn + ".firstPosition").add(bn + ".occurrences").add(bn + ".weight");
             }
             FT_DUMP(_factory, "fieldTermMatch", ie, dump);

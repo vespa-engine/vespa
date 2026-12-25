@@ -17,7 +17,7 @@ using Utf32VectorRef = std::reference_wrapper<const std::vector<uint32_t>>;
 namespace foldedstringcompare {
 
 class Utf32Reader {
-    using Iterator = typename std::vector<uint32_t>::const_iterator;
+    using Iterator = std::vector<uint32_t>::const_iterator;
 
     Iterator _cur;
     Iterator _end;
@@ -48,7 +48,7 @@ public:
 
 } // namespace foldedstringcompare
 
-template <typename KeyType> using Reader = typename foldedstringcompare::FoldableStringHelper<KeyType>::Reader;
+template <typename KeyType> using Reader = foldedstringcompare::FoldableStringHelper<KeyType>::Reader;
 
 size_t FoldedStringCompare::size(const char* key) noexcept {
     return Utf8ReaderForZTS::countChars(key);

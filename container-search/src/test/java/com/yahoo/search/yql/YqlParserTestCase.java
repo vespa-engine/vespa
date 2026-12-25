@@ -29,6 +29,7 @@ import com.yahoo.prelude.query.QueryCanonicalizer;
 import com.yahoo.prelude.query.RegExpItem;
 import com.yahoo.prelude.query.SameElementItem;
 import com.yahoo.prelude.query.SegmentingRule;
+import com.yahoo.prelude.query.SparseTensorDotProductItem;
 import com.yahoo.prelude.query.SparseTensorWandItem;
 import com.yahoo.prelude.query.StringInItem;
 import com.yahoo.prelude.query.StringRangeItem;
@@ -136,10 +137,10 @@ public class YqlParserTestCase {
 
     @Test
     void testRegexpItem() {
-        assertParse("select * from sources * where myField matches '10001-1234*'",
+        assertParse("select * from * where myField matches '10001-1234*'",
                     "REGEXP myField:10001-1234*");
         // Java escaping on top of YQL escaping, to produce a regexp with a single backslash
-        assertParse("select * from sources * where artist matches 'a\\\\.'", "REGEXP artist:a\\.");
+        assertParse("select * where artist matches 'a\\\\.'", "REGEXP artist:a\\.");
     }
 
     @Test
@@ -151,7 +152,7 @@ public class YqlParserTestCase {
     @Test
     void testLanguageDetection() {
         // SimpleDetector used here can detect japanese and will set that as language at the root of the user input
-        QueryTree tree = parse("select * from sources * where userInput(\"\u30ab\u30bf\u30ab\u30ca\")");
+        QueryTree tree = parse("select * from * where userInput(\"\u30ab\u30bf\u30ab\u30ca\")");
         assertEquals(Language.JAPANESE, tree.getRoot().getLanguage());
     }
 
@@ -202,7 +203,7 @@ public class YqlParserTestCase {
 
     @Test
     void testHitLimit() {
-        assertParse("select artist_name, track_name, track_uri from sources * where (myField contains ({prefix:true}\"m\") and ({hitLimit: 5000, descending: true}range(static_score,0,Infinity))) limit 30 offset 0",
+        assertParse("select artist_name, track_name, track_uri where (myField contains ({prefix:true}\"m\") and ({hitLimit: 5000, descending: true}range(static_score,0,Infinity))) limit 30 offset 0",
                 "AND myField:m* static_score:[0;;-5000]");
     }
 
@@ -214,14 +215,14 @@ public class YqlParserTestCase {
 
     @Test
     void testKeywordAsFieldName() {
-        assertParse("select * from sources * where cast contains sameElement(id contains '16')",
+        assertParse("select * where cast contains sameElement(id contains '16')",
                 "cast:{id:16}");
     }
 
     @Test
     void testComplexExpression() {
         String queryTreeYql = "rank((((filter contains ({origin: {original: \"filter:VideoAdsCappingTestCPM\", \"offset\": 7, length: 22}, normalizeCase: false, id: 1}\"videoadscappingtestcpm\") AND hasRankRestriction contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 2}\"0\") AND ((objective contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 3}\"install_app\") AND availableExtendedFields contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 4}\"cpiparams\")) OR (availableExtendedFields contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 5}\"appinstallinfo\") AND availableExtendedFields contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 6}\"appmetroplexinfo\")) OR (dummyField contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 7}\"default\")) AND !(objective contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 8}\"install_app\"))) AND advt_age = ({\"id\": 9}2147483647) AND advt_gender contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 10}\"all\") AND advt_all_segments = ({\"id\": 11}2147483647) AND advt_keywords contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 12}\"all\") AND advMobilePlatform = ({\"id\": 13}2147483647) AND advMobileDeviceType = ({\"id\": 14}2147483647) AND advMobileCon = ({\"id\": 15}2147483647) AND advMobileOSVersions = ({\"id\": 16}2147483647) AND advCarrier = ({\"id\": 17}2147483647) AND ({\"id\": 18}weightedSet(advt_supply, {\"all\": 1, \"pub223\": 1, \"sec223\": 1, \"site223\": 1})) AND (advt_day_parting contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 19, \"weight\": 1}\"adv_tuesday\") OR advt_day_parting contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 20, \"weight\": 1}\"adv_tuesday_17\") OR advt_day_parting contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 21, \"weight\": 1}\"adv_tuesday_17_forty_five\") OR advt_day_parting contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 22}\"all\")) AND isAppReengagementAd = ({\"id\": 23}0) AND dummyField contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 24}\"default\") AND serveWithPromotionOnly = ({\"id\": 26}0) AND budgetAdvertiserThrottleRateFilter = ({\"id\": 27}0) AND budgetResellerThrottleRateFilter = ({\"id\": 28}0) AND (isMystiqueRequired = ({\"id\": 29}0) OR (isMystiqueRequired = ({\"id\": 30}1) AND useBcFactorFilter = ({\"id\": 31}1))) AND (((budgetCampaignThrottleRateBits = ({\"id\": 32}55) AND dummyField contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 33}\"default\"))) AND !(useBcFactorFilter = ({\"id\": 34}1)) OR ((useBcFactorFilter = ({\"id\": 35}1) AND dummyField contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 36}\"default\") AND (bcFactorTiers = ({\"id\": 38}127) OR bcFactorTiers = ({\"id\": 39}0)) AND ((firstPriceEnforced = ({\"id\": 40}0) AND (secondPriceEnforced = ({\"id\": 41}1) OR isPrivateDeal = ({\"id\": 42}0) OR (dummyField contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 43}\"default\")) AND !(bcActiveTier = ({\"id\": 44}0)))) OR mystiqueCampaignThrottleRateBits = ({\"id\": 45}18)))) AND !(isOutOfDailyBudget = ({\"id\": 37}1))) AND testCreative = ({\"id\": 46}0) AND advt_geo = ({\"id\": 47}2147483647) AND ((adType contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 48}\"strm_video\") AND isPortraitVideo = ({\"id\": 49}0)) OR adType contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 50}\"stream_ad\")) AND ((isCPM = ({\"id\": 51}0) AND isOCPC = ({\"id\": 52}0) AND isECPC = ({\"id\": 53}0) AND ((priceType contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 54}\"cpcv\") AND bid >= ({\"id\": 55}0.005)) OR (priceType contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 56}\"cpv\") AND bid >= ({\"id\": 57}0.01)) OR (priceType contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 58}\"cpc\") AND bid >= ({\"id\": 59}0.05)) OR (objective contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 60}\"promote_content\") AND bid >= ({\"id\": 61}0.01)) OR hasFloorPriceUsd = ({\"id\": 62}1))) OR isECPC = ({\"id\": 63}1) OR (isCPM = ({\"id\": 64}1) AND isOCPM = ({\"id\": 65}0) AND (({\"id\": 66}range(bid, 0.25, Infinity)) OR hasFloorPriceUsd = ({\"id\": 67}1)))) AND start_date <= ({\"id\": 68}1572976776299L) AND end_date >= ({\"id\": 69}1572976776299L))) AND !(isHoldoutAd = ({\"id\": 25}1))) AND !((disclaimerExtensionsTypes contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 70}\"pharma\") OR ({\"id\": 71}weightedSet(exclusion_advt_supply, {\"extsite223\": 1, \"pub223\": 1, \"sec223\": 1, \"site223\": 1})) OR isPersonalized = ({\"id\": 72}1) OR blocked_section_ids contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 73}\"223\") OR blocked_publisher_ids contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 74}\"223\") OR blocked_site_ids contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 75}\"223\"))), {\"id\": 76, \"label\": \"ad_ocpc_max_cpc\"}dotProduct(ocpc_max_cpc, {\"0\": 1}), {\"id\": 77, \"label\": \"ad_ocpc_min_cpc\"}dotProduct(ocpc_min_cpc, {\"0\": 1}), {\"id\": 78, \"label\": \"ad_ocpc_max_alpha\"}dotProduct(ocpc_max_alpha, {\"0\": 1}), {\"id\": 79, \"label\": \"ad_ocpc_min_alpha\"}dotProduct(ocpc_min_alpha, {\"0\": 1}), {\"id\": 80, \"label\": \"ad_ocpc_alpha_0\"}dotProduct(ocpc_alpha_0, {\"0\": 1}), {\"id\": 81, \"label\": \"ad_ocpc_alpha_1\"}dotProduct(ocpc_alpha_1, {\"0\": 1}), (bidAdjustmentDayParting contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 82, \"weight\": 1}\"adv_tuesday\") OR bidAdjustmentDayParting contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 83, \"weight\": 1}\"adv_tuesday_17\") OR bidAdjustmentDayParting contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 84, \"weight\": 1}\"adv_tuesday_17_forty_five\") OR bidAdjustmentDayPartingForCostCap contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 85, \"weight\": 1}\"adv_tuesday\") OR bidAdjustmentDayPartingForCostCap contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 86, \"weight\": 1}\"adv_tuesday_17\") OR bidAdjustmentDayPartingForCostCap contains ({\"normalizeCase\": false, \"implicitTransforms\": false, \"id\": 87, \"weight\": 1}\"adv_tuesday_17_forty_five\")), bidAdjustmentForCpi = ({\"id\": 88, \"weight\": 1}223), {\"id\": 89, \"label\": \"boostingForBackfill\"}dotProduct(boostingForBackfill, {\"priority\": 1000})) limit 0 timeout 3980 | all(group(adTypeForGrouping) each(group(advertiser_id) max(11) output(count() as(groupingCounter)) each(max(1) each(output(summary())))))";
-        QueryTree parsed = assertParse("select * from sources * where " + queryTreeYql + ";",
+        QueryTree parsed = assertParse("select * where " + queryTreeYql + ";",
                 "RANK (+(+(AND filter:VideoAdsCappingTestCPM hasRankRestriction:0 (OR (AND objective:install_app availableExtendedFields:cpiparams) (AND availableExtendedFields:appinstallinfo availableExtendedFields:appmetroplexinfo) (+dummyField:default -objective:install_app)) advt_age:2147483647 advt_gender:all advt_all_segments:2147483647 advt_keywords:all advMobilePlatform:2147483647 advMobileDeviceType:2147483647 advMobileCon:2147483647 advMobileOSVersions:2147483647 advCarrier:2147483647 WEIGHTEDSET advt_supply{[1]:\"site223\",[1]:\"pub223\",[1]:\"all\",[1]:\"sec223\"} (OR advt_day_parting:adv_tuesday!1 advt_day_parting:adv_tuesday_17!1 advt_day_parting:adv_tuesday_17_forty_five!1 advt_day_parting:all) isAppReengagementAd:0 dummyField:default serveWithPromotionOnly:0 budgetAdvertiserThrottleRateFilter:0 budgetResellerThrottleRateFilter:0 (OR isMystiqueRequired:0 (AND isMystiqueRequired:1 useBcFactorFilter:1)) (OR (+(AND budgetCampaignThrottleRateBits:55 dummyField:default) -useBcFactorFilter:1) (+(AND useBcFactorFilter:1 dummyField:default (OR bcFactorTiers:127 bcFactorTiers:0) (OR (AND firstPriceEnforced:0 (OR secondPriceEnforced:1 isPrivateDeal:0 (+dummyField:default -bcActiveTier:0))) mystiqueCampaignThrottleRateBits:18)) -isOutOfDailyBudget:1)) testCreative:0 advt_geo:2147483647 (OR (AND adType:strm_video isPortraitVideo:0) adType:stream_ad) (OR (AND isCPM:0 isOCPC:0 isECPC:0 (OR (AND priceType:cpcv bid:[0.005;]) (AND priceType:cpv bid:[0.01;]) (AND priceType:cpc bid:[0.05;]) (AND objective:promote_content bid:[0.01;]) hasFloorPriceUsd:1)) isECPC:1 (AND isCPM:1 isOCPM:0 (OR bid:[0.25;] hasFloorPriceUsd:1))) start_date:[;1572976776299] end_date:[1572976776299;]) -isHoldoutAd:1) -(OR disclaimerExtensionsTypes:pharma WEIGHTEDSET exclusion_advt_supply{[1]:\"extsite223\",[1]:\"site223\",[1]:\"pub223\",[1]:\"sec223\"} isPersonalized:1 blocked_section_ids:223 blocked_publisher_ids:223 blocked_site_ids:223)) DOTPRODUCT ocpc_max_cpc{[1]:\"0\"} DOTPRODUCT ocpc_min_cpc{[1]:\"0\"} DOTPRODUCT ocpc_max_alpha{[1]:\"0\"} DOTPRODUCT ocpc_min_alpha{[1]:\"0\"} DOTPRODUCT ocpc_alpha_0{[1]:\"0\"} DOTPRODUCT ocpc_alpha_1{[1]:\"0\"} (OR bidAdjustmentDayParting:adv_tuesday!1 bidAdjustmentDayParting:adv_tuesday_17!1 bidAdjustmentDayParting:adv_tuesday_17_forty_five!1 bidAdjustmentDayPartingForCostCap:adv_tuesday!1 bidAdjustmentDayPartingForCostCap:adv_tuesday_17!1 bidAdjustmentDayPartingForCostCap:adv_tuesday_17_forty_five!1) bidAdjustmentForCpi:223!1 DOTPRODUCT boostingForBackfill{[1000]:\"priority\"}");
         String serializedQueryTreeYql = VespaSerializer.serialize(parsed);
 
@@ -501,22 +502,22 @@ public class YqlParserTestCase {
     @Test
     void testSameElementWithBareNumericChild() {
         // A bare number inside sameElement is a numeric equality term on the element value.
-        assertParse("select * from sources * where ints contains sameElement(2)", "ints:{2}");
-        assertParse("select * from sources * where ints contains sameElement(-2)", "ints:{-2}");
-        assertParse("select * from sources * where doubles contains sameElement(-1.5)", "doubles:{-1.5}");
+        assertParse("select * where ints contains sameElement(2)", "ints:{2}");
+        assertParse("select * where ints contains sameElement(-2)", "ints:{-2}");
+        assertParse("select * where doubles contains sameElement(-1.5)", "doubles:{-1.5}");
         IntItem value = assertInstanceOf(IntItem.class,
-                ((SameElementItem) parse("select * from sources * where ints contains sameElement(-2)").getRoot()).getItem(0));
+                ((SameElementItem) parse("select * where ints contains sameElement(-2)").getRoot()).getItem(0));
         assertEquals("-2", value.getNumber());
-        assertCanonicalParse("select * from sources * where ints contains sameElement(-2)", "ints:{-2}");
+        assertCanonicalParse("select * where ints contains sameElement(-2)", "ints:{-2}");
 
         // With a space the minus is a negation of a positive literal rather than part of the number.
-        assertParse("select * from sources * where ints contains sameElement(- 2)", "ints:{-2}");
-        assertParse("select * from sources * where doubles contains sameElement(- 1.5)", "doubles:{-1.5}");
+        assertParse("select * where ints contains sameElement(- 2)", "ints:{-2}");
+        assertParse("select * where doubles contains sameElement(- 1.5)", "doubles:{-1.5}");
 
         // A negated literal is only meaningful as a number.
-        assertParseFail("select * from sources * where strings contains sameElement(-'a')",
+        assertParseFail("select * where strings contains sameElement(-'a')",
                         new IllegalArgumentException("Expected LITERAL, got NEGATE."));
-        assertParseFail("select * from sources * where strings contains sameElement(-true)",
+        assertParseFail("select * where strings contains sameElement(-true)",
                         new IllegalArgumentException("Expected LITERAL, got NEGATE."));
     }
 
@@ -525,46 +526,46 @@ public class YqlParserTestCase {
         parser = new YqlParser(new ParserEnvironment().setIndexFacts(createIndexFactsForInTest()));
 
         // "_" stands for the value of the element itself, so the term gets no field name of its own.
-        assertParse("select * from sources * where field contains ({elementFilter:[1]} sameElement(_ >= 2))",
+        assertParse("select * where field contains ({elementFilter:[1]} sameElement(_ >= 2))",
                     "field[1]:{[2;]}");
-        assertParse("select * from sources * where field contains sameElement(_ > 2)",
+        assertParse("select * where field contains sameElement(_ > 2)",
                     "field:{>2}");
-        assertParse("select * from sources * where field contains sameElement(range(_, 2, 5))",
+        assertParse("select * where field contains sameElement(range(_, 2, 5))",
                     "field:{[2;5]}");
-        assertParse("select * from sources * where field contains sameElement(_ = 2)",
+        assertParse("select * where field contains sameElement(_ = 2)",
                     "field:{2}");
-        assertParse("select * from sources * where field contains sameElement(_ >= 2 and _ <= 5)",
+        assertParse("select * where field contains sameElement(_ >= 2 and _ <= 5)",
                     "field:{(AND [2;] [;5])}");
         IntItem number = assertInstanceOf(IntItem.class,
-                ((SameElementItem) parse("select * from sources * where field contains sameElement(_ >= 2)").getRoot()).getItem(0));
+                ((SameElementItem) parse("select * where field contains sameElement(_ >= 2)").getRoot()).getItem(0));
         assertEquals("", number.getIndexName());
 
         // The element values have the type of the field of the sameElement, so a range on a string field
         // is a string range even though the placeholder itself is not a field.
-        assertParse("select * from sources * where string contains sameElement(range(_, \"a\", \"b\"))",
+        assertParse("select * where string contains sameElement(range(_, \"a\", \"b\"))",
                     "string:{STRING_RANGE [\"a\";\"b\"]}");
         StringRangeItem stringRange = assertInstanceOf(StringRangeItem.class,
-                ((SameElementItem) parse("select * from sources * where string contains sameElement(range(_, \"a\", \"b\"))").getRoot()).getItem(0));
+                ((SameElementItem) parse("select * where string contains sameElement(range(_, \"a\", \"b\"))").getRoot()).getItem(0));
         assertEquals("", stringRange.getIndexName());
 
         // It works with the other syntaxes taking a field name as well.
-        assertParse("select * from sources * where string contains sameElement(_ contains \"foo\")",
+        assertParse("select * where string contains sameElement(_ contains \"foo\")",
                     "string:{foo}");
-        assertParse("select * from sources * where string contains sameElement(_ matches \"f.*\")",
+        assertParse("select * where string contains sameElement(_ matches \"f.*\")",
                     "string:{REGEXP f.*}");
-        assertParse("select * from sources * where field contains sameElement(_ in (1, 2))",
+        assertParse("select * where field contains sameElement(_ in (1, 2))",
                     "field:{NUMERIC_IN {1,2}}");
-        assertParse("select * from sources * where string contains sameElement(_ in (\"a\", \"b\"))",
+        assertParse("select * where string contains sameElement(_ in (\"a\", \"b\"))",
                     "string:{STRING_IN {\"a\",\"b\"}}");
 
         // A boolean has no typed item form of its own, but is still a term on the element value.
-        assertParse("select * from sources * where field contains sameElement(_ = true)",
+        assertParse("select * where field contains sameElement(_ = true)",
                     "field:{true}");
 
         // Outside sameElement the placeholder is an ordinary field name, so it must be a field.
-        assertParseFail("select * from sources * where _ >= 2",
+        assertParseFail("select * where _ >= 2",
                         new IllegalArgumentException("Field '_' does not exist."));
-        assertParseFail("select * from sources * where field contains sameElement(string contains \"foo\")",
+        assertParseFail("select * where field contains sameElement(string contains \"foo\")",
                         new IllegalArgumentException("Field 'field.string' does not exist."));
     }
 
@@ -574,12 +575,12 @@ public class YqlParserTestCase {
 
         // These apply to a field as a whole, so the value of an element is not something they can take
         for (String syntax : List.of("dotProduct", "weightedSet", "wand")) {
-            assertParseFail("select * from sources * where string contains sameElement(" + syntax + "(_, {\"a\": 1}))",
+            assertParseFail("select * where string contains sameElement(" + syntax + "(_, {\"a\": 1}))",
                             new IllegalArgumentException(syntax + " takes a field name, but got '_', which is the " +
                                                          "value of the element of the enclosing sameElement rather " +
                                                          "than a field."));
         }
-        assertParseFail("select * from sources * where string contains sameElement(predicate(_, {\"a\":\"b\"}, {}))",
+        assertParseFail("select * where string contains sameElement(predicate(_, {\"a\":\"b\"}, {}))",
                         new IllegalArgumentException("predicate takes a field name, but got '_', which is the value " +
                                                      "of the element of the enclosing sameElement rather than a field."));
     }
@@ -589,84 +590,110 @@ public class YqlParserTestCase {
         parser = new YqlParser(new ParserEnvironment().setIndexFacts(createIndexFactsForInTest()));
 
         // A term which fails to convert must leave the index name expander as it found it, as the parser is usable after
-        assertParseFail("select * from sources * where string contains sameElement(nosuchfield contains \"a\")",
+        assertParseFail("select * where string contains sameElement(nosuchfield contains \"a\")",
                         new IllegalArgumentException("Field 'string.nosuchfield' does not exist."));
-        assertParse("select * from sources * where string contains sameElement(_ contains \"foo\")",
+        assertParse("select * where string contains sameElement(_ contains \"foo\")",
                     "string:{foo}");
     }
 
     @Test
     void testSameElementWithNestedAnd() {
-        assertParse("select * from sources * where myStringArray contains sameElement('a' and 'b' and near('c', 'd'))",
+        assertParse("select * where myStringArray contains sameElement('a' and 'b' and near('c', 'd'))",
                     "myStringArray:{(AND a b (NEAR(2) c d))}");
     }
 
     @Test
     void testSameElementWithNestedOr() {
-        assertParse("select * from sources * where myStringArray contains sameElement('a' or 'b')",
+        assertParse("select * where myStringArray contains sameElement('a' or 'b')",
             "myStringArray:{(OR a b)}");
-        assertParse("select * from sources * where myStringArray contains sameElement('a' or ('b' and 'c'))",
+        assertParse("select * where myStringArray contains sameElement('a' or ('b' and 'c'))",
             "myStringArray:{(OR a (AND b c))}");
     }
 
     @Test
     void testSameElementWithNestedRank() {
-        assertParse("select * from sources * where myStringArray contains sameElement(rank('a', 'b'))",
+        assertParse("select * where myStringArray contains sameElement(rank('a', 'b'))",
             "myStringArray:{(RANK a b)}");
     }
 
     @Test
     void testSameElementWithElementFilter() {
         // Test with array of element filters
-        QueryTree queryTree = parse("select * from sources * where myfield contains ({elementFilter:[1,2,5]} sameElement(name contains 'John'))");
+        QueryTree queryTree = parse("select * where myfield contains ({elementFilter:[1,2,5]} sameElement(name contains 'John'))");
         SameElementItem sameElem = (SameElementItem) queryTree.getRoot();
         assertEquals(List.of(1, 2, 5), sameElem.getElementFilter(), "Element filter should match");
 
         // Test with single element filter
-        queryTree = parse("select * from sources * where myfield contains ({elementFilter:42} sameElement(name contains 'Jane'))");
+        queryTree = parse("select * where myfield contains ({elementFilter:42} sameElement(name contains 'Jane'))");
         sameElem = (SameElementItem) queryTree.getRoot();
         assertEquals(List.of(42), sameElem.getElementFilter(), "Single element filter should work");
 
         // Test with zero value (should be valid)
-        queryTree = parse("select * from sources * where myfield contains ({elementFilter:0} sameElement(name contains 'Zero'))");
+        queryTree = parse("select * where myfield contains ({elementFilter:0} sameElement(name contains 'Zero'))");
         sameElem = (SameElementItem) queryTree.getRoot();
         assertEquals(List.of(0), sameElem.getElementFilter(), "Zero should be valid");
 
         // Test deduplication and sorting
-        queryTree = parse("select * from sources * where myfield contains ({elementFilter:[5,2,5,1,2]} sameElement(name contains 'Dedup'))");
+        queryTree = parse("select * where myfield contains ({elementFilter:[5,2,5,1,2]} sameElement(name contains 'Dedup'))");
         sameElem = (SameElementItem) queryTree.getRoot();
         assertEquals(List.of(1, 2, 5), sameElem.getElementFilter(), "Should be sorted and deduplicated");
     }
 
     @Test
+    void testSameElementWithLabel() {
+        QueryTree queryTree = parse("select * where persons contains ({label:\"se\"} sameElement(name contains 'John', year = 1990))");
+        SameElementItem sameElem = (SameElementItem) queryTree.getRoot();
+        assertEquals("se", sameElem.getLabel());
+        assertTrue(sameElem.getElementFilter().isEmpty());
+
+        queryTree = parse("select * where persons contains ({elementFilter:[1,3], label:\"se\"} sameElement(name contains 'John'))");
+        sameElem = (SameElementItem) queryTree.getRoot();
+        assertEquals("se", sameElem.getLabel());
+        assertEquals(List.of(1, 3), sameElem.getElementFilter());
+        // The label is not propagated to the children
+        assertNull(sameElem.getItem(0).getLabel());
+    }
+
+    @Test
+    void testSameElementDoesNotInheritLabel() {
+        // A label on an enclosing expression goes to the leaf terms below it, but not to the sameElement
+        QueryTree queryTree = parse("select * where {label:\"x\"}(title contains 'a' and persons contains sameElement(name contains 'John'))");
+        AndItem and = (AndItem) queryTree.getRoot();
+        assertEquals("x", and.getItem(0).getLabel());
+        SameElementItem sameElem = (SameElementItem) and.getItem(1);
+        assertNull(sameElem.getLabel());
+        assertEquals("x", sameElem.getItem(0).getLabel());
+    }
+
+    @Test
     void testSameElementWithInvalidElementFilter() {
         // Test negative number
-        assertParseFail("select * from sources * where myfield contains ({elementFilter:-1} sameElement(name contains 'John'))",
+        assertParseFail("select * where myfield contains ({elementFilter:-1} sameElement(name contains 'John'))",
                 new IllegalArgumentException("element id must be non-negative, got: -1"));
 
         // Test negative in array
-        assertParseFail("select * from sources * where myfield contains ({elementFilter:[1,-2,3]} sameElement(name contains 'John'))",
+        assertParseFail("select * where myfield contains ({elementFilter:[1,-2,3]} sameElement(name contains 'John'))",
                 new IllegalArgumentException("element id must be non-negative, got: -2"));
 
         // Test floating point number
-        assertParseFail("select * from sources * where myfield contains ({elementFilter:1.5} sameElement(name contains 'John'))",
+        assertParseFail("select * where myfield contains ({elementFilter:1.5} sameElement(name contains 'John'))",
                 new IllegalArgumentException("element id must be integer, not floating point number. Got: 1.5"));
 
         // Test floating point in array
-        assertParseFail("select * from sources * where myfield contains ({elementFilter:[1,2.5,3]} sameElement(name contains 'John'))",
+        assertParseFail("select * where myfield contains ({elementFilter:[1,2.5,3]} sameElement(name contains 'John'))",
                 new IllegalArgumentException("element id must be integer, not floating point number. Got: 2.5"));
     }
 
     @Test
     void testIndexedAccessRewritesToSameElement() {
         // ints[1] = 2 should rewrite to ints contains ({elementFilter:[1]}sameElement(2))
-        QueryTree qt = parse("select * from sources * where strings[1] = \"foo\"");
+        QueryTree qt = parse("select * where strings[1] = \"foo\"");
         SameElementItem se = (SameElementItem) qt.getRoot();
         assertEquals("strings", se.getFieldName());
         assertEquals(List.of(1), se.getElementFilter());
         assertEquals(1, se.getItemCount());
 
-        qt = parse("select * from sources * where ints[1] = 2");
+        qt = parse("select * where ints[1] = 2");
         se = (SameElementItem) qt.getRoot();
         assertEquals("ints", se.getFieldName());
         assertEquals(List.of(1), se.getElementFilter());
@@ -675,7 +702,7 @@ public class YqlParserTestCase {
         assertEquals("2", intValue.getNumber());
 
         // Doubles are also numeric equality terms.
-        qt = parse("select * from sources * where doubles[0] = 1.5");
+        qt = parse("select * where doubles[0] = 1.5");
         se = (SameElementItem) qt.getRoot();
         assertEquals("doubles", se.getFieldName());
         assertEquals(List.of(0), se.getElementFilter());
@@ -684,29 +711,29 @@ public class YqlParserTestCase {
         assertEquals("1.5", doubleValue.getNumber());
 
         // Negative numbers are numeric equality terms with the sign preserved.
-        qt = parse("select * from sources * where ints[1] = -2");
+        qt = parse("select * where ints[1] = -2");
         se = (SameElementItem) qt.getRoot();
         assertEquals(List.of(1), se.getElementFilter());
         IntItem negativeValue = assertInstanceOf(IntItem.class, se.getItem(0));
         assertEquals("-2", negativeValue.getNumber());
-        assertParse("select * from sources * where ints[1] = -2", "ints[1]:{-2}");
-        assertCanonicalParse("select * from sources * where ints[1] = -2", "ints[1]:{-2}");
+        assertParse("select * where ints[1] = -2", "ints[1]:{-2}");
+        assertCanonicalParse("select * where ints[1] = -2", "ints[1]:{-2}");
 
-        qt = parse("select * from sources * where doubles[0] = -1.5");
+        qt = parse("select * where doubles[0] = -1.5");
         se = (SameElementItem) qt.getRoot();
         IntItem negativeDouble = assertInstanceOf(IntItem.class, se.getItem(0));
         assertEquals("-1.5", negativeDouble.getNumber());
-        assertCanonicalParse("select * from sources * where doubles[0] = -1.5", "doubles[0]:{-1.5}");
+        assertCanonicalParse("select * where doubles[0] = -1.5", "doubles[0]:{-1.5}");
 
         // With a space the minus is a negation of a positive literal rather than part of the number.
-        assertParse("select * from sources * where ints[1] = - 2", "ints[1]:{-2}");
+        assertParse("select * where ints[1] = - 2", "ints[1]:{-2}");
         IntItem negatedValue = assertInstanceOf(IntItem.class,
-                ((SameElementItem) parse("select * from sources * where ints[1] = - 2").getRoot()).getItem(0));
+                ((SameElementItem) parse("select * where ints[1] = - 2").getRoot()).getItem(0));
         assertEquals("-2", negatedValue.getNumber());
-        assertParse("select * from sources * where doubles[0] = - 1.5", "doubles[0]:{-1.5}");
+        assertParse("select * where doubles[0] = - 1.5", "doubles[0]:{-1.5}");
 
         // Booleans have no typed item form and become word terms, not TrueItem/FalseItem.
-        qt = parse("select * from sources * where bools[0] = true");
+        qt = parse("select * where bools[0] = true");
         se = (SameElementItem) qt.getRoot();
         assertEquals("bools", se.getFieldName());
         assertEquals(List.of(0), se.getElementFilter());
@@ -718,104 +745,104 @@ public class YqlParserTestCase {
     @Test
     void testMapAccessRewritesToSameElement() {
         // my_map{'foo'} contains 'bar' should rewrite to my_map contains sameElement(key contains 'foo', value contains 'bar')
-        assertParse("select * from sources * where my_map{'foo'} contains 'bar'",
+        assertParse("select * where my_map{'foo'} contains 'bar'",
                     "my_map:{key:foo value:bar}");
 
         // Numeric values use '=', as for plain fields, and become numeric equality terms.
-        assertParse("select * from sources * where my_map{'foo'} = 10",
+        assertParse("select * where my_map{'foo'} = 10",
                     "my_map:{key:foo value:10}");
         assertInstanceOf(IntItem.class,
-                         ((MapMatchItem) parse("select * from sources * where my_map{'foo'} = 10").getRoot()).valueItem());
+                         ((MapMatchItem) parse("select * where my_map{'foo'} = 10").getRoot()).valueItem());
 
         // Negative numeric values are also numeric equality terms, with the sign preserved.
-        assertParse("select * from sources * where my_map{'foo'} = -10",
+        assertParse("select * where my_map{'foo'} = -10",
                     "my_map:{key:foo value:-10}");
         IntItem negativeValue = assertInstanceOf(IntItem.class,
-                         ((MapMatchItem) parse("select * from sources * where my_map{'foo'} = -10").getRoot()).valueItem());
+                         ((MapMatchItem) parse("select * where my_map{'foo'} = -10").getRoot()).valueItem());
         assertEquals("-10", negativeValue.getNumber());
-        assertCanonicalParse("select * from sources * where my_map{'foo'} = -10",
+        assertCanonicalParse("select * where my_map{'foo'} = -10",
                              "my_map:{key:foo value:-10}");
-        assertParse("select * from sources * where my_map{'foo'} = -1.5",
+        assertParse("select * where my_map{'foo'} = -1.5",
                     "my_map:{key:foo value:-1.5}");
-        assertCanonicalParse("select * from sources * where my_map{'foo'} = -1.5",
+        assertCanonicalParse("select * where my_map{'foo'} = -1.5",
                              "my_map:{key:foo value:-1.5}");
 
         // Negative numeric keys, for maps with numeric key types.
-        assertParse("select * from sources * where my_map{-1} contains 'bar'",
+        assertParse("select * where my_map{-1} contains 'bar'",
                     "my_map:{key:-1 value:bar}");
         IntItem negativeKey = assertInstanceOf(IntItem.class,
-                         ((MapMatchItem) parse("select * from sources * where my_map{-1} contains 'bar'").getRoot()).keyItem());
+                         ((MapMatchItem) parse("select * where my_map{-1} contains 'bar'").getRoot()).keyItem());
         assertEquals("-1", negativeKey.getNumber());
-        assertCanonicalParse("select * from sources * where my_map{-1} = -10",
+        assertCanonicalParse("select * where my_map{-1} = -10",
                              "my_map:{key:-1 value:-10}");
 
         // With a space the minus is a negation of a positive literal rather than part of the number.
-        assertParse("select * from sources * where my_map{'foo'} = - 10",
+        assertParse("select * where my_map{'foo'} = - 10",
                     "my_map:{key:foo value:-10}");
-        assertParse("select * from sources * where my_map{- 1} contains 'bar'",
+        assertParse("select * where my_map{- 1} contains 'bar'",
                     "my_map:{key:-1 value:bar}");
-        assertParse("select * from sources * where my_map{- 1} = - 1.5",
+        assertParse("select * where my_map{- 1} = - 1.5",
                     "my_map:{key:-1 value:-1.5}");
         assertInstanceOf(IntItem.class,
-                         ((MapMatchItem) parse("select * from sources * where my_map{- 1} = - 10").getRoot()).keyItem());
+                         ((MapMatchItem) parse("select * where my_map{- 1} = - 10").getRoot()).keyItem());
         assertInstanceOf(IntItem.class,
-                         ((MapMatchItem) parse("select * from sources * where my_map{- 1} = - 10").getRoot()).valueItem());
+                         ((MapMatchItem) parse("select * where my_map{- 1} = - 10").getRoot()).valueItem());
 
         // Numeric keys become numeric equality terms, for maps with numeric key types.
-        assertParse("select * from sources * where my_map{1} contains 'bar'",
+        assertParse("select * where my_map{1} contains 'bar'",
                     "my_map:{key:1 value:bar}");
         assertInstanceOf(IntItem.class,
-                         ((MapMatchItem) parse("select * from sources * where my_map{1} contains 'bar'").getRoot()).keyItem());
+                         ((MapMatchItem) parse("select * where my_map{1} contains 'bar'").getRoot()).keyItem());
 
         // Boolean values become boolean terms, as for field = true, for maps with a bool value type.
-        assertParse("select * from sources * where my_map{'foo'} = true",
+        assertParse("select * where my_map{'foo'} = true",
                     "my_map:{key:foo value:true}");
         assertInstanceOf(BoolItem.class,
-                         ((MapMatchItem) parse("select * from sources * where my_map{'foo'} = true").getRoot()).valueItem());
+                         ((MapMatchItem) parse("select * where my_map{'foo'} = true").getRoot()).valueItem());
         BoolItem falseValue = assertInstanceOf(BoolItem.class,
-                         ((MapMatchItem) parse("select * from sources * where my_map{1} = false").getRoot()).valueItem());
+                         ((MapMatchItem) parse("select * where my_map{1} = false").getRoot()).valueItem());
         assertFalse(falseValue.value());
 
         // Boolean keys become boolean terms too, for maps with a bool key type.
-        assertParse("select * from sources * where my_map{true} contains 'bar'",
+        assertParse("select * where my_map{true} contains 'bar'",
                     "my_map:{key:true value:bar}");
         assertInstanceOf(BoolItem.class,
-                         ((MapMatchItem) parse("select * from sources * where my_map{true} contains 'bar'").getRoot()).keyItem());
+                         ((MapMatchItem) parse("select * where my_map{true} contains 'bar'").getRoot()).keyItem());
         assertInstanceOf(BoolItem.class,
-                         ((MapMatchItem) parse("select * from sources * where my_map{false} = 10").getRoot()).keyItem());
+                         ((MapMatchItem) parse("select * where my_map{false} = 10").getRoot()).keyItem());
 
         // The rewritten tree serializes and re-parses to the same tree.
-        assertCanonicalParse("select * from sources * where my_map{'foo'} contains 'bar'",
+        assertCanonicalParse("select * where my_map{'foo'} contains 'bar'",
                              "my_map:{key:foo value:bar}");
-        assertCanonicalParse("select * from sources * where my_map{'foo'} = 10",
+        assertCanonicalParse("select * where my_map{'foo'} = 10",
                              "my_map:{key:foo value:10}");
-        assertCanonicalParse("select * from sources * where my_map{'foo'} = true",
+        assertCanonicalParse("select * where my_map{'foo'} = true",
                              "my_map:{key:foo value:true}");
-        assertCanonicalParse("select * from sources * where my_map{true} contains 'bar'",
+        assertCanonicalParse("select * where my_map{true} contains 'bar'",
                              "my_map:{key:true value:bar}");
     }
 
     @Test
     void testMapAccessValueTypeMustMatchOperator() {
         // As for plain fields, 'contains' takes a string value ...
-        assertParseFail("select * from sources * where my_map{'foo'} contains 10",
+        assertParseFail("select * where my_map{'foo'} contains 10",
                         new IllegalArgumentException("Expected a string value for 'contains' on map field 'my_map', got 10. " +
                                                      "Use '=' for number and boolean values."));
-        assertParseFail("select * from sources * where my_map{'foo'} contains -1.5",
+        assertParseFail("select * where my_map{'foo'} contains -1.5",
                         new IllegalArgumentException("Expected a string value for 'contains' on map field 'my_map', got -1.5. " +
                                                      "Use '=' for number and boolean values."));
-        assertParseFail("select * from sources * where my_map{'foo'} contains true",
+        assertParseFail("select * where my_map{'foo'} contains true",
                         new IllegalArgumentException("Expected a string value for 'contains' on map field 'my_map', got true. " +
                                                      "Use '=' for number and boolean values."));
 
         // ... and '=' a number or boolean value.
-        assertParseFail("select * from sources * where my_map{'foo'} = 'bar'",
+        assertParseFail("select * where my_map{'foo'} = 'bar'",
                         new IllegalArgumentException("Expected a number or boolean value for '=' on map field 'my_map', got 'bar'. " +
                                                      "Use 'contains' for string values."));
-        assertParseFail("select * from sources * where my_map{'foo'} = phrase('new', 'york')",
+        assertParseFail("select * where my_map{'foo'} = phrase('new', 'york')",
                         new IllegalArgumentException("Expected a number or boolean value for '=' on map field 'my_map', got CALL. " +
                                                      "Use 'contains' for string values."));
-        assertParseFail("select * from sources * where my_map.lookup{'foo'} = 'bar'",
+        assertParseFail("select * where my_map.lookup{'foo'} = 'bar'",
                         new IllegalArgumentException("Expected a number or boolean value for '=' on map field 'my_map.lookup', got 'bar'. " +
                                                      "Use 'contains' for string values."));
     }
@@ -824,10 +851,10 @@ public class YqlParserTestCase {
     void testMapRangeRewritesToSameElement() {
         // range(my_map{'foo'}, 40, 50) should rewrite to
         // my_map contains sameElement(key contains 'foo', range(value, 40, 50))
-        assertParse("select * from sources * where range(my_map{'foo'}, 40, 50)",
+        assertParse("select * where range(my_map{'foo'}, 40, 50)",
                     "my_map:{key:foo value:[40;50]}");
 
-        MapMatchItem mapMatch = (MapMatchItem) parse("select * from sources * where range(my_map{'foo'}, 40, 50)").getRoot();
+        MapMatchItem mapMatch = (MapMatchItem) parse("select * where range(my_map{'foo'}, 40, 50)").getRoot();
         assertEquals("my_map", mapMatch.getFieldName());
         WordItem key = assertInstanceOf(WordItem.class, mapMatch.keyItem());
         assertEquals("foo", key.getWord());
@@ -836,27 +863,27 @@ public class YqlParserTestCase {
         assertEquals("value", value.getIndexName());
 
         // The bounds annotation applies to the rewritten range.
-        assertParse("select * from sources * where ({bounds:\"open\"}range(my_map{'foo'}, 40, 50))",
+        assertParse("select * where ({bounds:\"open\"}range(my_map{'foo'}, 40, 50))",
                     "my_map:{key:foo value:<40;50>}");
-        assertParse("select * from sources * where ({bounds:\"leftOpen\"}range(my_map{'foo'}, 40, 50))",
+        assertParse("select * where ({bounds:\"leftOpen\"}range(my_map{'foo'}, 40, 50))",
                     "my_map:{key:foo value:<40;50]}");
-        assertParse("select * from sources * where ({bounds:\"rightOpen\"}range(my_map{'foo'}, 40, 50))",
+        assertParse("select * where ({bounds:\"rightOpen\"}range(my_map{'foo'}, 40, 50))",
                     "my_map:{key:foo value:[40;50>}");
 
         // Unbounded ends are kept as infinities.
-        assertParse("select * from sources * where range(my_map{'foo'}, 40, Infinity)",
+        assertParse("select * where range(my_map{'foo'}, 40, Infinity)",
                     "my_map:{key:foo value:[40;]}");
-        assertParse("select * from sources * where range(my_map{'foo'}, -Infinity, 50)",
+        assertParse("select * where range(my_map{'foo'}, -Infinity, 50)",
                     "my_map:{key:foo value:[;50]}");
 
         // Numeric keys become numeric equality terms, as for the other map access sugar.
-        assertParse("select * from sources * where range(my_map{1}, 40, 50)",
+        assertParse("select * where range(my_map{1}, 40, 50)",
                     "my_map:{key:1 value:[40;50]}");
         assertInstanceOf(IntItem.class,
-                         ((MapMatchItem) parse("select * from sources * where range(my_map{1}, 40, 50)").getRoot()).keyItem());
+                         ((MapMatchItem) parse("select * where range(my_map{1}, 40, 50)").getRoot()).keyItem());
 
         // The rewritten tree serializes and re-parses to the same tree.
-        assertCanonicalParse("select * from sources * where range(my_map{'foo'}, 40, 50)",
+        assertCanonicalParse("select * where range(my_map{'foo'}, 40, 50)",
                              "my_map:{key:foo value:[40;50]}");
     }
 
@@ -865,7 +892,7 @@ public class YqlParserTestCase {
         for (String where : List.of("my_map{'foo'} contains 'bar'", "my_map{'foo'} = 10", "range(my_map{'foo'}, 40, 50)",
                                     "my_map contains mapMatch(key contains 'foo', value contains 'bar')",
                                     "my_map contains mapMatch(value contains 'bar', key contains 'foo')")) {
-            MapMatchItem mapMatch = assertInstanceOf(MapMatchItem.class, parse("select * from sources * where " + where).getRoot(), where);
+            MapMatchItem mapMatch = assertInstanceOf(MapMatchItem.class, parse("select * where " + where).getRoot(), where);
             assertEquals("my_map", mapMatch.getFieldName(), where);
             assertEquals("key", ((IndexedItem) mapMatch.keyItem()).getIndexName(), where);
             assertEquals("foo", ((WordItem) mapMatch.keyItem()).getWord(), where);
@@ -873,57 +900,120 @@ public class YqlParserTestCase {
         }
 
         // The key and value are the first and second child, whatever order they are given in
-        assertParse("select * from sources * where my_map contains mapMatch(value contains 'bar', key contains 'foo')",
+        assertParse("select * where my_map contains mapMatch(value contains 'bar', key contains 'foo')",
                     "my_map:{key:foo value:bar}");
 
         // A dotted field name, as for the lookup field of a map with fast search, is kept as is
         MapMatchItem lookup = assertInstanceOf(MapMatchItem.class,
-                                               parse("select * from sources * where my_map.lookup{'foo'} = 10").getRoot());
+                                               parse("select * where my_map.lookup{'foo'} = 10").getRoot());
         assertEquals("my_map.lookup", lookup.getFieldName());
         assertEquals("my_map.lookup:{key:foo value:10}", lookup.toString());
 
         // A plain sameElement is not a map lookup
         assertEquals(SameElementItem.class,
-                     parse("select * from sources * where my_map contains sameElement(key contains 'foo', value contains 'bar')").getRoot().getClass());
+                     parse("select * where my_map contains sameElement(key contains 'foo', value contains 'bar')").getRoot().getClass());
     }
 
     @Test
     void testMapAccessWithCompositeValue() {
-        assertParse("select * from sources * where my_map{'foo'} contains phrase('new', 'york')",
+        assertParse("select * where my_map{'foo'} contains phrase('new', 'york')",
                     "my_map:{key:foo value:\"new york\"}");
         MapMatchItem mapMatch = assertInstanceOf(MapMatchItem.class,
-                                                 parse("select * from sources * where my_map{'foo'} contains phrase('new', 'york')").getRoot());
+                                                 parse("select * where my_map{'foo'} contains phrase('new', 'york')").getRoot());
         assertInstanceOf(PhraseItem.class, mapMatch.valueItem());
     }
 
     @Test
     void testMapMatchRequiresOneKeyAndOneValue() {
-        assertParseFail("select * from sources * where my_map contains mapMatch(key contains 'foo')",
+        assertParseFail("select * where my_map contains mapMatch(key contains 'foo')",
                         new IllegalArgumentException("mapMatch requires both a key and a value item"));
-        assertParseFail("select * from sources * where my_map contains mapMatch(value contains 'bar')",
+        assertParseFail("select * where my_map contains mapMatch(value contains 'bar')",
                         new IllegalArgumentException("mapMatch requires both a key and a value item"));
-        assertParseFail("select * from sources * where my_map contains mapMatch(key contains 'foo', key contains 'baz', value contains 'bar')",
+        assertParseFail("select * where my_map contains mapMatch(key contains 'foo', key contains 'baz', value contains 'bar')",
                         new IllegalArgumentException("unknown or extra item inside mapMatch: key:baz"));
-        assertParseFail("select * from sources * where my_map contains mapMatch(key contains 'foo', value contains 'bar', value contains 'baz')",
+        assertParseFail("select * where my_map contains mapMatch(key contains 'foo', value contains 'bar', value contains 'baz')",
                         new IllegalArgumentException("unknown or extra item inside mapMatch: value:baz"));
-        assertParseFail("select * from sources * where my_map contains mapMatch(key contains 'foo', other contains 'bar')",
+        assertParseFail("select * where my_map contains mapMatch(key contains 'foo', other contains 'bar')",
                         new IllegalArgumentException("unknown or extra item inside mapMatch: other:bar"));
-        assertParseFail("select * from sources * where my_map contains mapMatch(key contains 'foo', value contains 'bar' and value contains 'baz')",
+        assertParseFail("select * where my_map contains mapMatch(key contains 'foo', value contains 'bar' and value contains 'baz')",
                         new IllegalArgumentException("bad item type inside mapMatch: AND value:bar value:baz"));
     }
 
     @Test
     void testMapRangeRequiresLiteralKey() {
-        assertParseFail("select * from sources * where range(my_map{key_field}, 40, 50)",
-                        new IllegalArgumentException("Expected LITERAL, got READ_FIELD."));
+        assertParseFail("select * where range(my_map{key_field}, 40, 50)",
+                        new IllegalArgumentException("Expected LITERAL or VARREF, got READ_FIELD."));
     }
 
     @Test
     void testMapAccessRequiresLiteralKey() {
-        assertParseFail("select * from sources * where my_map{key_field} contains 'bar'",
-                        new IllegalArgumentException("Expected LITERAL, got READ_FIELD."));
-        assertParseFail("select * from sources * where my_map{-'foo'} contains 'bar'",
-                        new IllegalArgumentException("Expected LITERAL, got NEGATE."));
+        assertParseFail("select * where my_map{key_field} contains 'bar'",
+                        new IllegalArgumentException("Expected LITERAL or VARREF, got READ_FIELD."));
+        assertParseFail("select * where my_map{-'foo'} contains 'bar'",
+                        new IllegalArgumentException("Expected LITERAL or VARREF, got NEGATE."));
+    }
+
+    @Test
+    void testMapAccessWithParameters() {
+        // A value parameter with '=' holds a number or boolean, and becomes a numeric or boolean term.
+        assertEquals("my_map:{key:foo value:10}", parseWithParameters("my_map{'foo'} = @int").toString());
+        assertInstanceOf(IntItem.class, mapValueItem("my_map{'foo'} = @int"));
+        assertEquals("my_map:{key:foo value:-10}", parseWithParameters("my_map{'foo'} = @negative").toString());
+        assertEquals("my_map:{key:foo value:1.5}", parseWithParameters("my_map{'foo'} = @decimal").toString());
+        assertTrue(assertInstanceOf(BoolItem.class, mapValueItem("my_map{'foo'} = @yes")).value());
+        assertFalse(assertInstanceOf(BoolItem.class, mapValueItem("my_map{'foo'} = @no")).value());
+
+        // A value parameter with 'contains' is a string, also when it holds a number or boolean.
+        assertEquals("my_map:{key:foo value:bar}", parseWithParameters("my_map{'foo'} contains @string").toString());
+        assertInstanceOf(WordItem.class, mapValueItem("my_map{'foo'} contains @string"));
+        assertEquals("10", assertInstanceOf(WordItem.class, mapValueItem("my_map{'foo'} contains @int")).getWord());
+        assertEquals("true", assertInstanceOf(WordItem.class, mapValueItem("my_map{'foo'} contains @yes")).getWord());
+
+        // A key parameter is matched as a string, also when it holds a number.
+        assertEquals("my_map:{key:foo value:bar}", parseWithParameters("my_map{@key} contains 'bar'").toString());
+        assertEquals("my_map:{key:foo value:10}", parseWithParameters("my_map{@key} = @int").toString());
+        assertEquals("my_map:{key:foo value:[40;50]}", parseWithParameters("range(my_map{@key}, 40, 50)").toString());
+        WordItem key = assertInstanceOf(WordItem.class, mapKeyItem("my_map{@key} = 10"));
+        assertEquals("key", key.getIndexName());
+        assertEquals("10", assertInstanceOf(WordItem.class, mapKeyItem("my_map{@int} contains 'bar'")).getWord());
+
+        // As for field = @name, '=' takes a parameter holding a range, but not one holding a string.
+        assertEquals("my_map:{key:foo value:[1;5]}", parseWithParameters("my_map{'foo'} = @range").toString());
+        assertEquals("my_map:{key:foo value:>5}", parseWithParameters("my_map{@key} = @openRange").toString());
+        var exception = assertThrows(IllegalArgumentException.class, () -> parseWithParameters("my_map{'foo'} = @string"));
+        assertTrue(exception.getMessage().startsWith("'bar' is not an int item expression"), exception.getMessage());
+
+        // A parameter which is not set is an error.
+        var missing = assertThrows(IllegalInputException.class, () -> parseWithParameters("my_map{'foo'} = @missing"));
+        assertEquals("Input 'missing' is not set", missing.getMessage());
+        missing = assertThrows(IllegalInputException.class, () -> parseWithParameters("my_map{@missing} contains 'bar'"));
+        assertEquals("Input 'missing' is not set", missing.getMessage());
+    }
+
+    /** Parses the given where clause with a user query holding the parameters used in testMapAccessWithParameters. */
+    private QueryTree parseWithParameters(String where) {
+        var query = new Query.Builder().build();
+        query.properties().set("key", "foo");
+        query.properties().set("int", "10");
+        query.properties().set("negative", "-10");
+        query.properties().set("decimal", "1.5");
+        query.properties().set("yes", "true");
+        query.properties().set("no", "false");
+        query.properties().set("string", "bar");
+        query.properties().set("range", "[1;5]");
+        query.properties().set("openRange", ">5");
+        parser.setUserQuery(query);
+        return parse("select * where " + where);
+    }
+
+    /** Returns the key item of the map match the given where clause parses to, with the parameters of parseWithParameters. */
+    private Item mapKeyItem(String where) {
+        return ((MapMatchItem) parseWithParameters(where).getRoot()).keyItem();
+    }
+
+    /** Returns the value item of the map match the given where clause parses to, with the parameters of parseWithParameters. */
+    private Item mapValueItem(String where) {
+        return ((MapMatchItem) parseWithParameters(where).getRoot()).valueItem();
     }
 
     @Test
@@ -1028,28 +1118,28 @@ public class YqlParserTestCase {
     @Test
     void testDistanceForNear() {
         assertEquals("NEAR(7) default:a default:b",
-                     parse("SELECT * FROM sources * WHERE ({'distance':7} default contains near('a','b'))").getRoot().toString());
+                     parse("SELECT * FROM * WHERE ({'distance':7} default contains near('a','b'))").getRoot().toString());
 
         assertEquals("ONEAR(7) default:a default:b",
-                     parse("SELECT * FROM sources * WHERE ({'distance':7} default contains onear('a','b'))").getRoot().toString());
+                     parse("SELECT * FROM * WHERE ({'distance':7} default contains onear('a','b'))").getRoot().toString());
     }
 
     @Test
     void testPhraseSegmentsInNear() {
         assertEquals("NEAR(2) default:'a b' default:c",
-                     parse("SELECT * FROM sources * WHERE (default contains near('a-b','c'))").getRoot().toString());
+                     parse("SELECT * FROM * WHERE (default contains near('a-b','c'))").getRoot().toString());
 
         assertEquals("ONEAR(2) default:'a b' default:c",
-                     parse("SELECT * FROM sources * WHERE (default contains onear('a-b','c'))").getRoot().toString());
+                     parse("SELECT * FROM * WHERE (default contains onear('a-b','c'))").getRoot().toString());
     }
 
     @Test
     void testNegativeTermsInNear() {
         assertEquals("NEAR(7,2,4) default:a default:b default:c default:d",
-                     parse("SELECT * FROM sources * WHERE ({'distance':7} default contains near('a', 'b', !'c', ! 'd'))").getRoot().toString());
+                     parse("SELECT * FROM * WHERE ({'distance':7} default contains near('a', 'b', !'c', ! 'd'))").getRoot().toString());
 
         assertEquals("ONEAR(7,2,4) default:a default:b default:c default:d",
-                     parse("SELECT * FROM sources * WHERE ({'distance':7} default contains onear('a', 'b', !'c', ! 'd'))").getRoot().toString());
+                     parse("SELECT * FROM * WHERE ({'distance':7} default contains onear('a', 'b', !'c', ! 'd'))").getRoot().toString());
     }
 
     @Test
@@ -1147,7 +1237,7 @@ public class YqlParserTestCase {
 
     @Test
     void testWeight() {
-        QueryTree parsed = parse("select * from sources * where " +
+        QueryTree parsed = parse("select * where " +
                                  "weakAnd(field1 contains ({weight: 120}'term1'), " +
                                  "        field1 contains ({weight: 70}'term2'))");
         assertEquals("WEAKAND field1:term1!120 field1:term2!70", parsed.toString());
@@ -1328,12 +1418,12 @@ public class YqlParserTestCase {
         query.properties().set("mylongitude", "17.123456");
         query.properties().set("myradius", "10 km");
         parser.setUserQuery(query);
-        var qt = parse("select * from sources * where geoLocation(mypos, @mylatitude, @mylongitude, @myradius);");
+        var qt = parse("select * where geoLocation(mypos, @mylatitude, @mylongitude, @myradius);");
         assertEquals("GEO_LOCATION mypos:(2,17123456,42123456,90133,0,1,0,3185582897)", qt.toString());
         parser = new YqlParser(new ParserEnvironment().setIndexFacts(createIndexFactsForInTest()));
         parser.setUserQuery(query);
         var ex = assertThrows(IllegalInputException.class,
-            () -> parse("select * from sources * where geoLocation(mypos, @mylatitude, @bad, @myradius);"));
+            () -> parse("select * where geoLocation(mypos, @mylatitude, @bad, @myradius);"));
         assertEquals("Input 'bad' is not set", ex.getMessage());
     }
 
@@ -1368,6 +1458,36 @@ public class YqlParserTestCase {
             "NEAREST_NEIGHBOR {field=semantic_embedding,queryTensorName=my_vector,targetHits=7,distanceThreshold=45.0}");
         assertParse("select foo from bar where {totalTargetHits: 100, minTargetHits: 11} nearestNeighbor(semantic_embedding, my_vector)",
                     "NEAREST_NEIGHBOR {field=semantic_embedding,queryTensorName=my_vector,totalTargetHits=100,minTargetHits=11}");
+        assertParse("select foo from bar where {quantizeQuery: false} nearestNeighbor(semantic_embedding, my_vector)",
+                "NEAREST_NEIGHBOR {field=semantic_embedding,queryTensorName=my_vector,quantizeQuery=false}");
+        assertParse("select foo from bar where {quantizeQuery: true} nearestNeighbor(semantic_embedding, my_vector)",
+                "NEAREST_NEIGHBOR {field=semantic_embedding,queryTensorName=my_vector,quantizeQuery=true}");
+    }
+
+    @Test
+    void testSparseTensorDotProduct() {
+        assertParse("select foo from bar where sparseTensorDotProduct(sparse_embedding, {\"a\": 1.5, \"b\": -2, \"c\": 3, \"d\": -0.25})",
+                    "SPARSE_TENSOR_DOT_PRODUCT {field=sparse_embedding,labels={a=1.5, b=-2.0, c=3.0, d=-0.25}}");
+        assertParse("select foo from bar where sparseTensorDotProduct(sparse_embedding, {\"a\": 1, \"a\": 2})",
+                    "SPARSE_TENSOR_DOT_PRODUCT {field=sparse_embedding,labels={a=2.0}}");
+        assertParseFail("select foo from bar where sparseTensorDotProduct(sparse_embedding, {\"a\": \"x\"})",
+                        new IllegalArgumentException("Expected a numeric weight for label 'a', but got 'x'"));
+        assertParseFail("select foo from bar where sparseTensorDotProduct(sparse_embedding, [[1, 2]])",
+                        new IllegalArgumentException("Expected MAP or VARREF, got ARRAY."));
+        assertParseFail("select foo from bar where sparseTensorDotProduct(sparse_embedding, {\"a\": 1e400})",
+                        new IllegalArgumentException("The weight of label 'a' must be a finite number, but was Infinity"));
+    }
+
+    @Test
+    void testSparseTensorDotProductLeafSettings() {
+        var item = assertInstanceOf(SparseTensorDotProductItem.class,
+                                    parse("select foo from bar where {label: \"foo\", ranked: false, filter: true, weight: 42} " +
+                                          "sparseTensorDotProduct(sparse_embedding, {\"a\": 1.5})").getRoot());
+        assertEquals("foo", item.getLabel());
+        assertFalse(item.isRanked());
+        assertTrue(item.isFilter());
+        assertEquals(42, item.getWeight());
+        assertEquals(1.5, item.getLabelWeight("a"));
     }
 
     @Test
@@ -1567,6 +1687,34 @@ public class YqlParserTestCase {
     @Test
     void testWildCardSources() {
         assertSources("select foo from sources * where price <= 500", List.of());
+        assertSources("select foo where price <= 500", List.of());
+        assertSources("select * where price <= 500", List.of());
+        assertParse("select * where price <= 500", "price:[;500]");
+        assertSources("select foo from sources where price <= 500", List.of("sources")); // 'sources' as a source name
+    }
+
+    @Test
+    void testOmittedWhereMeansWhereTrue() {
+        assertParse("select * from sourceA", "TRUE");
+        assertSources("select * from sourceA", List.of("sourceA"));
+        assertParse("select foo from sources sourceA, sourceB", "TRUE");
+        assertSources("select foo from sources sourceA, sourceB", List.of("sourceA", "sourceB"));
+        assertParse("select * from *", "TRUE");
+        assertSources("select * from *", List.of());
+        assertParse("select *", "TRUE");
+        assertSources("select *", List.of());
+        assertParse("select foo, bar", "TRUE");
+        assertParse("select * order by price desc limit 5 offset 2", "TRUE");
+        assertParse("select * from sourceA limit 5", "TRUE");
+    }
+
+    @Test
+    void testOmittedSourcesMeansAllSources() {
+        assertSources("select foo where price <= 500", List.of());
+        assertSources("select * where price <= 500", List.of());
+        assertParse("select * where price <= 500", "price:[;500]");
+        assertParse("select foo, bar where title contains 'madonna' limit 5", "title:madonna");
+        assertParse("select * where title contains 'madonna' order by price desc limit 5 offset 2", "title:madonna");
     }
 
     @Test
@@ -1727,23 +1875,23 @@ public class YqlParserTestCase {
 
     @Test
     void testNegativeHitLimit() {
-        assertParse("select * from sources * where {hitLimit: -38}range(foo, 0, 1)", "foo:[0;1;-38]");
+        assertParse("select * where {hitLimit: -38}range(foo, 0, 1)", "foo:[0;1;-38]");
     }
 
     @Test
     void testRangeSearchHitPopulationOrdering() {
-        assertParse("select * from sources * where {hitLimit: 38, ascending: true}range(foo, 0, 1)",
+        assertParse("select * where {hitLimit: 38, ascending: true}range(foo, 0, 1)",
                 "foo:[0;1;38]");
-        assertParse("select * from sources * where {hitLimit: 38, ascending: false}range(foo, 0, 1)",
+        assertParse("select * where {hitLimit: 38, ascending: false}range(foo, 0, 1)",
                 "foo:[0;1;-38]");
-        assertParse("select * from sources * where {hitLimit: 38, descending: true}range(foo, 0, 1)",
+        assertParse("select * where {hitLimit: 38, descending: true}range(foo, 0, 1)",
                 "foo:[0;1;-38]");
-        assertParse("select * from sources * where {hitLimit: 38, descending: false}range(foo, 0, 1)",
+        assertParse("select * where {hitLimit: 38, descending: false}range(foo, 0, 1)",
                 "foo:[0;1;38]");
 
         boolean gotExceptionFromParse = false;
         try {
-            parse("select * from sources * where {hitLimit: 38, ascending: true, descending: false}range(foo, 0, 1)");
+            parse("select * where {hitLimit: 38, ascending: true, descending: false}range(foo, 0, 1)");
         } catch (IllegalArgumentException e) {
             assertTrue(e.getMessage().contains("both ascending and descending ordering set"),
                     "Expected information about abuse of settings.");
@@ -1754,23 +1902,23 @@ public class YqlParserTestCase {
 
     @Test
     void testOpenIntervals() {
-        assertParse("select * from sources * where range(title, 0.0, 500.0)",
+        assertParse("select * where range(title, 0.0, 500.0)",
                 "title:[0.0;500.0]");
         assertParse(
-                "select * from sources * where {bounds: \"open\"}range(title, 0.0, 500.0)",
+                "select * where {bounds: \"open\"}range(title, 0.0, 500.0)",
                 "title:<0.0;500.0>");
         assertParse(
-                "select * from sources * where {bounds: \"leftOpen\"}range(title, 0.0, 500.0)",
+                "select * where {bounds: \"leftOpen\"}range(title, 0.0, 500.0)",
                 "title:<0.0;500.0]");
         assertParse(
-                "select * from sources * where {bounds: \"rightOpen\"}range(title, 0.0, 500.0)",
+                "select * where {bounds: \"rightOpen\"}range(title, 0.0, 500.0)",
                 "title:[0.0;500.0>");
     }
 
     @Test
     void testInheritedAnnotations() {
         {
-            QueryTree x = parse("select * from sources * where ({ranked: false}(foo contains \"a\" and bar contains \"b\")) or foor contains ({ranked: false}\"c\")");
+            QueryTree x = parse("select * where ({ranked: false}(foo contains \"a\" and bar contains \"b\")) or foor contains ({ranked: false}\"c\")");
             List<IndexedItem> terms = QueryTree.getPositiveTerms(x);
             assertEquals(3, terms.size());
             for (IndexedItem term : terms) {
@@ -1778,7 +1926,7 @@ public class YqlParserTestCase {
             }
         }
         {
-            QueryTree x = parse("select * from sources * where {ranked: false}(foo contains \"a\" and bar contains \"b\")");
+            QueryTree x = parse("select * where {ranked: false}(foo contains \"a\" and bar contains \"b\")");
             List<IndexedItem> terms = QueryTree.getPositiveTerms(x);
             assertEquals(2, terms.size());
             for (IndexedItem term : terms) {
@@ -1789,7 +1937,7 @@ public class YqlParserTestCase {
 
     @Test
     void testMoreInheritedAnnotations() {
-        String yqlQuery = "select * from sources * where " +
+        String yqlQuery = "select * where " +
                 "({ranked: false}(foo contains \"a\" " +
                 "and ({ranked: true}(bar contains \"b\" " +
                 "or ({ranked: false}(foo contains \"c\" " +
@@ -1822,7 +1970,7 @@ public class YqlParserTestCase {
         ParserEnvironment parserEnvironment = new ParserEnvironment().setIndexFacts(indexFacts);
         YqlParser configuredParser = new YqlParser(parserEnvironment);
         QueryTree query = configuredParser.parse(new Parsable()
-                .setQuery("select * from sources * where title contains \"a\" and song contains \"b\"" +
+                .setQuery("select * where title contains \"a\" and song contains \"b\"" +
                           "and nearestNeighbor(vector, queryVector)" +
                           "order by \"from\""));
         List<IndexedItem> terms = QueryTree.getPositiveTerms(query);
@@ -1838,7 +1986,7 @@ public class YqlParserTestCase {
     @Test
     void testRegexp() {
         {
-            QueryTree x = parse("select * from sources * where foo matches \"a b\"");
+            QueryTree x = parse("select * where foo matches \"a b\"");
             Item root = x.getRoot();
             assertSame(RegExpItem.class, root.getClass());
             assertEquals("a b", ((RegExpItem) root).stringValue());
@@ -1846,7 +1994,7 @@ public class YqlParserTestCase {
 
         {
             String expression = "a\\\\.b\\\\.c";
-            QueryTree query = parse("select * from sources * where foo matches \"" + expression + "\"");
+            QueryTree query = parse("select * where foo matches \"" + expression + "\"");
             var regExpItem = (RegExpItem) query.getRoot();
             assertEquals("a\\.b\\.c", regExpItem.stringValue());
             assertTrue(regExpItem.getRegexp().matcher("a.b.c").matches(), "a.b.c is matched");
@@ -1856,7 +2004,7 @@ public class YqlParserTestCase {
 
     @Test
     void testWordAlternatives() {
-        QueryTree x = parse("select * from sources * where foo contains alternatives({trees: 1.0, \"tree\": 0.7})");
+        QueryTree x = parse("select * where foo contains alternatives({trees: 1.0, \"tree\": 0.7})");
         Item root = x.getRoot();
         assertSame(WordAlternativesItem.class, root.getClass());
         WordAlternativesItem alternatives = (WordAlternativesItem) root;
@@ -1865,7 +2013,7 @@ public class YqlParserTestCase {
 
     @Test
     void testWordAlternativesWithOrigin() {
-        QueryTree q = parse("select * from sources * where foo contains" +
+        QueryTree q = parse("select * where foo contains" +
                 " ({origin: {original: \" trees \", offset: 1, length: 5}}" +
                 "alternatives({trees: 1.0, tree: 0.7}))");
         Item root = q.getRoot();
@@ -1881,7 +2029,7 @@ public class YqlParserTestCase {
 
     @Test
     void testWordAlternativesInPhrase() {
-        QueryTree q = parse("select * from sources * where" +
+        QueryTree q = parse("select * where" +
                 " foo contains phrase(\"forest\", alternatives({trees: 1.0, tree: 0.7}))");
         Item root = q.getRoot();
         assertSame(PhraseItem.class, root.getClass());
@@ -1915,7 +2063,7 @@ public class YqlParserTestCase {
 
         // YQL query
         Query yql = new Query();
-        yql.properties().set("yql", "select * from sources * where urlfield.hostname contains uri(\"google.com\")");
+        yql.properties().set("yql", "select * where urlfield.hostname contains uri(\"google.com\")");
         assertUrlQuery("urlfield.hostname", yql, false, true, true);
     }
 
@@ -1946,7 +2094,7 @@ public class YqlParserTestCase {
 
         // YQL query
         Query yql = new Query();
-        yql.properties().set("yql", "select * from sources * where urlfield.hostname contains ({endAnchor: false }uri(\"google.com\"))");
+        yql.properties().set("yql", "select * where urlfield.hostname contains ({endAnchor: false }uri(\"google.com\"))");
         assertUrlQuery("urlfield.hostname", yql, false, false, true);
     }
 
@@ -1957,7 +2105,7 @@ public class YqlParserTestCase {
 
         // YQL query
         Query yql = new Query();
-        yql.properties().set("yql", "select * from sources * where urlfield.hostname contains ({startAnchor: true } uri(\"google.com\"))");
+        yql.properties().set("yql", "select * where urlfield.hostname contains ({startAnchor: true } uri(\"google.com\"))");
         assertUrlQuery("urlfield.hostname", yql, true, true, true);
     }
 
@@ -1968,7 +2116,7 @@ public class YqlParserTestCase {
 
         // YQL query
         Query yql = new Query();
-        yql.properties().set("yql", "select * from sources * where urlfield contains uri(\"google.com\")");
+        yql.properties().set("yql", "select * where urlfield contains uri(\"google.com\")");
         assertUrlQuery("urlfield", yql, false, false, false);
     }
 
@@ -1980,45 +2128,45 @@ public class YqlParserTestCase {
 
     @Test
     void testAndSegmenting() {
-        parse("select * from sources * where (default contains ({stem: false}\"m\") AND default contains ({origin: {original: \"m\'s\", offset: 0, length: 3}, andSegmenting: true}phrase(\"m\", \"s\"))) timeout 472");
+        parse("select * where (default contains ({stem: false}\"m\") AND default contains ({origin: {original: \"m\'s\", offset: 0, length: 3}, andSegmenting: true}phrase(\"m\", \"s\"))) timeout 472");
     }
 
     @Test
     void testIn() {
         parser = new YqlParser(new ParserEnvironment().setIndexFacts(createIndexFactsForInTest()));
         parser.setUserQuery(createUserQuery());
-        var query = parse("select * from sources * where field in (42, 22L, -7, @foonumeric)");
+        var query = parse("select * where field in (42, 22L, -7, @foonumeric)");
         assertNumericInItem("field", new long[]{-11, -7, 22, 24, 25, 26, 42}, query);
 
         parser.setUserQuery(createUserQuery());
-        query = parse("select * from sources * where string in ('a','b', @foostring)");
+        query = parse("select * where string in ('a','b', @foostring)");
         assertStringInItem("string", new String[]{"a","b","might","this", "work"}, query);
 
         parser.setUserQuery(createUserQuery());
-        assertParseFail("select * from sources * where field in (42, @missing)",
+        assertParseFail("select * where field in (42, @missing)",
                 new IllegalInputException("Input 'missing' is not set"));
         parser.setUserQuery(createUserQuery());
-        assertParseFail("select * from sources * where string in ('a', @missing)",
+        assertParseFail("select * where string in ('a', @missing)",
                 new IllegalInputException("Input 'missing' is not set"));
         parser.setUserQuery(null);
 
-        query = parse("select * from sources * where {ranked:false}string in ('a','b')");
+        query = parse("select * where {ranked:false}string in ('a','b')");
         assertFalse(query.getRoot().isRanked());
 
-        assertParseFail("select * from sources * where field in (29.9, -7.4)",
+        assertParseFail("select * where field in (29.9, -7.4)",
                 new ClassCastException("Cannot cast java.lang.Double to java.lang.Long"));
-        assertParseFail("select * from sources * where string in ('a', 25L)",
+        assertParseFail("select * where string in ('a', 25L)",
                 new ClassCastException("Cannot cast java.lang.Long to java.lang.String"));
-        assertParseFail("select * from sources * where field in ('a', 25L)",
+        assertParseFail("select * where field in ('a', 25L)",
                 new ClassCastException("Cannot cast java.lang.String to java.lang.Number"));
-        assertParseFail("select * from sources * where nofield in ('a', 25L)",
+        assertParseFail("select * where nofield in ('a', 25L)",
                 new IllegalArgumentException("Field 'nofield' does not exist."));
-        assertParseFail("select * from sources * where field not in (25)",
+        assertParseFail("select * where field not in (25)",
                 new IllegalArgumentException("Expected AND, OR, EQ, LT, GT, LTEQ, GTEQ, CONTAINS, MATCHES, CALL, LITERAL, NOT or IN, got NOT_IN."));
-        assertParseFail("select * from sources * where float in (25)",
+        assertParseFail("select * where float in (25)",
                 new IllegalArgumentException("The in operator is only supported for integer and string fields. " +
                         "The field float is not of these types"));
-        assertParseFail("select * from sources * where mixed in (25)",
+        assertParseFail("select * where mixed in (25)",
                 new IllegalArgumentException("The in operator is not supported for fieldsets with a mix of integer " +
                         "and string fields. The fieldset mixed has both"));
     }
@@ -2027,11 +2175,11 @@ public class YqlParserTestCase {
     void testLabeledInEmitsLabelId() {
         parser = new YqlParser(new ParserEnvironment().setIndexFacts(createIndexFactsForInTest()));
         assertInLabelId("color",
-                        "select * from sources * where {label:\"color\"}string in ('red', 'blue')",
+                        "select * where {label:\"color\"}string in ('red', 'blue')",
                         StringInItem.class);
         parser = new YqlParser(new ParserEnvironment().setIndexFacts(createIndexFactsForInTest()));
         assertInLabelId("yr",
-                        "select * from sources * where {label:\"yr\"}field in (2020, 2021)",
+                        "select * where {label:\"yr\"}field in (2020, 2021)",
                         NumericInItem.class);
     }
 
@@ -2039,13 +2187,13 @@ public class YqlParserTestCase {
     void testInParsesIdAndSignificance() {
         parser = new YqlParser(new ParserEnvironment().setIndexFacts(createIndexFactsForInTest()));
         var stringIn = assertInstanceOf(StringInItem.class,
-                                        parse("select * from sources * where {id: 23, significance: 23.0}string in ('a')").getRoot());
+                                        parse("select * where {id: 23, significance: 23.0}string in ('a')").getRoot());
         assertEquals(23, stringIn.getUniqueID());
         assertEquals(23.0, stringIn.getSignificance(), 1E-6);
         assertTrue(stringIn.hasExplicitSignificance());
 
         var numericIn = assertInstanceOf(NumericInItem.class,
-                                         parse("select * from sources * where {id: 9, significance: 1.5}field in (42)").getRoot());
+                                         parse("select * where {id: 9, significance: 1.5}field in (42)").getRoot());
         assertEquals(9, numericIn.getUniqueID());
         assertEquals(1.5, numericIn.getSignificance(), 1E-6);
         assertTrue(numericIn.hasExplicitSignificance());
@@ -2075,11 +2223,11 @@ public class YqlParserTestCase {
 
         parser.setUserQuery(query);
         assertNumericInItem("field", new long[]{-11, 24, 25, 26, 42},
-                            parse("select * from sources * where field in (42, @foonumeric)"));
+                            parse("select * where field in (42, @foonumeric)"));
 
         parser.setUserQuery(query);
         assertStringInItem("string", new String[]{"a", "might", "this", "work"},
-                           parse("select * from sources * where string in ('a', @foostring)"));
+                           parse("select * where string in ('a', @foostring)"));
         parser.setUserQuery(null);
     }
 
@@ -2328,7 +2476,7 @@ public class YqlParserTestCase {
 
     @Test
     void testExplicitEnglishOnContainsSetsLanguage() {
-        QueryTree tree = parse("select * from sources * where foo contains ({language: 'en'}\"hello\")");
+        QueryTree tree = parse("select * where foo contains ({language: 'en'}\"hello\")");
         Item root = tree.getRoot();
         assertEquals(Language.ENGLISH, root.getLanguage(),
                 "Explicit {language: 'en'} on contains should set ENGLISH, not UNKNOWN");
@@ -2336,7 +2484,7 @@ public class YqlParserTestCase {
 
     @Test
     void testExplicitFrenchOnContainsSetsLanguage() {
-        QueryTree tree = parse("select * from sources * where foo contains ({language: 'fr'}\"hello\")");
+        QueryTree tree = parse("select * where foo contains ({language: 'fr'}\"hello\")");
         Item root = tree.getRoot();
         assertEquals(Language.FRENCH, root.getLanguage(),
                 "Explicit {language: 'fr'} on contains should set FRENCH");
@@ -2344,7 +2492,7 @@ public class YqlParserTestCase {
 
     @Test
     void testNoLanguageOnContainsStaysUnknown() {
-        QueryTree tree = parse("select * from sources * where foo contains \"hello\"");
+        QueryTree tree = parse("select * where foo contains \"hello\"");
         Item root = tree.getRoot();
         assertEquals(Language.UNKNOWN, root.getLanguage(),
                 "No language annotation on contains should leave UNKNOWN");
@@ -2372,7 +2520,7 @@ public class YqlParserTestCase {
     void testSameElementUsesStructFieldSettings() {
         parser = new YqlParser(new ParserEnvironment().setIndexFacts(createIndexFactsWithFieldNameCollision()));
         // Inside sameElement, "x" should resolve to struct-field "myArray.x" which is exact
-        QueryTree tree = parse("select * from sources * where myArray contains sameElement(x contains \"hello\")");
+        QueryTree tree = parse("select * where myArray contains sameElement(x contains \"hello\")");
         SameElementItem sameElement = (SameElementItem) tree.getRoot();
         assertInstanceOf(ExactStringItem.class, sameElement.getItem(0),
                 "struct-field myArray.x is exact, so should produce ExactStringItem");
@@ -2382,7 +2530,7 @@ public class YqlParserTestCase {
     void testTopLevelFieldNotAffectedByStructFieldSettings() {
         parser = new YqlParser(new ParserEnvironment().setIndexFacts(createIndexFactsWithFieldNameCollision()));
         // Outside sameElement, "x" should resolve to top-level field which is not exact
-        QueryTree tree = parse("select * from sources * where x contains \"hello\"");
+        QueryTree tree = parse("select * where x contains \"hello\"");
         assertInstanceOf(WordItem.class, tree.getRoot(),
                 "Top-level field x is not exact, so should produce WordItem");
     }
@@ -2398,8 +2546,8 @@ public class YqlParserTestCase {
 
         // The element value has no subfield name of its own, so it must resolve to the enclosing sameElement field
         // rather than to a non-existent "exactArray." index, both as a bare literal and through the placeholder
-        for (String query : List.of("select * from sources * where exactArray contains sameElement(\"hello\")",
-                                    "select * from sources * where exactArray contains sameElement(_ contains \"hello\")")) {
+        for (String query : List.of("select * where exactArray contains sameElement(\"hello\")",
+                                    "select * where exactArray contains sameElement(_ contains \"hello\")")) {
             SameElementItem sameElement = (SameElementItem) parse(query).getRoot();
             assertInstanceOf(ExactStringItem.class, sameElement.getItem(0),
                              "exactArray is exact, so its element value should produce ExactStringItem: " + query);

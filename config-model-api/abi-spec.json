@@ -1421,8 +1421,22 @@
     ],
     "methods" : [
       "public com.yahoo.config.provision.HostSpec allocateHost(java.lang.String)",
-      "public java.util.List prepare(com.yahoo.config.provision.ClusterSpec, com.yahoo.config.provision.ProvisionContext)",
-      "public java.util.List prepare(com.yahoo.config.provision.ClusterSpec, com.yahoo.config.provision.Capacity, com.yahoo.config.provision.ProvisionContext)"
+      "public void earlyPrepare(java.util.List, com.yahoo.config.provision.ProvisionContext)",
+      "public abstract java.util.List prepare(com.yahoo.config.provision.ClusterSpec, com.yahoo.config.provision.ProvisionContext)"
+    ],
+    "fields" : [ ]
+  },
+  "com.yahoo.config.model.api.MlModelSizeProvider" : {
+    "superClass" : "java.lang.Object",
+    "interfaces" : [ ],
+    "attributes" : [
+      "public",
+      "interface",
+      "abstract"
+    ],
+    "methods" : [
+      "public abstract java.util.OptionalLong sizeInBytes(com.yahoo.config.application.api.ApplicationPackage, com.yahoo.config.application.api.ApplicationFile)",
+      "public abstract java.util.OptionalLong sizeInBytes(com.yahoo.config.application.api.ApplicationPackage, java.net.URI)"
     ],
     "fields" : [ ]
   },
@@ -1539,11 +1553,17 @@
       "public com.yahoo.config.model.api.ModelContext$FeatureFlag useTritonFlag()",
       "public com.yahoo.config.model.api.ModelContext$FeatureFlag tritonShareOnnxSessionFlag()",
       "public com.yahoo.config.model.api.ModelContext$FeatureFlag tritonOnnxPoolingFlag()",
+      "public com.yahoo.config.model.api.ModelContext$FeatureFlag tritonOnnxModelCostFactorFlag()",
+      "public com.yahoo.config.model.api.ModelContext$FeatureFlag useMlModelRegistryFlag()",
       "public boolean ignoreConnectivityChecksAtStartup()",
+      "public boolean skipConnectivityChecksAtStartup()",
       "public boolean requireExplicitDocprocCluster()",
       "public com.yahoo.config.model.api.ModelContext$FeatureFlag metricsProxyHeapSizeInMibFlag()",
       "public java.util.OptionalInt metricsProxyAdminNodeHeapSizeInMib()",
       "public double searchNodeReservedMemoryFactor()",
+      "public int searchNodeReplayConcurrency()",
+      "public int clusterControllerHeapManyNodesThreshold()",
+      "public double clusterControllerHeapAdjustmentFactorManyNodes()",
       "public boolean forceDisableOnnxModelOptimization()",
       "public boolean failWhenConfiguringIndexedMapOfArray()",
       "public java.lang.String allowStructFieldIndex()",
@@ -1555,7 +1575,10 @@
       "public boolean enableLandlock()",
       "public boolean enableLegacyFeedHandler()",
       "public boolean productDiscovery()",
-      "public boolean useMlModelImportCache()"
+      "public boolean rejectPredicateFeedOutsideBounds()",
+      "public boolean useMlModelImportCache()",
+      "public boolean summaryCacheSizePerDocumentType()",
+      "public boolean hostedEndpointTls13()"
     ],
     "fields" : [ ]
   },
@@ -1623,7 +1646,8 @@
       "public java.time.Duration endpointConnectionTtl()",
       "public java.util.List dataplaneTokens()",
       "public java.util.List requestPrefixForLoggingContent()",
-      "public java.util.List jdiscHttpComplianceViolations()"
+      "public java.util.List jdiscHttpComplianceViolations()",
+      "public boolean earlyProvisioning()"
     ],
     "fields" : [ ]
   },
@@ -1881,9 +1905,7 @@
     "methods" : [
       "public void <init>()",
       "public void add(com.yahoo.config.provision.ClusterSpec)",
-      "public void add(com.yahoo.config.provision.ClusterSpec, com.yahoo.config.provision.Capacity)",
-      "public java.util.Map clusters()",
-      "public java.util.Map capacities()"
+      "public java.util.Map clusters()"
     ],
     "fields" : [ ]
   },
@@ -1990,10 +2012,13 @@
     ],
     "methods" : [
       "public abstract java.util.List getSidecars(com.yahoo.config.provision.ClusterSpec$Id, com.yahoo.config.provision.NodeResources, boolean)",
-      "public java.util.List getSidecars(com.yahoo.config.provision.ApplicationId, com.yahoo.component.Version, com.yahoo.config.provision.ClusterSpec$Id, com.yahoo.config.provision.NodeResources, java.util.Set)"
+      "public java.util.List getSidecars(com.yahoo.config.provision.ApplicationId, com.yahoo.component.Version, com.yahoo.config.provision.ClusterSpec$Id, com.yahoo.config.provision.NodeResources, java.util.Set)",
+      "public java.util.List getSidecars(com.yahoo.config.provision.ApplicationId, com.yahoo.component.Version, com.yahoo.config.provision.ClusterSpec$Id, com.yahoo.config.provision.NodeResources, java.util.Map)"
     ],
     "fields" : [
-      "public static final java.lang.String TRITON_SIDECAR_NAME"
+      "public static final java.lang.String TRITON_SIDECAR_NAME",
+      "public static final java.lang.String TRITON_ONNX_CAPABILITY",
+      "public static final java.lang.String TRITON_LLAMACPP_CAPABILITY"
     ]
   },
   "com.yahoo.config.model.api.SuperModel" : {

@@ -7,10 +7,13 @@ import com.yahoo.jdisc.ResourceReference;
 import com.yahoo.tensor.Tensor;
 import com.yahoo.tensor.TensorType;
 
-import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -23,10 +26,14 @@ import java.util.logging.Logger;
 class TritonOnnxEvaluator implements OnnxEvaluator {
     private static final Logger log = Logger.getLogger(TritonOnnxEvaluator.class.getName());
 
+    // Shared by all evaluators, so that a model gets one warning however many evaluators it has
+    static final Set<String> modelsWarnedAboutMissingDeadline = ConcurrentHashMap.newKeySet();
+
     private final String modelName;
     private final ResourceReference modelReference;
-    private final TritonOnnxClient tritonClient;
-    private final boolean isExplicitControl;
+    private final TritonOnnxClient onnxClient;
+    private final TritonModelRepositoryClient repositoryClient;
+    private final boolean isModelControlExplicit;
     private final Optional<OnnxPoolingOptions> runtimePooling;
 
     private TritonOnnxClient.ModelMetadata modelMetadata;
@@ -34,15 +41,17 @@ class TritonOnnxEvaluator implements OnnxEvaluator {
     TritonOnnxEvaluator(
             String modelName,
             ResourceReference modelReference,
-            TritonOnnxClient tritonClient,
-            boolean isExplicitControl,
+            TritonOnnxClient onnxClient,
+            TritonModelRepositoryClient repositoryClient,
+            boolean isModelControlExplicit,
             Optional<OnnxPoolingOptions> runtimePooling) {
         this.modelName = modelName;
         this.modelReference = modelReference;
-        this.tritonClient = tritonClient;
-        this.isExplicitControl = isExplicitControl;
+        this.onnxClient = onnxClient;
+        this.repositoryClient = repositoryClient;
+        this.isModelControlExplicit = isModelControlExplicit;
         this.runtimePooling = runtimePooling;
-        modelMetadata = tritonClient.getModelMetadata(modelName);
+        modelMetadata = onnxClient.getModelMetadata(modelName);
         runtimePooling.ifPresent(this::requirePooled);
     }
 
@@ -57,16 +66,29 @@ class TritonOnnxEvaluator implements OnnxEvaluator {
     }
 
     @Override
-    public Tensor evaluate(Map<String, Tensor> inputs, String output, Duration timeout) {
-        return evaluate(inputs, timeout).get(output);
+    public Tensor evaluate(Map<String, Tensor> inputs, String output) {
+        warnOnceAboutMissingDeadline();
+        return evaluate(inputs, output, Optional.empty());
     }
 
     @Override
-    public Map<String, Tensor> evaluate(Map<String, Tensor> inputs, Duration timeout) {
+    public Map<String, Tensor> evaluate(Map<String, Tensor> inputs) {
+        warnOnceAboutMissingDeadline();
+        return evaluate(inputs, Optional.empty());
+    }
+
+    @Override
+    public Tensor evaluate(Map<String, Tensor> inputs, String output, Optional<Instant> deadline) {
+        return evaluate(inputs, deadline).get(output);
+    }
+
+    @Override
+    public Map<String, Tensor> evaluate(Map<String, Tensor> inputs, Optional<Instant> deadline) {
+        Objects.requireNonNull(deadline, "deadline");
         try {
-            return tritonClient.evaluate(modelName, modelMetadata, inputs, timeout);
-        } catch (TritonOnnxClient.TritonException e) {
-            if (!isExplicitControl) {
+            return onnxClient.evaluate(modelName, modelMetadata, inputs, deadline);
+        } catch (TritonException e) {
+            if (!isModelControlExplicit) {
                 throw e;
             }
 
@@ -74,9 +96,15 @@ class TritonOnnxEvaluator implements OnnxEvaluator {
                     Level.WARNING,
                     "Failed to evaluate ONNX model " + modelName + " in Triton, will retry after reload.",
                     e);
-            tritonClient.loadUntilModelReady(modelName);
-            modelMetadata = tritonClient.getModelMetadata(modelName);
-            return tritonClient.evaluate(modelName, modelMetadata, inputs, timeout);
+            repositoryClient.loadUntilModelReady(modelName);
+            modelMetadata = onnxClient.getModelMetadata(modelName);
+            return onnxClient.evaluate(modelName, modelMetadata, inputs, deadline);
+        }
+    }
+
+    private void warnOnceAboutMissingDeadline() {
+        if (modelsWarnedAboutMissingDeadline.add(modelName)) {
+            log.warning("ONNX model " + modelName + " is evaluated without a deadline");
         }
     }
 

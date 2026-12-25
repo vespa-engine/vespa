@@ -3,7 +3,8 @@
 #include "compact_lid_space_operation.h"
 
 #include <vespa/vespalib/objects/nbostream.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 namespace proton {
 
@@ -26,8 +27,7 @@ void CompactLidSpaceOperation::deserialize(vespalib::nbostream& is, const docume
 }
 
 std::string CompactLidSpaceOperation::toString() const {
-    return vespalib::make_string("CompactLidSpace(subDbId=%u, lidLimit=%u, serialNum=%" PRIu64 ")", _subDbId,
-                                 _lidLimit, getSerialNum());
+    return std::format("CompactLidSpace(subDbId={}, lidLimit={}, serialNum={})", _subDbId, _lidLimit, getSerialNum());
 }
 
 } // namespace proton

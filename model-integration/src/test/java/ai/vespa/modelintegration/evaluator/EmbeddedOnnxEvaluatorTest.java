@@ -13,6 +13,7 @@ import org.junit.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -25,6 +26,7 @@ import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.Mockito.mock;
@@ -62,6 +64,16 @@ public class EmbeddedOnnxEvaluatorTest {
     }
 
     @Test
+    public void testEvaluationWithANullDeadlineFails() {
+        assumeTrue(OnnxRuntime.isRuntimeAvailable());
+        var runtime = EmbeddedOnnxRuntime.createTestInstance();
+        OnnxEvaluator evaluator = runtime.evaluatorOf("src/test/models/onnx/pytorch/one_layer.onnx");
+        Map<String, Tensor> inputs = Map.of("input", Tensor.from("tensor<float>(d0[1],d1[3]):[[0.1, 0.2, 0.3]]"));
+        assertThrows(NullPointerException.class, () -> evaluator.evaluate(inputs, (Optional<Instant>) null));
+        assertThrows(NullPointerException.class, () -> evaluator.evaluate(inputs, "output", (Optional<Instant>) null));
+    }
+
+    @Test
     public void testBatchDimension() {
         assumeTrue(OnnxRuntime.isRuntimeAvailable());
         var runtime = EmbeddedOnnxRuntime.createTestInstance();
@@ -90,10 +102,10 @@ public class EmbeddedOnnxEvaluatorTest {
         var model = Paths.get("src/test/models/onnx/external_data/add_with_external_data.onnx");
         var dataFile = Paths.get("src/test/models/onnx/external_data/external_data.bin");
         var modelRef = ModelReference.unresolved(
-                Optional.empty(), Optional.of(new UrlReference("https://my.website/add_with_external_data.onnx")),
+                Optional.empty(), Optional.of(new UrlReference("https://my.website.invalid/add_with_external_data.onnx")),
                 Optional.empty(), Optional.empty());
         var dataRef = ModelReference.unresolved(
-                Optional.empty(), Optional.of(new UrlReference("https://my.website/external_data.bin")),
+                Optional.empty(), Optional.of(new UrlReference("https://my.website.invalid/external_data.bin")),
                 Optional.empty(), Optional.empty());
         var modelPathHelper = mock(ModelPathHelper.class);
         when(modelPathHelper.getModelPathResolvingIfNecessary(modelRef)).thenReturn(model);

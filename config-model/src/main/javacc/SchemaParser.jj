@@ -15,6 +15,7 @@ package com.yahoo.schema.parser;
 
 import com.yahoo.config.application.api.DeployLogger;
 import com.yahoo.config.model.api.ModelContext;
+import com.yahoo.javacc.FunctionBodyParser;
 import com.yahoo.language.Linguistics;
 import com.yahoo.language.process.Chunker;
 import com.yahoo.language.process.Embedder;
@@ -55,7 +56,7 @@ import java.util.logging.Level;
 /**
  * The schema parser
  *
- * NOTE: When this grammar is changed, also change integration/intellij/src/main/bnf/ai/vespa/intellij/schema/parser/sd.bnf
+ * NOTE: When this grammar is changed, also change integration/schema-language-server/language-server/src/main/ccc/SchemaParser.ccc
  *
  * @author bratseth
  */
@@ -96,6 +97,29 @@ public class SchemaParser {
         try {
             return IndexingOperation.fromStream(input, multiline, linguistics, chunkers, embedders, generators);
         } finally {
+            token.next = null;
+            jj_ntk = -1;
+        }
+    }
+
+    /**
+     * Consumes the body of a function directly from the input stream, up to and including the brace
+     * closing the body, and returns the ranking expression it contains.
+     * This must be called right after the left brace opening the body has been consumed.
+     * For compatibility, the expression may also be wrapped in "expression: ..." or "expression { ... }".
+     */
+    private String functionBody(String functionName) throws ParseException {
+        SimpleCharStream input = (SimpleCharStream)token_source.input_stream;
+        if (token.next != null) {
+            input.backup(token.next.image.length());
+        }
+        try {
+            return FunctionBodyParser.parse(input);
+        }
+        catch (java.io.IOException e) { // FastCharStream signals end of input this way
+            throw new ParseException("Unexpected end of input in the body of function '" + functionName + "'");
+        }
+        finally {
             token.next = null;
             jj_ntk = -1;
         }
@@ -274,6 +298,7 @@ TOKEN :
 | < FAST_ACCESS: "fast-access" >
 | < MUTABLE: "mutable" >
 | < PAGED: "paged" >
+| < SEARCHABLE_LABELS: "searchable-labels" >
 | < FAST_RANK: "fast-rank" >
 | < FAST_SEARCH: "fast-search" >
 | < FAST_SEARCH_MAP_FIELD: "fast-search-map-field" >
@@ -906,21 +931,29 @@ void fieldBody(ParsedField field) : { }
 
 /**
  * This rule consumes a single element of a struct subfield body block.
- * Only elements that are supported in streaming schema and indexed schema (with complex attributes) are allowed.
+ * Only elements that are supported in streaming schema and indexed schema (with complex attributes and
+ * struct field indexes) are allowed.
  *
  * @param field    the field being built
  */
 void structFieldBody(ParsedField field) : { }
 {
-    ( summaryInField(field) |
+    ( simpleAlias(field) |
+      summaryInField(field) |
       explanation(field) |
       indexing(field) |
       attribute(field) |
+      fieldStemming(field) |
+      indexInsideField(field) |
+      linguistics(field) |
       matchSettings(field.matchSettings()) |
+      normalizing(field) |
       queryCommand(field) |
       rank(field) |
+      rankType(field) |
       structField(field) |
-      summaryTo(field) )
+      summaryTo(field) |
+      weight(field) )
 }
 
 /**
@@ -1234,6 +1267,7 @@ void attributeSetting(ParsedAttribute attribute) :
       | <FAST_ACCESS>           { attribute.setFastAccess(true); }
       | <MUTABLE>               { attribute.setMutable(true); }
       | <PAGED>                 { attribute.setPaged(true); }
+      | <SEARCHABLE_LABELS>     { attribute.setSearchableLabels(true); }
       | <ENABLE_BIT_VECTORS>      { deployLogger.logApplicationPackage(Level.WARNING, "'enable-bit-vectors' is deprecated and void -> remove it. Will be removed in vespa-9"); }
       | <ENABLE_ONLY_BIT_VECTOR>  { attribute.setEnableOnlyBitVector(true); }
       | attributeSorting(attribute)
@@ -1559,6 +1593,17 @@ void alias(ParsedField field) :
     }
 }
 
+void simpleAlias(ParsedField field) :
+{
+    String alias;
+}
+{
+    <ALIAS> <COLON> alias = identifierWithDash()
+    {
+       field.addAlias(field.name(), alias);
+    }
+}
+
 void matchSettings(ParsedMatchSettings matchInfo) : { }
 {
     <MATCH> ( (<COLON> matchType(matchInfo))
@@ -1780,9 +1825,10 @@ void indexInsideField(ParsedField field) :
 {
     ParsedIndex op;
     String indexName = field.name();
+    boolean hasExplicitName = false;
 }
 {
-    <INDEX> [indexName = identifier()]
+    <INDEX> [indexName = identifier() { hasExplicitName = true; }]
     {
         // TODO: Remove support for index with different name than field name in Vespa 9
         if ( ! indexName.equals(field.name()))
@@ -1790,6 +1836,7 @@ void indexInsideField(ParsedField field) :
             "' with a different name '" + indexName + "' than the field name" +
             " is deprecated, and support will be removed in Vespa 9. Define a field with the wanted name outside the document instead.");
         op = new ParsedIndex(indexName);
+        if (hasExplicitName) op.setHasExplicitName();
     }
     ( (<COLON> indexBody(op) (<COMMA> indexBody(op))*) |
       (lbrace() (indexBody(op) (<NL>)*)* <RBRACE>) )
@@ -2093,7 +2140,7 @@ void function(ParsedRankProfile profile) :
           [ parameter = identifier()         { func.addParameter(parameter); }
           ( <COMMA> parameter = identifier() { func.addParameter(parameter); } )* ]
       ")"
-      lbrace() expression = expression() (<NL>)* <RBRACE> )
+      (<NL>)* <LBRACE> { expression = functionBody(name); } )
     {
         func.setExpression(expression);
         func.setInline(inline);
@@ -3135,6 +3182,7 @@ String identifierWithDash() :
     | <INTEROP_THREADS>
     | <INTRAOP_THREADS>
     | <KEEP_RANK_COUNT>
+    | <SEARCHABLE_LABELS>
     | <LOWER_BOUND>
     | <MATCHED_ELEMENTS_ONLY>
     | <MATCH_PHASE>

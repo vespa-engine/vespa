@@ -19,8 +19,9 @@ public:
     using LeafNodeType = BTreeLeafNode<KeyT, DataT, AggrT, LEAF_SLOTS>;
     using AggregatedType = AggrT;
 
-    static AggrT aggregate(const LeafNodeType& node, AggrCalcT aggrCalc);
-    static AggrT aggregate(const InternalNodeType& node, const NodeAllocatorType& allocator, AggrCalcT aggrCalc);
+    [[nodiscard]] static AggrT aggregate(const LeafNodeType& node, AggrCalcT aggrCalc);
+    [[nodiscard]] static AggrT aggregate(const InternalNodeType& node, const NodeAllocatorType& allocator,
+                                         AggrCalcT aggrCalc);
 
     static void recalc(LeafNodeType& node, const AggrCalcT& aggrCalc);
 
@@ -29,10 +30,11 @@ public:
     }
 
     static void recalc(InternalNodeType& node, const NodeAllocatorType& allocator, const AggrCalcT& aggrCalc);
-    static AggregatedType recalc(LeafNodeType& node, LeafNodeType& splitNode, const AggrCalcT& aggrCalc);
+    [[nodiscard]] static AggregatedType recalc(LeafNodeType& node, LeafNodeType& splitNode,
+                                               const AggrCalcT& aggrCalc);
 
-    static AggregatedType recalc(InternalNodeType& node, InternalNodeType& splitNode,
-                                 const NodeAllocatorType& allocator, const AggrCalcT& aggrCalc);
+    [[nodiscard]] static AggregatedType recalc(InternalNodeType& node, InternalNodeType& splitNode,
+                                               const NodeAllocatorType& allocator, const AggrCalcT& aggrCalc);
 };
 
 } // namespace vespalib::btree

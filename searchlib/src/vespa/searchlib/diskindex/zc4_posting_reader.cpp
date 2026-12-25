@@ -7,10 +7,9 @@
 #include <vespa/check_require.h>
 #include <vespa/searchlib/index/docidandfeatures.h>
 
-#include <cinttypes>
 #include <cstdlib>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.zc4_posting_reader");
 
 namespace search::diskindex {
@@ -82,11 +81,11 @@ template <bool bigEndian> void Zc4PostingReader<bigEndian>::read_doc_id_and_feat
             // Verify that features pos is within expected range after reading features for common word
             uint64_t features_rel_pos = _decodeContext->getReadOffset() - _features_start_pos;
             if ((_residue == 1) ? (features_rel_pos != _features_size) : (features_rel_pos >= _features_size)) {
-                LOG(error,
-                    "Inconsistency in posting list file '%s', word '%s', docid %u, residue %u, after read "
-                    "features_rel_pos=%" PRIu64 ", _features_size=%" PRIu64,
-                    _readContext.get_file_name().c_str(), _word.c_str(), _no_skip.get_doc_id(), _residue,
-                    features_rel_pos, _no_skip.get_features_pos());
+                LOGF(error,
+                     "Inconsistency in posting list file '{}', word '{}', docid {}, residue {}, after read "
+                     "features_rel_pos={}, _features_size={}",
+                     _readContext.get_file_name(), _word, _no_skip.get_doc_id(), _residue, features_rel_pos,
+                     _no_skip.get_features_pos());
                 abort();
             }
         }

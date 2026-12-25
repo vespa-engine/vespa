@@ -26,7 +26,7 @@ class LargeSubspacesBufferType : public vespalib::datastore::BufferType<vespalib
     using AllocSpec = vespalib::datastore::ArrayStoreConfig::AllocSpec;
     using ArrayType = vespalib::Array<char>;
     using ParentType = vespalib::datastore::BufferType<ArrayType>;
-    using CleanContext = typename ParentType::CleanContext;
+    using CleanContext = ParentType::CleanContext;
     std::shared_ptr<vespalib::alloc::MemoryAllocator> _memory_allocator;
     TensorBufferOperations&                           _ops;
 

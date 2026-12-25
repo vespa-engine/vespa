@@ -2,10 +2,9 @@
 
 #include "newconfigoperation.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
+#include <format>
 
 using document::DocumentTypeRepo;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -23,7 +22,7 @@ void NewConfigOperation::deserialize(vespalib::nbostream& is, const DocumentType
 }
 
 std::string NewConfigOperation::toString() const {
-    return make_string("NewConfig(serialNum=%" PRIu64 ")", getSerialNum());
+    return std::format("NewConfig(serialNum={})", getSerialNum());
 }
 
 } // namespace proton

@@ -3,7 +3,7 @@
 
 #include <vespa/vespalib/objects/visit.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.aggregation.fs4hit");
 
 namespace search::aggregation {
@@ -32,7 +32,7 @@ Serializer& FS4Hit::onSerialize(Serializer& os) const {
         }
     }
     if (!hasGlobalId) {
-        LOG(warning, "missing GlobalId for grouping hit %u (rank %f)", _docId, getRank());
+        LOGF(warning, "missing GlobalId for grouping hit {} (rank {})", _docId, getRank());
     }
     os.put(_distributionKey);
     return os;

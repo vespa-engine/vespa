@@ -21,7 +21,7 @@ schema test {
   }
   rank-profile match_features inherits default {
     function myfunc() {
-      expression: attribute(id) + 20
+      attribute(id) + 20
     }
     match-features: attribute(id) myfunc()
   }

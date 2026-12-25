@@ -49,16 +49,16 @@
 #include <vespa/vespalib/geo/zcurve.h>
 #include <vespa/vespalib/util/rand48.h>
 #include <vespa/vespalib/util/string_hash.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/searchlib/features/array_parser.hpp>
 #include <vespa/searchlib/features/weighted_set_parser.hpp>
 
 #include <cmath>
+#include <format>
 #include <iomanip>
 #include <sstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("prod_features_test");
 
 using namespace search::features;
@@ -171,8 +171,7 @@ void Test::assertAge(feature_t expAge, const std::string& attr, uint64_t now, ui
     std::string   feature = "age(" + attr + ")";
     FtFeatureTest ft(_factory, feature);
     setupForAgeTest(ft, docTime);
-    ft.getQueryEnv().getProperties().add(queryproperties::now::SystemTime::NAME,
-                                         vespalib::make_string("%" PRIu64, now));
+    ft.getQueryEnv().getProperties().add(queryproperties::now::SystemTime::NAME, std::format("{}", now));
     ASSERT_TRUE(ft.setup());
     ASSERT_TRUE(ft.execute(RankResult().addScore(feature, expAge)));
 }
@@ -488,10 +487,10 @@ void Test::assertCloseness(feature_t exp, const std::string& attr, double distan
     ft.getQueryEnv().addLocation(GeoLocationSpec{attr, p});
     if (maxDistance > 0) {
         ft.getIndexEnv().getProperties().add(feature + ".maxDistance",
-                                             vespalib::make_string("%u", (unsigned int)maxDistance));
+                                             std::format("{}", static_cast<unsigned int>(maxDistance)));
     }
     if (halfResponse > 0) {
-        ft.getIndexEnv().getProperties().add(feature + ".halfResponse", vespalib::make_string("%f", halfResponse));
+        ft.getIndexEnv().getProperties().add(feature + ".halfResponse", std::format("{}", halfResponse));
         feature.append(".logscale");
     }
     ASSERT_TRUE(ft.setup());
@@ -636,8 +635,7 @@ TEST_F(ProdFeaturesTest, test_query_term_document_frequency) {
 
 void Test::assertFieldMatch(const std::string& spec, const std::string& query, const std::string& field,
                             const fieldmatch::Params* params, uint32_t totalTermWeight, feature_t totalSignificance) {
-    LOG(info, "assertFieldMatch('%s', '%s', '%s', (%u))", spec.c_str(), query.c_str(), field.c_str(),
-        totalTermWeight);
+    LOGF(info, "assertFieldMatch('{}', '{}', '{}', ({}))", spec, query, field, totalTermWeight);
 
     // Setup feature test.
     std::string   feature = "fieldMatch(foo)";
@@ -802,7 +800,7 @@ TEST_F(ProdFeaturesTest, test_foreach) {
         { // double loop
             std::string feature = "foreach(fields,N,foreach(attributes,M,rankingExpression(\"value(N)+value(M)\"),"
                                   "true,product),true,sum)";
-            LOG(info, "double loop feature: '%s'", feature.c_str());
+            LOGF(info, "double loop feature: '{}'", feature);
             FtFeatureTest ft(_factory, feature);
             ft.getIndexEnv().getProperties().add("foreach.maxTerms", "1");
             ft.getIndexEnv().getBuilder().addField(FieldType::INDEX, CollectionType::SINGLE, "1");
@@ -878,17 +876,16 @@ void Test::assertFreshness(feature_t expFreshness, const std::string& attr, uint
     FtFeatureTest ft(_factory, feature);
     setupForAgeTest(ft, 60); // time = 60
     if (maxAge > 0) {
-        ft.getIndexEnv().getProperties().add("freshness(" + attr + ").maxAge", vespalib::make_string("%u", maxAge));
+        ft.getIndexEnv().getProperties().add("freshness(" + attr + ").maxAge", std::format("{}", maxAge));
     }
     if (halfResponse > 0) {
-        ft.getIndexEnv().getProperties().add("freshness(" + attr + ").halfResponse",
-                                             vespalib::make_string("%f", halfResponse));
+        ft.getIndexEnv().getProperties().add("freshness(" + attr + ").halfResponse", std::format("{}", halfResponse));
     }
     if (logScale) {
         feature.append(".logscale");
     }
     ft.getQueryEnv().getProperties().add(queryproperties::now::SystemTime::NAME,
-                                         vespalib::make_string("%u", age + 60)); // now = age + 60
+                                         std::format("{}", age + 60)); // now = age + 60
     ASSERT_TRUE(ft.setup());
     ASSERT_TRUE(ft.execute(RankResult().addScore(feature, expFreshness).setEpsilon(EPS)));
 }
@@ -1086,8 +1083,7 @@ void Test::setupForDistanceTest(FtFeatureTest& ft, const std::string& attrName,
 
 void Test::assert2DZDistance(feature_t exp, const std::string& positions, int32_t xquery, int32_t yquery,
                              uint32_t xAspect, uint32_t hit_index) {
-    LOG(info, "assert2DZDistance(%g, %s, %d, %d, %u, %u)", exp, positions.c_str(), xquery, yquery, xAspect,
-        hit_index);
+    LOGF(info, "assert2DZDistance({}, {}, {}, {}, {}, {})", exp, positions, xquery, yquery, xAspect, hit_index);
     FtFeatureTest                            ft(_factory, "distance(pos)");
     std::vector<std::string>                 ta = FtUtil::tokenize(positions, ",");
     std::vector<std::pair<int32_t, int32_t>> pos;
@@ -1219,7 +1215,7 @@ TEST_F(ProdFeaturesTest, test_distance_to_path) {
 
 void Test::assertDistanceToPath(const std::vector<std::pair<int32_t, int32_t>>& pos, const std::string& path,
                                 feature_t distance, feature_t traveled, feature_t product) {
-    LOG(info, "Testing distance to path '%s' with %zd document locations.", path.c_str(), pos.size());
+    LOGF(info, "Testing distance to path '{}' with {} document locations.", path, pos.size());
 
     FtFeatureTest ft(_factory, "distanceToPath(pos)");
     setupForDistanceTest(ft, "pos", pos, true);
@@ -1802,7 +1798,7 @@ TEST_F(ProdFeaturesTest, test_matches) {
 
 bool Test::assertMatches(uint32_t output, const std::string& query, const std::string& field,
                          const std::string& feature, uint32_t docId) {
-    LOG(info, "assertMatches(%u, '%s', '%s', '%s')", output, query.c_str(), field.c_str(), feature.c_str());
+    LOGF(info, "assertMatches({}, '{}', '{}', '{}')", output, query, field, feature);
 
     // Setup feature test.
     FtFeatureTest ft(_factory, feature);
@@ -2121,7 +2117,7 @@ TEST_F(ProdFeaturesTest, test_term) {
         {
             StringList dump;
             for (uint32_t term = 0; term < 3; ++term) {
-                std::string bn = vespalib::make_string("term(%u)", term);
+                auto bn = std::format("term({})", term);
                 dump.add(bn + ".connectedness").add(bn + ".significance").add(bn + ".weight");
             }
             FtIndexEnvironment ie;
@@ -2129,7 +2125,7 @@ TEST_F(ProdFeaturesTest, test_term) {
             FT_DUMP(_factory, "term", ie, dump); // check override
 
             for (uint32_t term = 3; term < 5; ++term) {
-                std::string bn = vespalib::make_string("term(%u)", term);
+                auto bn = std::format("term({})", term);
                 dump.add(bn + ".connectedness").add(bn + ".significance").add(bn + ".weight");
             }
             FT_DUMP(_factory, "term", dump); // check default
@@ -2285,7 +2281,7 @@ bool Test::assertTermDistance(const TermDistanceCalculator::Result& exp, const s
         os << ", phrase_length=" << phrase_length.value();
     }
     SCOPED_TRACE(os.str());
-    LOG(info, "%s", os.str().c_str());
+    LOGF(info, "{}", os.str());
 
     std::string   feature = "termDistance(foo,0,1)";
     FtFeatureTest ft(_factory, feature);

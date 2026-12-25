@@ -4,6 +4,7 @@ vespa_add_library(searchlib_query_streaming OBJECT
     dot_product_term.cpp
     equiv_query_node.cpp
     fuzzy_term.cpp
+    geo_location_term.cpp
     hit.cpp
     hit_iterator_pack.cpp
     label_wrapper_query_node.cpp
@@ -20,6 +21,7 @@ vespa_add_library(searchlib_query_streaming OBJECT
     querynoderesultbase.cpp
     queryterm.cpp
     same_element_query_node.cpp
+    sparse_tensor_dot_product_query_node.cpp
     sparse_tensor_wand_query_node.cpp
     wand_term.cpp
     weighted_set_term.cpp

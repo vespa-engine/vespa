@@ -26,7 +26,7 @@ void RawScoreExecutor::execute(uint32_t docId) {
     for (auto handle : _handles) {
         const TermFieldMatchData* tfmd = _md->resolveTermField(handle);
         if (tfmd->has_ranking_data(docId)) {
-            output += tfmd->getRawScore();
+            output += tfmd->getRawScore().value_or(0.0);
         }
     }
     outputs().set_number(0, output);

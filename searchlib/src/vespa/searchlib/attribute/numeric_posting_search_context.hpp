@@ -13,7 +13,7 @@ NumericPostingSearchContext<BaseSC, AttrT, DataT>::NumericPostingSearchContext(B
     : Parent(std::move(base_sc), params_in.useBitVector(), toBeSearched), _params(params_in) {
     if (valid()) {
         if (matcher().get_low() == matcher().get_high()) {
-            auto comp = _enumStore.make_comparator(matcher().get_low());
+            auto comp = _enumStore.make_lookup_comparator(matcher().get_low());
             this->lookupTerm(comp);
         } else if (matcher().get_low() < matcher().get_high()) {
             bool shouldApplyRangeLimit =
@@ -32,8 +32,8 @@ void NumericPostingSearchContext<BaseSC, AttrT, DataT>::getIterators(bool should
         _toBeSearched.getBasicType() == BasicType::FLOAT || _toBeSearched.getBasicType() == BasicType::DOUBLE;
     search::Range<BaseType> capped = matcher().template cappedRange<BaseType>(isFloat);
 
-    auto compLow = _enumStore.make_comparator(capped.lower());
-    auto compHigh = _enumStore.make_comparator(capped.upper());
+    auto compLow = _enumStore.make_lookup_comparator(capped.lower());
+    auto compHigh = _enumStore.make_lookup_comparator(capped.upper());
 
     this->lookupRange(compLow, compHigh);
     if (!this->_dictionary.get_has_btree_dictionary()) {

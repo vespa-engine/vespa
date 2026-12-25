@@ -59,7 +59,7 @@ public class UserInputTestCase {
     @Test
     public void testNear() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where ({grammar.syntax:'none',grammar.tokenization:'linguistics',grammar.composite:'near'}userInput('Noëlᛁ continuation'))");
+        builder.setParameter("yql", "select * from * where ({grammar.syntax:'none',grammar.tokenization:'linguistics',grammar.composite:'near'}userInput('Noëlᛁ continuation'))");
         // Further token processing is disabled due to type=linguistics applied by default to all terms
         assertEquals("select * from sources * where default contains near(({stem: false, normalizeCase: false, accentDrop: false, implicitTransforms: false}\"noel\\u16C1\"), ({stem: false, normalizeCase: false, accentDrop: false, implicitTransforms: false}\"continuation\"))",
                      searchAndAssertNoErrors(builder).yqlRepresentation());
@@ -68,12 +68,12 @@ public class UserInputTestCase {
     @Test
     public void testNearDistanceAnnotation() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where ({grammar.syntax:'none',grammar.tokenization:'linguistics',grammar.composite:'near',distance:3}userInput('a b'))");
+        builder.setParameter("yql", "select * where ({grammar.syntax:'none',grammar.tokenization:'linguistics',grammar.composite:'near',distance:3}userInput('a b'))");
         Query near = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where default contains ({distance: 3}near(({stem: false, normalizeCase: false, accentDrop: false, implicitTransforms: false}\"a\"), ({stem: false, normalizeCase: false, accentDrop: false, implicitTransforms: false}\"b\")))",
                      near.yqlRepresentation());
 
-        builder.setParameter("yql", "select * from sources * where ({grammar.syntax:'none',grammar.tokenization:'linguistics',grammar.composite:'oNear',distance:4}userInput('a b'))");
+        builder.setParameter("yql", "select * where ({grammar.syntax:'none',grammar.tokenization:'linguistics',grammar.composite:'oNear',distance:4}userInput('a b'))");
         Query oNear = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where default contains ({distance: 4}onear(({stem: false, normalizeCase: false, accentDrop: false, implicitTransforms: false}\"a\"), ({stem: false, normalizeCase: false, accentDrop: false, implicitTransforms: false}\"b\")))",
                      oNear.yqlRepresentation());
@@ -82,22 +82,22 @@ public class UserInputTestCase {
     @Test
     public void testNearAndONearGrammarTypes() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where ({grammar:'near'}userInput('a b'))");
+        builder.setParameter("yql", "select * where ({grammar:'near'}userInput('a b'))");
         Query near = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where default contains near(\"a\", \"b\")",
                      near.yqlRepresentation());
 
-        builder.setParameter("yql", "select * from sources * where ({grammar:'near',distance:3}userInput('a b'))");
+        builder.setParameter("yql", "select * where ({grammar:'near',distance:3}userInput('a b'))");
         near = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where default contains ({distance: 3}near(\"a\", \"b\"))",
                      near.yqlRepresentation());
 
-        builder.setParameter("yql", "select * from sources * where ({grammar:'onear'}userInput('a b'))");
+        builder.setParameter("yql", "select * where ({grammar:'onear'}userInput('a b'))");
         Query oNear = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where default contains onear(\"a\", \"b\")",
                      oNear.yqlRepresentation());
 
-        builder.setParameter("yql", "select * from sources * where ({grammar:'onear',distance:4}userInput('a b'))");
+        builder.setParameter("yql", "select * where ({grammar:'onear',distance:4}userInput('a b'))");
         oNear = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where default contains ({distance: 4}onear(\"a\", \"b\"))",
                      oNear.yqlRepresentation());
@@ -107,21 +107,21 @@ public class UserInputTestCase {
     void testSimpleUserInput() {
         {
             URIBuilder builder = searchUri();
-            builder.setParameter("yql", "select * from sources * where userInput(\"nalle\")");
+            builder.setParameter("yql", "select * where userInput(\"nalle\")");
             Query query = searchAndAssertNoErrors(builder);
             assertEquals("select * from sources * where weakAnd(default contains \"nalle\")", query.yqlRepresentation());
         }
         {
             URIBuilder builder = searchUri();
             builder.setParameter("nalle", "bamse");
-            builder.setParameter("yql", "select * from sources * where userInput(@nalle)");
+            builder.setParameter("yql", "select * where userInput(@nalle)");
             Query query = searchAndAssertNoErrors(builder);
             assertEquals("select * from sources * where weakAnd(default contains \"bamse\")", query.yqlRepresentation());
         }
         {
             URIBuilder builder = searchUri();
             builder.setParameter("nalle", "bamse");
-            builder.setParameter("yql", "select * from sources * where userInput(nalle)");
+            builder.setParameter("yql", "select * where userInput(nalle)");
             Query query = new Query(builder.toString());
             Result r = execution.search(query);
             assertNotNull(r.hits().getError());
@@ -131,7 +131,7 @@ public class UserInputTestCase {
     @Test
     void testRawUserInput() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where {grammar: \"raw\"}userInput(\"nal le\")");
+        builder.setParameter("yql", "select * where {grammar: \"raw\"}userInput(\"nal le\")");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where default contains \"nal le\"", query.yqlRepresentation());
     }
@@ -139,7 +139,7 @@ public class UserInputTestCase {
     @Test
     void testUserInputInSameElement() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where myArray contains sameElement({grammar:'all'}userInput('a b'))");
+        builder.setParameter("yql", "select * where myArray contains sameElement({grammar:'all'}userInput('a b'))");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where myArray contains sameElement(\"a\" AND \"b\")",
                      query.yqlRepresentation());
@@ -150,7 +150,7 @@ public class UserInputTestCase {
     void testSameElementUserInputWithWeakAnd() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                             "select * from sources * where a contains 'b' and c contains sameElement(userInput(@query))");
+                             "select * where a contains 'b' and c contains sameElement(userInput(@query))");
         builder.setParameter("query", "c d");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where (a contains \"b\" AND c contains sameElement(weakAnd(\"c\", \"d\")))",
@@ -161,7 +161,7 @@ public class UserInputTestCase {
     void testMustAndShouldUserInput() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                             "select * from sources * where " +
+                             "select * where " +
                              "{grammar: 'all'}rank(userInput('must terms'), {grammar: 'any'}userInput('should terms'))"
                             );
         Query query = searchAndAssertNoErrors(builder);
@@ -172,7 +172,7 @@ public class UserInputTestCase {
     void testGrammarDetails() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                             "select * from sources * where " +
+                             "select * where " +
                              "{grammar.composite:'or', grammar.tokenization:'linguistics', grammar.syntax:'none'}userInput('a b -c')"
                             );
         Query query1 = searchAndAssertNoErrors(builder);
@@ -182,7 +182,7 @@ public class UserInputTestCase {
                      query1.yqlRepresentation());
 
         builder.setParameter("yql",
-                             "select * from sources * where " +
+                             "select * where " +
                              "{grammar.composite:'weakAnd', grammar.tokenization:'internal', grammar.syntax:'web'}userInput('a b -c')"
                             );
         Query query2 = searchAndAssertNoErrors(builder);
@@ -194,7 +194,7 @@ public class UserInputTestCase {
     void testSegmentedUserInput() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                "select * from sources * where {grammar: \"segment\"}userInput(\"nal le\")");
+                "select * where {grammar: \"segment\"}userInput(\"nal le\")");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where default contains ({origin: {original: \"nal le\", offset: 0, length: 6}}phrase(\"nal\", \"le\"))", query.yqlRepresentation());
     }
@@ -208,7 +208,7 @@ public class UserInputTestCase {
     private void assertTargetHitsIsPropagatedInUserInput(String grammar) {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                             "select * from sources * where {grammar: \"" + grammar + "\", targetHits: 17, totalTargetHits: 19, defaultIndex: \"f\"}userInput(\"a test\")");
+                             "select * where {grammar: \"" + grammar + "\", targetHits: 17, totalTargetHits: 19, defaultIndex: \"f\"}userInput(\"a test\")");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where ({targetHits: 17, totalTargetHits: 19}weakAnd(f contains \"a\", f contains \"test\"))", query.yqlRepresentation());
         WeakAndItem weakAnd = (WeakAndItem)query.getModel().getQueryTree().getRoot();
@@ -220,7 +220,7 @@ public class UserInputTestCase {
     void testQuotedSymbol() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                             "select * from sources * where {targetHits: 500}userInput(@query)");
+                             "select * where {targetHits: 500}userInput(@query)");
         builder.setParameter("query", "˘͈ᵕ˘͈ meaning in english");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where ({targetHits: 500}weakAnd((default contains ({origin: {original: \"\\u02D8\\u0348\\u1D55\\u02D8\\u0348 meaning in english\", offset: 1, length: 2}}\"\\u0348\\u1D17\") AND default contains \"\\u0348\"), default contains \"meaning\", default contains \"in\", default contains \"english\"))",
@@ -231,7 +231,7 @@ public class UserInputTestCase {
     void testSegmentedNoiseUserInput() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                "select * from sources * where {grammar: \"segment\"}userInput(\"^^^^^^^^\")");
+                "select * where {grammar: \"segment\"}userInput(\"^^^^^^^^\")");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where default contains \"^^^^^^^^\"", query.yqlRepresentation());
     }
@@ -239,7 +239,7 @@ public class UserInputTestCase {
     @Test
     void testAnyParsedUserInput() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where {grammar: \"any\"}userInput('foo bar')");
+        builder.setParameter("yql", "select * where {grammar: \"any\"}userInput('foo bar')");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where (default contains \"foo\" OR default contains \"bar\")",
                 query.yqlRepresentation());
@@ -248,7 +248,7 @@ public class UserInputTestCase {
     @Test
     void testAllParsedUserInput() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where {grammar: \"all\"}userInput('foo bar')");
+        builder.setParameter("yql", "select * where {grammar: \"all\"}userInput('foo bar')");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where (default contains \"foo\" AND default contains \"bar\")",
                 query.yqlRepresentation());
@@ -257,7 +257,7 @@ public class UserInputTestCase {
     @Test
     void testWeakAndParsedUserInput() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where {grammar: \"weakAnd\"}userInput('foo bar')");
+        builder.setParameter("yql", "select * where {grammar: \"weakAnd\"}userInput('foo bar')");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where weakAnd(default contains \"foo\", default contains \"bar\")",
                 query.yqlRepresentation());
@@ -266,7 +266,7 @@ public class UserInputTestCase {
     @Test
     void testIllegalGrammar() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where {grammar: \"nonesuch\"}userInput('foo bar')");
+        builder.setParameter("yql", "select * where {grammar: \"nonesuch\"}userInput('foo bar')");
         Query query = new Query(builder.toString());
         Result r = execution.search(query);
         assertNotNull(r.hits().getError());
@@ -278,7 +278,7 @@ public class UserInputTestCase {
     void testCustomDefaultIndexUserInput() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                "select * from sources * where {defaultIndex: \"glompf\"}userInput(\"nalle\")");
+                "select * where {defaultIndex: \"glompf\"}userInput(\"nalle\")");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where weakAnd(glompf contains \"nalle\")", query.yqlRepresentation());
     }
@@ -287,7 +287,7 @@ public class UserInputTestCase {
     void testNegativeUserInput() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                             "select * from sources * where a contains 'b' and !({grammar:'all',defaultIndex:'e'}userInput(@query))");
+                             "select * where a contains 'b' and !({grammar:'all',defaultIndex:'e'}userInput(@query))");
         builder.setParameter("query", "c d");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where (a contains \"b\") AND !((e contains \"c\" AND e contains \"d\"))",
@@ -299,7 +299,7 @@ public class UserInputTestCase {
         URIBuilder builder = searchUri();
         builder.setParameter("query", "foo");
         builder.setParameter("yql",
-                             "select * from sources * where ({defaultIndex: 'fields1'}userInput(@query)) or ({defaultIndex: 'field2'}userInput(@query))");
+                             "select * where ({defaultIndex: 'fields1'}userInput(@query)) or ({defaultIndex: 'field2'}userInput(@query))");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where (weakAnd(fields1 contains \"foo\") OR weakAnd(field2 contains \"foo\"))", query.yqlRepresentation());
     }
@@ -308,7 +308,7 @@ public class UserInputTestCase {
     void testAnnotatedUserInputStemming() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                "select * from sources * where {stem: false}userInput(\"nalle\")");
+                "select * where {stem: false}userInput(\"nalle\")");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals(
                 "select * from sources * where weakAnd(default contains ({stem: false}\"nalle\"))",
@@ -330,7 +330,7 @@ public class UserInputTestCase {
     void testAnnotatedUserInputUnrankedTerms() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                "select * from sources * where {ranked: false}userInput(\"nalle\")");
+                "select * where {ranked: false}userInput(\"nalle\")");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals(
                 "select * from sources * where weakAnd(default contains ({ranked: false}\"nalle\"))",
@@ -341,7 +341,7 @@ public class UserInputTestCase {
     void testAnnotatedUserInputFiltersTerms() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                "select * from sources * where {filter: true}userInput(\"nalle\")");
+                "select * where {filter: true}userInput(\"nalle\")");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals(
                 "select * from sources * where weakAnd(default contains ({filter: true}\"nalle\"))",
@@ -353,7 +353,7 @@ public class UserInputTestCase {
         URIBuilder builder = searchUri();
         builder.setParameter(
                 "yql",
-                "select * from sources * where {normalizeCase: false}userInput(\"nalle\")");
+                "select * where {normalizeCase: false}userInput(\"nalle\")");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals(
                 "select * from sources * where weakAnd(default contains ({normalizeCase: false}\"nalle\"))",
@@ -364,7 +364,7 @@ public class UserInputTestCase {
     void testAnnotatedUserInputAccentRemoval() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                "select * from sources * where {accentDrop: false}userInput(\"nalle\")");
+                "select * where {accentDrop: false}userInput(\"nalle\")");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals(
                 "select * from sources * where weakAnd(default contains ({accentDrop: false}\"nalle\"))",
@@ -375,7 +375,7 @@ public class UserInputTestCase {
     void testAnnotatedUserInputPositionData() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                "select * from sources * where {usePositionData: false}userInput(\"nalle\")");
+                "select * where {usePositionData: false}userInput(\"nalle\")");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals(
                 "select * from sources * where weakAnd(default contains ({usePositionData: false}\"nalle\"))",
@@ -388,7 +388,7 @@ public class UserInputTestCase {
         builder.setParameter("nalle", "bamse");
         builder.setParameter("meta", "syntactic");
         builder.setParameter("yql",
-                "select * from sources * where foo contains @nalle and foo contains phrase(@nalle, @meta, @nalle)");
+                "select * where foo contains @nalle and foo contains phrase(@nalle, @meta, @nalle)");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where (foo contains \"bamse\" AND foo contains phrase(\"bamse\", \"syntactic\", \"bamse\"))", query.yqlRepresentation());
     }
@@ -399,7 +399,7 @@ public class UserInputTestCase {
         URIBuilder builder = searchUri();
         builder.setParameter("q_terms.7128", "34");
         builder.setParameter("q_terms.2622", "18");
-        builder.setParameter("yql", "select * from sources * where wand(terms, @q_terms)");
+        builder.setParameter("yql", "select * where wand(terms, @q_terms)");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where wand(terms, {\"2622\": 18, \"7128\": 34})",
                      query.yqlRepresentation());
@@ -410,7 +410,7 @@ public class UserInputTestCase {
         URIBuilder builder = searchUri();
         builder.setParameter("weights.a", "1");
         builder.setParameter("weights.b", "2");
-        builder.setParameter("yql", "select * from sources * where dotProduct(terms, @weights)");
+        builder.setParameter("yql", "select * where dotProduct(terms, @weights)");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where dotProduct(terms, {\"a\": 1, \"b\": 2})",
                      query.yqlRepresentation());
@@ -421,16 +421,58 @@ public class UserInputTestCase {
     void testJsonObjectReferenceWithDottedKeys() {
         URIBuilder builder = searchUri();
         builder.setParameter("weights.a.b", "1");
-        builder.setParameter("yql", "select * from sources * where dotProduct(terms, @weights)");
+        builder.setParameter("yql", "select * where dotProduct(terms, @weights)");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where dotProduct(terms, {\"a.b\": 1})",
                      query.yqlRepresentation());
     }
 
     @Test
+    void testReferenceInSparseTensorDotProduct() {
+        URIBuilder builder = searchUri();
+        builder.setParameter("labels", "{a:1.5, 'b':-2, \"c d\":3e2}");
+        builder.setParameter("yql", "select * where sparseTensorDotProduct(sv, @labels)");
+        Query query = searchAndAssertNoErrors(builder);
+        assertEquals("select * from sources * where sparseTensorDotProduct(sv, {\"a\": 1.5, \"b\": -2.0, \"c d\": 300.0})",
+                     query.yqlRepresentation());
+    }
+
+    @Test
+    void testJsonObjectReferenceInSparseTensorDotProduct() {
+        URIBuilder builder = searchUri();
+        builder.setParameter("labels.a", "1.5");
+        builder.setParameter("labels.b", "-2");
+        builder.setParameter("yql", "select * where sparseTensorDotProduct(sv, @labels)");
+        Query query = searchAndAssertNoErrors(builder);
+        assertEquals("select * from sources * where sparseTensorDotProduct(sv, {\"a\": 1.5, \"b\": -2.0})",
+                     query.yqlRepresentation());
+    }
+
+    @Test
+    void testInvalidReferenceInSparseTensorDotProduct() {
+        URIBuilder builder = searchUri();
+        builder.setParameter("yql", "select * where sparseTensorDotProduct(sv, @labels)");
+        assertQueryFails(builder); // missing
+        builder.setParameter("labels", "{a:x}");
+        assertQueryFails(builder);
+        builder.setParameter("labels", "[[1,2]]");
+        assertQueryFails(builder);
+        URIBuilder subProperties = searchUri();
+        subProperties.setParameter("yql", "select * where sparseTensorDotProduct(sv, @labels)");
+        subProperties.setParameter("labels.a", "notANumber");
+        assertQueryFails(subProperties);
+        for (String nonFinite : new String[] { "NaN", "Infinity", "-Infinity" }) {
+            builder.setParameter("labels", "{a:" + nonFinite + "}");
+            assertQueryFails(builder);
+            subProperties.setParameter("labels.a", nonFinite);
+            assertQueryFails(subProperties);
+        }
+    }
+
+    @Test
     void testMissingReferenceInWand() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where wand(terms, @q_terms)");
+        builder.setParameter("yql", "select * where wand(terms, @q_terms)");
         assertQueryFails(builder);
     }
 
@@ -438,7 +480,7 @@ public class UserInputTestCase {
     void testJsonObjectReferenceWithNonIntegerWeight() {
         URIBuilder builder = searchUri();
         builder.setParameter("q_terms.7128", "notANumber");
-        builder.setParameter("yql", "select * from sources * where wand(terms, @q_terms)");
+        builder.setParameter("yql", "select * where wand(terms, @q_terms)");
         assertQueryFails(builder);
     }
 
@@ -446,7 +488,7 @@ public class UserInputTestCase {
     void testReferenceInComparison() {
         URIBuilder builder = searchUri();
         builder.setParameter("varref", "1980");
-        builder.setParameter("yql", "select * from sources * where year > @varref");
+        builder.setParameter("yql", "select * where year > @varref");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where year > 1980", query.yqlRepresentation());
     }
@@ -456,7 +498,7 @@ public class UserInputTestCase {
         URIBuilder builder = searchUri();
         builder.setParameter("continuation", "BCBCBCBEBG");
         builder.setParameter("yql",
-                "select * from sources * where myfield contains 'token'" +
+                "select * where myfield contains 'token'" +
                         "| {'continuations':[@continuation, 'BCBKCBACBKCCK'] }all(group(f) each(output(count())))");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where myfield contains \"token\" | { continuations:['BCBCBCBEBG', 'BCBKCBACBKCCK'] }all(group(f) each(output(count())))", query.yqlRepresentation());
@@ -467,7 +509,7 @@ public class UserInputTestCase {
         URIBuilder builder = searchUri();
         builder.setParameter("pattern", "ba.*");
         builder.setParameter("yql",
-                "select * from sources * where myfield contains 'token'" +
+                "select * where myfield contains 'token'" +
                         "| all(group(f) filter(regex(@pattern, f)) each(output(count())))");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where myfield contains \"token\" | all(group(f) filter(regex(\"ba.*\", f)) each(output(count())))",
@@ -478,7 +520,7 @@ public class UserInputTestCase {
     void testMissingReferenceInGrouping() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                "select * from sources * where myfield contains 'token'" +
+                "select * where myfield contains 'token'" +
                         "| all(group(f) filter(regex(@pattern, f)) each(output(count())))");
         assertQueryFails(builder, "Could not create query from YQL: Input 'pattern' is not set");
     }
@@ -498,7 +540,7 @@ public class UserInputTestCase {
     void testReferenceValueIsNotParsedAsYql() {
         URIBuilder builder = searchUri();
         builder.setParameter("pattern", "foo\" or true or myfield matches \"bar");
-        builder.setParameter("yql", "select * from sources * where myfield matches @pattern");
+        builder.setParameter("yql", "select * where myfield matches @pattern");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where myfield matches \"foo\\\" or true or myfield matches \\\"bar\"",
                      query.yqlRepresentation());
@@ -507,14 +549,14 @@ public class UserInputTestCase {
     @Test
     void testMissingReferenceInContains() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where foo contains @missing");
+        builder.setParameter("yql", "select * where foo contains @missing");
         assertQueryFails(builder, "Could not create query from YQL: Input 'missing' is not set");
     }
 
     @Test
     void testMissingReferenceInComparison() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where year > @missing");
+        builder.setParameter("yql", "select * where year > @missing");
         assertQueryFails(builder, "Could not create query from YQL: Input 'missing' is not set");
     }
 
@@ -522,7 +564,7 @@ public class UserInputTestCase {
     void testMissingReferenceInContinuation() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                "select * from sources * where myfield contains 'token'" +
+                "select * where myfield contains 'token'" +
                         "| {'continuations':[@missing] }all(group(f) each(output(count())))");
         assertQueryFails(builder, "Could not create query from YQL: Input 'missing' is not set");
     }
@@ -549,7 +591,7 @@ public class UserInputTestCase {
     @Test
     void testEmptyUserInput() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where userInput(\"\")");
+        builder.setParameter("yql", "select * where userInput(\"\")");
         assertQueryFails(builder);
     }
 
@@ -557,7 +599,7 @@ public class UserInputTestCase {
     void testEmptyUserInputFromQueryProperty() {
         URIBuilder builder = searchUri();
         builder.setParameter("foo", "");
-        builder.setParameter("yql", "select * from sources * where userInput(@foo)");
+        builder.setParameter("yql", "select * where userInput(@foo)");
         assertQueryFails(builder);
     }
 
@@ -565,7 +607,7 @@ public class UserInputTestCase {
     void testEmptyQueryProperty() {
         URIBuilder builder = searchUri();
         builder.setParameter("foo", "");
-        builder.setParameter("yql", "select * from sources * where bar contains \"a\" and nonEmpty(foo contains @foo)");
+        builder.setParameter("yql", "select * where bar contains \"a\" and nonEmpty(foo contains @foo)");
         assertQueryFails(builder);
     }
 
@@ -574,17 +616,17 @@ public class UserInputTestCase {
         URIBuilder builder = searchUri();
         builder.setParameter("foo", "");
         builder.setParameter("yql",
-                "select * from sources * where bar contains \"a\" and nonEmpty(bar contains \"bar\" and foo contains @foo)");
+                "select * where bar contains \"a\" and nonEmpty(bar contains \"bar\" and foo contains @foo)");
         assertQueryFails(builder);
     }
 
     @Test
     void testCompositeWithoutArguments() {
         URIBuilder builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where bar contains \"a\" and foo contains phrase()");
+        builder.setParameter("yql", "select * where bar contains \"a\" and foo contains phrase()");
         searchAndAssertNoErrors(builder);
         builder = searchUri();
-        builder.setParameter("yql", "select * from sources * where bar contains \"a\" and nonEmpty(foo contains phrase())");
+        builder.setParameter("yql", "select * where bar contains \"a\" and nonEmpty(foo contains phrase())");
         assertQueryFails(builder);
     }
 
@@ -592,7 +634,7 @@ public class UserInputTestCase {
     void testAnnoyingPlacementOfNonEmpty() {
         URIBuilder builder = searchUri();
         builder.setParameter("yql",
-                "select * from sources * where bar contains \"a\" and foo contains nonEmpty(phrase(\"a\", \"b\"))");
+                "select * where bar contains \"a\" and foo contains nonEmpty(phrase(\"a\", \"b\"))");
         assertQueryFails(builder);
     }
 
@@ -611,7 +653,7 @@ public class UserInputTestCase {
     void testAllowEmptyUserInput() {
         URIBuilder builder = searchUri();
         builder.setParameter("foo", "");
-        builder.setParameter("yql", "select * from sources * where [{allowEmpty: true}]userInput(@foo)");
+        builder.setParameter("yql", "select * where [{allowEmpty: true}]userInput(@foo)");
         searchAndAssertNoErrors(builder);
     }
 
@@ -619,7 +661,7 @@ public class UserInputTestCase {
     void testAllowEmptyNullFromQueryParsing() {
         URIBuilder builder = searchUri();
         builder.setParameter("foo", ",,,,,,,,");
-        builder.setParameter("yql", "select * from sources * where [{allowEmpty: true}]userInput(@foo)");
+        builder.setParameter("yql", "select * where [{allowEmpty: true}]userInput(@foo)");
         searchAndAssertNoErrors(builder);
     }
 
@@ -627,7 +669,7 @@ public class UserInputTestCase {
     void testDisallowEmptyNullFromQueryParsing() {
         URIBuilder builder = searchUri();
         builder.setParameter("foo", ",,,,,,,,");
-        builder.setParameter("yql", "select * from sources * where userInput(@foo)");
+        builder.setParameter("yql", "select * where userInput(@foo)");
         assertQueryFails(builder);
     }
 
@@ -635,7 +677,7 @@ public class UserInputTestCase {
     void testUserInputWithEmptyRangeStart() {
         URIBuilder builder = searchUri();
         builder.setParameter("wql", "[;boom]");
-        builder.setParameter("yql", "select * from sources * where ([{\"defaultIndex\": \"text_field\",\"grammar\": \"any\"}]userInput(@wql))");
+        builder.setParameter("yql", "select * where ([{\"defaultIndex\": \"text_field\",\"grammar\": \"any\"}]userInput(@wql))");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where text_field contains \"boom\"", query.yqlRepresentation());
     }
@@ -645,7 +687,7 @@ public class UserInputTestCase {
         execution = new Execution(searchChain, Execution.Context.createContextStub(createIndexFacts(true)));
         URIBuilder builder = searchUri();
         builder.setParameter("wql", "foo&bar");
-        builder.setParameter("yql", "select * from sources * where ([{\"defaultIndex\": \"text_field\",\"grammar\": \"any\"}]userInput(@wql))");
+        builder.setParameter("yql", "select * where ([{\"defaultIndex\": \"text_field\",\"grammar\": \"any\"}]userInput(@wql))");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where text_field contains phrase(\"foo\", \"bar\")", query.yqlRepresentation());
     }
@@ -655,7 +697,7 @@ public class UserInputTestCase {
         execution = new Execution(searchChain, Execution.Context.createContextStub(createIndexFacts(false)));
         URIBuilder builder = searchUri();
         builder.setParameter("wql", "foo&bar");
-        builder.setParameter("yql", "select * from sources * where ([{\"defaultIndex\": \"text_field\",\"grammar\": \"any\"}]userInput(@wql))");
+        builder.setParameter("yql", "select * where ([{\"defaultIndex\": \"text_field\",\"grammar\": \"any\"}]userInput(@wql))");
         Query query = searchAndAssertNoErrors(builder);
         assertEquals("select * from sources * where (text_field contains \"foo\" AND text_field contains \"bar\")", query.yqlRepresentation());
     }
@@ -665,7 +707,7 @@ public class UserInputTestCase {
         URIBuilder builder = searchUri();
         builder.setParameter("query", "hello");
         builder.setParameter("yql",
-                "select * from sources * where " +
+                "select * where " +
                 "({language: 'fr'}userInput(@query)) or ({language: 'en'}userInput(@query))");
         Query query = searchAndAssertNoErrors(builder);
         String yql = query.yqlRepresentation();
@@ -680,7 +722,7 @@ public class UserInputTestCase {
         URIBuilder builder = searchUri();
         builder.setParameter("query", "hello");
         builder.setParameter("yql",
-                "select * from sources * where ({language: 'en'}userInput(@query))");
+                "select * where ({language: 'en'}userInput(@query))");
         Query query = searchAndAssertNoErrors(builder);
         // Explicit English annotation: getParsingLanguage should return ENGLISH
         assertEquals(Language.ENGLISH, query.getModel().getParsingLanguage());
@@ -699,7 +741,7 @@ public class UserInputTestCase {
         URIBuilder builder = searchUri();
         builder.setParameter("query", "machine learning");
         builder.setParameter("yql",
-                "select * from sources * where ({language: 'fr', grammar: 'all'}userInput(@query))");
+                "select * where ({language: 'fr', grammar: 'all'}userInput(@query))");
         Query query = searchAndAssertNoErrors(builder);
         Item root = query.getModel().getQueryTree().getRoot();
         // With grammar:all and multi-word, root should be an AND with children
@@ -721,7 +763,7 @@ public class UserInputTestCase {
         builder.setParameter("query", "hello");
         builder.setParameter("language", "ja");
         builder.setParameter("yql",
-                "select * from sources * where userInput(@query)");
+                "select * where userInput(@query)");
         Query query = searchAndAssertNoErrors(builder);
         // Query-level language is Japanese
         assertEquals(Language.JAPANESE, query.getModel().getLanguage());
@@ -732,7 +774,7 @@ public class UserInputTestCase {
         URIBuilder builder = searchUri();
         builder.setParameter("query", "hello");
         builder.setParameter("yql",
-                "select * from sources * where " +
+                "select * where " +
                 "({language: 'fr'}userInput(@query)) or ({language: 'en'}userInput(@query))");
         Query query = searchAndAssertNoErrors(builder);
         // The first userInput has {language: 'fr'}, which should set the model's parsing language
@@ -751,7 +793,7 @@ public class UserInputTestCase {
         URIBuilder builder = searchUri();
         builder.setParameter("query", "hello");
         builder.setParameter("yql",
-                "select * from sources * where ({language: 'en'}userInput(@query))");
+                "select * where ({language: 'en'}userInput(@query))");
         Query query = searchAndAssertNoErrors(builder);
         Item root = query.getModel().getQueryTree().getRoot();
         // With explicit {language: 'en'}, items should have Language.ENGLISH, not UNKNOWN

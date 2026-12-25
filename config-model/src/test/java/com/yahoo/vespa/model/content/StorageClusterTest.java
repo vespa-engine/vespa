@@ -346,12 +346,15 @@ public class StorageClusterTest {
         assertEquals(64, config.max_feed_op_batch_size());
     }
 
-    private void verifyMaintenanceThrottlingConfig(boolean expectedDynamic, int expectedMaxWinSize, Integer flagValue) {
+    private void verifyMaintenanceThrottlingConfig(boolean expectedDynamic, int expectedMinWinSize,
+                                                   int expectedMaxWinSize, Integer flagValue) {
         var props = new TestProperties();
         if (flagValue != null) {
             props.setMaxContentNodeMaintenanceOpConcurrency(flagValue);
         }
         var config = filestorConfigFromProducer(simpleCluster(props));
+        assertEquals(expectedMinWinSize, config.maintenance_operation_throttler().min_window_size());
+        assertEquals(expectedMinWinSize, config.maintenance_operation_throttler().window_size_increment());
         assertEquals(expectedMaxWinSize, config.maintenance_operation_throttler().max_window_size());
         var expectedThrottleType = expectedDynamic ? StorFilestorConfig.Maintenance_operation_throttler.Type.DYNAMIC
                                                    : StorFilestorConfig.Maintenance_operation_throttler.Type.UNLIMITED;
@@ -360,11 +363,17 @@ public class StorageClusterTest {
 
     @Test
     void content_node_maintenance_throttler_max_window_size_is_controlled_by_feature_flag() {
-        verifyMaintenanceThrottlingConfig(false, -1, null); // unlimited
-        verifyMaintenanceThrottlingConfig(false, -1, 0);
-        verifyMaintenanceThrottlingConfig(false, -1, -1);
-        verifyMaintenanceThrottlingConfig(false, -1, -1000);
-        verifyMaintenanceThrottlingConfig(true, 1234, 1234);
+        verifyMaintenanceThrottlingConfig(false, 10, -1, null); // unlimited
+        verifyMaintenanceThrottlingConfig(false, 10, -1, -1);
+        verifyMaintenanceThrottlingConfig(false, 10, -1, -1000);
+        verifyMaintenanceThrottlingConfig(true, 10, 1234, 1234);
+        verifyMaintenanceThrottlingConfig(true, 10, 10, 10);
+        // Min window size must shrink with the max, down to a minimum of 1
+        verifyMaintenanceThrottlingConfig(true, 9, 9, 9);
+        verifyMaintenanceThrottlingConfig(true, 2, 2, 2);
+        verifyMaintenanceThrottlingConfig(true, 1, 1, 1);
+        // 0 is an invalid value and will fall back to unlimited
+        verifyMaintenanceThrottlingConfig(false, 10, -1, 0);
     }
 
     @Test

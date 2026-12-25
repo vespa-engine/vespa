@@ -5,6 +5,8 @@
 
 #include <vespa/searchlib/common/geo_location.h>
 
+#include <optional>
+
 namespace vsm {
 
 class GeoPosFieldSearcher : public FieldSearcher {
@@ -22,8 +24,9 @@ protected:
     class GeoPosInfo : public GeoLocation {
     public:
         explicit GeoPosInfo(GeoLocation loc) noexcept : GeoLocation(std::move(loc)) {}
-        bool cmp(const document::StructFieldValue& fv) const;
     };
+    // The position in a struct field value with x and y (microdegrees of longitude and latitude)
+    static std::optional<GeoLocation::Point> get_point(const document::StructFieldValue& fv);
     using GeoPosInfoListT = std::vector<GeoPosInfo>;
     GeoPosInfoListT _geoPosTerm;
 };

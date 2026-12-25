@@ -261,6 +261,8 @@ public class TenantApplications implements RequestHandler, HostValidator {
 
             setActiveApp(applicationVersions);
         }
+        // Done outside the application lock, as this may take some time
+        configActivationListener.afterConfigActivated(id);
     }
 
     // Note: Assumes that caller already holds the application lock

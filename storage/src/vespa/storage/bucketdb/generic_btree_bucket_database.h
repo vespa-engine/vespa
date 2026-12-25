@@ -40,9 +40,9 @@ namespace storage::bucketdb {
  */
 template <typename DataStoreTraitsT> class GenericBTreeBucketDatabase {
 public:
-    using DataStoreType = typename DataStoreTraitsT::DataStoreType;
-    using ValueType = typename DataStoreTraitsT::ValueType;
-    using ConstValueRef = typename DataStoreTraitsT::ConstValueRef;
+    using DataStoreType = DataStoreTraitsT::DataStoreType;
+    using ValueType = DataStoreTraitsT::ValueType;
+    using ConstValueRef = DataStoreTraitsT::ConstValueRef;
     using GenerationHandler = vespalib::GenerationHandler;
     using AtomicValueWrapper = vespalib::datastore::AtomicValueWrapper<uint64_t>;
 
@@ -67,7 +67,7 @@ public:
     using BTree = vespalib::btree::BTree<uint64_t, vespalib::datastore::AtomicValueWrapper<uint64_t>,
                                          vespalib::btree::MinMaxAggregated, std::less<>,
                                          vespalib::btree::BTreeDefaultTraits, KeyUsedBitsMinMaxAggrCalc>;
-    using BTreeConstIterator = typename BTree::ConstIterator;
+    using BTreeConstIterator = BTree::ConstIterator;
 
     BTree             _tree;
     DataStoreType     _store;

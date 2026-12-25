@@ -1,5 +1,6 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 
+#include <vespa/eval/eval/tensor_spec.h>
 #include <vespa/searchlib/features/onnx_feature.h>
 #include <vespa/searchlib/features/rankingexpressionfeature.h>
 #include <vespa/searchlib/fef/blueprintfactory.h>
@@ -11,8 +12,8 @@
 #include <vespa/searchlib/test/test_features.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/issue.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <string>
 
 using namespace search::fef;
@@ -20,7 +21,6 @@ using namespace search::fef::test;
 using namespace search::features;
 using vespalib::Issue;
 using vespalib::eval::TensorSpec;
-using vespalib::make_string_short::fmt;
 
 std::string get_source_dir() {
     const char* dir = getenv("SOURCE_DIRECTORY");
@@ -36,15 +36,15 @@ std::string fragile_model = source_dir + "/" + "fragile.onnx";
 uint32_t default_docid = 1;
 
 std::string expr_feature(const std::string& name) {
-    return fmt("rankingExpression(%s)", name.c_str());
+    return std::format("rankingExpression({})", name);
 }
 
 std::string onnx_feature(const std::string& name) {
-    return fmt("onnx(%s)", name.c_str());
+    return std::format("onnx({})", name);
 }
 
 std::string onnx_feature_old(const std::string& name) {
-    return fmt("onnxModel(%s)", name.c_str());
+    return std::format("onnxModel({})", name);
 }
 
 struct OnnxFeatureTest : ::testing::Test {

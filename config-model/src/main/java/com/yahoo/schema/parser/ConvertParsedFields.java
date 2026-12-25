@@ -24,6 +24,8 @@ import com.yahoo.vespa.documentmodel.SummaryElementsSelector;
 import com.yahoo.vespa.documentmodel.SummaryField;
 import com.yahoo.vespa.documentmodel.SummaryTransform;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Level;
@@ -108,6 +110,9 @@ public class ConvertParsedFields {
         if (parsed.getFastRank()) {
             attribute.setFastRank(parsed.getFastRank());
         }
+        if (parsed.getSearchableLabels()) {
+            attribute.setSearchableLabels(true);
+        }
         attribute.setFastAccess(parsed.getFastAccess());
         attribute.setMutable(parsed.getMutable());
         attribute.setEnableOnlyBitVector(parsed.getEnableOnlyBitVector());
@@ -118,7 +123,9 @@ public class ConvertParsedFields {
         // attribute.setTensorType(?)
 
         for (String alias : parsed.getAliases()) {
-            field.getAliasToName().put(alias, parsed.lookupAliasedFrom(alias));
+            String aliasedFrom = parsed.lookupAliasedFrom(alias);
+            // The attribute of a struct field is named by its full path, while the parsed name is local
+            field.getAliasToName().put(alias, aliasedFrom.equals(name) ? attribute.getName() : aliasedFrom);
         }
         var distanceMetric = parsed.getDistanceMetric();
         if (distanceMetric.isPresent()) {
@@ -148,7 +155,7 @@ public class ConvertParsedFields {
         }
 
         // Reject settings that are nonsensical or unsupported for position fields
-        if (parsed.getFastRank() || parsed.getMutable() || parsed.getEnableOnlyBitVector()
+        if (parsed.getFastRank() || parsed.getSearchableLabels() || parsed.getMutable() || parsed.getEnableOnlyBitVector()
                 || parsed.getDistanceMetric().isPresent() || parsed.getSorting().isPresent()
                 || !parsed.getAliases().isEmpty()) {
             throw new IllegalArgumentException("For schema '" + schema.getName() +
@@ -204,7 +211,7 @@ public class ConvertParsedFields {
     }
 
     // from grammar, things that can be inside struct-field block
-    private void convertCommonFieldSettings(Schema schema, SDField field, ParsedField parsed) {
+    private void convertCommonFieldSettings(Schema schema, SDField field, ParsedField parsed, boolean isStructField) {
         try {
             convertMatchSettings(field, parsed.matchSettings());
         } catch (IllegalArgumentException e) {
@@ -212,7 +219,10 @@ public class ConvertParsedFields {
         }
         var indexing = parsed.getIndexing();
         if (indexing.isPresent()) {
-            field.setIndexingScript(schema.getName(), indexing.get().script());
+            if (isStructField) // in addition to what is inherited from the parent
+                field.addIndexingFromSchema(schema.getName(), indexing.get().script());
+            else
+                field.setIndexingFromSchema(schema.getName(), indexing.get().script());
         }
         if (field.doesAttributing() && !GeoPos.isAnyPos(field.getDataType())) {
             Attribute.validateDataType(schema.getName(), field.getName(), field.getDataType());
@@ -244,6 +254,7 @@ public class ConvertParsedFields {
         for (String command : parsed.getQueryCommands()) {
             field.addQueryCommand(command);
         }
+        // After the indexing statement of this field, as its struct fields inherit that
         for (var structField : parsed.getStructFields()) {
             convertStructField(schema, field, structField);
         }
@@ -360,7 +371,73 @@ public class ConvertParsedFields {
             throw new IllegalArgumentException("Struct field '" + parsed.name() + "' has not been defined in struct " +
                                                "for field '" + field.getName() + "'.");
         }
-        convertCommonFieldSettings(schema, structField, parsed);
+        convertCommonFieldSettings(schema, structField, parsed, true);
+        var indexSettings = structFieldIndexSettings(parsed);
+        if ( ! indexSettings.isEmpty()) {
+            // Whether this is a supported struct field index is validated later, as it depends on the search cluster
+            if ( ! structField.wasConfiguredToDoIndexing())
+                throw structFieldError(schema, structField, quotedList(indexSettings) +
+                                                            (indexSettings.size() == 1 ? " requires" : " require") +
+                                                            " the struct field to be indexed.");
+            structField.setStructFieldIndexSettings(indexSettings);
+        }
+        // The index of a struct field is named by its full path, e.g. "map.value.f", while the parsed names are local
+        for (var index : parsed.getIndexes()) {
+            if (index.hasExplicitName())
+                throw structFieldError(schema, structField, "'index " + index.name() + "' is not supported in a struct-field, " +
+                                                            "use 'index: ...' or 'index { ... }' without a name instead.");
+            // Stemming in an index block only applies to queries, so it is given directly in the struct-field instead
+            if (index.getStemming().isPresent())
+                throw structFieldError(schema, structField, "'stemming' is not supported in the index block of a struct-field, " +
+                                                            "use 'stemming: " + index.getStemming().get().getName() +
+                                                            "' directly in the struct-field instead.");
+            if ( ! index.getAliases().isEmpty() || index.getPrefix().isPresent() || index.getArity().isPresent() ||
+                 index.getLowerBound().isPresent() || index.getUpperBound().isPresent() ||
+                 index.getDensePostingListThreshold().isPresent() || index.getHnswIndexParams().isPresent())
+                throw structFieldError(schema, structField, "only 'enable-bm25' is supported " +
+                                                            "in the index block of a struct-field.");
+            Index converted = structField.getIndex(structField.getName());
+            if (converted == null) {
+                converted = new Index(structField.getName());
+                structField.addIndex(converted);
+            }
+            convertIndexSettings(converted, index);
+        }
+        // The alias of a struct field refers to its full path, e.g. "map.value.f", while the parsed name is local
+        for (var alias : parsed.getAliases())
+            structField.getAliasToName().put(alias, structField.getName());
+        parsed.getRankTypes().forEach((indexName, rankType) -> {
+            if ( ! indexName.isEmpty())
+                throw structFieldError(schema, structField, "'rank-type " + indexName + "' is not supported in a struct-field, " +
+                                                            "use 'rank-type: " + rankType + "' instead.");
+            structField.setRankType(RankType.fromString(rankType));
+        });
+    }
+
+    /** Returns the names of the settings given in a struct-field block which only apply to a struct field index. */
+    private static List<String> structFieldIndexSettings(ParsedField parsed) {
+        var settings = new ArrayList<String>();
+        if (parsed.getStemming().isPresent()) settings.add("stemming");
+        if (parsed.getNormalizing().isPresent()) settings.add("normalizing");
+        if (parsed.getIndexLinguisticsProfile().isPresent() || parsed.getSearchLinguisticsProfile().isPresent() ||
+            parsed.getIndexLinguisticsTokens().isPresent() || parsed.getSearchLinguisticsTokens().isPresent())
+            settings.add("linguistics");
+        if ( ! parsed.getIndexes().isEmpty()) settings.add("index");
+        if ( ! parsed.getRankTypes().isEmpty()) settings.add("rank-type");
+        if (parsed.getWeight().isPresent()) settings.add("weight");
+        return settings;
+    }
+
+    /** Returns e.g. "'a', 'b' and 'c'". */
+    private static String quotedList(List<String> items) {
+        var quoted = items.stream().map(item -> "'" + item + "'").toList();
+        if (quoted.size() == 1) return quoted.get(0);
+        return String.join(", ", quoted.subList(0, quoted.size() - 1)) + " and " + quoted.get(quoted.size() - 1);
+    }
+
+    private static IllegalArgumentException structFieldError(Schema schema, SDField structField, String message) {
+        return new IllegalArgumentException("For schema '" + schema.getName() + "', field '" + structField.getName() +
+                                            "': " + message);
     }
 
     private void convertExtraFieldSettings(Schema schema, SDField field, ParsedField parsed) {
@@ -477,7 +554,7 @@ public class ConvertParsedFields {
         String name = parsed.name();
         DataType dataType = context.resolveType(parsed.getType());
         var field = new SDField(document, name, dataType);
-        convertCommonFieldSettings(schema, field, parsed);
+        convertCommonFieldSettings(schema, field, parsed, false);
         convertExtraFieldSettings(schema, field, parsed);
         document.addField(field);
         return field;
@@ -487,7 +564,7 @@ public class ConvertParsedFields {
         String name = parsed.name();
         DataType dataType = context.resolveType(parsed.getType());
         var field = new SDField(schema.getDocument(), name, dataType);
-        convertCommonFieldSettings(schema, field, parsed);
+        convertCommonFieldSettings(schema, field, parsed, false);
         convertExtraFieldSettings(schema, field, parsed);
         schema.addExtraField(field);
     }
@@ -504,7 +581,7 @@ public class ConvertParsedFields {
         for (var parsedField : parsed.getFields()) {
             var fieldType = context.resolveType(parsedField.getType());
             var field = new SDField(document, parsedField.name(), fieldType);
-            convertCommonFieldSettings(schema, field, parsedField);
+            convertCommonFieldSettings(schema, field, parsedField, false);
             structProxy.addField(field);
             if (parsedField.hasIdOverride()) {
                 structProxy.setFieldId(field, parsedField.idOverride());

@@ -408,6 +408,85 @@ public class ToProtobufTest {
     }
 
     @Test
+    void testConvertFromQueryWithSameElementItemWithTermProperties() {
+        // Weight and flags are sent also when there is no label, as in the binary stack dump
+        SameElementItem sameElement = new SameElementItem("myfield");
+        sameElement.addItem(new WordItem("foo"));
+        sameElement.setWeight(150);
+        sameElement.setRanked(false);
+
+        assertConvertsToJson(sameElement, """
+            {
+              "itemSameElement": {
+                "properties": {"index": "myfield", "itemWeight": 150, "doNotRank": true},
+                "children": [
+                  {"itemWordTerm": {"properties": {}, "word": "foo"}}
+                ]
+              }
+            }
+            """);
+    }
+
+    @Test
+    void testConvertFromQueryWithLabeledSameElementItem() {
+        SameElementItem sameElement = new SameElementItem("myfield");
+        sameElement.addItem(new WordItem("foo"));
+        sameElement.setLabel("my_label");
+        sameElement.setUniqueID(7);
+
+        assertConvertsToJson(sameElement, """
+            {
+              "itemSameElement": {
+                "properties": {"index": "myfield", "uniqueId": 7},
+                "children": [
+                  {"itemWordTerm": {"properties": {}, "word": "foo"}}
+                ]
+              }
+            }
+            """);
+    }
+
+    @Test
+    void testConvertFromQueryWithMapMatchItem() {
+        MapMatchItem mapMatch = new MapMatchItem("mymap", new WordItem("k", "key"), new WordItem("v", "value"));
+
+        assertConvertsToJson(mapMatch, """
+            {
+              "itemSameElement": {
+                "properties": {"index": "mymap"},
+                "children": [
+                  {"itemWordTerm": {"properties": {"index": "key"}, "word": "k"}},
+                  {"itemWordTerm": {"properties": {"index": "value"}, "word": "v"}}
+                ]
+              }
+            }
+            """);
+    }
+
+    @Test
+    void testConvertFromQueryWithMapMatchItemWithTermProperties() {
+        // The unique id, weight and flags are sent, as in the binary stack dump
+        MapMatchItem mapMatch = new MapMatchItem("mymap", new WordItem("k", "key"), new WordItem("v", "value"));
+        mapMatch.setWeight(150);
+        mapMatch.setRanked(false);
+        mapMatch.setPositionData(false);
+        mapMatch.setHasUniqueID(true);
+        mapMatch.uniqueID = 7;
+
+        assertConvertsToJson(mapMatch, """
+            {
+              "itemSameElement": {
+                "properties": {"index": "mymap", "itemWeight": 150, "uniqueId": 7, "doNotRank": true, "doNotUsePositionData": true},
+                "children": [
+                  {"itemWordTerm": {"properties": {"index": "key"}, "word": "k"}},
+                  {"itemWordTerm": {"properties": {"index": "value"}, "word": "v"}}
+                ]
+              }
+            }
+            """);
+    }
+
+    @Test
     void testConvertFromQueryWithNearItem() {
         NearItem near = new NearItem();
         near.addItem(new WordItem("foo", "myindex"));
@@ -891,6 +970,30 @@ public class ToProtobufTest {
     }
 
     @Test
+    void testConvertFromQueryWithSparseTensorDotProductItem() {
+        var item = new SparseTensorDotProductItem("sparse_embedding");
+        item.addLabel("a", 1.5);
+        item.addLabel("b", -0.25);
+        item.addLabel("c", 3);
+        item.setRanked(false);
+        assertConvertsToJson(item, """
+            {
+              "itemSparseTensorDotProduct": {
+                "properties": {
+                  "index": "sparse_embedding",
+                  "doNotRank": true
+                },
+                "weightedLabels": [
+                  { "weight": 1.5, "value": "a" },
+                  { "weight": -0.25, "value": "b" },
+                  { "weight": 3.0, "value": "c" }
+                ]
+              }
+            }
+            """);
+    }
+
+    @Test
     void testConvertFromQueryWithSparseTensorWandItem() {
         var item = new SparseTensorWandItem("sparse_embedding", "query_vector");
         item.setTargetHits(50);
@@ -967,6 +1070,7 @@ public class ToProtobufTest {
         nearestNeighbor.setDistanceThreshold(0.5);
         nearestNeighbor.setWeight(200);
         nearestNeighbor.setFilter(true);
+        nearestNeighbor.setQuantizeQuery(true);
 
         assertConvertsToJson(nearestNeighbor, """
             {
@@ -978,7 +1082,31 @@ public class ToProtobufTest {
                 },
                 "queryTensorName": "query_vector",
                 "targetNumHits": 100,
-                "distanceThreshold": 0.5
+                "distanceThreshold": 0.5,
+                "quantizeQuery": true
+              }
+            }
+            """);
+    }
+
+    @Test
+    void nearest_neighbor_item_can_specify_explicitly_false_quantize_query() {
+        NearestNeighborItem nearestNeighbor = new NearestNeighborItem("myvector", "query_vector");
+        nearestNeighbor.setTargetHits(100);
+        nearestNeighbor.setAllowApproximate(false);
+        nearestNeighbor.setDistanceThreshold(0.5);
+        nearestNeighbor.setQuantizeQuery(false);
+
+        assertConvertsToJson(nearestNeighbor, """
+            {
+              "itemNearestNeighbor": {
+                "properties": {
+                  "index": "myvector"
+                },
+                "queryTensorName": "query_vector",
+                "targetNumHits": 100,
+                "distanceThreshold": 0.5,
+                "quantizeQuery": false
               }
             }
             """);

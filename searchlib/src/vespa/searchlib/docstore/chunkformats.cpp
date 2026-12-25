@@ -3,15 +3,13 @@
 #include "chunkformats.h"
 
 #include <vespa/vespalib/util/crc.h>
-#include <vespa/vespalib/util/stringfmt.h>
+#include <vespa/vespalib/util/macro.h>
 
 #include <xxhash.h>
 
-using vespalib::MemoryDataStore;
+#include <format>
 
 namespace search {
-
-using vespalib::make_string;
 
 ChunkFormatV1::ChunkFormatV1(vespalib::nbostream& is, uint32_t expectedCrc,
                              vespalib::MemoryDataStore* memory_data_store)
@@ -46,7 +44,7 @@ void ChunkFormatV2::verifyMagic(vespalib::nbostream& is) const {
     uint32_t magic;
     is >> magic;
     if (magic != MAGIC) {
-        throw ChunkException(make_string("Unknown magic %0x, expected %0x", magic, MAGIC), VESPA_STRLOC);
+        throw ChunkException(std::format("Unknown magic {:x}, expected {:x}", magic, MAGIC), VESPA_STRLOC_F);
     }
 }
 

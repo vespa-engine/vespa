@@ -5,8 +5,9 @@
 #include <vespa/check_require.h>
 #include <vespa/searchcore/proton/test/dummy_document_sub_db.h>
 
+#include <format>
+
 using proton::test::DummyDocumentSubDb;
-using vespalib::make_string_short::fmt;
 
 MyScanIterator::MyScanIterator(const MyHandler& handler, const LidVector& lids)
     : _handler(handler), _lids(lids), _itr(_lids.begin()), _validItr(true) {
@@ -128,7 +129,7 @@ MyHandler::MyHandler(bool storeMoveDoneContexts, bool bucketIdEqualLid)
       _rm_listener(),
       _docs() {
     for (uint32_t i(0); i < 10; i++) {
-        auto doc = _builder.make_document(fmt("%s%d", DOC_ID.c_str(), i));
+        auto doc = _builder.make_document(std::format("{}{}", DOC_ID, i));
         _docs.emplace_back(DocumentMetadata(i, TIMESTAMP_1, createBucketId(i), doc->getId().getGlobalId()),
                            std::move(doc));
     }
@@ -153,7 +154,7 @@ MyDocumentStore::MyDocumentStore() : _readDoc(), _readLid(0) {
 
 MyDocumentStore::~MyDocumentStore() = default;
 
-document::Document::UP MyDocumentStore::read(search::DocumentIdT lid, const document::DocumentTypeRepo&) const {
+document::Document::UP MyDocumentStore::read(search::DocumentIdT lid, const document::DocumentTypeRepo&, bool) const {
     _readLid = lid;
     return Document::UP(_readDoc->clone());
 }
@@ -186,7 +187,7 @@ DocumentMetadata MyDocumentRetriever::getDocumentMetadata(const DocumentId&) con
     abort();
 }
 
-Document::UP MyDocumentRetriever::getFullDocument(DocumentIdT lid) const {
+Document::UP MyDocumentRetriever::getFullDocument(DocumentIdT lid, bool) const {
     return store.read(lid, *repo);
 }
 
@@ -201,7 +202,8 @@ CachedSelect::SP MyDocumentRetriever::parseSelect(const std::string&) const {
 MySubDb::MySubDb(std::shared_ptr<bucketdb::BucketDBOwner> bucket_db, const MyDocumentStore& store,
                  const std::shared_ptr<const DocumentTypeRepo>& repo, const DocTypeName& doc_type_name)
     : sub_db(std::make_unique<DummyDocumentSubDb>(std::move(bucket_db), SUBDB_ID)),
-      maintenance_sub_db(sub_db->getName(), sub_db->getSubDbId(), sub_db->getDocumentMetaStoreContext().getSP(),
+      maintenance_sub_db(sub_db->doc_type_and_subdb_name()->subdb_name(), sub_db->getSubDbId(),
+                         sub_db->getDocumentMetaStoreContext().getSP(),
                          std::make_shared<MyDocumentRetriever>(repo, store, doc_type_name),
                          std::make_shared<MyFeedView>(repo), &_pendingLidsForCommit) {
 }

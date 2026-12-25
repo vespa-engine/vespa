@@ -10,7 +10,7 @@
 #include <vespa/vespalib/data/fileheader.h>
 #include <vespa/vespalib/util/error.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.bitvectordictionary");
 
 using search::common::CreateAndFreezeTimes;
@@ -40,8 +40,7 @@ bool BitVectorDictionary::open(const std::string& pathPrefix, const TuneFileRand
         FastOS_File idxFile;
         idxFile.OpenReadOnly(booloccIdxName.c_str());
         if (!idxFile.IsOpened()) {
-            LOG(error, "Could not open bitvector idx file '%s': %s", booloccIdxName.c_str(),
-                vespalib::getLastErrorString().c_str());
+            LOGF(error, "Could not open bitvector idx file '{}': {}", booloccIdxName, vespalib::getLastErrorString());
             return false;
         }
 
@@ -83,8 +82,7 @@ bool BitVectorDictionary::open(const std::string& pathPrefix, const TuneFileRand
     }
     _datFile->OpenReadOnly(booloccDatName.c_str());
     if (!_datFile->IsOpened()) {
-        LOG(error, "Could not open bitvector dat file '%s': %s", booloccDatName.c_str(),
-            vespalib::getLastErrorString().c_str());
+        LOGF(error, "Could not open bitvector dat file '{}': {}", booloccDatName, vespalib::getLastErrorString());
         return false;
     }
     vespalib::FileHeader datHeader(64);

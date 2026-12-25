@@ -68,6 +68,7 @@ public class ModelContextImplTest {
                         endpoints,
                         false,
                         false,
+                        false,
                         flagSource,
                         null,
                         Optional.empty(),
@@ -103,6 +104,7 @@ public class ModelContextImplTest {
         assertTrue(context.properties().featureFlags().useAsyncMessageHandlingOnSchedule());
         assertEquals(0.5, context.properties().featureFlags().feedConcurrency(), 0.0);
         assertEquals(0.0, context.properties().featureFlags().searchNodeReservedMemoryFactor(), 0.0);
+        assertEquals(1000, context.properties().featureFlags().searchNodeReplayConcurrency());
     }
 
 }

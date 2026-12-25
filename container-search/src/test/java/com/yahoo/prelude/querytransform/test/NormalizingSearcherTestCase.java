@@ -182,7 +182,7 @@ public class NormalizingSearcherTestCase {
     void testPerClauseLanguagePassedToAccentDrop() {
         var recording = new LanguageRecordingLinguistics();
         var indexModel = createNormalizingIndexModel();
-        var yql = "select * from sources * where " +
+        var yql = "select * where " +
                   "({language: 'fr', grammar: 'all'}userInput(@query)) or " +
                   "({language: 'en', grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) +
@@ -200,7 +200,7 @@ public class NormalizingSearcherTestCase {
     @Test
     void testAccentNormalizationViaYqlPipeline() {
         var indexModel = createNormalizingIndexModel();
-        var yql = "select * from sources * where ({grammar: 'all'}userInput(@query))";
+        var yql = "select * where ({grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) +
                               "&query=" + QueryTestCase.httpEncode("b\u00e9yonc\u00e8"));
         var result = searchWithNormalizing(linguistics, indexModel, query);
@@ -214,7 +214,7 @@ public class NormalizingSearcherTestCase {
     void testOneBranchExplicitOneBranchDefault() {
         var recording = new LanguageRecordingLinguistics();
         var indexModel = createNormalizingIndexModel();
-        var yql = "select * from sources * where " +
+        var yql = "select * where " +
                   "({language: 'fr', grammar: 'all'}userInput(@query)) or " +
                   "({grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) +
@@ -232,7 +232,7 @@ public class NormalizingSearcherTestCase {
     @Test
     void testAccentNormalizedOnBothBranchesOfTwoLanguageQuery() {
         var indexModel = createNormalizingIndexModel();
-        var yql = "select * from sources * where " +
+        var yql = "select * where " +
                   "({language: 'fr', grammar: 'all'}userInput(@query)) or " +
                   "({language: 'en', grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) +
@@ -248,7 +248,7 @@ public class NormalizingSearcherTestCase {
     void testNoAnnotationUsesDefaultLanguage() {
         var recording = new LanguageRecordingLinguistics();
         var indexModel = createNormalizingIndexModel();
-        var yql = "select * from sources * where ({grammar: 'all'}userInput(@query))";
+        var yql = "select * where ({grammar: 'all'}userInput(@query))";
         var query = new Query("?yql=" + QueryTestCase.httpEncode(yql) +
                               "&query=" + QueryTestCase.httpEncode("b\u00e9yonc\u00e8"));
         var result = searchWithNormalizing(recording, indexModel, query);

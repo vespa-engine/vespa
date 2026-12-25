@@ -89,7 +89,8 @@ std::unique_ptr<Blueprint> EnnBlueprintFactory::make_blueprint() {
     FieldSpec field("nn", 0, 0);
     NearestNeighborBlueprint::HnswParams hnsw_params{};
     hnsw_params.distance_threshold = std::numeric_limits<double>::max();
-    auto bp = std::make_unique<NearestNeighborBlueprint>(field, std::move(calc), _target_hits, false, hnsw_params);
+    auto bp =
+        std::make_unique<NearestNeighborBlueprint>(field, std::move(calc), _target_hits, false, false, hnsw_params);
     if (_global_filter) {
         bp->set_global_filter(*_global_filter, _global_filter_hit_ratio);
     }

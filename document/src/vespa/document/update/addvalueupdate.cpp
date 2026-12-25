@@ -9,11 +9,11 @@
 #include <vespa/vespalib/objects/nbostream.h>
 #include <vespa/vespalib/util/xmlstream.h>
 
+#include <format>
 #include <ostream>
 
 using vespalib::IllegalArgumentException;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 using vespalib::nbostream;
 using namespace vespalib::xml;
 
@@ -47,11 +47,11 @@ void AddValueUpdate::checkCompatibility(const Field& field) const {
             throw IllegalArgumentException("Cannot add value of type " + _value->getDataType()->toString() +
                                                " to field " + field.getName() + " of container type " +
                                                field.getDataType().toString(),
-                                           VESPA_STRLOC);
+                                           VESPA_STRLOC_F);
         }
     } else {
-        throw IllegalArgumentException("Can not add a value to field of type" + field.getDataType().toString(),
-                                       VESPA_STRLOC);
+        throw IllegalArgumentException("Can not add a value to field of type " + field.getDataType().toString(),
+                                       VESPA_STRLOC_F);
     }
 }
 
@@ -69,8 +69,8 @@ bool AddValueUpdate::applyTo(FieldValue& value) const {
         auto& doc = static_cast<WeightedSetFieldValue&>(value);
         doc.add(*_value, _weight);
     } else {
-        std::string err = make_string("Unable to add a value to a \"%s\" field value.", value.className());
-        throw IllegalStateException(err, VESPA_STRLOC);
+        std::string err = std::format("Unable to add a value to a \"{}\" field value.", value.className());
+        throw IllegalStateException(err, VESPA_STRLOC_F);
     }
     return true;
 }

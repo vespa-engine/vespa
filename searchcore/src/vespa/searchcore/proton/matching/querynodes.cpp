@@ -10,7 +10,7 @@
 #include <vespa/vespalib/util/classname.h>
 #include <vespa/vespalib/util/issue.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.matching.querynodes");
 
 using search::fef::FieldInfo;
@@ -56,7 +56,7 @@ void ProtonTermData::resolve(const ViewResolver& resolver, const IIndexEnvironme
             FieldEntry& field = _fields.back();
             field.attribute_field = is_attribute(info->type());
         } else {
-            LOG(debug, "ignoring undefined field: '%s'", fields[i].c_str());
+            LOGF(debug, "ignoring undefined field: '{}'", fields[i]);
         }
     }
 }
@@ -128,16 +128,15 @@ template <typename Base>
 search::queryeval::FieldSpec
 ProtonTermWithFields<Base>::inner_field_spec(const search::queryeval::FieldSpec& parentSpec) const {
     std::string me = vespalib::getClassName(*this);
-    LOG(debug, "ProtonTerm[%s] inner_field_spec[%d] check my %zd fields", me.c_str(), parentSpec.getFieldId(),
-        numFields());
+    LOGF(debug, "ProtonTerm[{}] inner_field_spec[{}] check my {} fields", me, parentSpec.getFieldId(), numFields());
     for (size_t i = 0; i < numFields(); i++) {
         const auto& f = field(i);
         if (f._field_spec.getFieldId() == parentSpec.getFieldId()) {
-            LOG(debug, "found my field with handle %d\n", f._field_spec.getHandle());
+            LOGF(debug, "found my field with handle {}", f._field_spec.getHandle());
             return f._field_spec;
         }
     }
-    LOG(debug, "inner_field_spec: no match for field id=%d in my %zd fields", parentSpec.getFieldId(), numFields());
+    LOGF(debug, "inner_field_spec: no match for field id={} in my {} fields", parentSpec.getFieldId(), numFields());
     return search::query::Term::inner_field_spec(parentSpec);
 }
 
@@ -154,6 +153,7 @@ template struct ProtonTerm<search::query::WeightedSetTerm>;
 template struct ProtonTerm<search::query::DotProduct>;
 template struct ProtonTerm<search::query::WandTerm>;
 template struct ProtonTerm<search::query::SparseTensorWandTerm>;
+template struct ProtonTerm<search::query::SparseTensorDotProductTerm>;
 template struct ProtonTerm<search::query::PredicateQuery>;
 template struct ProtonTerm<search::query::RegExpTerm>;
 template struct ProtonTerm<search::query::FuzzyTerm>;

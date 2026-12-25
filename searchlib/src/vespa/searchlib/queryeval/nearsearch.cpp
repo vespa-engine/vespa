@@ -12,7 +12,7 @@
 
 #include <map>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".nearsearch");
 
 using search::queryeval::IElementGapInspector;
@@ -99,47 +99,47 @@ void NearSearchBase::visitMembers(vespalib::ObjectVisitor& visitor) const {
 }
 
 void NearSearchBase::seekNext(uint32_t docId) {
-    LOG(debug, "seekNext(%d)", docId);
+    LOGF(debug, "seekNext({})", docId);
     size_t          num_positive_terms = getChildren().size() - _num_negative_terms;
     const Children& terms(getChildren());
     SearchIterator& firstTerm = *terms[0];
     uint32_t        nextId = firstTerm.getDocId();
     while (!isAtEnd(nextId)) {
-        LOG(debug, "Looking for match in document %d.", nextId);
+        LOGF(debug, "Looking for match in document {}.", nextId);
         bool foundHit = true;
         for (uint32_t i = 1; i < num_positive_terms; ++i) {
             SearchIterator& term = *terms[i];
             if (!term.seek(nextId)) {
-                LOG(debug, "Term %d does not occur in document %d.", i, nextId);
+                LOGF(debug, "Term {} does not occur in document {}.", i, nextId);
                 foundHit = false;
                 if (term.getDocId() > nextId) {
                     nextId = term.getDocId();
-                    LOG(debug, "Next document in which term %d occurs is %d.", i, nextId);
+                    LOGF(debug, "Next document in which term {} occurs is {}.", i, nextId);
                 } else {
                     ++nextId;
-                    LOG(debug, "Bumping target document to %d.", nextId);
+                    LOGF(debug, "Bumping target document to {}.", nextId);
                 }
                 break;
             }
-            LOG(debug, "Term %d occurs in document %d.", i, nextId);
+            LOGF(debug, "Term {} occurs in document {}.", i, nextId);
         }
         if (foundHit) {
-            LOG(debug, "All terms occur in document %d, check for match.", nextId);
+            LOGF(debug, "All terms occur in document {}, check for match.", nextId);
             if (match(nextId)) {
-                LOG(debug, "Document %d matches.", nextId);
+                LOGF(debug, "Document {} matches.", nextId);
                 break;
             }
             ++nextId;
         }
         if (!isAtEnd(nextId)) {
-            LOG(debug, "Seeking next document that contains term 0, starting at %d.", nextId);
+            LOGF(debug, "Seeking next document that contains term 0, starting at {}.", nextId);
             firstTerm.seek(nextId);
             nextId = firstTerm.getDocId();
-            LOG(debug, "Next document that contains term 0 is %d.", nextId);
+            LOGF(debug, "Next document that contains term 0 is {}.", nextId);
         }
     }
     if (isAtEnd(nextId)) {
-        LOG(debug, "Reached end of document list.");
+        LOGF(debug, "Reached end of document list.");
         setAtEnd();
     } else {
         setDocId(nextId);
@@ -147,22 +147,22 @@ void NearSearchBase::seekNext(uint32_t docId) {
 }
 
 void NearSearchBase::doSeek(uint32_t docId) {
-    LOG(debug, "doSeek(%d)", docId);
+    LOGF(debug, "doSeek({})", docId);
     size_t          num_positive_terms = getChildren().size() - _num_negative_terms;
     const Children& terms(getChildren());
     bool            foundHit = true;
     for (uint32_t i = 0; i < num_positive_terms; ++i) {
         if (!terms[i]->seek(docId)) {
-            LOG(debug, "term %d does not occur in document %d.", i, docId);
+            LOGF(debug, "term {} does not occur in document {}.", i, docId);
             foundHit = false;
             break;
         }
     }
     if (foundHit && match(docId)) {
-        LOG(debug, "Document %d matches.", docId);
+        LOGF(debug, "Document {} matches.", docId);
         setDocId(docId);
     } else if (_strict) {
-        LOG(debug, "Document %d does not match, seeking next.", docId);
+        LOGF(debug, "Document {} does not match, seeking next.", docId);
         seekNext(docId);
     }
     if (foundHit || _strict) {
@@ -207,9 +207,15 @@ NearSearch::~NearSearch() = default;
 namespace {
 
 struct PosIter {
-    TermFieldMatchData::PositionsIterator curPos;
-    TermFieldMatchData::PositionsIterator endPos;
-    TermFieldMatchData::PositionsIterator lookahead;
+    using Positions = std::span<const TermFieldMatchDataPosition>;
+    using Iterator = Positions::iterator;
+
+    Iterator curPos;
+    Iterator endPos;
+    Iterator lookahead;
+
+    explicit PosIter(Positions positions) noexcept
+        : curPos(positions.begin()), endPos(positions.end()), lookahead(positions.begin()) {}
 
     bool operator<(const PosIter& other) const {
         // assumes none is at end
@@ -244,8 +250,11 @@ public:
     bool setup(const TermFieldMatchDataArray& input, size_t num_positive_terms, uint32_t docid) {
         for (size_t i = num_positive_terms; i < input.size(); ++i) {
             const TermFieldMatchData* term = input[i];
-            if (term->has_data(docid) && term->begin() != term->end()) {
-                _queue.push({term->begin(), term->end(), term->begin()});
+            if (term->has_data(docid)) {
+                auto positions = term->match_view();
+                if (!positions.empty()) {
+                    _queue.push(PosIter(positions));
+                }
             }
         }
         return !_queue.empty();
@@ -332,10 +341,7 @@ struct Iterators {
     }
 
     void add(const TermFieldMatchData* term) {
-        PosIter iter;
-        iter.curPos = term->begin();
-        iter.endPos = term->end();
-        iter.lookahead = iter.curPos;
+        PosIter iter(term->match_view());
         LOG_ASSERT(iter.curPos != iter.endPos);
         _queue.push(iter);
         update(*iter.curPos);
@@ -388,11 +394,11 @@ template <typename MatchResult> void NearSearch::Matcher::match(uint32_t docId, 
     uint32_t  num_positive_terms = inputs().size() - num_negative_terms();
     for (uint32_t i = 0; i < num_positive_terms; ++i) {
         const TermFieldMatchData* term = inputs()[i];
-        if (!term->has_data(docId) || term->begin() == term->end()) {
-            LOG(debug, "No occurrences found for term %d.", i);
+        if (!term->has_data(docId) || term->match_view().empty()) {
+            LOGF(debug, "No occurrences found for term {}.", i);
             return;
         }
-        LOG(debug, "Got positions iterator for term %d.", i);
+        LOGF(debug, "Got positions iterator for term {}.", i);
         pos.add(term);
     }
     if (num_negative_terms() > 0) {
@@ -464,27 +470,58 @@ ONearSearch::ONearSearch(Children terms, const TermFieldMatchDataArray& data, ui
 
 ONearSearch::~ONearSearch() = default;
 
+namespace {
+
+class OnearPosIter {
+public:
+    using Positions = std::span<const TermFieldMatchDataPosition>;
+    using Iterator = Positions::iterator;
+
+private:
+    Iterator _cur_pos{};
+    Iterator _end_pos{};
+
+public:
+    OnearPosIter() = default;
+    explicit OnearPosIter(Positions positions) : _cur_pos(positions.begin()), _end_pos(positions.end()) {}
+
+    auto& cur_pos() const noexcept { return _cur_pos; }
+    const auto& end_pos() const noexcept { return _end_pos; }
+
+    [[nodiscard]] bool is_at_end() const noexcept { return _cur_pos == _end_pos; }
+
+    auto& operator++() noexcept {
+        _cur_pos++;
+        return *this;
+    }
+
+    const auto& operator*() const { return *_cur_pos; }
+};
+
+} // namespace
+
 template <typename MatchResult, typename Filter>
 void ONearSearch::Matcher::match_impl(uint32_t docId, MatchResult& match_result, Filter&& filter) {
-    uint32_t              numTerms = inputs().size() - num_negative_terms();
-    PositionsIteratorList pos;
+    uint32_t numTerms = inputs().size() - num_negative_terms();
 
+    // All terms must be in doc.
     for (uint32_t i = 0; i < numTerms; ++i) {
         const TermFieldMatchData* term = inputs()[i];
-        if (!term->has_data(docId) || term->begin() == term->end()) {
-            LOG(debug, "No occurrences found for term %d.", i);
+        if (!term->has_data(docId) || term->match_view().empty()) {
+            LOGF(debug, "No occurrences found for term {}.", i);
             return;
         }
-        LOG(debug, "Got positions iterator for term %d.", i);
-        pos.push_back(term->begin());
+        LOGF(debug, "Got positions iterator for term {}.", i);
     }
+
+    const auto& first_term = inputs()[0];
     if (numTerms < 2) {
-        for (; pos[0] != inputs()[0]->end(); ++pos[0]) {
-            if (filter.check_window(*pos[0], *pos[0])) {
+        for (const auto& pos : first_term->match_view()) {
+            if (filter.check_window(pos, pos)) {
                 if constexpr (MatchResult::collect_spans) {
-                    match_result.register_match(MatchSpan(field_id(), *pos[0], *pos[0]));
+                    match_result.register_match(MatchSpan(field_id(), pos, pos));
                 } else {
-                    match_result.register_match(pos[0]->getElementId());
+                    match_result.register_match(pos.getElementId());
                 }
                 if constexpr (MatchResult::shortcut_return) {
                     return;
@@ -494,55 +531,59 @@ void ONearSearch::Matcher::match_impl(uint32_t docId, MatchResult& match_result,
         return; // 1 term is always near itself
     }
 
+    std::vector<OnearPosIter> pos_iter;
+    pos_iter.reserve(numTerms);
+    for (uint32_t i = 0; i < numTerms; ++i) {
+        const TermFieldMatchData* term = inputs()[i];
+        pos_iter.push_back(OnearPosIter(term->match_view()));
+    }
+
     int32_t remain = window();
 
-    TermFieldMatchDataPositionKey         prevTermPos;
-    TermFieldMatchDataPositionKey         curTermPos;
-    TermFieldMatchDataPositionKey         lastAllowed;
-    TermFieldMatchData::PositionsIterator lookahead = pos.back();
+    TermFieldMatchDataPositionKey curTermPos;
+    auto                          lookahead = pos_iter.back().cur_pos();
 
     // Look for match for every occurrence of the first term.
-    for (; pos[0] != inputs()[0]->end(); ++pos[0]) {
-        TermFieldMatchDataPositionKey firstTermPos = *pos[0];
-        lastAllowed = calc_window_end_pos(*pos[0], remain, get_element_gap());
+    for (const auto& first_term_pos : first_term->match_view()) {
+        TermFieldMatchDataPositionKey lastAllowed = calc_window_end_pos(first_term_pos, remain, get_element_gap());
         if (lastAllowed < curTermPos) {
             // if we already know that we must seek onwards:
             continue;
         }
-        prevTermPos = firstTermPos;
-        LOG(spam, "Looking for match in window [%d:%d, %d:%d].", firstTermPos.getElementId(),
-            firstTermPos.getPosition(), lastAllowed.getElementId(), lastAllowed.getPosition());
+        TermFieldMatchDataPositionKey prevTermPos = first_term_pos;
+        LOGF(spam, "Looking for match in window [{}:{}, {}:{}].", first_term_pos.getElementId(),
+             first_term_pos.getPosition(), lastAllowed.getElementId(), lastAllowed.getPosition());
         for (uint32_t i = 1; i < numTerms; ++i) {
-            LOG(spam, "Forwarding iterator for term %d beyond %d.", i, prevTermPos.getPosition());
-            while (pos[i] != inputs()[i]->end() && !(prevTermPos < *pos[i])) {
-                ++pos[i];
+            LOGF(spam, "Forwarding iterator for term {} beyond {}.", i, prevTermPos.getPosition());
+            while (!pos_iter[i].is_at_end() && !(prevTermPos < *pos_iter[i])) {
+                ++pos_iter[i];
             }
-            if (pos[i] == inputs()[i]->end()) {
-                LOG(debug, "Reached end of occurrences for term %d without matching ONEAR.", i);
+            if (pos_iter[i].is_at_end()) {
+                LOGF(debug, "Reached end of occurrences for term {} without matching ONEAR.", i);
                 return;
             }
-            curTermPos = *pos[i];
+            curTermPos = *pos_iter[i];
             if (lastAllowed < curTermPos) {
                 // outside window
                 break;
             }
-            LOG(spam, "Current position for term %d is %d.", i, curTermPos.getPosition());
+            LOGF(spam, "Current position for term {} is {}.", i, curTermPos.getPosition());
             if (i + 1 == numTerms) {
-                if (filter.check_window(*pos[0], *pos[i])) {
-                    LOG(debug, "ONEAR match found for document %d.", docId);
+                if (filter.check_window(first_term_pos, *pos_iter[i])) {
+                    LOGF(debug, "ONEAR match found for document {}.", docId);
                     // OK for all terms
                     if constexpr (MatchResult::collect_spans) {
-                        auto adjusted_last_allowed = filter.max_window_end(*pos[i], lastAllowed);
-                        if (lookahead < pos[i]) {
-                            lookahead = pos[i];
+                        auto adjusted_last_allowed = filter.max_window_end(*pos_iter[i], lastAllowed);
+                        if (lookahead < pos_iter[i].cur_pos()) {
+                            lookahead = pos_iter[i].cur_pos();
                         }
-                        while (lookahead != inputs()[i]->end() && !(adjusted_last_allowed < lookahead->key())) {
+                        while (lookahead != pos_iter[i].end_pos() && !(adjusted_last_allowed < lookahead->key())) {
                             ++lookahead;
                         }
                         --lookahead;
-                        match_result.register_match(MatchSpan(field_id(), *pos[0], *lookahead));
+                        match_result.register_match(MatchSpan(field_id(), first_term_pos, *lookahead));
                     } else {
-                        match_result.register_match(pos[0]->getElementId());
+                        match_result.register_match(first_term_pos.getElementId());
                     }
                     if constexpr (MatchResult::shortcut_return) {
                         return;
@@ -554,7 +595,7 @@ void ONearSearch::Matcher::match_impl(uint32_t docId, MatchResult& match_result,
         }
     }
     if constexpr (MatchResult::shortcut_return) {
-        LOG(debug, "No ONEAR match found for document %d.", docId);
+        LOGF(debug, "No ONEAR match found for document {}.", docId);
     }
 }
 

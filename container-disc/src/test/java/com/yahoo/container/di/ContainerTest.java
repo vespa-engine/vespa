@@ -7,6 +7,9 @@ import com.yahoo.config.ConfigInstance;
 import com.yahoo.config.di.IntConfig;
 import com.yahoo.config.subscription.ConfigSource;
 import com.yahoo.config.test.TestConfig;
+import com.yahoo.container.core.config.BundleTestUtil;
+import com.yahoo.container.core.config.TestBundle;
+import com.yahoo.container.core.config.TestOsgi;
 import com.yahoo.container.di.componentgraph.Provider;
 import com.yahoo.container.di.componentgraph.core.ComponentGraph;
 import com.yahoo.container.di.componentgraph.core.ComponentGraphTest.SimpleComponent;
@@ -14,14 +17,19 @@ import com.yahoo.container.di.componentgraph.core.ComponentNode.ComponentConstru
 import com.yahoo.container.di.config.Subscriber;
 import com.yahoo.container.di.config.SubscriberFactory;
 import com.yahoo.vespa.config.ConfigKey;
+import com.yahoo.yolean.UncheckedInterruptedException;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.osgi.framework.Bundle;
 
+import java.time.Duration;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -269,6 +277,306 @@ public class ContainerTest extends ContainerTestBase {
 
         container.shutdownConfigRetriever();
         container.shutdown(currentGraph);
+    }
+
+    /**
+     * A transient failure to install a new application bundle (e.g. file distribution denying the download
+     * because the config server has not yet registered file reference ownership) must not leave the container
+     * stuck on the previous generation when a later generation delivers the same, unchanged bootstrap config.
+     */
+    @Test
+    void bundle_install_is_retried_on_next_generation_after_transient_install_failure() throws Exception {
+        // Install calls: gen 1 installs bundle-1, gen 2 fails installing bundle-2
+        osgi = new TransientlyFailingOsgi(BundleTestUtil.testBundles(), 2);
+        ComponentEntry simpleComponent = new ComponentEntry("simpleComponent", SimpleComponent.class);
+
+        // Gen 1: bundle-1 — success
+        writeBootstrapConfigsWithBundles(List.of("bundle-1"), List.of(simpleComponent));
+        Container container = newContainer(dirConfigSource);
+        ComponentGraph gen1Graph = getNewComponentGraph(container);
+        assertEquals(1, gen1Graph.generation());
+
+        // Gen 2: bundle-2 — install fails once, previous generation is retained
+        writeBootstrapConfigsWithBundles(List.of("bundle-2"), List.of(simpleComponent));
+        container.reloadConfig(2);
+        assertNewComponentGraphFails(container, gen1Graph, RuntimeException.class);
+        assertEquals(1, gen1Graph.generation());
+        assertEquals(List.of("bundle-1"), currentBundleNames());
+
+        // Gen 3: same config as gen 2 (e.g. a system redeploy) — bundle-2 is now available and should be installed
+        container.reloadConfig(3);
+
+        ExecutorService exec = Executors.newFixedThreadPool(1);
+        Future<ComponentGraph> future = exec.submit(() -> getNewComponentGraph(container, gen1Graph));
+        try {
+            ComponentGraph gen3Graph = future.get(3, TimeUnit.SECONDS);
+            assertEquals(3, gen3Graph.generation());
+            assertEquals(List.of("bundle-2"), currentBundleNames());
+            container.shutdownConfigRetriever();
+            container.shutdown(gen3Graph);
+        } catch (TimeoutException e) {
+            container.shutdownConfigRetriever();
+            fail("Container got stuck after a transient bundle install failure: generation 3 has unchanged " +
+                 "bootstrap config, so the failed bundle install is never retried");
+        } finally {
+            exec.shutdownNow();
+        }
+    }
+
+    /**
+     * Like the test above, but recovery starts while the failed generation is still the latest, and the next
+     * generation, with unchanged config, arrives only after the replacement component subscriber has consumed
+     * the failed generation. Then neither subscriber sees a config change, so the bootstrap configs must be retried.
+     */
+    @Test
+    void bundle_install_is_retried_when_unchanged_generation_arrives_after_recovery_started() throws Exception {
+        // Install calls: gen 1 installs bundle-1, gen 2 fails installing bundle-2
+        osgi = new TransientlyFailingOsgi(BundleTestUtil.testBundles(), 2);
+        var subscriberFactory = new ObservingSubscriberFactory(new CloudSubscriberFactory(dirConfigSource.configSource()), 2);
+        ComponentEntry simpleComponent = new ComponentEntry("simpleComponent", SimpleComponent.class);
+
+        // Gen 1: bundle-1: success
+        writeBootstrapConfigsWithBundles(List.of("bundle-1"), List.of(simpleComponent));
+        Container container = new Container(subscriberFactory, new com.yahoo.container.Container(),
+                                            dirConfigSource.configId(), new TestDeconstructor(osgi), osgi);
+        ComponentGraph gen1Graph = getNewComponentGraph(container);
+        assertEquals(1, gen1Graph.generation());
+
+        // Gen 2: bundle-2: install fails once, previous generation is retained
+        writeBootstrapConfigsWithBundles(List.of("bundle-2"), List.of(simpleComponent));
+        container.reloadConfig(2);
+        assertNewComponentGraphFails(container, gen1Graph, RuntimeException.class);
+        assertEquals(List.of("bundle-1"), currentBundleNames());
+
+        // Start recovery while gen 2 is the latest generation
+        ExecutorService exec = Executors.newFixedThreadPool(1);
+        Future<ComponentGraph> future = exec.submit(() -> getNewComponentGraph(container, gen1Graph));
+        try {
+            assertTrue(subscriberFactory.componentSubscriberGotGeneration.await(10, TimeUnit.SECONDS),
+                       "Replacement component subscriber did not get generation 2");
+
+            // Gen 3: same config as gen 2, published after the replacement component subscriber has consumed gen 2
+            container.reloadConfig(3);
+            ComponentGraph gen3Graph = future.get(10, TimeUnit.SECONDS);
+            assertEquals(3, gen3Graph.generation());
+            assertEquals(List.of("bundle-2"), currentBundleNames());
+            container.shutdownConfigRetriever();
+            container.shutdown(gen3Graph);
+        } catch (TimeoutException e) {
+            container.shutdownConfigRetriever();
+            fail("Container got stuck after a transient bundle install failure: generation 3 has unchanged " +
+                 "config, so the failed bundle install is never retried");
+        } finally {
+            exec.shutdownNow();
+        }
+    }
+
+    /**
+     * When a failed generation installed some of its new bundles before failing, those are uninstalled
+     * asynchronously by the deconstructor. A retry that installs the same bundles must not get the same bundle
+     * instances back and then have them uninstalled by the delayed cleanup of the failed generation.
+     */
+    @Test
+    void retried_bundle_install_is_not_undone_by_delayed_cleanup_of_failed_generation() throws Exception {
+        try (var fixture = new RetryAfterPartiallyInstalledFailedGeneration()) {
+            // Release the cleanup once the retry has either completed or is waiting for the cleanup
+            long deadline = System.currentTimeMillis() + 10_000;
+            while ( ! fixture.retry.isDone() && fixture.deconstructor.awaitCalled.getCount() > 0 && System.currentTimeMillis() < deadline)
+                Thread.sleep(10);
+            fixture.deconstructor.release();
+
+            ComponentGraph gen3Graph = fixture.retry.get(10, TimeUnit.SECONDS);
+            assertEquals(3, gen3Graph.generation());
+            assertTrue(fixture.deconstructor.awaitPendingDeconstructions(Duration.ofSeconds(10)));
+            assertEquals(List.of("bundle-2", "bundle-3"), installedBundleNames(),
+                         "Bundles of retried generation must still be installed after cleanup of failed generation");
+            fixture.container.shutdownConfigRetriever();
+            fixture.container.shutdown(gen3Graph);
+        }
+    }
+
+    /**
+     * Waiting for cleanup of a failed generation must not delay shutdown, as that could exceed the shutdown deadline.
+     */
+    @Test
+    void waiting_for_cleanup_of_failed_generation_is_cancelled_on_shutdown() throws Exception {
+        try (var fixture = new RetryAfterPartiallyInstalledFailedGeneration()) {
+            assertTrue(fixture.deconstructor.awaitCalled.await(10, TimeUnit.SECONDS), "Retry did not wait for cleanup");
+            fixture.container.shutdownConfigRetriever();
+            ExecutionException e = assertThrows(ExecutionException.class, () -> fixture.retry.get(10, TimeUnit.SECONDS));
+            assertTrue(e.getCause() instanceof UncheckedInterruptedException, e.getCause().toString());
+        }
+    }
+
+    /**
+     * Sets up generation 1 with bundle-1, then a failed generation 2 with bundle-2 and bundle-3, where one bundle
+     * is installed before the other fails, and the uninstall of the installed one is held back by the deconstructor.
+     * Then publishes generation 3, with the same config as generation 2, and starts the retry in the background.
+     */
+    private class RetryAfterPartiallyInstalledFailedGeneration implements AutoCloseable {
+
+        final GatedDeconstructor deconstructor;
+        final Container container;
+        final Future<ComponentGraph> retry;
+        private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
+        RetryAfterPartiallyInstalledFailedGeneration() {
+            var availableBundles = Map.of("bundle-1", BundleTestUtil.BUNDLE_1,
+                                          "bundle-2", BundleTestUtil.BUNDLE_2,
+                                          "bundle-3", (Bundle) new TestBundle("bundle-3"));
+            // Install calls: gen 1 installs bundle-1, gen 2 installs one of bundle-2/bundle-3 and fails on the other
+            osgi = new TransientlyFailingOsgi(availableBundles, 3);
+            deconstructor = new GatedDeconstructor(osgi);
+            ComponentEntry simpleComponent = new ComponentEntry("simpleComponent", SimpleComponent.class);
+
+            // Gen 1: bundle-1: success
+            writeBootstrapConfigsWithBundles(List.of("bundle-1"), List.of(simpleComponent));
+            container = newContainer(dirConfigSource, deconstructor);
+            ComponentGraph gen1Graph = getNewComponentGraph(container);
+            assertEquals(1, gen1Graph.generation());
+
+            // Gen 2: bundle-2 and bundle-3: one is installed, the other fails. Uninstall of the installed one is held back.
+            writeBootstrapConfigsWithBundles(List.of("bundle-2", "bundle-3"), List.of(simpleComponent));
+            container.reloadConfig(2);
+            assertNewComponentGraphFails(container, gen1Graph, RuntimeException.class);
+            assertEquals(2, osgi.getInstalledBundles().size());
+
+            // Gen 3: same config as gen 2: retry while the cleanup of gen 2 is still pending
+            container.reloadConfig(3);
+            retry = executor.submit(() -> getNewComponentGraph(container, gen1Graph));
+        }
+
+        @Override
+        public void close() {
+            deconstructor.release();
+            executor.shutdownNow();
+            deconstructor.shutdown();
+        }
+    }
+
+    private List<String> currentBundleNames() {
+        return osgi.getCurrentBundles().stream().map(Bundle::getSymbolicName).toList();
+    }
+
+    private List<String> installedBundleNames() {
+        return osgi.getInstalledBundles().stream().map(Bundle::getSymbolicName).sorted().toList();
+    }
+
+    /**
+     * Fails the n-th call to install, and, like Felix, returns the already installed bundle instance
+     * when installing a bundle from a location that is already installed.
+     */
+    private static class TransientlyFailingOsgi extends TestOsgi {
+
+        private final Map<String, Bundle> availableBundles;
+        private final int failingInstallCall;
+        private int installCalls = 0;
+
+        TransientlyFailingOsgi(Map<String, Bundle> availableBundles, int failingInstallCall) {
+            super(availableBundles);
+            this.availableBundles = availableBundles;
+            this.failingInstallCall = failingInstallCall;
+        }
+
+        @Override
+        public synchronized List<Bundle> install(String fileReferenceValue) {
+            if (++installCalls == failingInstallCall)
+                throw new RuntimeException("File reference '" + fileReferenceValue + "' access denied");
+
+            Bundle bundle = availableBundles.get(fileReferenceValue);
+            if (getInstalledBundles().contains(bundle)) return List.of(bundle);
+            return super.install(fileReferenceValue);
+        }
+
+        @Override
+        public synchronized void removeBundle(Bundle bundle) {
+            super.removeBundle(bundle);
+        }
+    }
+
+    /** Counts down a latch when a component subscriber gets the given config generation. */
+    private static class ObservingSubscriberFactory implements SubscriberFactory {
+
+        private final SubscriberFactory delegate;
+        private final long generation;
+        final CountDownLatch componentSubscriberGotGeneration = new CountDownLatch(1);
+
+        ObservingSubscriberFactory(SubscriberFactory delegate, long generation) {
+            this.delegate = delegate;
+            this.generation = generation;
+        }
+
+        @Override
+        public Subscriber getSubscriber(Set<? extends ConfigKey<?>> configKeys, String name) {
+            Subscriber subscriber = delegate.getSubscriber(configKeys, name);
+            if ( ! name.startsWith("component")) return subscriber;
+
+            return new Subscriber() {
+                @Override
+                public long waitNextGeneration(boolean isInitializing) {
+                    long nextGeneration = subscriber.waitNextGeneration(isInitializing);
+                    if (nextGeneration == generation) componentSubscriberGotGeneration.countDown();
+                    return nextGeneration;
+                }
+                @Override public long generation() { return subscriber.generation(); }
+                @Override public boolean configChanged() { return subscriber.configChanged(); }
+                @Override public Map<ConfigKey<ConfigInstance>, ConfigInstance> config() { return subscriber.config(); }
+                @Override public void close() { subscriber.close(); }
+                @Override public boolean applyOnRestart() { return subscriber.applyOnRestart(); }
+            };
+        }
+
+        @Override
+        public void reloadActiveSubscribers(long generation) { delegate.reloadActiveSubscribers(generation); }
+
+        @Override
+        public void close() { delegate.close(); }
+    }
+
+    /** Uninstalls bundles asynchronously, but not before {@link #release()} has been called. */
+    private static class GatedDeconstructor implements ComponentDeconstructor {
+
+        private final TestOsgi osgi;
+        private final ExecutorService executor = Executors.newSingleThreadExecutor();
+        private final CountDownLatch gate = new CountDownLatch(1);
+        final CountDownLatch awaitCalled = new CountDownLatch(1);
+
+        GatedDeconstructor(TestOsgi osgi) { this.osgi = osgi; }
+
+        @Override
+        public void deconstruct(long generation, List<Object> components, Collection<Bundle> bundles) {
+            if (bundles.isEmpty()) return;
+            var bundlesToRemove = List.copyOf(bundles);
+            executor.execute(() -> {
+                try {
+                    gate.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                bundlesToRemove.forEach(osgi::removeBundle);
+            });
+        }
+
+        @Override
+        public boolean awaitPendingDeconstructions(Duration timeout) {
+            awaitCalled.countDown();
+            try {
+                executor.submit(() -> { }).get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+                return true;
+            } catch (TimeoutException e) {
+                return false;
+            } catch (InterruptedException e) {
+                throw new UncheckedInterruptedException(e, true);
+            } catch (ExecutionException e) {
+                throw new RuntimeException(e);
+            }
+        }
+
+        void release() { gate.countDown(); }
+
+        @Override
+        public void shutdown() { executor.shutdownNow(); }
     }
 
     private void assertNewComponentGraphFails(Container container, ComponentGraph currentGraph, Class<? extends RuntimeException> exception) {

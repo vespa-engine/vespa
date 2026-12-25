@@ -6,8 +6,8 @@
 #include <vespa/storageframework/generic/thread/tickingthread.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/atomic.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <thread>
 
 using namespace vespalib::atomic;
@@ -197,8 +197,8 @@ namespace {
 RealClock clock;
 
 void printTaskInfo(const std::string& task, const char* action) {
-    std::string msg = vespalib::make_string(
-        "%" PRIu64 ": %s %s\n", vespalib::count_us(clock.getSystemTime().time_since_epoch()), task.c_str(), action);
+    std::string msg =
+        std::format("{}: {} {}\n", vespalib::count_us(clock.getSystemTime().time_since_epoch()), task, action);
     // std::cerr << msg;
 }
 

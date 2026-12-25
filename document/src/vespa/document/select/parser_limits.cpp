@@ -3,13 +3,13 @@
 
 #include "parsing_failed_exception.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
+#include <format>
 
 namespace document::select {
 
 void throw_max_depth_exceeded_exception() {
     throw ParsingFailedException(
-        vespalib::make_string("expression is too deeply nested (max %u levels)", ParserLimits::MaxRecursionDepth));
+        std::format("expression is too deeply nested (max {} levels)", ParserLimits::MaxRecursionDepth));
 }
 
 } // namespace document::select

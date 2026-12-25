@@ -5,11 +5,12 @@
 #include <vespa/check_require.h>
 #include <vespa/document/fieldvalue/document.h>
 
+#include <format>
+
 using document::BucketId;
 using document::Document;
 using document::DocumentTypeRepo;
 using storage::spi::Timestamp;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -42,8 +43,7 @@ void MoveOperation::deserialize(vespalib::nbostream& is, const DocumentTypeRepo&
 }
 
 std::string MoveOperation::toString() const {
-    return make_string("Move(%s, %s)", _doc.get() ? _doc->getId().getScheme().toString().c_str() : "NULL",
-                       docArgsToString().c_str());
+    return std::format("Move({}, {})", _doc.get() ? _doc->getId().getScheme().toString() : "NULL", docArgsToString());
 }
 
 } // namespace proton

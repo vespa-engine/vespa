@@ -6,7 +6,8 @@
 #include <vespa/vespalib/util/benchmark_timer.h>
 #include <vespa/vespalib/util/rendezvous.h>
 #include <vespa/vespalib/util/size_literals.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using namespace proton::matching;
 using namespace vespalib;
@@ -60,14 +61,14 @@ struct Work {
 struct UniformWork : public Work {
     size_t cost;
     UniformWork(size_t cost_in) : cost(cost_in) {}
-    std::string desc() const override { return make_string("uniform(%zu)", cost); }
+    std::string desc() const override { return std::format("uniform({})", cost); }
     void perform(uint32_t) const override { (void)do_work(cost); }
 };
 
 struct TriangleWork : public Work {
     size_t div;
     TriangleWork(size_t div_in) : div(div_in) {}
-    std::string desc() const override { return make_string("triangle(docid/%zu)", div); }
+    std::string desc() const override { return std::format("triangle(docid/{})", div); }
     void perform(uint32_t docid) const override { (void)do_work(docid / div); }
 };
 
@@ -76,7 +77,7 @@ struct SpikeWork : public Work {
     uint32_t end;
     size_t   cost;
     SpikeWork(uint32_t begin_in, uint32_t end_in, size_t cost_in) : begin(begin_in), end(end_in), cost(cost_in) {}
-    std::string desc() const override { return make_string("spike(%u,%u,%zu)", begin, end, cost); }
+    std::string desc() const override { return std::format("spike({},{},{})", begin, end, cost); }
     void perform(uint32_t docid) const override {
         if ((docid >= begin) && (docid < end)) {
             (void)do_work(cost);
@@ -112,7 +113,7 @@ struct SchedulerFactory {
 struct PartitionSchedulerFactory : public SchedulerFactory {
     size_t num_threads;
     PartitionSchedulerFactory(size_t num_threads_in) : num_threads(num_threads_in) {}
-    std::string desc() const override { return make_string("partition(threads:%zu)", num_threads); }
+    std::string desc() const override { return std::format("partition(threads:{})", num_threads); }
     DocidRangeScheduler::UP create(uint32_t docid_limit) const override {
         return std::make_unique<PartitionDocidRangeScheduler>(num_threads, docid_limit);
     }
@@ -123,9 +124,7 @@ struct TaskSchedulerFactory : public SchedulerFactory {
     size_t num_tasks;
     TaskSchedulerFactory(size_t num_threads_in, size_t num_tasks_in)
         : num_threads(num_threads_in), num_tasks(num_tasks_in) {}
-    std::string desc() const override {
-        return make_string("task(threads:%zu,num_tasks:%zu)", num_threads, num_tasks);
-    }
+    std::string desc() const override { return std::format("task(threads:{},num_tasks:{})", num_threads, num_tasks); }
     DocidRangeScheduler::UP create(uint32_t docid_limit) const override {
         return std::make_unique<TaskDocidRangeScheduler>(num_threads, num_tasks, docid_limit);
     }
@@ -137,7 +136,7 @@ struct AdaptiveSchedulerFactory : public SchedulerFactory {
     AdaptiveSchedulerFactory(size_t num_threads_in, size_t min_task_in)
         : num_threads(num_threads_in), min_task(min_task_in) {}
     std::string desc() const override {
-        return make_string("adaptive(threads:%zu,min_task:%zu)", num_threads, min_task);
+        return std::format("adaptive(threads:{},min_task:{})", num_threads, min_task);
     }
     DocidRangeScheduler::UP create(uint32_t docid_limit) const override {
         return std::make_unique<AdaptiveDocidRangeScheduler>(num_threads, min_task, docid_limit);
@@ -253,7 +252,7 @@ TEST(DocidRangeSchedulerBench, benchmark_different_combinations_of_schedulers_an
             for (size_t work = 0; work < f3.work_list.size(); ++work) {
                 if (thread_id == 0) {
                     fprintf(stderr, "  scheduler: %s, work load: %s ", f2.factory_list[scheduler]->desc().c_str(),
-                                                            f3.work_list[work]->desc().c_str());
+                            f3.work_list[work]->desc().c_str());
                 }
                 BenchmarkTimer timer(1.0);
                 for (size_t i = 0; i < 5; ++i) {

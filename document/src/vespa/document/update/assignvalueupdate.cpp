@@ -9,6 +9,7 @@
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/xmlstream.h>
 
+#include <format>
 #include <ostream>
 
 using vespalib::IllegalArgumentException;
@@ -48,10 +49,9 @@ void AssignValueUpdate::checkCompatibility(const Field& field) const {
         return;
     }
     // Deny all assignments to non-equal types
-    throw IllegalArgumentException(
-        vespalib::make_string("Failed to assign field value of type %s to value of type %s.",
-                              _value->getDataType()->toString().c_str(), field.getDataType().toString().c_str()),
-        VESPA_STRLOC);
+    throw IllegalArgumentException(std::format("Failed to assign field value of type {} to value of type {}.",
+                                               _value->getDataType()->toString(), field.getDataType().toString()),
+                                   VESPA_STRLOC_F);
 }
 
 // Print this update as a human readable string.
@@ -68,9 +68,9 @@ bool AssignValueUpdate::applyTo(FieldValue& value) const {
     if (_value && (_value->getDataType() != value.getDataType()) &&
         ((value.getDataType() == nullptr) || !value.getDataType()->isValueType(*_value)))
     {
-        std::string err = vespalib::make_string("Unable to assign a \"%s\" value to a \"%s\" field value.",
-                                                _value->className(), value.className());
-        throw IllegalStateException(err, VESPA_STRLOC);
+        std::string err = std::format("Unable to assign a \"{}\" value to a \"{}\" field value.", _value->className(),
+                                      value.className());
+        throw IllegalStateException(err, VESPA_STRLOC_F);
     }
     if (_value) {
         value.assign(*_value);

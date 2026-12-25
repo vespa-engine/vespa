@@ -9,11 +9,12 @@
 #include <vespa/searchlib/fef/phrasesplitter.h>
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/locale/c.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <set>
+#include <string_view>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".features.fieldmatch.computer");
 
 using namespace search::fef;
@@ -115,10 +116,10 @@ void Computer::handleError(uint32_t fieldPos, uint32_t docId) const {
     if (errcnt < 1000) {
         errcnt++;
         const FieldInfo* finfo = _splitter.get_query_env().getIndexEnvironment().getField(getFieldId());
-        LOG(debug,
-            "Bad field position %u >= fieldLength %u for field '%s' document %u. "
-            "Document was probably refed during query (Ticket 7104969)",
-            fieldPos, _fieldLength, finfo != nullptr ? finfo->name().c_str() : "unknown field", docId);
+        LOGF(debug,
+             "Bad field position {} >= fieldLength {} for field '{}' document {}. "
+             "Document was probably refed during query (Ticket 7104969)",
+             fieldPos, _fieldLength, finfo != nullptr ? std::string_view(finfo->name()) : "unknown field", docId);
     }
 }
 
@@ -209,8 +210,8 @@ int Computer::fieldIndexToSemanticDistance(int j, uint32_t zeroJ) const {
 }
 
 std::string Computer::toString() const {
-    return vespalib::make_string("Computer(%d query terms,%d field terms,%s)", getNumQueryTerms(), _fieldLength,
-                                 _currentMetrics.toString().c_str());
+    return std::format("Computer({} query terms,{} field terms,{})", getNumQueryTerms(), _fieldLength,
+                       _currentMetrics.toString());
 }
 
 void Computer::exploreSegments() {
@@ -346,7 +347,7 @@ SegmentStart* Computer::findLastStartPoint() {
             return startPoint;
         }
     }
-    LOG(error, "findLastStartPoint() could not find any segment start. This should never happen!");
+    LOGF(error, "findLastStartPoint() could not find any segment start. This should never happen!");
     return nullptr;
 }
 

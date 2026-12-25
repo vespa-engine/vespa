@@ -2,6 +2,8 @@
 
 #include "weightedchildrenverifiers.h"
 
+#include <format>
+
 using search::queryeval::SearchIterator;
 
 namespace search::test {
@@ -45,8 +47,7 @@ SearchIterator::UP DwwIteratorChildrenVerifier::create(bool strict) const {
     (void)strict;
     std::vector<DocidWithWeightIterator> children;
     for (size_t i = 0; i < _num_children; ++i) {
-        auto dict_entry =
-            _helper.dww().lookup(vespalib::make_string("%zu", i).c_str(), _helper.dww().get_dictionary_snapshot());
+        auto dict_entry = _helper.dww().lookup(std::format("{}", i), _helper.dww().get_dictionary_snapshot());
         _helper.dww().create(dict_entry.posting_idx, children);
     }
     return create(std::move(children));

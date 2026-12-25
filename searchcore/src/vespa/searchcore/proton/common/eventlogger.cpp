@@ -3,7 +3,8 @@
 #include "eventlogger.h"
 
 #include <vespa/searchlib/util/logutil.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.common.eventlogger");
@@ -11,7 +12,6 @@ LOG_SETUP(".proton.common.eventlogger");
 using search::util::LogUtil;
 using vespalib::count_ms;
 using vespalib::JSONStringer;
-using vespalib::make_string;
 
 namespace {
 
@@ -296,7 +296,7 @@ void loadComponentStart(const std::string& subDbName, const std::string& compone
     jstr.beginObject();
     jstr.appendKey("documentsubdb").appendString(subDbName);
     jstr.endObject();
-    EV_STATE(make_string("load.%s.start", componentName.c_str()).c_str(), jstr.str().c_str());
+    EV_STATE(std::format("load.{}.start", componentName).c_str(), jstr.str().c_str());
 }
 
 void loadComponentComplete(const std::string& subDbName, const std::string& componentName,
@@ -306,7 +306,7 @@ void loadComponentComplete(const std::string& subDbName, const std::string& comp
     jstr.appendKey("documentsubdb").appendString(subDbName);
     jstr.appendKey("time.elapsed.ms").appendInt64(count_ms(elapsedTime));
     jstr.endObject();
-    EV_STATE(make_string("load.%s.complete", componentName.c_str()).c_str(), jstr.str().c_str());
+    EV_STATE(std::format("load.{}.complete", componentName).c_str(), jstr.str().c_str());
 }
 
 } // namespace

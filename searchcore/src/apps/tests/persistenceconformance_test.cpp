@@ -30,12 +30,12 @@
 #include <vespa/searchlib/index/dummyfileheadercontext.h>
 #include <vespa/searchlib/transactionlog/translogserver.h>
 #include <vespa/vespalib/util/hw_info.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("persistenceconformance_test");
 
 using namespace config;
@@ -177,7 +177,7 @@ public:
 DocumentDBFactory::DocumentDBFactory(const std::string& baseDir, int tlsListenPort)
     : _baseDir(baseDir),
       _fileHeaderContext(),
-      _tlsSpec(vespalib::make_string("tcp/localhost:%d", tlsListenPort)),
+      _tlsSpec(std::format("tcp/localhost:{}", tlsListenPort)),
       _queryLimiter(),
       _metricsWireService(),
       _summaryExecutor(8),
@@ -256,7 +256,7 @@ public:
             if (!docType.empty() && docType != dbEntry.first.getName()) {
                 continue;
             }
-            LOG(info, "putHandler(%s)", dbEntry.first.toString().c_str());
+            LOGF(info, "putHandler({})", dbEntry.first.toString());
             auto proxy = std::make_shared<PersistenceHandlerProxy>(dbEntry.second);
             putHandler(get_unique_lock(), dbEntry.second->getBucketSpace(), dbEntry.first, proxy);
         }
@@ -275,7 +275,7 @@ public:
     }
 
     ~MyPersistenceEngine() override {
-        destroyIterators();
+        destroy_iterators(get_unique_lock());
         removeHandlers(); // Block calls to document db from engine
         close();          // Block upcalls to engine from document db
     }
@@ -326,7 +326,7 @@ public:
 };
 
 std::unique_ptr<PersistenceFactory> makeMyPersistenceFactory(const std::string& docType) {
-    auto base_dir = vespalib::make_string("testdb%03d", shard_index);
+    auto base_dir = std::format("testdb{:03}", shard_index);
     return std::make_unique<MyPersistenceFactory>(base_dir, tls_port_base + shard_index, SchemaConfigFactory::get(),
                                                   docType);
 }

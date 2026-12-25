@@ -17,7 +17,7 @@
 #include <condition_variable>
 #include <set>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.attributemanager");
 
 using search::attribute::IAttributeContext;
@@ -42,7 +42,7 @@ void waitBaseDir(const string& baseDir) {
     while (it != baseDirSet.end()) {
         if (!waited) {
             waited = true;
-            LOG(debug, "AttributeManager: Waiting for basedir %s to be available", baseDir.c_str());
+            LOGF(debug, "AttributeManager: Waiting for basedir {} to be available", baseDir);
         }
         baseDirCond.wait(guard);
         it = baseDirSet.find(baseDir);
@@ -50,7 +50,7 @@ void waitBaseDir(const string& baseDir) {
 
     baseDirSet.insert(baseDir);
     if (waited) {
-        LOG(debug, "AttributeManager: basedir %s available", baseDir.c_str());
+        LOGF(debug, "AttributeManager: basedir {} available", baseDir);
     }
 }
 
@@ -62,7 +62,7 @@ void dropBaseDir(const string& baseDir) {
 
     auto it = baseDirSet.find(baseDir);
     if (it == baseDirSet.end()) {
-        LOG(error, "AttributeManager: Cannot drop basedir %s, already dropped", baseDir.c_str());
+        LOGF(error, "AttributeManager: Cannot drop basedir {}, already dropped", baseDir);
     } else {
         baseDirSet.erase(it);
     }
@@ -75,7 +75,7 @@ namespace search {
 
 AttributeManager::AttributeManager()
     : _attributes(), _loadLock(), _baseDir(), _snapShot(), _interlock(std::make_shared<attribute::Interlock>()) {
-    LOG(debug, "New attributeManager %p", static_cast<const void*>(this));
+    LOGF(debug, "New attributeManager {}", static_cast<const void*>(this));
 }
 
 AttributeManager::AttributeManager(string baseDir)
@@ -84,20 +84,20 @@ AttributeManager::AttributeManager(string baseDir)
       _baseDir(std::move(baseDir)),
       _snapShot(),
       _interlock(std::make_shared<attribute::Interlock>()) {
-    LOG(debug, "New attributeManager %p, baseDir %s", static_cast<const void*>(this), _baseDir.c_str());
+    LOGF(debug, "New attributeManager {}, baseDir {}", static_cast<const void*>(this), _baseDir);
     waitBaseDir(_baseDir);
 }
 
 void AttributeManager::setBaseDir(const string& base) {
     dropBaseDir(_baseDir);
     _baseDir = base;
-    LOG(debug, "attributeManager %p new baseDir %s", static_cast<const void*>(this), _baseDir.c_str());
+    LOGF(debug, "attributeManager {} new baseDir {}", static_cast<const void*>(this), _baseDir);
     waitBaseDir(base);
 }
 
 AttributeManager::~AttributeManager() {
     _attributes.clear();
-    LOG(debug, "delete attributeManager %p baseDir %s", static_cast<const void*>(this), _baseDir.c_str());
+    LOGF(debug, "delete attributeManager {} baseDir {}", static_cast<const void*>(this), _baseDir);
     dropBaseDir(_baseDir);
 }
 
@@ -120,7 +120,8 @@ const AttributeManager::VectorHolder* AttributeManager::findAndLoadAttribute(std
             if (!vec.isLoaded()) {
                 vec.load();
             } else {
-                LOG(debug, "Multi load of %s prevented by double checked locking.", vec.getBaseFileName().c_str());
+                LOGF(debug, "Multi load of {} prevented by double checked locking.",
+                     vec.getBaseFileName().full_path());
             }
         }
         loadedVector = &found->second;
@@ -178,7 +179,7 @@ string AttributeManager::createBaseFileName(std::string_view name) const {
         dir += "/";
         dir += getSnapshot().dirName;
     }
-    return attribute::BaseName(dir, name);
+    return attribute::BaseName(dir, name).full_path();
 }
 
 bool AttributeManager::addVector(std::string_view name, const Config& config) {
@@ -192,7 +193,7 @@ bool AttributeManager::addVector(std::string_view name, const Config& config) {
         {
             retval = true;
         } else {
-            LOG(error, "Attribute Vector '%s' has type conflict", vector->getName().c_str());
+            LOGF(error, "Attribute Vector '{}' has type conflict", vector->getName());
         }
     } else {
         auto found = _attributes.find(name);

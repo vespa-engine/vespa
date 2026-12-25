@@ -10,7 +10,7 @@
 #include <vespa/searchlib/index/postinglistcounts.h>
 #include <vespa/searchlib/index/postinglistparams.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.extposocc");
 
 using search::index::DocIdAndFeatures;
@@ -85,7 +85,7 @@ std::unique_ptr<PostingListFileSeqRead> makePosOccRead(const std::string&       
         {
             posOccRead = std::make_unique<Zc4PosOccSeqRead>(posOccCountRead);
         } else {
-            LOG(warning, "Could not detect format for posocc file read %s", name.c_str());
+            LOGF(warning, "Could not detect format for posocc file read {}", name);
         }
     }
     if (posOccRead) {

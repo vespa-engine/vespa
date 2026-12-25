@@ -19,6 +19,7 @@
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/lambdatask.h>
 
+#include <format>
 #include <sstream>
 
 #include <vespa/log/log.h>
@@ -29,7 +30,6 @@ using namespace document;
 using namespace search::docsummary;
 
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 using vespalib::compression::CompressionConfig;
 
 using search::DocumentStore;
@@ -77,20 +77,22 @@ SummaryManager::SummarySetup::SummarySetup(const std::string& baseDir, const Sum
         std::make_unique<QueryTermFilterFactory>(schema);
     auto docsum_field_writer_factory = std::make_unique<DocsumFieldWriterFactory>(*this, *query_term_filter_factory);
     auto struct_fields_mapper = make_struct_fields_mapper(*_attributeMgr->createContext(), schema);
-    if (!resultConfig->readConfig(summaryCfg, make_string("SummaryManager(%s)", baseDir.c_str()),
+    if (!resultConfig->readConfig(summaryCfg, std::format("SummaryManager({})", baseDir),
                                   *docsum_field_writer_factory, *struct_fields_mapper))
     {
         std::ostringstream            oss;
         ::config::OstreamConfigWriter writer(oss);
         writer.write(summaryCfg);
         throw IllegalArgumentException(
-            make_string("Could not initialize summary result config for directory '%s' based on summary config '%s'",
-                        baseDir.c_str(), oss.str().c_str()));
+            std::format("Could not initialize summary result config for directory '{}' based on summary config '{}'",
+                        baseDir, oss.str()));
     }
     docsum_field_writer_factory.reset();
 
     _docsumWriter = std::make_unique<DynamicDocsumWriter>(std::move(resultConfig));
 }
+
+SummaryManager::SummarySetup::~SummarySetup() = default;
 
 IDocsumStore::UP SummaryManager::SummarySetup::createDocsumStore() {
     return std::make_unique<DocumentStoreAdapter>(*_docStore, *_repo);
@@ -112,10 +114,14 @@ SummaryManager::createSummarySetup(const SummaryConfig& summaryCfg, const Junipe
 
 SummaryManager::SummaryManager(vespalib::Executor& shared_executor, const LogDocumentStore::Config& storeConfig,
                                const search::GrowStrategy& growStrategy, const std::string& baseDir,
+                               std::shared_ptr<const DocTypeAndSubDbName> doc_type_and_subdb_name_in,
                                const TuneFileSummary& tuneFileSummary, const FileHeaderContext& fileHeaderContext,
                                search::transactionlog::SyncProxy& tlSyncer, search::IBucketizer::SP bucketizer,
                                std::shared_ptr<const search::IDocumentIdProvider> document_id_provider)
-    : _baseDir(baseDir), _docStore(), _document_id_provider(std::move(document_id_provider)) {
+    : _baseDir(baseDir),
+      _docStore(),
+      _document_id_provider(std::move(document_id_provider)),
+      _doc_type_and_subdb_name(std::move(doc_type_and_subdb_name_in)) {
     _docStore =
         std::make_shared<LogDocumentStore>(shared_executor, baseDir, storeConfig, growStrategy, tuneFileSummary,
                                            fileHeaderContext, tlSyncer, std::move(bucketizer));
@@ -142,22 +148,24 @@ void SummaryManager::moveDocument(uint64_t syncToken, search::DocumentIdT prevLi
 
 namespace {
 
-IFlushTarget::SP createShrinkLidSpaceFlushTarget(vespalib::Executor& summaryService, IDocumentStore::SP docStore) {
+IFlushTarget::SP createShrinkLidSpaceFlushTarget(vespalib::Executor& summaryService, IDocumentStore::SP docStore,
+                                                 std::shared_ptr<const DocTypeAndSubDbName> doc_type_and_subdb_name) {
     return std::make_shared<ShrinkSummaryLidSpaceFlushTarget>(
-        "summary.shrink", IFlushTarget::Type::GC, IFlushTarget::Component::DOCUMENT_STORE,
-        docStore->tentativeLastSyncToken(), summaryService, std::move(docStore));
+        std::move(doc_type_and_subdb_name), docStore->tentativeLastSyncToken(), summaryService, std::move(docStore));
 }
 
 } // namespace
 
 IFlushTarget::List SummaryManager::getFlushTargets(vespalib::Executor& summaryService) {
     IFlushTarget::List ret;
-    ret.push_back(std::make_shared<SummaryFlushTarget>(getBackingStore(), summaryService));
+    ret.push_back(std::make_shared<SummaryFlushTarget>(getBackingStore(), summaryService, _doc_type_and_subdb_name));
     if (dynamic_cast<LogDocumentStore*>(_docStore.get()) != nullptr) {
-        ret.push_back(std::make_shared<SummaryCompactBloatTarget>(summaryService, getBackingStore()));
-        ret.push_back(std::make_shared<SummaryCompactSpreadTarget>(summaryService, getBackingStore()));
+        ret.push_back(
+            std::make_shared<SummaryCompactBloatTarget>(summaryService, getBackingStore(), _doc_type_and_subdb_name));
+        ret.push_back(std::make_shared<SummaryCompactSpreadTarget>(summaryService, getBackingStore(),
+                                                                   _doc_type_and_subdb_name));
     }
-    ret.push_back(createShrinkLidSpaceFlushTarget(summaryService, _docStore));
+    ret.push_back(createShrinkLidSpaceFlushTarget(summaryService, _docStore, _doc_type_and_subdb_name));
     return ret;
 }
 

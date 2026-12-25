@@ -11,6 +11,7 @@
 #include "executorthreadingservice.h"
 #include "i_document_subdb_owner.h"
 #include "i_feed_handler_owner.h"
+#include "i_replay_limiter_token_receiver.h"
 #include "ifeedview.h"
 #include "ireplayconfig.h"
 #include "maintenancecontroller.h"
@@ -109,6 +110,7 @@ class DocumentDB : public DocumentDBConfigOwner,
                    public IFeedHandlerOwner,
                    public IDocumentSubDBOwner,
                    public IClusterStateChangedHandler,
+                   public IReplayLimiterTokenReceiver,
                    public search::transactionlog::SyncProxy,
                    public std::enable_shared_from_this<DocumentDB> {
 private:
@@ -163,6 +165,7 @@ private:
     std::shared_ptr<IBucketStateCalculator>                      _calc;
     DocumentDBMetricsUpdater                                     _metricsUpdater;
     std::shared_ptr<DocumentDBInitializationStatus>              _initializationStatus;
+    std::shared_ptr<ReplayLimiterToken>                          _replay_limiter_token;
 
     void registerReference();
     void setActiveConfig(DocumentDBConfigSP config);
@@ -210,6 +213,8 @@ private:
      * Implements IFeedHandlerOwner
      **/
     bool getAllowPrune() const override;
+
+    void wait_for_replay_limiter_token();
     void startTransactionLogReplay();
 
     /**
@@ -226,7 +231,7 @@ private:
 
     void syncFeedView();
 
-    template <typename FunctionType> inline void masterExecute(FunctionType&& function);
+    template <typename FunctionType> inline void run_in_main_service_thread(FunctionType&& function);
 
     // Invokes initFinish() on self
     friend class InitDoneTask;
@@ -397,6 +402,11 @@ public:
     void performStartMaintenance();
     void stopMaintenance();
     void forwardMaintenanceConfig();
+
+    // Implements IReplayLimiterTokenReceiver
+    void receive_replay_limiter_token(std::shared_ptr<ReplayLimiterToken> token) noexcept override;
+
+    void handle_receive_replay_limiter_token(std::shared_ptr<ReplayLimiterToken> token) noexcept;
 
     /**
      * Updates metrics collection object, and resets executor stats.

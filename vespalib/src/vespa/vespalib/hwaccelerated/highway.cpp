@@ -23,6 +23,7 @@
 #include "hwy_kernel-inl.h"
 #include "hwy_aux_ops-inl.h"
 #include "hwy_block_bit_packing-inl.h"
+#include "hwy_quantizer-inl.h"
 #include <hwy/contrib/dot/dot-inl.h>
 #include <hwy/contrib/bit_pack/bit_pack-inl.h>
 
@@ -403,11 +404,101 @@ alignas(32) constexpr uint8_t bf16_lut_b4[32] = {
     0x03, 0xc6, 0x28, 0x71, 0xa0, 0xcf, 0x04, 0x2e, 0x03, 0xc6, 0x28, 0x71, 0xa0, 0xcf, 0x04, 0x2e  // LSB
 };
 
-template <uint8_t Bits>
-HWY_NOINLINE float hwy_eden_f32_q_dot(const float* HWY_RESTRICT f32_lhs, const uint8_t* HWY_RESTRICT packed_rhs,
-                                      const uint8_t* HWY_RESTRICT bf16_lut, const size_t sz) noexcept {
+template <uint8_t Bits> struct BitsTag {
+    constexpr static uint8_t value = Bits;
+};
+constexpr const uint8_t* get_bf16_lut(BitsTag<1>) noexcept {
+    return bf16_lut_b1;
+}
+constexpr const uint8_t* get_bf16_lut(BitsTag<2>) noexcept {
+    return bf16_lut_b2;
+}
+constexpr const uint8_t* get_bf16_lut(BitsTag<3>) noexcept {
+    return bf16_lut_b3;
+}
+constexpr const uint8_t* get_bf16_lut(BitsTag<4>) noexcept {
+    return bf16_lut_b4;
+}
+
+template <uint8_t Bits, bool AllowReordering, bool ZeroOutOfBounds, InvocationMeta Meta, typename DU8, typename DBF16>
+HWY_API void bf16_centroids_from_indexes(const Meta meta, const DU8 du8, const DBF16 dbf16, hn::Vec<DU8> idx,
+                                         hn::Vec<DBF16>& bf16_lo_out, hn::Vec<DBF16>& bf16_hi_out) noexcept {
+    using VU8 = hn::Vec<decltype(du8)>;
+
+    constexpr const uint8_t* bf16_lut = get_bf16_lut(BitsTag<Bits>{});
+    // The compiler will hoist the LUT loads out of the loop and into the prologue.
+    // It can also de-dupe LUT registers since it can see that the const memory
+    // loaded is the same.
+    const VU8 bf16_msb_lut = hn::LoadDup128(du8, bf16_lut);
+    VU8       bf16_msb = hn::TableLookupBytes(bf16_msb_lut, idx);
+    VU8       bf16_lsb;
+    if constexpr (Bits > 1) {
+        const VU8 bf16_lsb_lut = hn::LoadDup128(du8, bf16_lut + 16);
+        bf16_lsb = hn::TableLookupBytes(bf16_lsb_lut, idx);
+    } else {
+        // Only the sign bit of the MSB differs for 1-bit centroids, so we can use a hard-coded LSB
+        bf16_lsb = hn::Set(du8, bf16_lut[16]); // First LSB entry
+    }
+
+    if constexpr (ZeroOutOfBounds && meta.is_partial()) {
+        const auto in_bounds = hn::FirstN(du8, meta.partial_count());
+        // FP (positive) zero is conveniently all zero bytes
+        bf16_msb = hn::IfThenElseZero(in_bounds, bf16_msb);
+        bf16_lsb = hn::IfThenElseZero(in_bounds, bf16_lsb);
+    }
+    // Glue the MSB/LSB pairs together. Note the reverse LUT order since we use little endian.
+    if constexpr (!AllowReordering) {
+        // When reordering is not allowed, InterleaveWhole(Lower|Upper) is used rather than just Interleave, as
+        // the latter works _within_ 128-bit _blocks_ and not across them.
+        //
+        // Example; assume 32-lane (256-bit) u8 inputs:
+        //
+        //  X = a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 aa ab ac ad ae af b0 b1 b2 b3 b4 b5 b6 b7 b8 b9 ba bb bc bd be bf
+        //  Y = c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 ca cb cc cd ce cf d0 d1 d2 d3 d4 d5 d6 d7 d8 d9 da db dc dd de df
+        //
+        // InterleaveLower(X, Y):
+        //      a0 c0 a1 c1 a2 c2 a3 c3 a4 c4 a5 c5 a6 c6 a7 c7 b0 d0 b1 d1 b2 d2 b3 d3 b4 d4 b5 d5 b6 d6 b7 d7
+        //
+        // Note the discontinuity when crossing a 16 lane boundary. This therefore cannot be
+        // directly matched with contiguous buffer data read from memory.
+        //
+        // InterleaveWholeLower(X, Y):
+        //      a0 c0 a1 c1 a2 c2 a3 c3 a4 c4 a5 c5 a6 c6 a7 c7 a8 c8 a9 c9 aa ca ab cb ac cc ad dd ae ce af cf
+        //
+        // Which _is_ contiguous. Note that Whole is more expensive on AVX{2,3} due to block-crossing.
+        // This doesn't matter for 128-bit vectors, but using Whole generalizes to higher bit widths.
+        bf16_lo_out = hn::BitCast(dbf16, hn::InterleaveWholeLower(du8, bf16_lsb, bf16_msb));
+        bf16_hi_out = hn::BitCast(dbf16, hn::InterleaveWholeUpper(du8, bf16_lsb, bf16_msb));
+    } else {
+        // Since we allow ourselves to pretend that FP additions commute, allowing reordering means that
+        // we can use non-block-crossing interleaving (see above for an example of the differing semantics).
+        bf16_lo_out = hn::BitCast(dbf16, hn::InterleaveLower(du8, bf16_lsb, bf16_msb));
+        bf16_hi_out = hn::BitCast(dbf16, hn::InterleaveUpper(du8, bf16_lsb, bf16_msb));
+    }
+}
+
+// Convenience wrapper for computing the sum of pairwise element operations from a f32
+// lhs and a bitpacked, quantized rhs. The quantized rhs is transparently unpacked and
+// mapped to its corresponding centroid f32 values. The provided `inner_kernel_fn` is
+// invoked with two f32 vectors representing matching lhs and rhs f32 elements, as well
+// as an input-output accumulator vector that must be updated with the running partial
+// sum.
+// For remainder vectors that cross the end of the input buffers, the lhs f32 vector
+// elements will always be zero for OOB elements. Iff `ZeroOutOfBoundsRhs` is true, the
+// corresponding rhs elements will also be zero. Otherwise, the OOB rhs elements have
+// an unspecified, finite value.
+template <uint8_t Bits, bool ZeroOutOfBoundsRhs, typename InnerKernelFn>
+[[nodiscard]]
+float eden_f32_q_reduce_sum(const float* HWY_RESTRICT f32_lhs, const uint8_t* HWY_RESTRICT packed_rhs,
+                            const size_t sz, InnerKernelFn inner_kernel_fn) noexcept {
     // Important: all of these are _fixed_ lane count tags, not ScalableTag!
-    const hn::Full128<uint8_t>                            du8;
+#if HWY_HAVE_SCALABLE
+    // Perhaps paradoxically, we use a fixed register size for scalable vectors since we can't
+    // _compile-time_ dispatch to the appropriate register width unpack function.
+    const hn::Full128<uint8_t> du8;
+#else
+    const hn::CappedTag<uint8_t, max_unpack_u8_lanes> du8; // Either 128 or 256 bits
+#endif
     const hn::Repartition<hwy::bfloat16_t, decltype(du8)> dbf16;
     const hn::Repartition<float, decltype(dbf16)>         df32;
 
@@ -441,37 +532,11 @@ HWY_NOINLINE float hwy_eden_f32_q_dot(const float* HWY_RESTRICT f32_lhs, const u
     //
     // Note that we take the f32_lhs ptr by _ref_ so that the kernel invocation can
     // increment the read position appropriately.
-    auto kernel = [du8, dbf16, df32, &f32_lhs, bf16_lut](const InvocationMeta auto meta, const VU8 rhs_v, VF32& accu0,
-                                                         VF32& accu1, VF32& accu2, VF32& accu3) VESPA_HWY_LAMBDA {
-        // The compiler will hoist the LUT loads out of the loop and into the prologue.
-        // We don't do this outside of the kernel since I have bad experiences with GCC
-        // spilling lambda-captured vectors to memory... :I
-        const VU8 bf16_msb_lut = hn::LoadDup128(du8, bf16_lut);
-        const VU8 bf16_lsb_lut = hn::LoadDup128(du8, bf16_lut + 16);
-        const VU8 bf16_msb = hn::TableLookupBytes(bf16_msb_lut, rhs_v);
-        const VU8 bf16_lsb = hn::TableLookupBytes(bf16_lsb_lut, rhs_v);
-        // Glue the MSB/LSB pairs together. Note the reverse LUT order since we use little
-        // endian. InterleaveWhole(Lower|Upper) is used rather than just Interleave, as the
-        // latter works _within_ 128-bit _blocks_ and not across them.
-        //
-        // Example; assume 32-lane (256-bit) u8 inputs:
-        //
-        //  X = a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 aa ab ac ad ae af b0 b1 b2 b3 b4 b5 b6 b7 b8 b9 ba bb bc bd be bf
-        //  Y = c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 ca cb cc cd ce cf d0 d1 d2 d3 d4 d5 d6 d7 d8 d9 da db dc dd de df
-        //
-        // InterleaveLower(X, Y):
-        //      a0 c0 a1 c1 a2 c2 a3 c3 a4 c4 a5 c5 a6 c6 a7 c7 b0 d0 b1 d1 b2 d2 b3 d3 b4 d4 b5 d5 b6 d6 b7 d7
-        //
-        // Note the discontinuity when crossing a 16 lane boundary. This therefore cannot be
-        // directly matched with contiguous buffer data read from memory.
-        //
-        // InterleaveWholeLower(X, Y):
-        //      a0 c0 a1 c1 a2 c2 a3 c3 a4 c4 a5 c5 a6 c6 a7 c7 a8 c8 a9 c9 aa ca ab cb ac cc ad dd ae ce af cf
-        //
-        // Which _is_ contiguous. Note that Whole is more expensive on AVX{2,3} due to block-crossing.
-        // This doesn't matter for 128-bit vectors, but using Whole generalizes to higher bit widths.
-        const VBF16 bf16_lo = hn::BitCast(dbf16, hn::InterleaveWholeLower(du8, bf16_lsb, bf16_msb));
-        const VBF16 bf16_hi = hn::BitCast(dbf16, hn::InterleaveWholeUpper(du8, bf16_lsb, bf16_msb));
+    auto outer_kernel = [du8, dbf16, df32, &f32_lhs, inner_kernel_fn](const InvocationMeta auto meta, const VU8 rhs_v,
+                                                                      VF32& accu0, VF32& accu1, VF32& accu2,
+                                                                      VF32& accu3) VESPA_HWY_LAMBDA {
+        VBF16 bf16_lo, bf16_hi;
+        bf16_centroids_from_indexes<Bits, false, ZeroOutOfBoundsRhs>(meta, du8, dbf16, rhs_v, bf16_lo, bf16_hi);
 
         const VF32 rhs_f32_lo_lo = hn::PromoteLowerTo(df32, bf16_lo);
         const VF32 rhs_f32_lo_hi = hn::PromoteUpperTo(df32, bf16_lo);
@@ -498,10 +563,10 @@ HWY_NOINLINE float hwy_eden_f32_q_dot(const float* HWY_RESTRICT f32_lhs, const u
             lhs_f32_hi_hi = rem > 0 ? hn::LoadN(df32, f32_lhs + NF32 * 3, std::min(rem, NF32)) : hn::Zero(df32);
             f32_lhs += meta.partial_count();
         }
-        accu0 = hn::MulAdd(lhs_f32_lo_lo, rhs_f32_lo_lo, accu0);
-        accu1 = hn::MulAdd(lhs_f32_lo_hi, rhs_f32_lo_hi, accu1);
-        accu2 = hn::MulAdd(lhs_f32_hi_lo, rhs_f32_hi_lo, accu2);
-        accu3 = hn::MulAdd(lhs_f32_hi_hi, rhs_f32_hi_hi, accu3);
+        inner_kernel_fn(df32, lhs_f32_lo_lo, rhs_f32_lo_lo, accu0);
+        inner_kernel_fn(df32, lhs_f32_lo_hi, rhs_f32_lo_hi, accu1);
+        inner_kernel_fn(df32, lhs_f32_hi_lo, rhs_f32_hi_lo, accu2);
+        inner_kernel_fn(df32, lhs_f32_hi_hi, rhs_f32_hi_hi, accu3);
     };
 
     VF32 accu0 = hn::Zero(df32);
@@ -513,17 +578,58 @@ HWY_NOINLINE float hwy_eden_f32_q_dot(const float* HWY_RESTRICT f32_lhs, const u
     VF32 accu6 = hn::Zero(df32);
     VF32 accu7 = hn::Zero(df32);
 
-    with_unpacked_rhs_bits<Bits>(packed_rhs, sz, kernel, FnAccuArity<4>{}, accu0, accu1, accu2, accu3, accu4, accu5,
-                                 accu6, accu7);
+    with_unpacked_rhs_bits<Bits>(du8, packed_rhs, sz, outer_kernel, FnAccuArity<4>{}, accu0, accu1, accu2, accu3,
+                                 accu4, accu5, accu6, accu7);
     return LaneReduceSum{}(
         df32, parallel_reduce_accumulators(VecAdd{}, accu0, accu1, accu2, accu3, accu4, accu5, accu6, accu7));
 }
 
 template <uint8_t Bits>
-HWY_NOINLINE float hwy_eden_q_q_dot(const uint8_t* HWY_RESTRICT packed_lhs, const uint8_t* HWY_RESTRICT packed_rhs,
-                                    const uint8_t* HWY_RESTRICT bf16_lut, const size_t sz) noexcept {
+HWY_NOINLINE float hwy_eden_f32_q_dot(const float* HWY_RESTRICT f32_lhs, const uint8_t* HWY_RESTRICT packed_rhs,
+                                      const size_t sz) noexcept {
+    return eden_f32_q_reduce_sum<Bits, false>(f32_lhs, packed_rhs, sz,
+                                              [](auto df32, auto lhs_f32, auto rhs_f32, auto& accu) VESPA_HWY_LAMBDA {
+                                                  (void)df32;
+                                                  accu = hn::MulAdd(lhs_f32, rhs_f32, accu);
+                                              });
+}
+
+template <uint8_t Bits>
+HWY_NOINLINE float hwy_eden_f32_q_squared_euclidean(const float* HWY_RESTRICT   f32_lhs,
+                                                    const uint8_t* HWY_RESTRICT packed_rhs, const float rhs_scale,
+                                                    const size_t sz) noexcept {
+    return eden_f32_q_reduce_sum<Bits, true>(
+        f32_lhs, packed_rhs, sz, [rhs_scale](auto df32, auto lhs_f32, auto rhs_f32, auto& accu) VESPA_HWY_LAMBDA {
+            using VF32 = hn::Vec<decltype(df32)>;
+
+            const VF32 sub = hn::Sub(lhs_f32, hn::Mul(rhs_f32, hn::Set(df32, rhs_scale)));
+            accu = hn::MulAdd(sub, sub, accu);
+        });
+}
+
+// Convenience wrapper for computing the sum of pairwise element operations from bitpacked,
+// quantized lhs and rhs vectors. The quantized vectors are transparently unpacked and
+// mapped to their corresponding centroid _BFloat16_ values. The provided `inner_kernel_fn`
+// is invoked with two BFloat16 vectors representing matching lhs and rhs centroid elements,
+// as well as _two_ input-output accumulator vectors that must be updated with the running
+// partial sum. Two accumulators are provided so that target-native BFloat16 fused mul-add
+// operations (`ReorderWidenMulAccumulate`) can be used.
+// For remainder vectors that cross the end of the input buffers, the lhs BFloat16 vector
+// elements will always be zero for OOB elements. Iff `ZeroOutOfBoundsRhs` is true, the
+// corresponding rhs elements will also be zero. Otherwise, the OOB rhs elements have an
+// unspecified, finite value.
+template <uint8_t Bits, bool ZeroOutOfBoundsRhs, typename InnerKernelFn>
+[[nodiscard]]
+HWY_NOINLINE float eden_q_q_reduce_sum(const uint8_t* HWY_RESTRICT packed_lhs, const uint8_t* HWY_RESTRICT packed_rhs,
+                                       const size_t sz, InnerKernelFn inner_kernel_fn) noexcept {
     // Important: all of these are _fixed_ lane count tags, not ScalableTag!
-    const hn::Full128<uint8_t>                            du8;
+#if HWY_HAVE_SCALABLE
+    // Perhaps paradoxically, we use a fixed register size for scalable vectors since we can't
+    // _compile-time_ dispatch to the appropriate register width unpack function.
+    const hn::Full128<uint8_t> du8;
+#else
+    const hn::CappedTag<uint8_t, max_unpack_u8_lanes> du8; // Either 128 or 256 bits
+#endif
     const hn::Repartition<hwy::bfloat16_t, decltype(du8)> dbf16;
     const hn::Repartition<float, decltype(dbf16)>         df32;
 
@@ -531,34 +637,17 @@ HWY_NOINLINE float hwy_eden_q_q_dot(const uint8_t* HWY_RESTRICT packed_lhs, cons
     using VBF16 = hn::Vec<decltype(dbf16)>;
     using VF32 = hn::Vec<decltype(df32)>;
 
-    auto kernel = [du8, dbf16, df32, bf16_lut](const InvocationMeta auto meta, const VU8 lhs_v, const VU8 rhs_v,
-                                               VF32& accu0, VF32& accu1, VF32& accu2, VF32& accu3) VESPA_HWY_LAMBDA {
-        // The compiler will hoist the LUT loads out of the loop and into the prologue.
-        const VU8 bf16_msb_lut = hn::LoadDup128(du8, bf16_lut);
-        const VU8 bf16_lsb_lut = hn::LoadDup128(du8, bf16_lut + 16);
-
-        const VU8 lhs_bf16_msb = hn::TableLookupBytes(bf16_msb_lut, lhs_v);
-        const VU8 lhs_bf16_lsb = hn::TableLookupBytes(bf16_lsb_lut, lhs_v);
-        VU8       rhs_bf16_msb = hn::TableLookupBytes(bf16_msb_lut, rhs_v);
-        VU8       rhs_bf16_lsb = hn::TableLookupBytes(bf16_lsb_lut, rhs_v);
-
-        if constexpr (meta.is_partial()) {
-            // It suffices to zero out one of the sides of the multiplication for it to be as-if masked away
-            const auto in_bounds = hn::FirstN(du8, meta.partial_count());
-            rhs_bf16_msb = hn::IfThenElseZero(in_bounds, rhs_bf16_msb);
-            rhs_bf16_lsb = hn::IfThenElseZero(in_bounds, rhs_bf16_lsb);
-        }
-        // Glue the MSB/LSB pairs together. Note the reverse LUT order since we use little endian.
-        // Since lhs and rhs are processed symmetrically and we allow ourselves to pretend that FP
-        // additions commute, we can use non-block-crossing interleaving (see `hwy_eden_f32_q_dot`
-        // for an example of the differing semantics).
-        const VBF16 lhs_bf16_lo = hn::BitCast(dbf16, hn::InterleaveLower(du8, lhs_bf16_lsb, lhs_bf16_msb));
-        const VBF16 lhs_bf16_hi = hn::BitCast(dbf16, hn::InterleaveUpper(du8, lhs_bf16_lsb, lhs_bf16_msb));
-        const VBF16 rhs_bf16_lo = hn::BitCast(dbf16, hn::InterleaveLower(du8, rhs_bf16_lsb, rhs_bf16_msb));
-        const VBF16 rhs_bf16_hi = hn::BitCast(dbf16, hn::InterleaveUpper(du8, rhs_bf16_lsb, rhs_bf16_msb));
-        // This will use native BFloat16 dot product instructions on supported archs
-        accu0 = hn::ReorderWidenMulAccumulate(df32, lhs_bf16_lo, rhs_bf16_lo, accu0, accu1);
-        accu2 = hn::ReorderWidenMulAccumulate(df32, lhs_bf16_hi, rhs_bf16_hi, accu2, accu3);
+    auto kernel = [du8, dbf16, df32, inner_kernel_fn](const InvocationMeta auto meta, const VU8 lhs_v,
+                                                      const VU8 rhs_v, VF32& accu0, VF32& accu1, VF32& accu2,
+                                                      VF32& accu3) VESPA_HWY_LAMBDA {
+        VBF16 lhs_bf16_lo, lhs_bf16_hi, rhs_bf16_lo, rhs_bf16_hi;
+        bf16_centroids_from_indexes<Bits, true, true>(meta, du8, dbf16, lhs_v, lhs_bf16_lo, lhs_bf16_hi);
+        bf16_centroids_from_indexes<Bits, true, ZeroOutOfBoundsRhs>(meta, du8, dbf16, rhs_v, rhs_bf16_lo,
+                                                                    rhs_bf16_hi);
+        // We pass the raw BF16 vectors directly since both sides have the same type
+        // (i.e. we don't have to "unify" types up to F32).
+        inner_kernel_fn(df32, lhs_bf16_lo, rhs_bf16_lo, accu0, accu1);
+        inner_kernel_fn(df32, lhs_bf16_hi, rhs_bf16_hi, accu2, accu3);
     };
 
     VF32 accu0 = hn::Zero(df32);
@@ -570,11 +659,77 @@ HWY_NOINLINE float hwy_eden_q_q_dot(const uint8_t* HWY_RESTRICT packed_lhs, cons
     VF32 accu6 = hn::Zero(df32);
     VF32 accu7 = hn::Zero(df32);
 
-    with_unpacked_lhs_rhs_bits<Bits>(packed_lhs, packed_rhs, sz, kernel, FnAccuArity<4>{}, accu0, accu1, accu2, accu3,
-                                     accu4, accu5, accu6, accu7);
+    with_unpacked_lhs_rhs_bits<Bits>(du8, packed_lhs, packed_rhs, sz, kernel, FnAccuArity<4>{}, accu0, accu1, accu2,
+                                     accu3, accu4, accu5, accu6, accu7);
 
     return LaneReduceSum{}(
         df32, parallel_reduce_accumulators(VecAdd{}, accu0, accu1, accu2, accu3, accu4, accu5, accu6, accu7));
+}
+
+template <uint8_t Bits>
+HWY_NOINLINE float hwy_eden_q_q_dot(const uint8_t* HWY_RESTRICT packed_lhs, const uint8_t* HWY_RESTRICT packed_rhs,
+                                    const size_t sz) noexcept {
+    return eden_q_q_reduce_sum<Bits, false>(
+        packed_lhs, packed_rhs, sz,
+        [](auto df32, auto lhs_bf16, auto rhs_bf16, auto& accu0, auto& accu1) VESPA_HWY_LAMBDA {
+            // This will use native BFloat16 dot product instructions on supported archs
+            accu0 = hn::ReorderWidenMulAccumulate(df32, lhs_bf16, rhs_bf16, accu0, accu1);
+        });
+}
+
+template <uint8_t Bits>
+HWY_NOINLINE float hwy_eden_q_q_squared_euclidean(const uint8_t* HWY_RESTRICT packed_lhs,
+                                                  const uint8_t* HWY_RESTRICT packed_rhs, const float lhs_scale,
+                                                  const float rhs_scale, const size_t sz) noexcept {
+    return eden_q_q_reduce_sum<Bits, true>(
+        packed_lhs, packed_rhs, sz,
+        [lhs_scale, rhs_scale](auto df32, auto lhs_bf16, auto rhs_bf16, auto& accu0, auto& accu1) VESPA_HWY_LAMBDA {
+            using VF32 = hn::Vec<decltype(df32)>;
+
+            const VF32 lhs_scale_f32 = hn::Set(df32, lhs_scale);
+            const VF32 rhs_scale_f32 = hn::Set(df32, rhs_scale);
+            // There is no native BF16 subtraction or mixed BF16/BF32 multiplication, so explicitly widen
+            const VF32 lhs_f32_lo = hn::Mul(hn::PromoteLowerTo(df32, lhs_bf16), lhs_scale_f32);
+            const VF32 lhs_f32_hi = hn::Mul(hn::PromoteUpperTo(df32, lhs_bf16), lhs_scale_f32);
+            const VF32 rhs_f32_lo = hn::Mul(hn::PromoteLowerTo(df32, rhs_bf16), rhs_scale_f32);
+            const VF32 rhs_f32_hi = hn::Mul(hn::PromoteUpperTo(df32, rhs_bf16), rhs_scale_f32);
+
+            const VF32 sub_lo = hn::Sub(lhs_f32_lo, rhs_f32_lo);
+            accu0 = hn::MulAdd(sub_lo, sub_lo, accu0);
+            const VF32 sub_hi = hn::Sub(lhs_f32_hi, rhs_f32_hi);
+            accu1 = hn::MulAdd(sub_hi, sub_hi, accu1);
+        });
+}
+
+template <size_t Bits>
+HWY_NOINLINE void hwy_eden_quantize_centroids(const float* HWY_RESTRICT src, uint8_t* HWY_RESTRICT dest,
+                                              const float nx, const size_t sz) noexcept {
+    static_assert(Bits >= 1 && Bits <= 4);
+    const hn::ScalableTag<float>              df32;
+    const hn::Rebind<uint8_t, decltype(df32)> du8;
+    using VF32 = hn::Vec<decltype(df32)>;
+
+    constexpr size_t NumBuckets = 1u << Bits;
+
+    const auto kernel_fn = [df32, du8, nx](InvocationMeta auto meta, const VF32 v) VESPA_HWY_LAMBDA {
+        (void)meta; // Partials are handled by HwyTransformKernel
+        // These are precomputed halfway points (thresholds) between positive EDEN centroids.
+        // Note that the zero-threshold is implicitly present and is not included.
+        // TODO use centroid spans and constexpr-compute these? Although, perhaps there is
+        //  such a thing as _too much_ compile-time magic...?! :O
+        constexpr float eden_f32_abs_thresholds[4][7] = {
+            {},                                                                                  // 1 bit
+            {0.98159879},                                                                        // 2 bits
+            {0.50054973, 1.04995728, 1.74792743},                                                // 3 bits
+            {0.25822166, 0.52240372, 0.79954982, 1.09928584, 1.43713880, 1.84353185, 2.40080333} // 4 bits
+        };
+        const float* t = eden_f32_abs_thresholds[Bits - 1];
+        const VF32   v_normalized = hn::Mul(v, hn::Set(df32, nx));
+        return ZeroSymmetricQuantizer::quantize_into_buckets<NumBuckets>(df32, du8, v_normalized, t);
+    };
+
+    using MyKernel = HwyTransformKernel<UnrolledBy<4>>;
+    MyKernel::elementwise_transform(df32, du8, src, dest, sz, kernel_fn);
 }
 
 HWY_INLINE
@@ -603,13 +758,13 @@ float my_eden_f32_q_dot_product(const float* lhs, const uint8_t* packed_rhs, con
                                 const size_t sz) noexcept {
     switch (bits) {
     case 1:
-        return hwy_eden_f32_q_dot<1>(lhs, packed_rhs, bf16_lut_b1, sz);
+        return hwy_eden_f32_q_dot<1>(lhs, packed_rhs, sz);
     case 2:
-        return hwy_eden_f32_q_dot<2>(lhs, packed_rhs, bf16_lut_b2, sz);
+        return hwy_eden_f32_q_dot<2>(lhs, packed_rhs, sz);
     case 3:
-        return hwy_eden_f32_q_dot<3>(lhs, packed_rhs, bf16_lut_b3, sz);
+        return hwy_eden_f32_q_dot<3>(lhs, packed_rhs, sz);
     case 4:
-        return hwy_eden_f32_q_dot<4>(lhs, packed_rhs, bf16_lut_b4, sz);
+        return hwy_eden_f32_q_dot<4>(lhs, packed_rhs, sz);
     default:
         abort();
     }
@@ -618,13 +773,13 @@ float my_eden_q_q_dot_product(const uint8_t* packed_lhs, const uint8_t* packed_r
                               const size_t sz) noexcept {
     switch (bits) {
     case 1:
-        return hwy_eden_q_q_dot<1>(packed_lhs, packed_rhs, bf16_lut_b1, sz);
+        return hwy_eden_q_q_dot<1>(packed_lhs, packed_rhs, sz);
     case 2:
-        return hwy_eden_q_q_dot<2>(packed_lhs, packed_rhs, bf16_lut_b2, sz);
+        return hwy_eden_q_q_dot<2>(packed_lhs, packed_rhs, sz);
     case 3:
-        return hwy_eden_q_q_dot<3>(packed_lhs, packed_rhs, bf16_lut_b3, sz);
+        return hwy_eden_q_q_dot<3>(packed_lhs, packed_rhs, sz);
     case 4:
-        return hwy_eden_q_q_dot<4>(packed_lhs, packed_rhs, bf16_lut_b4, sz);
+        return hwy_eden_q_q_dot<4>(packed_lhs, packed_rhs, sz);
     default:
         abort();
     }
@@ -641,6 +796,37 @@ double my_squared_euclidean_distance_f32(const float* a, const float* b, size_t 
 double my_squared_euclidean_distance_f64(const double* a, const double* b, size_t sz) noexcept {
     return my_hwy_squared_euclidean_distance(a, b, sz);
 }
+float my_eden_f32_q_squared_euclidean_distance(const float* lhs, const uint8_t* packed_rhs, const float rhs_scale,
+                                               const uint8_t bits, const size_t sz) noexcept {
+    switch (bits) {
+    case 1:
+        return hwy_eden_f32_q_squared_euclidean<1>(lhs, packed_rhs, rhs_scale, sz);
+    case 2:
+        return hwy_eden_f32_q_squared_euclidean<2>(lhs, packed_rhs, rhs_scale, sz);
+    case 3:
+        return hwy_eden_f32_q_squared_euclidean<3>(lhs, packed_rhs, rhs_scale, sz);
+    case 4:
+        return hwy_eden_f32_q_squared_euclidean<4>(lhs, packed_rhs, rhs_scale, sz);
+    default:
+        abort();
+    }
+}
+float my_eden_q_q_squared_euclidean_distance(const uint8_t* packed_lhs, const uint8_t* packed_rhs,
+                                             const float lhs_scale, const float rhs_scale, const uint8_t bits,
+                                             const size_t sz) noexcept {
+    switch (bits) {
+    case 1:
+        return hwy_eden_q_q_squared_euclidean<1>(packed_lhs, packed_rhs, lhs_scale, rhs_scale, sz);
+    case 2:
+        return hwy_eden_q_q_squared_euclidean<2>(packed_lhs, packed_rhs, lhs_scale, rhs_scale, sz);
+    case 3:
+        return hwy_eden_q_q_squared_euclidean<3>(packed_lhs, packed_rhs, lhs_scale, rhs_scale, sz);
+    case 4:
+        return hwy_eden_q_q_squared_euclidean<4>(packed_lhs, packed_rhs, lhs_scale, rhs_scale, sz);
+    default:
+        abort();
+    }
+}
 float my_squared_euclidean_length_f32(const float* a, size_t sz) noexcept {
     return my_hwy_squared_euclidean_length(a, sz);
 }
@@ -649,6 +835,21 @@ size_t my_binary_hamming_distance(const void* lhs, const void* rhs, size_t sz) n
 }
 size_t my_population_count(const uint64_t* buf, size_t sz) noexcept {
     return my_hwy_popcount(buf, sz);
+}
+void my_eden_quantize_centroids(const float* src, uint8_t* dest, const uint8_t bits, const float nx,
+                                const size_t sz) noexcept {
+    switch (bits) {
+    case 1:
+        return hwy_eden_quantize_centroids<1>(src, dest, nx, sz);
+    case 2:
+        return hwy_eden_quantize_centroids<2>(src, dest, nx, sz);
+    case 3:
+        return hwy_eden_quantize_centroids<3>(src, dest, nx, sz);
+    case 4:
+        return hwy_eden_quantize_centroids<4>(src, dest, nx, sz);
+    default:
+        abort();
+    }
 }
 void my_pack_bits(const uint8_t* raw, uint8_t* packed, const uint8_t bits, const size_t sz) noexcept {
     switch (bits) {
@@ -703,9 +904,12 @@ public:
         ft.squared_euclidean_distance_bf16 = my_squared_euclidean_distance_bf16;
         ft.squared_euclidean_distance_f32 = my_squared_euclidean_distance_f32;
         ft.squared_euclidean_distance_f64 = my_squared_euclidean_distance_f64;
+        ft.eden_f32_q_squared_euclidean_distance = my_eden_f32_q_squared_euclidean_distance;
+        ft.eden_q_q_squared_euclidean_distance = my_eden_q_q_squared_euclidean_distance;
         ft.squared_euclidean_length_f32 = my_squared_euclidean_length_f32;
         ft.binary_hamming_distance = my_binary_hamming_distance;
         ft.population_count = my_population_count;
+        ft.eden_quantize_centroids = my_eden_quantize_centroids;
         ft.pack_bits = my_pack_bits;
         ft.unpack_bits = my_unpack_bits;
 #if HWY_TARGET == HWY_AVX2 || HWY_TARGET == HWY_AVX3
@@ -721,6 +925,9 @@ public:
         ft.tag_fns_as_suboptimal({FnTable::FnId::DOT_PRODUCT_BF16, FnTable::FnId::SQUARED_EUCLIDEAN_DISTANCE_BF16});
         // We use BF16 for centroid computations, so same applies to quantized dot product(s).
         ft.tag_fns_as_suboptimal({FnTable::FnId::EDEN_F32_Q_DOT_PRODUCT, FnTable::FnId::EDEN_Q_Q_DOT_PRODUCT});
+        // Fixed-size NEON is faster for EDEN squared Euclidean distance on Graviton5 than SVE[2]
+        ft.tag_fns_as_suboptimal({FnTable::FnId::EDEN_F32_Q_SQUARED_EUCLIDEAN_DISTANCE,
+                                  FnTable::FnId::EDEN_Q_Q_SQUARED_EUCLIDEAN_DISTANCE});
         // SVE (1st edition) does not have signed subtraction with widening, causing i8
         // Euclidean to be slower than under NEON. SVE2 does have this, but int8 operations
         // are still slightly slower for the SVEs. So tag as suboptimal for now.

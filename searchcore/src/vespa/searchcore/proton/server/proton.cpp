@@ -18,6 +18,7 @@
 #include "proton_config_snapshot.h"
 #include "proton_disk_layout.h"
 #include "proton_thread_pools_explorer.h"
+#include "replay_limiter.h"
 #include "replay_throttling_policy.h"
 #include "resource_usage_explorer.h"
 #include "resource_usage_write_filter.h"
@@ -46,6 +47,7 @@
 #include <vespa/searchcore/proton/summaryengine/summaryengine.h>
 #include <vespa/searchcorespi/common/i_resource_usage_provider.h>
 #include <vespa/searchcorespi/common/resource_usage.h>
+#include <vespa/searchcorespi/common/tracing.h>
 #include <vespa/searchlib/attribute/interlock.h>
 #include <vespa/searchlib/common/packets.h>
 #include <vespa/searchlib/diskindex/posting_list_cache.h>
@@ -72,7 +74,7 @@
 
 #include <sstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.proton");
 
 using CpuCategory = vespalib::CpuUsage::Category;
@@ -85,6 +87,7 @@ using search::diskindex::IPostingListCache;
 using search::diskindex::PostingListCache;
 using search::engine::MonitorReply;
 using search::transactionlog::DomainStats;
+using searchcorespi::common::get_tracer;
 using searchcorespi::common::IResourceUsageProvider;
 using searchcorespi::common::ResourceUsage;
 using searchcorespi::common::TransientResourceUsage;
@@ -341,7 +344,8 @@ Proton::Proton(FNET_Transport& transport, const config::ConfigUri& configUri, co
       _nodeUp(),
       _posting_list_cache(),
       _lid_space_compaction_job_token_source(std::make_shared<MaintenanceJobTokenSource>()),
-      _shared_replay_throttler(vespalib::SharedOperationThrottler::make_unlimited_throttler()) {
+      _shared_replay_throttler(vespalib::SharedOperationThrottler::make_unlimited_throttler()),
+      _replay_limiter() {
 }
 
 BootstrapConfig::SP Proton::init() {
@@ -361,6 +365,7 @@ void Proton::init(const BootstrapConfig::SP& configSnapshot) {
     CHECK(_initStarted && !_initComplete);
     const ProtonConfig& protonConfig = configSnapshot->getProtonConfig();
     ensureWritableDir(protonConfig.basedir);
+    _replay_limiter = std::make_shared<ReplayLimiter>(std::max(1, protonConfig.replayLimiterConcurrency));
     const vespalib::HwInfo& hwInfo = configSnapshot->getHwInfo();
     _hw_info = hwInfo;
     _numThreadsPerSearch = std::min(hwInfo.cpu().cores(), uint32_t(protonConfig.numthreadspersearch));
@@ -411,8 +416,8 @@ void Proton::init(const BootstrapConfig::SP& configSnapshot) {
                                                                  *_resource_usage_notifier, *_flushEngine);
     _diskMemUsageSampler->add_resource_usage_provider(std::make_shared<ProtonResourceUsageProvider>(*this));
 
-    LOG(debug, "Start proton server with root at %s and cwd at %s", protonConfig.basedir.c_str(),
-        std::filesystem::current_path().string().c_str());
+    LOGF(debug, "Start proton server with root at {} and cwd at {}", protonConfig.basedir,
+         std::filesystem::current_path().string());
 
     _persistenceEngine = std::make_unique<PersistenceEngine>(*this, *_write_filter, *_resource_usage_notifier,
                                                              protonConfig.visit.defaultserializedsize,
@@ -440,8 +445,8 @@ void Proton::init(const BootstrapConfig::SP& configSnapshot) {
     _initialization_root_token = _stateServer->repo().add_root_resource(INITIALIZATION_API_PATH);
 
     InitializeThreadsCalculator calc(hwInfo.cpu(), protonConfig.basedir, protonConfig.initialize.threads);
-    LOG(info, "Start initializing components: threads=%u, configured=%u", calc.num_threads(),
-        protonConfig.initialize.threads);
+    LOGF(info, "Start initializing components: threads={}, configured={}", calc.num_threads(),
+         protonConfig.initialize.threads);
     _initDocumentDbsInSequence = (calc.num_threads() == 1);
     _protonConfigurer.applyInitialConfig(calc.threads());
 
@@ -452,7 +457,7 @@ void Proton::init(const BootstrapConfig::SP& configSnapshot) {
     _metricsEngine->addExternalMetrics(_rpcHooks->proto_rpc_adapter_metrics());
 
     waitForInitDone();
-    LOG(info, "Done initializing components");
+    LOGF(info, "Done initializing components");
     calc.init_done();
     _diskMemUsageSampler->restart(*_scheduler); // Need a resource sample where all document dbs are initialized
 
@@ -468,11 +473,10 @@ void Proton::init(const BootstrapConfig::SP& configSnapshot) {
     _executor.sync();
     waitForOnlineState();
     if (replay_throttle_policy.get_params() && (replay_throttle_policy.get_params()->resource_usage_soft_limit > 0)) {
-        LOG(info,
-            "Estimated maximum memory usage during transaction log replay was %" PRIu64
-            " bytes. Soft limit was %" PRIu64 " bytes",
-            _shared_replay_throttler->max_resource_usage(),
-            replay_throttle_policy.get_params()->resource_usage_soft_limit);
+        LOGF(info,
+             "Estimated maximum memory usage during transaction log replay was {} bytes. Soft limit was {} bytes",
+             _shared_replay_throttler->max_resource_usage(),
+             replay_throttle_policy.get_params()->resource_usage_soft_limit);
     }
     _rpcHooks->set_online();
 
@@ -495,7 +499,7 @@ BootstrapConfig::SP Proton::getActiveConfigSnapshot() const {
 }
 
 void Proton::applyConfig(const BootstrapConfig::SP& configSnapshot) {
-    // Called by executor thread during reconfig.
+    // Called by proton executor thread during reconfig.
     const ProtonConfig& protonConfig = configSnapshot->getProtonConfig();
     setFS4Compression(protonConfig);
     _matchEngine->set_issue_forwarding(protonConfig.forwardIssues);
@@ -526,22 +530,21 @@ Proton::addDocumentDB(const DocTypeName& docTypeName, document::BucketSpace buck
         const std::shared_ptr<const DocumentTypeRepo> repo = bootstrapConfig->getDocumentTypeRepoSP();
         const document::DocumentType*                 docType = repo->getDocumentType(docTypeName.getName());
         if (docType != nullptr) {
-            LOG(info, "Add document database: doctypename(%s), configid(%s)", docTypeName.toString().c_str(),
-                configId.c_str());
+            LOGF(info, "Add document database: doctypename({}), configid({})", docTypeName.toString(), configId);
             return addDocumentDB(*docType, bucketSpace, bootstrapConfig, documentDBConfig, initializeThreads);
         } else {
 
-            LOG(warning,
-                "Did not find document type '%s' in the document manager. "
-                "Skipping creating document database for this type",
-                docTypeName.toString().c_str());
+            LOGF(warning,
+                 "Did not find document type '{}' in the document manager. "
+                 "Skipping creating document database for this type",
+                 docTypeName.toString());
             return {};
         }
     } catch (const document::DocumentTypeNotFoundException& e) {
-        LOG(warning,
-            "Did not find document type '%s' in the document manager. "
-            "Skipping creating document database for this type",
-            docTypeName.toString().c_str());
+        LOGF(warning,
+             "Did not find document type '{}' in the document manager. "
+             "Skipping creating document database for this type",
+             docTypeName.toString());
         return {};
     }
 }
@@ -549,7 +552,7 @@ Proton::addDocumentDB(const DocTypeName& docTypeName, document::BucketSpace buck
 Proton::~Proton() {
     CHECK(_initStarted);
     if (!_initComplete) {
-        LOG(warning, "Initialization of proton was halted. Shutdown sequence has been initiated.");
+        LOGF(warning, "Initialization of proton was halted. Shutdown sequence has been initiated.");
     }
     shutdown_config_fetching_and_state_exposing_components_once();
     _executor.sync();
@@ -608,7 +611,7 @@ Proton::~Proton() {
     _tls.reset();
     _compile_cache_executor_binding.reset();
     _shared_service.reset();
-    LOG(debug, "Explicit destructor done");
+    LOGF(debug, "Explicit destructor done");
 }
 
 void Proton::shutdown_config_fetching_and_state_exposing_components_once() noexcept {
@@ -637,8 +640,13 @@ void Proton::closeDocumentDBs(vespalib::ThreadStackExecutorBase& executor) {
     for (const auto& entry : _documentDBMap) {
         docTypes.push_back(entry.first);
     }
+    auto tracer = get_tracer();
+    auto parent_span = tracer->GetCurrentSpan();
     for (const auto& docTypeName : docTypes) {
-        executor.execute(makeLambdaTask([this, docTypeName]() { removeDocumentDB(docTypeName); }));
+        executor.execute(makeLambdaTask([this, docTypeName, parent_span, tracer]() mutable {
+            auto scope = tracer->WithActiveSpan(parent_span);
+            remove_document_dbs({docTypeName});
+        }));
     }
     executor.sync();
 }
@@ -703,13 +711,18 @@ DocumentDB::SP Proton::addDocumentDB(const document::DocumentType& docType, docu
                                      const BootstrapConfig::SP&               bootstrapConfig,
                                      const std::shared_ptr<DocumentDBConfig>& documentDBConfig,
                                      InitializeThreads                        initializeThreads) {
+    // Called by proton executor thread (see ProtonConfigurer), which serializes adding and removing document dbs.
+    // _mutex is only held while accessing _documentDBMap. Starting a document db and populating the bucket db can
+    // take seconds, and readers like ping() must not be blocked meanwhile.
     const ProtonConfig& config(bootstrapConfig->getProtonConfig());
 
-    std::lock_guard<std::shared_mutex> guard(_mutex);
-    DocTypeName                        docTypeName(docType.getName());
-    auto                               it = _documentDBMap.find(docTypeName);
-    if (it != _documentDBMap.end()) {
-        return it->second;
+    DocTypeName docTypeName(docType.getName());
+    {
+        std::shared_lock<std::shared_mutex> guard(_mutex);
+        auto                                it = _documentDBMap.find(docTypeName);
+        if (it != _documentDBMap.end()) {
+            return it->second;
+        }
     }
 
     std::string db_dir = config.basedir + "/documents/" + docTypeName.toString();
@@ -733,7 +746,7 @@ DocumentDB::SP Proton::addDocumentDB(const document::DocumentType& docType, docu
     try {
         ret->start();
     } catch (vespalib::Exception& e) {
-        LOG(warning, "Failed to start database for document type '%s'; %s", docTypeName.toString().c_str(), e.what());
+        LOGF(warning, "Failed to start database for document type '{}'; {}", docTypeName.toString(), e.what());
         return {};
     }
     // Wait for replay done on document dbs added due to reconfigs, since engines are already up and running.
@@ -743,7 +756,10 @@ DocumentDB::SP Proton::addDocumentDB(const document::DocumentType& docType, docu
     }
     _metricsEngine->addDocumentDBMetrics(ret->getMetrics());
     _metricsEngine->addMetricsHook(ret->getMetricsUpdateHook());
-    _documentDBMap[docTypeName] = ret;
+    {
+        std::lock_guard<std::shared_mutex> guard(_mutex);
+        _documentDBMap[docTypeName] = ret;
+    }
     if (_persistenceEngine) {
         // Not allowed to get to service layer to call pause().
         auto persistenceWGuard(_persistenceEngine->get_unique_lock());
@@ -767,42 +783,53 @@ DocumentDB::SP Proton::addDocumentDB(const document::DocumentType& docType, docu
     return ret;
 }
 
-void Proton::removeDocumentDB(const DocTypeName& docTypeName) {
-    DocumentDB::SP old;
+void Proton::remove_document_dbs(const std::vector<DocTypeName>& doc_type_names) {
+    std::vector<std::shared_ptr<DocumentDB>> old_document_dbs;
     {
         std::lock_guard<std::shared_mutex> guard(_mutex);
-        auto                               it = _documentDBMap.find(docTypeName);
-        if (it == _documentDBMap.end()) {
-            return;
+        for (const auto& doc_type_name : doc_type_names) {
+            auto it = _documentDBMap.find(doc_type_name);
+            if (it != _documentDBMap.end()) {
+                old_document_dbs.emplace_back(it->second);
+                _initialization_status.removeDocumentDBInitializationStatus(it->second->get_initialization_status());
+                _documentDBMap.erase(it);
+            }
         }
-        old = it->second;
-        _initialization_status.removeDocumentDBInitializationStatus(old->get_initialization_status());
-        _documentDBMap.erase(it);
+    }
+    if (old_document_dbs.empty()) {
+        return;
     }
 
     // Remove all entries into document db
     if (_persistenceEngine) {
         {
             // Not allowed to get to service layer to call pause().
-            auto                    persistenceWguard(_persistenceEngine->get_unique_lock());
-            IPersistenceHandler::SP oldHandler =
-                _persistenceEngine->removeHandler(persistenceWguard, old->getBucketSpace(), docTypeName);
-            if (_initComplete && oldHandler) {
-                // TODO: Fix race with bucket db modifying ops.
-                _persistenceEngine->grabExtraModifiedBuckets(old->getBucketSpace(), *oldHandler);
+            auto persistenceWguard(_persistenceEngine->get_unique_lock());
+            for (auto& old : old_document_dbs) {
+                auto oldHandler = _persistenceEngine->removeHandler(persistenceWguard, old->getBucketSpace(),
+                                                                    old->getDocTypeName());
+                if (_initComplete && oldHandler) {
+                    // TODO: Fix race with bucket db modifying ops.
+                    _persistenceEngine->grabExtraModifiedBuckets(old->getBucketSpace(), *oldHandler);
+                }
             }
+            _persistenceEngine->destroy_iterators(std::move(persistenceWguard));
         }
-        _persistenceEngine->destroyIterators();
     }
-    _matchEngine->removeSearchHandler(docTypeName);
-    _summaryEngine->removeSearchHandler(docTypeName);
-    _flushEngine->removeFlushHandler(docTypeName);
-    _metricsEngine->removeMetricsHook(old->getMetricsUpdateHook());
-    _metricsEngine->removeDocumentDBMetrics(old->getMetrics());
-    _resource_usage_notifier->remove_resource_usage_listener(old->resource_usage_forwarder());
-    _diskMemUsageSampler->remove_resource_usage_provider(old->resource_usage_provider());
+    for (const auto& old : old_document_dbs) {
+        const auto& doc_type_name = old->getDocTypeName();
+        _matchEngine->removeSearchHandler(doc_type_name);
+        _summaryEngine->removeSearchHandler(doc_type_name);
+        _flushEngine->removeFlushHandler(doc_type_name);
+        _metricsEngine->removeMetricsHook(old->getMetricsUpdateHook());
+        _metricsEngine->removeDocumentDBMetrics(old->getMetrics());
+        _resource_usage_notifier->remove_resource_usage_listener(old->resource_usage_forwarder());
+        _diskMemUsageSampler->remove_resource_usage_provider(old->resource_usage_provider());
+    }
     // Caller should have removed & drained relevant timer tasks
-    old->close();
+    for (const auto& old : old_document_dbs) {
+        old->close();
+    }
 }
 
 std::unique_ptr<MonitorReply> Proton::ping(std::unique_ptr<MonitorRequest>, MonitorClient&) {
@@ -1145,6 +1172,10 @@ std::shared_ptr<MaintenanceJobTokenSource> Proton::get_lid_space_compaction_job_
 
 std::shared_ptr<vespalib::SharedOperationThrottler> Proton::shared_replay_throttler() const {
     return _shared_replay_throttler;
+}
+
+std::shared_ptr<ReplayLimiter> Proton::replay_limiter() const noexcept {
+    return _replay_limiter;
 }
 
 storage::spi::PersistenceProvider& Proton::getPersistence() {

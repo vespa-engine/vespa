@@ -5,20 +5,19 @@
 #include <vespa/check_require.h>
 #include <vespa/vespalib/util/crc.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <xxhash.h>
 
+#include <format>
 #include <ostream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.transactionlog.ichunk");
 
 using std::make_unique;
 using vespalib::IllegalArgumentException;
 using vespalib::nbostream_longlivedbuf;
 using vespalib::compression::CompressionConfig;
-using vespalib::make_string_short::fmt;
 
 namespace search::transactionlog {
 
@@ -75,8 +74,8 @@ IChunk::UP IChunk::create(Encoding encoding, uint8_t compressionLevel) {
         case Encoding::Compression::zstd:
             return make_unique<XXH64CompressedChunk>(CompressionConfig::ZSTD, compressionLevel);
         default:
-            throw IllegalArgumentException(
-                fmt("Unhandled compression type '%d' for xxh64, compression=", encoding.getCompression()));
+            throw IllegalArgumentException(std::format("Unhandled compression type '{}' for xxh64, compression=",
+                                                       static_cast<int32_t>(encoding.getCompression())));
         }
     case Encoding::Crc::ccitt_crc32:
         switch (encoding.getCompression()) {
@@ -84,10 +83,12 @@ IChunk::UP IChunk::create(Encoding encoding, uint8_t compressionLevel) {
             return make_unique<CCITTCRC32NoneChunk>();
         default:
             throw IllegalArgumentException(
-                fmt("Unhandled compression type '%d' for ccitt_crc32, compression=", encoding.getCompression()));
+                std::format("Unhandled compression type '{}' for ccitt_crc32, compression=",
+                            static_cast<int32_t>(encoding.getCompression())));
         }
     default:
-        throw IllegalArgumentException(fmt("Unhandled crc type '%d'", encoding.getCrc()));
+        throw IllegalArgumentException(
+            std::format("Unhandled crc type '{}'", static_cast<int32_t>(encoding.getCrc())));
     }
 }
 
@@ -118,9 +119,8 @@ void encode(vespalib::nbostream& os, const IChunk& chunk, Encoding encoding) {
     os << uint32_t(end - (begin + sizeof(uint32_t) + sizeof(uint8_t))); // Patching actual size.
     os.wp(end);
     SerialNumRange range = chunk.range();
-    LOG(spam,
-        "Encoded chunk with %zu entries and %zu bytes, range[%" PRIu64 ", %" PRIu64 "] encoding(wanted=%x, real=%x)",
-        chunk.getEntries().size(), os.size(), range.from(), range.to(), encoding.getRaw(), realEncoding.getRaw());
+    LOGF(spam, "Encoded chunk with {} entries and {} bytes, range[{}, {}] encoding(wanted={:x}, real={:x})",
+         chunk.getEntries().size(), os.size(), range.from(), range.to(), encoding.getRaw(), realEncoding.getRaw());
 }
 
 SerializedChunk::SerializedChunk(std::unique_ptr<CommitChunk> commitChunk, Encoding encoding,
@@ -135,8 +135,7 @@ SerializedChunk::SerializedChunk(std::unique_ptr<CommitChunk> commitChunk, Encod
     IChunk::UP chunk = IChunk::create(encoding, compressionLevel);
     SerialNum  prev = 0;
     while (h.size() > 0) {
-        // LOG(spam,
-        //"Pos(%d) Len(%d), Lim(%d), Remaining(%d)",
+        // LOGF(spam, "Pos({}) Len({}), Lim({}), Remaining({})",
         // h.getPos(), h.getLength(), h.getLimit(), h.getRemaining());
         Packet::Entry entry;
         entry.deserialize(h);

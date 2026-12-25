@@ -26,8 +26,9 @@
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/sequencedtaskexecutor.h>
 #include <vespa/vespalib/util/size_literals.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/threadstackexecutor.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP("memory_index_test");
@@ -121,7 +122,7 @@ struct Index {
     }
     Index& doc(uint32_t id) {
         docid = id;
-        builder_doc = builder.make_document(vespalib::make_string("id:ns:searchdocument::%u", id));
+        builder_doc = builder.make_document(std::format("id:ns:searchdocument::{}", id));
         return *this;
     }
     Index& field(const std::string& name) {

@@ -266,7 +266,7 @@ public abstract class AbstractHttpClient implements HttpClient {
         public String read() {
             return handle((response, __) -> {
                 try (response) {
-                    return response.getEntity() == null ? "" : EntityUtils.toString(response.getEntity());
+                    return response.getEntity() == null ? "" : EntityUtils.toString(response.getEntity(), Integer.MAX_VALUE);
                 }
                 catch (ParseException e) {
                     throw new IllegalStateException(e); // This isn't actually thrown by apache >_<
@@ -278,7 +278,7 @@ public abstract class AbstractHttpClient implements HttpClient {
         public <T> T read(Function<byte[], T> mapper) {
             return handle((response, __) -> {
                 try (response) {
-                    return mapper.apply(response.getEntity() == null ? new byte[0] : EntityUtils.toByteArray(response.getEntity()));
+                    return mapper.apply(response.getEntity() == null ? new byte[0] : EntityUtils.toByteArray(response.getEntity(), Integer.MAX_VALUE));
                 }
             });
         }

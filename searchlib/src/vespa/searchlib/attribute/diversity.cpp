@@ -11,7 +11,7 @@ namespace search::attribute::diversity {
 
 template <typename T> struct FetchNumberFast {
     const T* const attr;
-    using ValueType = typename T::LoadedValueType;
+    using ValueType = T::LoadedValueType;
     FetchNumberFast(const IAttributeVector& attr_in) : attr(dynamic_cast<const T*>(&attr_in)) {}
     ValueType get(uint32_t docid) const { return attr->getFast(docid); }
     bool valid() const { return (attr != nullptr); }

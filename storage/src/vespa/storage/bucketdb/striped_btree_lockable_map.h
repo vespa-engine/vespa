@@ -19,12 +19,12 @@ namespace storage::bucketdb {
 template <typename T> class StripedBTreeLockableMap final : public AbstractBucketMap<T> {
 public:
     using ParentType = AbstractBucketMap<T>;
-    using WrappedEntry = typename ParentType::WrappedEntry;
-    using key_type = typename ParentType::key_type;
-    using mapped_type = typename ParentType::mapped_type;
-    using LockId = typename ParentType::LockId;
-    using EntryMap = typename ParentType::EntryMap;
-    using Decision = typename ParentType::Decision;
+    using WrappedEntry = ParentType::WrappedEntry;
+    using key_type = ParentType::key_type;
+    using mapped_type = ParentType::mapped_type;
+    using LockId = ParentType::LockId;
+    using EntryMap = ParentType::EntryMap;
+    using Decision = ParentType::Decision;
     using BucketId = document::BucketId;
 
 private:

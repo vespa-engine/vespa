@@ -5,7 +5,8 @@
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/objects/nboserializer.h>
 #include <vespa/vespalib/objects/nbostream.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP("sketch_test");
@@ -13,7 +14,6 @@ LOG_SETUP("sketch_test");
 using vespalib::NBOSerializer;
 using vespalib::nbostream;
 using namespace search;
-using vespalib::make_string;
 
 namespace {
 
@@ -34,7 +34,7 @@ template <typename NormalSketch> void checkBucketValue(NormalSketch& sketch, siz
 }
 
 template <int BucketBits, typename HashT> void checkCountPrefixZeros() {
-    SCOPED_TRACE(make_string("BucketBits: %d, HashBits: %d", BucketBits, int(sizeof(HashT) * 8)));
+    SCOPED_TRACE(std::format("BucketBits: {}, HashBits: {}", BucketBits, int(sizeof(HashT) * 8)));
     NormalSketch<BucketBits, HashT> sketch;
     const uint32_t                  prefix_bits = sizeof(HashT) * 8 - BucketBits;
     const uint32_t                  hash_width = sizeof(HashT) * 8;

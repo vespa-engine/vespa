@@ -10,7 +10,9 @@
 #include <vespa/vespalib/encoding/base64.h>
 #include <vespa/vespalib/locale/c.h>
 
-#include <vespa/log/log.h>
+#include <format>
+
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.documentfieldnode");
 
 namespace search::expression {
@@ -111,14 +113,14 @@ std::unique_ptr<ResultNode> deduceResultNode(std::string_view fieldName, const F
         } else if (rInfo.inherits(RawResultNode::classId)) {
             value.reset(new RawResultNodeVector());
         } else {
-            throw std::runtime_error(make_string("Can not deduce correct resultclass for documentfield '%s' in based "
-                                                 "on class '%s'. It nests down to %s which is not expected",
-                                                 std::string(fieldName).c_str(), fv.className(), rInfo.name()));
+            throw std::runtime_error(std::format("Can not deduce correct resultclass for documentfield '{}' in based "
+                                                 "on class '{}'. It nests down to {} which is not expected",
+                                                 fieldName, fv.className(), rInfo.name()));
         }
     } else {
         throw std::runtime_error(
-            make_string("Can not deduce correct resultclass for documentfield '%s' in based on class '%s'",
-                        std::string(fieldName).c_str(), fv.className()));
+            std::format("Can not deduce correct resultclass for documentfield '{}' in based on class '{}'", fieldName,
+                        fv.className()));
     }
     return value;
 }
@@ -126,7 +128,7 @@ std::unique_ptr<ResultNode> deduceResultNode(std::string_view fieldName, const F
 } // namespace
 
 void DocumentFieldNode::onPrepare(bool preserveAccurateTypes) {
-    LOG(debug, "DocumentFieldNode::onPrepare(this=%p)", this);
+    LOGF(debug, "DocumentFieldNode::onPrepare(this={})", static_cast<const void*>(this));
 
     if (!_fieldPath.empty()) {
         bool nestedMultiValue(false);
@@ -156,23 +158,22 @@ void DocumentFieldNode::onPrepare(bool preserveAccurateTypes) {
             }
         } else {
             if (endOfPath.getDataType().isStructured()) {
-                throw std::runtime_error(
-                    make_string("I am not able to access structured field '%s'", _fieldName.c_str()));
+                throw std::runtime_error(std::format("I am not able to access structured field '{}'", _fieldName));
             } else {
                 throw std::runtime_error(
-                    make_string("I am not able to access field '%s' for reasons I do not know", _fieldName.c_str()));
+                    std::format("I am not able to access field '{}' for reasons I do not know", _fieldName));
             }
         }
     }
 }
 
 void DocumentFieldNode::onDocType(const DocumentType& docType) {
-    LOG(debug, "DocumentFieldNode::onDocType(this=%p)", this);
+    LOGF(debug, "DocumentFieldNode::onDocType(this={})", static_cast<const void*>(this));
     _fieldPath.clear();
     docType.buildFieldPath(_fieldPath, _fieldName);
     if (_fieldPath.empty()) {
-        throw std::runtime_error(make_string("Field %s could not be located in documenttype %s", _fieldName.c_str(),
-                                             docType.getName().c_str()));
+        throw std::runtime_error(
+            std::format("Field {} could not be located in documenttype {}", _fieldName, docType.getName()));
     }
 }
 
@@ -244,7 +245,7 @@ void DocumentFieldNode::onExecute() const {
         if (idx < _keepAliveForIndexLookups->size()) [[likely]] {
             _value->set(_keepAliveForIndexLookups->get(idx));
         } else if (_keepAliveForIndexLookups->size() == 0) {
-            LOG(debug, "%s lookup %zd in [] -> NIL", _fieldName.c_str(), idx);
+            LOGF(debug, "{} lookup {} in [] -> NIL", _fieldName, idx);
             _value = _keepAliveForIndexLookups->createBaseType();
         } else {
             // XXX accessing outside array boundary returns last element
@@ -257,14 +258,14 @@ void DocumentFieldNode::onExecute() const {
 DefaultValue DocumentFieldNode::SingleHandler::_defaultValue;
 
 void DocumentFieldNode::SingleHandler::onPrimitive(uint32_t, const Content& c) {
-    LOG(spam, "SingleHandler::onPrimitive: field value '%s'", c.getValue().toString().c_str());
+    LOGF(spam, "SingleHandler::onPrimitive: field value '{}'", c.getValue().toString());
     set_found_value(true);
     FieldValue2ResultNode converter(&c.getValue());
     _result.set(converter);
 }
 
 void DocumentFieldNode::MultiHandler::onPrimitive(uint32_t, const Content& c) {
-    LOG(spam, "MultiHandler::onPrimitive: field value '%s'", c.getValue().toString().c_str());
+    LOGF(spam, "MultiHandler::onPrimitive: field value '{}'", c.getValue().toString());
     set_found_value(true);
     FieldValue2ResultNode converter(&c.getValue());
     _result.push_back_safe(converter);
@@ -272,18 +273,18 @@ void DocumentFieldNode::MultiHandler::onPrimitive(uint32_t, const Content& c) {
 
 void DocumentFieldNode::Handler::onCollectionStart(const Content& c) {
     const document::FieldValue& fv = c.getValue();
-    LOG(spam, "onCollectionStart: field value '%s'", fv.toString().c_str());
+    LOGF(spam, "onCollectionStart: field value '{}'", fv.toString());
     if (fv.isA(FieldValue::Type::ARRAY)) {
         const document::ArrayFieldValue& afv = static_cast<const document::ArrayFieldValue&>(fv);
-        LOG(spam, "onCollectionStart: Array size = '%zu'", afv.size());
+        LOGF(spam, "onCollectionStart: Array size = '{}'", afv.size());
     } else if (fv.isA(FieldValue::Type::WSET)) {
         const document::WeightedSetFieldValue& wsfv = static_cast<const document::WeightedSetFieldValue&>(fv);
-        LOG(spam, "onCollectionStart: WeightedSet size = '%zu'", wsfv.size());
+        LOGF(spam, "onCollectionStart: WeightedSet size = '{}'", wsfv.size());
     }
 }
 
 void DocumentFieldNode::Handler::onStructStart(const Content& c) {
-    LOG(spam, "onStructStart: field value '%s'", c.getValue().toString().c_str());
+    LOGF(spam, "onStructStart: field value '{}'", c.getValue().toString());
 }
 
 Serializer& DocumentFieldNode::onSerialize(Serializer& os) const {
@@ -358,8 +359,8 @@ void GetYMUMChecksumFunctionNode::onDoc(const Document& doc) {
         int  len = Base64::decode(ymumid.c_str(), ymumid.size(), decoded, sizeof(decoded));
 
         if (len != 20) {
-            LOG(warning, "Illegal YMUMID '%s' in document id %s. Length(%d) != 20", ymumid.c_str(),
-                doc.getId().toString().c_str(), len);
+            LOGF(warning, "Illegal YMUMID '{}' in document id {}. Length({}) != 20", ymumid, doc.getId().toString(),
+                 len);
             _checkSum = 0;
         } else {
             int32_t key[3];
@@ -368,8 +369,7 @@ void GetYMUMChecksumFunctionNode::onDoc(const Document& doc) {
             _checkSum = (key[0] ^ key[1] ^ key[2]);
         }
     } catch (const std::exception& e) {
-        LOG(warning, "Illegal YMUMID '%s' in document id %s. Reason : %s", ymumid.c_str(),
-            doc.getId().toString().c_str(), e.what());
+        LOGF(warning, "Illegal YMUMID '{}' in document id {}. Reason : {}", ymumid, doc.getId().toString(), e.what());
         _checkSum = 0;
     }
 }

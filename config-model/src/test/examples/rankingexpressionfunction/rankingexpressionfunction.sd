@@ -27,7 +27,7 @@ search rankexpression {
     }
 
     function artistmatch() {
-      expression: 78+closeness(distance)
+      78+closeness(distance)
     }
 
     first-phase {

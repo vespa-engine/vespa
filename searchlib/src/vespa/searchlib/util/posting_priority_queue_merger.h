@@ -17,7 +17,7 @@ template <class Reader, class Writer> class PostingPriorityQueueMerger : public 
 
 public:
     using Parent = PostingPriorityQueue<Reader>;
-    using Vector = typename Parent::Vector;
+    using Vector = Parent::Vector;
     using Parent::_heap_limit;
     using Parent::_vec;
     using Parent::adjust;

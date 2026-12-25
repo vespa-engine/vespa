@@ -24,7 +24,7 @@
 #include <vespa/vespalib/datastore/buffer_type.hpp>
 #include <vespa/vespalib/util/array.hpp>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.memoryindex.field_index");
 
 using search::fef::TermFieldMatchDataArray;
@@ -219,7 +219,7 @@ namespace {
 template <bool interleaved_features> class MemoryTermBlueprint : public SimpleLeafBlueprint {
 private:
     using FieldIndexType = FieldIndex<interleaved_features>;
-    using PostingListIteratorType = typename FieldIndexType::PostingList::ConstIterator;
+    using PostingListIteratorType = FieldIndexType::PostingList::ConstIterator;
     GenerationGuard            _guard;
     const queryeval::FieldSpec _field;
     PostingListIteratorType    _posting_itr;
@@ -254,11 +254,11 @@ public:
     SearchIterator::UP createLeafSearch(const TermFieldMatchDataArray& tfmda) const override {
         auto result = make_search_iterator<interleaved_features>(_posting_itr, _feature_store, _field_id, tfmda);
         if (_use_bit_vector) {
-            LOG(debug, "Return BooleanMatchIteratorWrapper: field_id(%u), doc_count(%zu)", _field_id,
-                _posting_itr.size());
+            LOGF(debug, "Return BooleanMatchIteratorWrapper: field_id({}), doc_count({})", _field_id,
+                 _posting_itr.size());
             return std::make_unique<BooleanMatchIteratorWrapper>(std::move(result), tfmda);
         }
-        LOG(debug, "Return PostingIterator: field_id(%u), doc_count(%zu)", _field_id, _posting_itr.size());
+        LOGF(debug, "Return PostingIterator: field_id({}), doc_count({})", _field_id, _posting_itr.size());
         return result;
     }
 

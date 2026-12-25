@@ -13,15 +13,15 @@
 #include <vespa/vespalib/util/lambdatask.h>
 #include <vespa/vespalib/util/retain_guard.h>
 #include <vespa/vespalib/util/size_literals.h>
-#include <vespa/vespalib/util/stringfmt.h>
 #include <vespa/vespalib/util/threadstackexecutor.h>
 
 #include <algorithm>
 #include <filesystem>
+#include <format>
 #include <future>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 
 LOG_SETUP(".transactionlog.domain");
 
@@ -30,7 +30,6 @@ using std::runtime_error;
 using std::string;
 using vespalib::CpuUsage;
 using vespalib::makeLambdaTask;
-using vespalib::make_string_short::fmt;
 
 using CpuCategory = vespalib::CpuUsage::Category;
 
@@ -66,11 +65,11 @@ Domain::Domain(const string& domainName, const string& baseDir, vespalib::Execut
     CHECK(_config.getEncoding().getCompression() != Encoding::Compression::none);
     int retval = makeDirectory(_baseDir);
     if (retval != 0) {
-        throw runtime_error(fmt("Failed creating basedirectory %s r(%d), e(%d)", _baseDir.c_str(), retval, errno));
+        throw runtime_error(std::format("Failed creating basedirectory {} r({}), e({})", _baseDir, retval, errno));
     }
     retval = makeDirectory(dir());
     if (retval != 0) {
-        throw runtime_error(fmt("Failed creating domaindir %s r(%d), e(%d)", dir().c_str(), retval, errno));
+        throw runtime_error(std::format("Failed creating domaindir {} r({}), e({})", dir(), retval, errno));
     }
     SerialNumList               partIdVector = scanDir();
     const SerialNum             lastPart = partIdVector.empty() ? 0 : partIdVector.back();
@@ -306,8 +305,8 @@ DomainPart::SP Domain::optionallyRotateFile(SerialNum serialNum) {
 void Domain::append(const Packet& packet, Writer::DoneCallback onDone) {
     std::unique_lock guard(_currentChunkMutex);
     if (_lastSerial >= packet.range().from()) {
-        throw runtime_error(fmt("Incoming serial number(%" PRIu64 ") must be bigger than the last one (%" PRIu64 ").",
-                                packet.range().from(), _lastSerial));
+        throw runtime_error(std::format("Incoming serial number({}) must be bigger than the last one ({}).",
+                                        packet.range().from(), _lastSerial));
     } else {
         _lastSerial = packet.range().to();
     }
@@ -372,8 +371,8 @@ void Domain::doCommit(const SerializedChunk& serialized) {
         dp->sync();
     }
     cleanSessions();
-    LOG(debug, "Releasing %zu acks and %zu entries and %zu bytes.", serialized.getNumCallBacks(),
-        serialized.getNumEntries(), serialized.getData().size());
+    LOGF(debug, "Releasing {} acks and {} entries and {} bytes.", serialized.getNumCallBacks(),
+         serialized.getNumEntries(), serialized.getData().size());
 }
 
 bool Domain::erase(SerialNum to) {
@@ -463,7 +462,7 @@ Domain::SerialNumList Domain::scanDir() {
             if (ename.substr(0, prefix.size()) == prefix) {
                 const char* p = &ename[prefix.size()];
                 uint64_t    num = strtoull(p, nullptr, 10);
-                string      check_name = fmt("%s-%016" PRIu64, _name.c_str(), num);
+                auto        check_name = std::format("{}-{:016}", _name, num);
                 if (check_name == ename) {
                     res.push_back(static_cast<SerialNum>(num));
                 }

@@ -4,7 +4,7 @@
 
 #include "blueprint.h"
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".fef.blueprintfactory");
 
 namespace search::fef {
@@ -15,7 +15,7 @@ BlueprintFactory::BlueprintFactory() : _blueprintMap() {
 void BlueprintFactory::addPrototype(Blueprint::SP proto) {
     std::string name = proto->getBaseName();
     if (_blueprintMap.find(name) != _blueprintMap.end()) {
-        LOG(warning, "Blueprint prototype overwritten: %s", name.c_str());
+        LOGF(warning, "Blueprint prototype overwritten: {}", name);
     }
     _blueprintMap[name] = std::move(proto);
 }

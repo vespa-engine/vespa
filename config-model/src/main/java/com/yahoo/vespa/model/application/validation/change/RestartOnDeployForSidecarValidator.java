@@ -12,6 +12,7 @@ import com.yahoo.vespa.model.container.ApplicationContainerCluster;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.stream.Collectors;
 
 /**
@@ -41,7 +42,8 @@ public class RestartOnDeployForSidecarValidator implements ChangeValidator {
                     sidecar -> sidecar.matchesByIdOrName(nextSidecar))).toList();
 
             var changedSidecars = nextSidecars.stream().filter(nextSidecar -> previousSidecars.stream().anyMatch(
-                    sidecar -> sidecar.matchesByIdOrName(nextSidecar) && !sidecar.equals(nextSidecar))).toList();
+                    sidecar -> sidecar.matchesByIdOrName(nextSidecar)
+                            && !equalsIgnoringMemoryEstimate(sidecar, nextSidecar))).toList();
 
             var messageBuilder = new StringBuilder(Text.format("Need to restart services in %s due to", clusterId));
 
@@ -76,6 +78,11 @@ public class RestartOnDeployForSidecarValidator implements ChangeValidator {
                 addRestartAction(context, nextCluster, messageBuilder.toString());
             }
         }
+    }
+
+    // The memory estimate does not change the sidecar container.
+    private static boolean equalsIgnoringMemoryEstimate(SidecarSpec a, SidecarSpec b) {
+        return a.toBuilder().memoryEstimateGiB(0).build().equals(b.toBuilder().memoryEstimateGiB(0).build());
     }
 
     private String joinSidecarNames(List<SidecarSpec> sidecars) {
@@ -131,9 +138,17 @@ public class RestartOnDeployForSidecarValidator implements ChangeValidator {
             changes.add(Text.format("command: %s -> %s", from.command(), to.command()));
         }
 
+        if (!from.shmSizeMiB().equals(to.shmSizeMiB())) {
+            changes.add(Text.format("shmSizeMiB: %s -> %s", describeShmSize(from.shmSizeMiB()), describeShmSize(to.shmSizeMiB())));
+        }
+
         // Skipping livenessProbe diff since it doesn't affect sidecar functionality from sidecar client perspective.
 
         return String.join(", ", changes);
+    }
+
+    private static String describeShmSize(OptionalInt sizeMiB) {
+        return sizeMiB.isPresent() ? String.valueOf(sizeMiB.getAsInt()) : "default";
     }
 
     private void addRestartAction(ChangeContext context, ApplicationContainerCluster cluster, String message) {

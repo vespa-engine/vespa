@@ -32,10 +32,10 @@ public class ReservedRankingExpressionFunctionNamesTestCase {
                         "    \n" +
                         "    rank-profile test_rank_profile {\n" +
                         "        function not_a_reserved_name(x) {\n" +
-                        "            expression: x + x\n" +
+                        "            x + x\n" +
                         "        }\n" +
                         "        function sigmoid(x) {\n" +
-                        "            expression: x * x\n" +
+                        "            x * x\n" +
                         "        }\n" +
                         "        first-phase {\n" +
                         "            expression: sigmoid(2) + not_a_reserved_name(1)\n" +
@@ -43,7 +43,7 @@ public class ReservedRankingExpressionFunctionNamesTestCase {
                         "    }\n" +
                         "    rank-profile test_rank_profile_2 inherits test_rank_profile {\n" +
                         "        function sin(x) {\n" +
-                        "            expression: x * x\n" +
+                        "            x * x\n" +
                         "        }\n" +
                         "        first-phase {\n" +
                         "            expression: sigmoid(2) + sin(1)\n" +

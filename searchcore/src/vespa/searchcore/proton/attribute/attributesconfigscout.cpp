@@ -22,6 +22,7 @@ AttributesConfigScout::AttributesConfigScout(const AttributesConfig& live) : _li
 void AttributesConfigScout::adjust(AttributesConfig::Attribute& attr, const AttributesConfig::Attribute& liveAttr) {
     attr.enableonlybitvector = liveAttr.enableonlybitvector;
     attr.fastsearch = liveAttr.fastsearch;
+    attr.labelpostings = liveAttr.labelpostings;
     attr.paged = liveAttr.paged;
     // Note: Predicate attributes only handle changes for the dense-posting-list-threshold config.
     attr.densepostinglistthreshold = liveAttr.densepostinglistthreshold;

@@ -4,9 +4,7 @@
 
 #include <vespa/vespalib/data/fileheader.h>
 
-#include <cinttypes>
-
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".searchlib.util.filesizecalculator");
 
 namespace search {
@@ -29,18 +27,18 @@ bool FileSizeCalculator::extractFileSize(const vespalib::GenericHeader& header, 
     uint64_t fileBitSize = header.getTag(fileBitSizeTag).asInteger();
     uint64_t fileByteSize = fileBitSize / 8;
     if (!byteAligned(fileBitSize)) {
-        LOG(error, "Bad header file size tag for %s, fileBitSize=%" PRIu64 " which is not a multiple of 8",
-            fileName.c_str(), fileBitSize);
+        LOGF(error, "Bad header file size tag for {}, fileBitSize={} which is not a multiple of 8", fileName,
+             fileBitSize);
         return false;
     }
     if (fileByteSize < headerLen) {
-        LOG(error, "Bad header file size tag for %s, fileBitSize=%" PRIu64 " but header is %zu bits",
-            fileName.c_str(), fileBitSize, headerLen * 8);
+        LOGF(error, "Bad header file size tag for {}, fileBitSize={} but header is {} bits", fileName, fileBitSize,
+             headerLen * 8);
         return false;
     }
     if (fileByteSize > fileSize) {
-        LOG(error, "Bad header file size tag for %s, fileBitSize=%" PRIu64 " but whole file size is %" PRIu64 " bits",
-            fileName.c_str(), fileBitSize, fileSize * 8);
+        LOGF(error, "Bad header file size tag for {}, fileBitSize={} but whole file size is {} bits", fileName,
+             fileBitSize, fileSize * 8);
         return false;
     }
     fileSize = fileByteSize;

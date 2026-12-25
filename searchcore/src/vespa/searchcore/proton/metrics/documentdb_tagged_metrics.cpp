@@ -2,7 +2,7 @@
 
 #include "documentdb_tagged_metrics.h"
 
-#include <vespa/vespalib/util/stringfmt.h>
+#include <format>
 
 #include <vespa/log/log.h>
 LOG_SETUP(".proton.metrics.documentdb_tagged_metrics");
@@ -182,7 +182,7 @@ DocumentDBTaggedMetrics::MatchingMetrics::RankProfileMetrics::RankProfileMetrics
       queryLatency("query_latency", {}, "Total average latency (sec) when matching and ranking a query", this) {
     softDoomFactor.set(MatchingStats::INITIAL_SOFT_DOOM_FACTOR);
     for (size_t i = 0; i < numDocIdPartitions; ++i) {
-        std::string partition(vespalib::make_string("docid_part%02ld", i));
+        auto partition = std::format("docid_part{:02}", i);
         partitions.push_back(std::make_unique<DocIdPartition>(partition, this));
     }
 }
@@ -240,7 +240,7 @@ void DocumentDBTaggedMetrics::MatchingMetrics::RankProfileMetrics::update(const 
         for (size_t i = partitions.size(); i < stats.getNumPartitions(); ++i) {
             // This loop is to handle live reconfigs that changes how many partitions(number of threads) might be used
             // per query.
-            std::string partition(vespalib::make_string("docid_part%02ld", i));
+            auto partition = std::format("docid_part{:02}", i);
             partitions.push_back(std::make_unique<DocIdPartition>(partition, this));
             LOG(info,
                 "Number of partitions has been increased to '%ld' from '%ld' previously configured. Adding part %ld",

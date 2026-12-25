@@ -5,8 +5,12 @@ import ai.vespa.metricsproxy.http.application.Node;
 import ai.vespa.metricsproxy.metric.model.MetricsPacket;
 import ai.vespa.metricsproxy.metric.model.ServiceId;
 import ai.vespa.metricsproxy.metric.model.StatusCode;
+import com.fasterxml.jackson.core.JsonGenerator;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +35,20 @@ public class GenericJsonUtil {
     private static final Logger log = Logger.getLogger(GenericJsonUtil.class.getName());
 
     private GenericJsonUtil() {
+    }
+
+    /** Writes the same json as toGenericApplicationModel(metricsByNode).serialize(out), building one node's model at a time. */
+    public static void serializeApplicationModel(Map<Node, List<MetricsPacket>> metricsByNode, OutputStream out) {
+        try (JsonGenerator generator = objectMapper().createGenerator(out)) {
+            generator.writeStartObject();
+            generator.writeArrayFieldStart("nodes");
+            for (var entry : metricsByNode.entrySet())
+                objectMapper().writeValue(generator, toGenericJsonModel(entry.getValue(), entry.getKey()));
+            generator.writeEndArray();
+            generator.writeEndObject();
+        } catch (IOException e) {
+            throw new JsonRenderingException("Could not render application nodes. Check the log for details.", e);
+        }
     }
 
     public static GenericApplicationModel toGenericApplicationModel(Map<Node, List<MetricsPacket>> metricsByNode) {
@@ -61,8 +79,8 @@ public class GenericJsonUtil {
         var genericServices = new ArrayList<GenericService>();
         packetsByService.forEach((serviceId, packets) -> {
             var genericMetricsList = packets.stream()
-                    .filter(packet -> ! (packet.metrics().isEmpty() && packet.dimensions().isEmpty()))
-                    .map(packet -> new GenericMetrics(packet.metrics(), packet.dimensions()))
+                    .filter(packet -> ! (packet.metricCount() == 0 && packet.dimensionCount() == 0))
+                    .map(GenericMetrics::new)
                     .toList();
             var genericService = packets.stream().findFirst()
                     .map(firstPacket -> new GenericService(serviceId.id,
@@ -90,6 +108,21 @@ public class GenericJsonUtil {
         } catch (IOException e) {
             log.log(WARNING, "Could not create metrics packet from string:\n" + jsonString, e);
             return List.of();
+        }
+    }
+
+    /**
+     * Returns the metrics packets in the given generic json, which may be inflated while it is read.
+     *
+     * @throws UncheckedIOException if the stream can not be read or parsed, so a bad body fails
+     *         the fetch instead of becoming an empty set of metrics
+     */
+    public static List<MetricsPacket.Builder> toMetricsPackets(InputStream json) {
+        try (json) {
+            GenericJsonModel jsonModel = objectMapper().readValue(json, GenericJsonModel.class);
+            return toMetricsPackets(jsonModel);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not create metrics packets from json", e);
         }
     }
 

@@ -72,10 +72,10 @@ schema msmarco {
 
     rank-profile word2vec_title_body_all inherits default {
         function dot_product_title() {
-            expression: sum(query(tensor)*attribute(title_word2vec))
+            sum(query(tensor)*attribute(title_word2vec))
         }
         function dot_product_body() {
-            expression: sum(query(tensor)*attribute(body_word2vec))
+            sum(query(tensor)*attribute(body_word2vec))
         }
         first-phase {
             expression: dot_product_title() + dot_product_body()
@@ -89,10 +89,10 @@ schema msmarco {
 
     rank-profile gse_title_body_all inherits default {
         function dot_product_title() {
-            expression: sum(query(tensor_gse)*attribute(title_gse))
+            sum(query(tensor_gse)*attribute(title_gse))
         }
         function dot_product_body() {
-            expression: sum(query(tensor_gse)*attribute(body_gse))
+            sum(query(tensor_gse)*attribute(body_gse))
         }
         first-phase {
             expression: dot_product_title() + dot_product_body()
@@ -106,10 +106,10 @@ schema msmarco {
 
     rank-profile bert_title_body_all inherits default {
         function dot_product_title() {
-            expression: sum(query(tensor_bert)*attribute(title_bert))
+            sum(query(tensor_bert)*attribute(title_bert))
         }
         function dot_product_body() {
-            expression: sum(query(tensor_bert)*attribute(body_bert))
+            sum(query(tensor_bert)*attribute(body_bert))
         }
         first-phase {
             expression: dot_product_title() + dot_product_body()
@@ -123,10 +123,10 @@ schema msmarco {
 
     rank-profile bm25_word2vec_title_body_all inherits default {
         function dot_product_title() {
-            expression: sum(query(tensor)*attribute(title_word2vec))
+            sum(query(tensor)*attribute(title_word2vec))
         }
         function dot_product_body() {
-            expression: sum(query(tensor)*attribute(body_word2vec))
+            sum(query(tensor)*attribute(body_word2vec))
         }
         first-phase {
             expression: bm25(title) + bm25(body) + dot_product_title() + dot_product_body()
@@ -142,10 +142,10 @@ schema msmarco {
 
     rank-profile bm25_gse_title_body_all inherits default {
         function dot_product_title() {
-            expression: sum(query(tensor_gse)*attribute(title_gse))
+            sum(query(tensor_gse)*attribute(title_gse))
         }
         function dot_product_body() {
-            expression: sum(query(tensor_gse)*attribute(body_gse))
+            sum(query(tensor_gse)*attribute(body_gse))
         }
         first-phase {
             expression: bm25(title) + bm25(body) + dot_product_title() + dot_product_body()
@@ -161,10 +161,10 @@ schema msmarco {
 
     rank-profile bm25_bert_title_body_all inherits default {
         function dot_product_title() {
-            expression: sum(query(tensor_bert)*attribute(title_bert))
+            sum(query(tensor_bert)*attribute(title_bert))
         }
         function dot_product_body() {
-            expression: sum(query(tensor_bert)*attribute(body_bert))
+            sum(query(tensor_bert)*attribute(body_bert))
         }
         first-phase {
             expression: bm25(title) + bm25(body) + dot_product_title() + dot_product_body()
@@ -180,10 +180,10 @@ schema msmarco {
 
     rank-profile listwise_bm25_bert_title_body_all inherits default {
         function dot_product_title() {
-            expression: sum(query(tensor_bert)*attribute(title_bert))
+            sum(query(tensor_bert)*attribute(title_bert))
         }
         function dot_product_body() {
-            expression: sum(query(tensor_bert)*attribute(body_bert))
+            sum(query(tensor_bert)*attribute(body_bert))
         }
         first-phase {
             expression: 0.9005951 * bm25(title) + 2.2043643 * bm25(body) + 0.13506432 * dot_product_title() + 0.5840874 * dot_product_body()
@@ -199,10 +199,10 @@ schema msmarco {
 
     rank-profile listwise_linear_bm25_gse_title_body_and inherits default {
         function dot_product_title() {
-            expression: sum(query(tensor_gse)*attribute(title_gse))
+            sum(query(tensor_gse)*attribute(title_gse))
         }
         function dot_product_body() {
-            expression: sum(query(tensor_gse)*attribute(body_gse))
+            sum(query(tensor_gse)*attribute(body_gse))
         }
         first-phase {
             expression: 0.12408562 * bm25(title) + 0.36673144 * bm25(body) + 6.2273498 * dot_product_title() + 5.671119 * dot_product_body()
@@ -218,10 +218,10 @@ schema msmarco {
 
     rank-profile listwise_linear_bm25_gse_title_body_or inherits default {
         function dot_product_title() {
-            expression: sum(query(tensor_gse)*attribute(title_gse))
+            sum(query(tensor_gse)*attribute(title_gse))
         }
         function dot_product_body() {
-            expression: sum(query(tensor_gse)*attribute(body_gse))
+            sum(query(tensor_gse)*attribute(body_gse))
         }
         first-phase {
             expression: 0.7150663 * bm25(title) + 0.9480147 * bm25(body) + 1.560068 * dot_product_title() + 1.5062317 * dot_product_body()
@@ -249,22 +249,22 @@ schema msmarco {
 
     rank-profile collect_rank_features_embeddings inherits default {
         function dot_product_title_word2vec() {
-            expression: sum(query(tensor)*attribute(title_word2vec))
+            sum(query(tensor)*attribute(title_word2vec))
         }
         function dot_product_body_word2vec() {
-            expression: sum(query(tensor)*attribute(body_word2vec))
+            sum(query(tensor)*attribute(body_word2vec))
         }
         function dot_product_title_gse() {
-            expression: sum(query(tensor_gse)*attribute(title_gse))
+            sum(query(tensor_gse)*attribute(title_gse))
         }
         function dot_product_body_gse() {
-            expression: sum(query(tensor_gse)*attribute(body_gse))
+            sum(query(tensor_gse)*attribute(body_gse))
         }
         function dot_product_title_bert() {
-            expression: sum(query(tensor_bert)*attribute(title_bert))
+            sum(query(tensor_bert)*attribute(title_bert))
         }
         function dot_product_body_bert() {
-            expression: sum(query(tensor_bert)*attribute(body_bert))
+            sum(query(tensor_bert)*attribute(body_bert))
         }
         first-phase {
             expression: random

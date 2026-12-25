@@ -11,9 +11,9 @@
 #include <vespa/vespalib/objects/objectdumper.h>
 #include <vespa/vespalib/objects/visit.h>
 #include <vespa/vespalib/util/classname.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <algorithm>
+#include <format>
 
 namespace search::queryeval {
 
@@ -21,7 +21,7 @@ std::string SearchIterator::make_id_ref_str() const {
     if (_id == 0) {
         return "[]";
     }
-    return vespalib::make_string("[%u]", _id);
+    return std::format("[{}]", _id);
 }
 
 BitVector::UP SearchIterator::get_hits(uint32_t begin_id) {

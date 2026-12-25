@@ -62,6 +62,12 @@ public interface ImmutableSDField {
     boolean wasConfiguredToDoIndexing();
 
     /**
+     * Returns the names of the index settings (e.g. "stemming") given in the struct-field block of this struct field,
+     * which only apply to a struct field index, or an empty list if none are given or this is not a struct field.
+     */
+    default List<String> getStructFieldIndexSettings() { return List.of(); }
+
+    /**
      * Returns whether this field has a single attribute with the same name as this field.
      */
     boolean hasSingleAttribute();
@@ -79,6 +85,12 @@ public interface ImmutableSDField {
     Map<String, String> getAliasToName();
 
     ScriptExpression getIndexingScript();
+
+    /**
+     * Returns the script annotating the indexed struct fields of this complex field in an indexed search cluster,
+     * or an empty script if there are none.
+     */
+    ScriptExpression getStructFieldIndexingScript();
 
     Matching getMatching();
 

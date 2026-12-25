@@ -16,8 +16,9 @@
 #include <vespa/vespalib/util/lambdatask.h>
 
 #include <cstdlib>
+#include <format>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.rtchooks");
 
 using namespace vespalib;
@@ -47,7 +48,7 @@ void RPCHooksBase::reportState(FRT_RPCRequest* req) {
     }
 
     res.emplace_back(delayed_configs_string, delayedConfigs);
-    res.emplace_back("onlineDocs", make_string("%" PRId64, numDocs));
+    res.emplace_back("onlineDocs", std::format("{}", numDocs));
 
     FRT_Values&      ret = *req->GetReturn();
     FRT_StringValue* k = ret.AddStringArray(res.size());
@@ -57,7 +58,7 @@ void RPCHooksBase::reportState(FRT_RPCRequest* req) {
         ret.SetString(&v[i], res[i].second.c_str());
     }
     for (const auto& r : res) {
-        LOG(debug, "key=%s, value=%s", r.first.c_str(), r.second.c_str());
+        LOGF(debug, "key={}, value={}", r.first, r.second);
     }
     ret.AddInt32(0);
 }
@@ -138,7 +139,7 @@ void RPCHooksBase::open(Params& params) {
     _regAPI.registerName((params.identity + "/realtimecontroller").c_str());
     _orb->Listen(params.rtcPort);
     _transport->Start();
-    LOG(debug, "started monitoring interface");
+    LOGF(debug, "started monitoring interface");
 }
 
 void RPCHooksBase::set_online() {
@@ -148,7 +149,7 @@ void RPCHooksBase::set_online() {
 RPCHooksBase::~RPCHooksBase() = default;
 
 void RPCHooksBase::close() {
-    LOG(info, "shutting down monitoring interface");
+    LOGF(info, "shutting down monitoring interface");
     _detached_requests_owner->close(); // Abort detached requests before shutting down transport
     _transport->ShutDown(true);
     // Proton destructor drains tasks scheduled on proton executor before destroying _rpcHooks.
@@ -159,7 +160,7 @@ void RPCHooksBase::letProtonDo(Executor::Task::UP task) {
 }
 
 void RPCHooksBase::triggerFlush(FRT_RPCRequest* req) {
-    LOG(info, "RPCHooksBase::triggerFlush will create detached rpc handler");
+    LOGF(info, "RPCHooksBase::triggerFlush will create detached rpc handler");
     std::chrono::steady_clock::duration timeout(610s); // 10s greater timeout than the one in vespa-proton-cmd
     auto                                set_strategy_result = _proton.trigger_flush2();
     using TriggerFlushRpcHandler = PrepareRestartRpcHandler;
@@ -172,7 +173,7 @@ void RPCHooksBase::triggerFlush(FRT_RPCRequest* req) {
 }
 
 void RPCHooksBase::prepareRestart(FRT_RPCRequest* req) {
-    LOG(info, "RPCHooksBase::prepareRestart will create detached rpc handler");
+    LOGF(info, "RPCHooksBase::prepareRestart will create detached rpc handler");
     std::chrono::steady_clock::duration timeout(610s); // 10s greater timeout than the one in vespa-proton-cmd
     auto                                set_strategy_result = _proton.prepare_restart2(0);
     using RefCountedRpcRequest = vespalib::ref_counted<FRT_RPCRequest>;
@@ -184,7 +185,7 @@ void RPCHooksBase::prepareRestart(FRT_RPCRequest* req) {
 }
 
 void RPCHooksBase::prepareRestart2(FRT_RPCRequest* req) {
-    LOG(info, "RPCHooksBase::prepareRestart2 started");
+    LOGF(info, "RPCHooksBase::prepareRestart2 started");
 
     FRT_Values&                         arg = *req->GetParams();
     uint32_t                            wait_strategy_id = arg[0]._intval32;
@@ -203,13 +204,13 @@ void RPCHooksBase::rpc_GetState(FRT_RPCRequest* req) {
     FRT_Values& arg = *req->GetParams();
     uint32_t    gen = arg[0]._intval32;
     uint32_t    timeoutMS = arg[1]._intval32;
-    LOG(debug, "RPCHooksBase::rpc_GetState(gen=%d, timeoutMS=%d)", gen, timeoutMS);
+    LOGF(debug, "RPCHooksBase::rpc_GetState(gen={}, timeoutMS={})", gen, timeoutMS);
 
     reportState(req);
 }
 
 void RPCHooksBase::rpc_GetProtonStatus(FRT_RPCRequest* req) {
-    LOG(debug, "RPCHooksBase::rpc_GetProtonStatus started");
+    LOGF(debug, "RPCHooksBase::rpc_GetProtonStatus started");
     req->Detach();
     letProtonDo(makeLambdaTask([this, req]() { getProtonStatus(req); }));
 }
@@ -240,26 +241,26 @@ void RPCHooksBase::getProtonStatus(FRT_RPCRequest* req) {
         }
         ret.SetString(&internalStates[i], report.getInternalStatesStr().c_str());
         ret.SetString(&v[i], report.getMessage().c_str());
-        LOG(debug, "component(%s), status(%s), internalState(%s), message(%s)", report.getComponent().c_str(),
-            k[i]._str, internalStates[i]._str, report.getMessage().c_str());
+        LOGF(debug, "component({}), status({}), internalState({}), message({})", report.getComponent(), k[i]._str,
+             internalStates[i]._str, report.getMessage());
     }
     req->Return();
 }
 
 void RPCHooksBase::rpc_triggerFlush(FRT_RPCRequest* req) {
-    LOG(info, "RPCHooksBase::rpc_triggerFlush started");
+    LOGF(info, "RPCHooksBase::rpc_triggerFlush started");
     req->Detach();
     letProtonDo(makeLambdaTask([this, req]() { triggerFlush(req); }));
 }
 
 void RPCHooksBase::rpc_prepareRestart(FRT_RPCRequest* req) {
-    LOG(info, "RPCHooksBase::rpc_prepareRestart started");
+    LOGF(info, "RPCHooksBase::rpc_prepareRestart started");
     req->Detach();
     letProtonDo(makeLambdaTask([this, req]() { prepareRestart(req); }));
 }
 
 void RPCHooksBase::rpc_prepareRestart2(FRT_RPCRequest* req) {
-    LOG(info, "RPCHooksBase::rpc_prepareRestart2 started");
+    LOGF(info, "RPCHooksBase::rpc_prepareRestart2 started");
     req->Detach();
     letProtonDo(makeLambdaTask([this, req]() { prepareRestart2(req); }));
 }

@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
 
 /**
  * Sidecar container configuration.
@@ -19,6 +21,9 @@ import java.util.Optional;
  * @param command Command to run in the sidecar container where the first element is the executable and the rest are arguments.
  * @param livenessProbe Health check to determine if the sidecar container is running correctly.
  * @param hasImageMirror Whether a mirrored copy of the image exists in a private registry.
+ * @param shmSizeMiB Size of /dev/shm in the sidecar container in MiB, or empty for the container runtime's default.
+ * @param memoryEstimateGiB Estimate for the memory use of the sidecar container in GiB, or empty if there is no estimate.
+ *                          Unlike {@code resources.memoryGiB()}, it does not limit the sidecar container.
  *
  * @author glebashnik
  */
@@ -31,7 +36,9 @@ public record SidecarSpec(
         Map<String, String> envs,
         List<String> command,
         Optional<SidecarProbe> livenessProbe,
-        boolean hasImageMirror) {
+        boolean hasImageMirror,
+        OptionalInt shmSizeMiB,
+        OptionalDouble memoryEstimateGiB) {
 
     public SidecarSpec {
         if (id < 0 || id > 99) { // This limit is due to hostname length restrictions.
@@ -42,6 +49,44 @@ public record SidecarSpec(
         Objects.requireNonNull(volumeMounts);
         Objects.requireNonNull(envs);
         Objects.requireNonNull(command);
+        Objects.requireNonNull(shmSizeMiB);
+        if (shmSizeMiB.isPresent() && shmSizeMiB.getAsInt() <= 0) {
+            throw new IllegalArgumentException("Sidecar /dev/shm size must be positive, was " + shmSizeMiB.getAsInt() + " MiB");
+        }
+        Objects.requireNonNull(memoryEstimateGiB);
+        if (memoryEstimateGiB.isPresent()
+                && (memoryEstimateGiB.getAsDouble() < 0 || ! Double.isFinite(memoryEstimateGiB.getAsDouble()))) {
+            throw new IllegalArgumentException(
+                    "Sidecar memory estimate must be finite and non-negative, was " + memoryEstimateGiB.getAsDouble() + " GiB");
+        }
+    }
+
+    public SidecarSpec(
+            long id,
+            String name,
+            DockerImage image,
+            SidecarResources resources,
+            List<String> volumeMounts,
+            Map<String, String> envs,
+            List<String> command,
+            Optional<SidecarProbe> livenessProbe,
+            boolean hasImageMirror,
+            OptionalInt shmSizeMiB) {
+        this(id, name, image, resources, volumeMounts, envs, command, livenessProbe, hasImageMirror, shmSizeMiB,
+             OptionalDouble.empty());
+    }
+
+    public SidecarSpec(
+            long id,
+            String name,
+            DockerImage image,
+            SidecarResources resources,
+            List<String> volumeMounts,
+            Map<String, String> envs,
+            List<String> command,
+            Optional<SidecarProbe> livenessProbe,
+            boolean hasImageMirror) {
+        this(id, name, image, resources, volumeMounts, envs, command, livenessProbe, hasImageMirror, OptionalInt.empty());
     }
 
     public SidecarSpec(
@@ -89,6 +134,8 @@ public record SidecarSpec(
         private List<String> command = List.of();
         private Optional<SidecarProbe> livenessProbe = Optional.empty();
         private boolean hasImageMirror = false;
+        private OptionalInt shmSizeMiB = OptionalInt.empty();
+        private OptionalDouble memoryEstimateGiB = OptionalDouble.empty();
 
         public Builder() {}
 
@@ -102,6 +149,8 @@ public record SidecarSpec(
             this.command = spec.command;
             this.livenessProbe = spec.livenessProbe;
             this.hasImageMirror = spec.hasImageMirror;
+            this.shmSizeMiB = spec.shmSizeMiB;
+            this.memoryEstimateGiB = spec.memoryEstimateGiB;
         }
 
         public Builder id(long id) {
@@ -169,9 +218,20 @@ public record SidecarSpec(
             return this;
         }
 
+        public Builder shmSizeMiB(int shmSizeMiB) {
+            this.shmSizeMiB = OptionalInt.of(shmSizeMiB);
+            return this;
+        }
+
+        public Builder memoryEstimateGiB(double memoryEstimateGiB) {
+            this.memoryEstimateGiB = OptionalDouble.of(memoryEstimateGiB);
+            return this;
+        }
+
         public SidecarSpec build() {
             return new SidecarSpec(
-                    id, name, image, resources, volumeMounts, envs, command, livenessProbe, hasImageMirror);
+                    id, name, image, resources, volumeMounts, envs, command, livenessProbe, hasImageMirror, shmSizeMiB,
+                    memoryEstimateGiB);
         }
     }
 }

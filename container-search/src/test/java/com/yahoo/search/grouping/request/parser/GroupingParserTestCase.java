@@ -3,6 +3,7 @@ package com.yahoo.search.grouping.request.parser;
 
 import com.yahoo.search.grouping.request.AllOperation;
 import com.yahoo.search.grouping.request.AttributeMapLookupValue;
+import com.yahoo.search.grouping.request.FastSearchMapDecodeFunction;
 import com.yahoo.search.grouping.request.EachOperation;
 import com.yahoo.search.grouping.request.GroupingOperation;
 import com.yahoo.search.grouping.request.LongValue;
@@ -58,6 +59,29 @@ public class GroupingParserTestCase {
     }
 
     @Test
+    void testFastSearchMapDecodeFunction() {
+        assertParse("all(group(fastsearchmap.decode(map.lookup)) each(output(count())))");
+        assertParse("all(group(fastsearchmap.decode(map.lookup, \":\")))", "all(group(fastsearchmap.decode(map.lookup)))");
+        assertParse("all(group(fastsearchmap.decode(map.lookup, \"=\")))");
+        assertParse("all(group(fastsearchmap.decode(map.lookup, \": \")))");
+        assertParse("all(group(fastsearchmap.decode(map.lookup, \"\")))");
+        assertParse("all(group(fastsearchmap.decode(a.b.lookup)))");
+        assertParse("all(group(fastsearchmap.decode(map.lookup)) order(-count()) each(each(output(summary()))))");
+
+        var grouping = (FastSearchMapDecodeFunction) GroupingOperation.fromString(
+                "all(group(fastsearchmap.decode(a.b.lookup, \": \")))").getGroupBy();
+        assertEquals("a.b", grouping.getFieldName());
+        assertEquals("lookup", grouping.getLookupName());
+        assertEquals("a.b.lookup", grouping.getName());
+        assertEquals(": ", grouping.getSeparator());
+
+        assertIllegalArgument("all(group(fastsearchmap.decode(map)))",
+                              "Encountered \" \")\" \")\"\" at line 1, column 35.");
+        assertIllegalArgument("all(group(fastsearchmap.decode(map.lookup, 7)))",
+                              "Encountered \" <INTEGER> \"7\"\" at line 1, column 44.");
+    }
+
+    @Test
     void testAttributeFunctions() {
         assertParse("all(group(foo) each(output(sum(attribute(bar)))))",
                 "all(group(foo) each(output(sum(attribute(bar)))))");
@@ -94,10 +118,12 @@ public class GroupingParserTestCase {
                 "cosh",
                 "count",
                 "debugwait",
+                "decode",
                 "div",
                 "docidnsspecific",
                 "each",
                 "exp",
+                "fastsearchmap",
                 "filter",
                 "fixedwidth",
                 "floor",

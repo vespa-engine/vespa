@@ -90,7 +90,7 @@ template <typename B> void SingleValueNumericPostingAttribute<B>::applyValueChan
                 T newValue = this->template applyArithmetic<T, typename Change::DataType>(
                     oldValue, change._data.getArithOperand(), change._type);
                 EnumIndex newIdx;
-                (void)dictionary.find_index(enumStore.make_comparator(newValue), newIdx);
+                (void)dictionary.find_index(enumStore.make_lookup_comparator(newValue), newIdx);
                 currEnumIndices[change._doc] = newIdx;
             }
         } else if (change._type == ChangeBase::CLEARDOC) {
@@ -122,7 +122,7 @@ std::unique_ptr<attribute::SearchContext>
 SingleValueNumericPostingAttribute<B>::getSearch(QueryTermSimple::UP                   qTerm,
                                                  const attribute::SearchContextParams& params) const {
     using BaseSC = attribute::SingleNumericEnumSearchContext<T>;
-    using SC = attribute::NumericPostingSearchContext<BaseSC, SelfType, vespalib::btree::BTreeNoLeafData>;
+    using SC = attribute::NumericPostingSearchContext<BaseSC, SelfType, void>;
     auto   docid_limit = this->getCommittedDocIdLimit();
     BaseSC base_sc(std::move(qTerm), *this, this->_enumIndices.make_read_view(docid_limit), this->_enumStore);
     return std::make_unique<SC>(std::move(base_sc), params, *this);

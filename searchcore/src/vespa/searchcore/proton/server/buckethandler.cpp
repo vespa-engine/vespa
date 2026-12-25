@@ -8,7 +8,9 @@
 #include <vespa/searchcore/proton/bucketdb/bucket_db_owner.h>
 #include <vespa/vespalib/util/lambdatask.h>
 
-#include <vespa/log/log.h>
+#include <future>
+
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.buckethandler");
 
 using document::BucketId;
@@ -31,7 +33,7 @@ void BucketHandler::performSetCurrentState(BucketId bucketId, storage::spi::Buck
         return;
     }
     bool active = (newState == storage::spi::BucketInfo::ACTIVE);
-    LOG(debug, "performSetCurrentState(%s, %s)", bucketId.toString().c_str(), (active ? "ACTIVE" : "NOT_ACTIVE"));
+    LOGF(debug, "performSetCurrentState({}, {})", bucketId.toString(), (active ? "ACTIVE" : "NOT_ACTIVE"));
     _ready->setBucketState(bucketId, active);
     for (const auto& ch : _changedHandlers) {
         ch->notifyBucketStateChanged(bucketId, newState);
@@ -54,6 +56,14 @@ void BucketHandler::deactivateAllActiveBuckets() {
     }
 }
 
+void BucketHandler::drain_pending_spi_operations() {
+    // Drain queued tasks for earlier spi operations (e.g. delete bucket or set active state on bucket)
+    std::promise<void> promise;
+    auto               future = promise.get_future();
+    _executor.execute(makeLambdaTask([&promise]() { promise.set_value(); }));
+    future.wait();
+}
+
 BucketHandler::BucketHandler(vespalib::Executor& executor)
     : IClusterStateChangedHandler(),
       IBucketStateChangedNotifier(),
@@ -62,7 +72,7 @@ BucketHandler::BucketHandler(vespalib::Executor& executor)
       _changedHandlers(),
       _nodeUp(false),
       _nodeMaintenance(false) {
-    LOG(spam, "BucketHandler::BucketHandler");
+    LOGF(spam, "BucketHandler::BucketHandler");
 }
 
 BucketHandler::~BucketHandler() {
@@ -76,7 +86,7 @@ void BucketHandler::setReadyBucketHandler(documentmetastore::IBucketHandler& rea
 void BucketHandler::handleListBuckets(IBucketIdListResultHandler& resultHandler) {
     // Called by SPI thread.
     // BucketDBOwner ensures synchronization between SPI thread and
-    // master write thread in document database.
+    // document db main executor thread.
     BucketIdListResult::List buckets = _ready->getBucketDB().takeGuard()->getBuckets();
     resultHandler.handle(BucketIdListResult(std::move(buckets)));
 }
@@ -91,9 +101,9 @@ void BucketHandler::handleSetCurrentState(const BucketId& bucketId, storage::spi
 void BucketHandler::handleGetBucketInfo(const Bucket& bucket, IBucketInfoResultHandler& resultHandler) {
     // Called by SPI thread.
     // BucketDBOwner ensures synchronization between SPI thread and
-    // master write thread in document database.
+    // document db main executor thread.
     BucketInfo bucketInfo = _ready->getBucketDB().takeGuard()->cachedGetBucketInfo(bucket);
-    LOG(spam, "handleGetBucketInfo(%s): %s", bucket.toString().c_str(), bucketInfo.toString().c_str());
+    LOGF(spam, "handleGetBucketInfo({}): {}", bucket.toString(), bucketInfo.toString());
     resultHandler.handle(BucketInfoResult(bucketInfo));
 }
 
@@ -104,8 +114,8 @@ bool BucketHandler::hasBucket(const storage::spi::Bucket& bucket) {
 void BucketHandler::handleListActiveBuckets(IBucketIdListResultHandler& resultHandler) {
     // Called by SPI thread.
     // BucketDBOwner ensures synchronization between SPI thread and
-    // master write thread in document database.
-
+    // document db main executor thread.
+    drain_pending_spi_operations();
     resultHandler.handle(BucketIdListResult(_ready->getBucketDB().takeGuard()->getActiveBuckets()));
 }
 
@@ -127,8 +137,8 @@ void BucketHandler::notifyClusterStateChanged(const std::shared_ptr<IBucketState
     bool oldNodeMaintenance = _nodeMaintenance;
     _nodeUp = newCalc->nodeUp(); // Up, Retired or Initializing
     _nodeMaintenance = newCalc->nodeMaintenance();
-    LOG(spam, "notifyClusterStateChanged; up: %s -> %s, maintenance: %s -> %s", bool_str(oldNodeUp),
-        bool_str(_nodeUp), bool_str(oldNodeMaintenance), bool_str(_nodeMaintenance));
+    LOGF(spam, "notifyClusterStateChanged; up: {} -> {}, maintenance: {} -> {}", bool_str(oldNodeUp),
+         bool_str(_nodeUp), bool_str(oldNodeMaintenance), bool_str(_nodeMaintenance));
     if (_nodeMaintenance) {
         return; // Don't deactivate buckets in maintenance mode; let query traffic drain away naturally.
     }

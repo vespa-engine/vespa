@@ -12,12 +12,12 @@
 #include <vespa/searchlib/fef/test/plugin/setup.h>
 #include <vespa/searchlib/test/ft_test_app_base.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <iomanip>
 #include <sstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("nativerank_test");
 
 using namespace search::fef;
@@ -54,8 +54,8 @@ protected:
         ANAM(int32_t aw, uint32_t tw = 100, uint32_t fw = 100, uint32_t id = 1)
             : attributeWeight(aw), termWeight(tw), fieldWeight(fw), docId(id) {}
         std::string toString() const {
-            return vespalib::make_string("aw(%d), tw(%u), fw(%u), id(%u)", attributeWeight, termWeight.percent(),
-                                         fieldWeight, docId);
+            return std::format("aw({}), tw({}), fw({}), id({})", attributeWeight, termWeight.percent(), fieldWeight,
+                               docId);
         }
     };
 
@@ -275,7 +275,7 @@ TEST_F(NativeRankTest, test_native_field_match) {
 
 bool NativeRankTest::assertNativeFieldMatch(feature_t score, const std::string& query, const std::string& field,
                                             const Properties& props, uint32_t docId) {
-    LOG(info, "assertNativeFieldMatch(%f, '%s', '%s')", score, query.c_str(), field.c_str());
+    LOGF(info, "assertNativeFieldMatch({}, '{}', '{}')", score, query, field);
 
     // Setup feature test.
     std::string   feature = "nativeFieldMatch";
@@ -287,10 +287,10 @@ bool NativeRankTest::assertNativeFieldMatch(feature_t score, const std::string& 
     ft.getIndexEnv().getTableManager().addFactory(ITableFactory::SP(new FunctionTableFactory(256)));
     ft.getIndexEnv().getProperties().add(
         "nativeFieldMatch.firstOccurrenceTable",
-        vespalib::make_string("linear(-10,100,%zu)", std::max((size_t)6, index["foo"].size())));
+        std::format("linear(-10,100,{})", std::max(static_cast<size_t>(6), index["foo"].size())));
     ft.getIndexEnv().getProperties().add(
         "nativeFieldMatch.occurrenceCountTable",
-        vespalib::make_string("linear(10,0,%zu)", std::max((size_t)6, index["foo"].size()) + 1));
+        std::format("linear(10,0,{})", std::max(static_cast<size_t>(6), index["foo"].size()) + 1));
     ft.getIndexEnv().getProperties().add("nativeRank.useTableNormalization", "false"); // make it easier to test
     ft.getIndexEnv().getProperties().import(props);
     FT_SETUP(ft, FtUtil::toQuery(query), index, 1);
@@ -402,7 +402,7 @@ TEST_F(NativeRankTest, test_native_attribute_match) {
 
 bool NativeRankTest::assertNativeAttributeMatch(feature_t score, const ANAM& t1, const ANAM& t2,
                                                 const Properties& props) {
-    LOG(info, "assertNativeAttributeMatch(%f, '%s', '%s')", score, t1.toString().c_str(), t2.toString().c_str());
+    LOGF(info, "assertNativeAttributeMatch({}, '{}', '{}')", score, t1.toString(), t2.toString());
     std::string   feature = "nativeAttributeMatch";
     FtFeatureTest ft(_factory, feature);
     ft.getIndexEnv().getBuilder().addField(FieldType::ATTRIBUTE, CollectionType::WEIGHTEDSET, "foo");
@@ -410,8 +410,8 @@ bool NativeRankTest::assertNativeAttributeMatch(feature_t score, const ANAM& t1,
     ft.getIndexEnv().getTableManager().addFactory(ITableFactory::SP(new FunctionTableFactory(256)));
     ft.getIndexEnv().getProperties().add("nativeAttributeMatch.weightTable.foo", "linear(1,0)");
     ft.getIndexEnv().getProperties().add("nativeAttributeMatch.weightTable.bar", "linear(2,0)");
-    ft.getIndexEnv().getProperties().add("vespa.fieldweight.foo", vespalib::make_string("%u", t1.fieldWeight));
-    ft.getIndexEnv().getProperties().add("vespa.fieldweight.bar", vespalib::make_string("%u", t2.fieldWeight));
+    ft.getIndexEnv().getProperties().add("vespa.fieldweight.foo", std::format("{}", t1.fieldWeight));
+    ft.getIndexEnv().getProperties().add("vespa.fieldweight.bar", std::format("{}", t2.fieldWeight));
     ft.getIndexEnv().getProperties().add("nativeRank.useTableNormalization", "false"); // make it easier to test
     ft.getIndexEnv().getProperties().import(props);
     bool failure = false;
@@ -724,7 +724,7 @@ bool NativeRankTest::assertNativeProximity(feature_t score, const std::string& q
         os << ", legacy_element_gap=" << property.get();
     }
     SCOPED_TRACE(os.str());
-    LOG(info, "%s", os.str().c_str());
+    LOGF(info, "{}", os.str());
 
     // Setup feature test.
     std::string   feature = "nativeProximity";
@@ -844,17 +844,15 @@ TEST_F(NativeRankTest, test_native_rank) {
 
 bool NativeRankTest::assertNativeRank(feature_t score, feature_t fieldMatchWeight, feature_t attributeMatchWeight,
                                       feature_t proximityWeight) {
-    LOG(info, "assertNativeRank(%f, %f, %f, %f)", score, fieldMatchWeight, attributeMatchWeight, proximityWeight);
+    LOGF(info, "assertNativeRank({}, {}, {}, {})", score, fieldMatchWeight, attributeMatchWeight, proximityWeight);
 
     // Setup feature test.
     std::string   feature = "nativeRank";
     FtFeatureTest ft(_factory, feature);
 
-    ft.getIndexEnv().getProperties().add("nativeRank.fieldMatchWeight",
-                                         vespalib::make_string("%f", fieldMatchWeight));
-    ft.getIndexEnv().getProperties().add("nativeRank.attributeMatchWeight",
-                                         vespalib::make_string("%f", attributeMatchWeight));
-    ft.getIndexEnv().getProperties().add("nativeRank.proximityWeight", vespalib::make_string("%f", proximityWeight));
+    ft.getIndexEnv().getProperties().add("nativeRank.fieldMatchWeight", std::format("{}", fieldMatchWeight));
+    ft.getIndexEnv().getProperties().add("nativeRank.attributeMatchWeight", std::format("{}", attributeMatchWeight));
+    ft.getIndexEnv().getProperties().add("nativeRank.proximityWeight", std::format("{}", proximityWeight));
 
     ft.getOverrides().add("nativeFieldMatch", "90");
     ft.getOverrides().add("nativeAttributeMatch", "60");

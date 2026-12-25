@@ -13,7 +13,8 @@
 #include <vespa/searchlib/fef/properties.h>
 #include <vespa/vespalib/locale/c.h>
 #include <vespa/vespalib/util/stash.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using namespace search::fef;
 using CollectionType = FieldInfo::CollectionType;
@@ -37,7 +38,7 @@ FieldMatchExecutorSharedState::FieldMatchExecutorSharedState(const IQueryEnviron
                                                              const FieldInfo& field, const fieldmatch::Params& params)
     : Anything(),
       _splitter_env(query_env, field.id()),
-      _cmp_shared_state(vespalib::make_string("fieldMatch(%s)", field.name().c_str()), _splitter_env, field, params) {
+      _cmp_shared_state(std::format("fieldMatch({})", field.name()), _splitter_env, field, params) {
 }
 
 FieldMatchExecutorSharedState::~FieldMatchExecutorSharedState() = default;
@@ -64,7 +65,7 @@ FieldMatchExecutor::FieldMatchExecutor(const FieldMatchExecutorSharedState& shar
 }
 
 void FieldMatchExecutor::execute(uint32_t docId) {
-    // LOG(info, "execute for field '%s' and docId(%u)", _field.name().c_str(), docId);
+    // LOGF(info, "execute for field '{}' and docId({})", _field.name(), docId);
 
     _splitter.update();
     _cmp.reset(docId);
@@ -76,7 +77,7 @@ void FieldMatchExecutor::execute(uint32_t docId) {
     bool runCmp =
         (simple.getMatches() > 0 && simple.getMatchesWithPosOcc() > 0 && !simple.getMatchWithInvalidFieldLength());
 
-    // LOG(info, "runCmp(%s), simpleMetrics(%s)", runCmp ? "true" : "false", simple.toString().c_str());
+    // LOGF(info, "runCmp({}), simpleMetrics({})", runCmp, simple.toString());
 
     if (runCmp) {
         _cmp.run();

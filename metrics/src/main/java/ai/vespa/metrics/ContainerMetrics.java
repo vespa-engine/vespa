@@ -53,13 +53,14 @@ public enum ContainerMetrics implements VespaMetrics {
     JDISC_HTTP_SSL_HANDSHAKE_FAILURE_INCOMPATIBLE_CHIFERS("jdisc.http.ssl.handshake.failure.incompatible_chifers", Unit.OPERATION, "JDISC HTTP SSL Handshake failures due to incompatible chifers"),
     JDISC_HTTP_SSL_HANDSHAKE_FAILURE_CONNECTION_CLOSED("jdisc.http.ssl.handshake.failure.connection_closed", Unit.OPERATION, "JDISC HTTP SSL Handshake failures due to connection closed"),
     JDISC_HTTP_SSL_HANDSHAKE_FAILURE_UNKNOWN("jdisc.http.ssl.handshake.failure.unknown", Unit.OPERATION, "JDISC HTTP SSL Handshake failures for unknown reason"),
+    JDISC_HTTP_SSL_HANDSHAKE_SUCCESS("jdisc.http.ssl.handshake.success", Unit.OPERATION, "JDISC HTTP SSL Handshakes completed successfully, by TLS version and cipher suite"),
 
     JDISC_HTTP_LATENCY("jdisc.http.latency", Unit.MILLISECOND, "Request latency including the HTTP layer"),
     JDISC_HTTP_TIME_TO_FIRST_BYTE("jdisc.http.time_to_first_byte", Unit.MILLISECOND, "Time from request has been received by the server until the first byte is returned to the client"),
     JDISC_HTTP_REQUEST_PREMATURELY_CLOSED("jdisc.http.request.prematurely_closed", Unit.REQUEST, "HTTP requests prematurely closed"),
     JDISC_HTTP_REQUEST_REQUESTS_PER_CONNECTION("jdisc.http.request.requests_per_connection", Unit.REQUEST, "HTTP requests per connection"),
     JDISC_HTTP_REQUEST_URI_LENGTH("jdisc.http.request.uri_length", Unit.BYTE, "HTTP URI length"),
-    JDISC_HTTP_REQUEST_CONTENT_SIZE("jdisc.http.request.content_size", Unit.BYTE, "HTTP request content size"),
+    JDISC_HTTP_REQUEST_CONTENT_SIZE("jdisc.http.request.content_size", Unit.BYTE, "HTTP request body size, one sample per request. For gzip-encoded requests this is the decompressed size, not the bytes on the wire"),
     JDISC_HTTP_REQUESTS("jdisc.http.requests", Unit.REQUEST, "HTTP requests"),
     JDISC_HTTP_REQUESTS_STATUS("jdisc.http.requests.status", Unit.REQUEST, "Number of requests to the built-in status handler"),
 
@@ -86,7 +87,7 @@ public enum ContainerMetrics implements VespaMetrics {
     SERVER_NUM_OPEN_CONNECTIONS("serverNumOpenConnections", Unit.CONNECTION, "The number of currently open connections"),
     SERVER_NUM_CONNECTIONS("serverNumConnections", Unit.CONNECTION, "The total number of connections opened"),
 
-    SERVER_BYTES_RECEIVED("serverBytesReceived", Unit.BYTE, "The number of bytes received by the server"),
+    SERVER_BYTES_RECEIVED("serverBytesReceived", Unit.BYTE, "Request body bytes received by the server, one sample per body chunk. For gzip-encoded requests these are decompressed bytes, not the bytes on the wire"),
     SERVER_BYTES_SENT("serverBytesSent", Unit.BYTE, "The number of bytes sent from the server"),
 
     HANDLED_REQUESTS("handled.requests", Unit.OPERATION, "The number of requests handled per metrics snapshot"),

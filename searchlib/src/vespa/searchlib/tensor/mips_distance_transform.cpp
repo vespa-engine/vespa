@@ -86,6 +86,13 @@ BoundDistanceFunction::UP QuantizedMipsDistanceFunctionFactory::for_query_vector
         lhs, *_sq_norm_store, _dimensions, _bits, _seed);
 }
 
+BoundDistanceFunction::UP
+QuantizedMipsDistanceFunctionFactory::for_query_vector_with_quantization(TypedCells lhs) const {
+    using DFT = BoundMipsDistanceFunction<ImplicitQuantizedLhsDistanceFunctionVectorAccess, false>;
+    return std::make_unique<DFT>(lhs, *_sq_norm_store, _dimensions, _bits, _seed,
+                                 vespalib::quant::QuantMode::InnerProduct);
+}
+
 BoundDistanceFunction::UP QuantizedMipsDistanceFunctionFactory::for_insertion_vector(TypedCells lhs) const {
     return std::make_unique<BoundMipsDistanceFunction<QuantizedLhsAndRhsVectorAccess, true>>(
         lhs, *_sq_norm_store, _dimensions, _bits, _seed);

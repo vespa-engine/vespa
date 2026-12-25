@@ -5,6 +5,7 @@ import com.yahoo.component.annotation.Inject;
 import com.yahoo.component.chain.dependencies.After;
 import com.yahoo.component.chain.dependencies.Before;
 import com.yahoo.component.chain.dependencies.Provides;
+import com.yahoo.prelude.IndexFacts;
 import com.yahoo.processing.IllegalInputException;
 import com.yahoo.search.grouping.request.AttributeMapLookupValue;
 import com.yahoo.vespa.config.search.AttributesConfig;
@@ -26,7 +27,8 @@ import static com.yahoo.search.grouping.GroupingQueryParser.SELECT_PARAMETER_PAR
 /**
  * This searcher ensure that all {@link GroupingRequest} objects attached to a {@link Query} makes sense to the search
  * cluster for which this searcher has been deployed. This searcher uses exceptions to signal invalid grouping
- * requests.
+ * requests. Field aliases are accepted where attribute names are expected; they are replaced by the attribute names
+ * by {@link com.yahoo.search.grouping.vespa.GroupingRewriteSearcher}.
  *
  * @author Simon Thoresen Hult
  */
@@ -39,7 +41,7 @@ public class GroupingValidator extends Searcher {
     public static final CompoundName PARAM_ENABLED = CompoundName.from("validate_" + GroupingQueryParser.PARAM_REQUEST);
     private final HashMap<String, AttributesConfig.Attribute> attributes = new HashMap<>();
     private final String clusterName;
-    private final boolean enabled;
+    private final boolean streamingMode;
 
     /**
      * Constructs a new instance of this searcher with the given component id and config.
@@ -48,7 +50,7 @@ public class GroupingValidator extends Searcher {
      */
     @Inject
     public GroupingValidator(ClusterConfig clusterConfig, AttributesConfig attributesConfig) {
-        enabled = (clusterConfig.indexMode() != ClusterConfig.IndexMode.Enum.STREAMING);
+        streamingMode = (clusterConfig.indexMode() == ClusterConfig.IndexMode.Enum.STREAMING);
         clusterName = clusterConfig.clusterName();
         for (AttributesConfig.Attribute attr : attributesConfig.attribute()) {
             attributes.put(attr.name(), attr);
@@ -57,12 +59,14 @@ public class GroupingValidator extends Searcher {
 
     @Override
     public Result search(Query query, Execution execution) {
-        if (enabled && query.properties().getBoolean(PARAM_ENABLED, true)) {
-            ExpressionVisitor visitor = new MyVisitor();
-            for (GroupingRequest req : query.getSelect().getGrouping())
-                req.getRootOperation().visitExpressions(visitor);
-        }
+        if ( ! streamingMode && query.properties().getBoolean(PARAM_ENABLED, true))
+            visitExpressions(query, new MyVisitor(query, execution.context().getIndexFacts()));
         return execution.search(query);
+    }
+
+    private static void visitExpressions(Query query, ExpressionVisitor visitor) {
+        for (GroupingRequest req : query.getSelect().getGrouping())
+            req.getRootOperation().visitExpressions(visitor);
     }
 
     static private String datatypeAsString(AttributesConfig.Attribute attribute) {
@@ -73,8 +77,6 @@ public class GroupingValidator extends Searcher {
         return switch (datatype) {
             case STRING -> "string";
             case BOOL -> "bool";
-            case UINT2 -> "uint2";
-            case UINT4 -> "uint4";
             case INT8 -> "byte";
             case INT16 -> "short";
             case INT32 -> "int";
@@ -150,6 +152,21 @@ public class GroupingValidator extends Searcher {
 
     private class MyVisitor implements ExpressionVisitor {
 
+        private final Query query;
+        private final IndexFacts indexFacts;
+        private IndexFacts.Session session = null; // created on first use, as most names are attribute names
+
+        MyVisitor(Query query, IndexFacts indexFacts) {
+            this.query = query;
+            this.indexFacts = indexFacts;
+        }
+
+        private String attributeName(String name) {
+            if (attributes.containsKey(name)) return name;
+            if (session == null) session = indexFacts.newSession(query);
+            return session.getCanonicName(name);
+        }
+
         @Override
         public void visitExpression(GroupingExpression exp) {
             if (exp instanceof AttributeMapLookupValue mapLookup) {
@@ -159,8 +176,8 @@ public class GroupingValidator extends Searcher {
                     verifyHasAttribute(mapLookup.getKeySourceAttribute(), true);
                     verifyCompatibleAttributeTypes(mapLookup.getKeyAttribute(), mapLookup.getKeySourceAttribute());
                 }
-            } else if (exp instanceof AttributeValue) {
-                verifyHasAttribute(((AttributeValue) exp).getAttributeName(), false);
+            } else if (exp instanceof AttributeValue value) {
+                verifyHasAttribute(attributeName(value.getAttributeName()), false);
             }
         }
     }

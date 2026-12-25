@@ -22,16 +22,16 @@
 #include <charconv>
 #include <exception>
 #include <filesystem>
+#include <format>
 #include <future>
 #include <system_error>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".search.filechunk");
 
 using vespalib::CpuUsage;
 using vespalib::GenerationGuard;
 using vespalib::GenericHeader;
-using vespalib::getErrorString;
 
 namespace search {
 
@@ -42,8 +42,6 @@ constexpr size_t  ENTRY_BIAS_SIZE = 8;
 const std::string DOC_ID_LIMIT_KEY("docIdLimit");
 
 } // namespace
-
-using vespalib::make_string;
 
 FileChunk::ChunkInfo::ChunkInfo(uint64_t offset, uint32_t size, uint64_t lastSerial) noexcept
     : _lastSerial(lastSerial), _offset(offset), _size(size) {
@@ -174,10 +172,10 @@ void FileChunk::updateLidMap(const unique_lock& guard, ISetLid& ds, uint64_t ser
             chunkMeta.deserialize(is);
             chunkMeta.fill(is);
             if ((count == 0) && (chunkMeta.getLastSerial() < serialNum)) {
-                LOG(warning,
-                    "last serial num(%" PRIu64 ") from previous file is bigger than my first(%" PRIu64
-                    "). That is odd.Current filename is '%s'",
-                    serialNum, chunkMeta.getLastSerial(), _idxFileName.c_str());
+                LOGF(warning,
+                     "last serial num({}) from previous file is bigger than my first({}). "
+                     "That is odd.Current filename is '{}'",
+                     serialNum, chunkMeta.getLastSerial(), _idxFileName);
                 serialNum = chunkMeta.getLastSerial();
             }
             CHECK(serialNum <= chunkMeta.getLastSerial());
@@ -185,9 +183,9 @@ void FileChunk::updateLidMap(const unique_lock& guard, ISetLid& ds, uint64_t ser
             CHECK(serialNum >= _lastPersistedSerialNum.load(std::memory_order_relaxed));
             _lastPersistedSerialNum.store(serialNum, std::memory_order_relaxed);
         } catch (const vespalib::IllegalStateException& e) {
-            LOG(warning, "Exception deserializing idx file : %s", e.what());
-            LOG(warning, "File '%s' seems to be partially truncated. Will truncate from size=%" PRId64 " to %" PRId64,
-                _idxFileName.c_str(), fileSize, lastKnownGoodPos);
+            LOGF(warning, "Exception deserializing idx file : {}", e.what());
+            LOGF(warning, "File '{}' seems to be partially truncated. Will truncate from size={} to {}", _idxFileName,
+                 fileSize, lastKnownGoodPos);
             FastOS_File toTruncate(_idxFileName.c_str());
             if (toTruncate.OpenReadWrite()) {
                 if (toTruncate.SetSize(lastKnownGoodPos)) {
@@ -230,25 +228,25 @@ uint64_t FileChunk::handleChunk(const unique_lock& guard, ISetLid& ds, uint32_t 
 
 void FileChunk::enableRead() {
     if (_tune._randRead.getWantDirectIO()) {
-        LOG(debug, "enableRead(): DirectIORandRead: file='%s'", _dataFileName.c_str());
+        LOGF(debug, "enableRead(): DirectIORandRead: file='{}'", _dataFileName);
         _file = std::make_unique<DirectIORandRead>(_dataFileName);
     } else if (_tune._randRead.getWantMemoryMap()) {
         const int mmapFlags(_tune._randRead.getMemoryMapFlags());
         const int fadviseOptions(_tune._randRead.getAdvise());
         if (frozen()) {
-            LOG(debug, "enableRead(): MMapRandRead: file='%s'", _dataFileName.c_str());
+            LOGF(debug, "enableRead(): MMapRandRead: file='{}'", _dataFileName);
             _file = std::make_unique<MMapRandRead>(_dataFileName, mmapFlags, fadviseOptions);
         } else {
-            LOG(debug, "enableRead(): MMapRandReadDynamic: file='%s'", _dataFileName.c_str());
+            LOGF(debug, "enableRead(): MMapRandReadDynamic: file='{}'", _dataFileName);
             _file = std::make_unique<MMapRandReadDynamic>(_dataFileName, mmapFlags, fadviseOptions);
         }
     } else {
-        LOG(debug, "enableRead(): NormalRandRead: file='%s'", _dataFileName.c_str());
+        LOGF(debug, "enableRead(): NormalRandRead: file='{}'", _dataFileName);
         _file = std::make_unique<NormalRandRead>(_dataFileName);
     }
     _dataHeaderLen = readDataHeader(*_file);
     if (_dataHeaderLen == 0u) {
-        throw std::runtime_error(make_string("bad file header: %s", _dataFileName.c_str()));
+        throw std::runtime_error(std::format("bad file header: {}", _dataFileName));
     }
 }
 
@@ -466,9 +464,8 @@ void FileChunk::writeDocIdLimit(vespalib::GenericHeader& header, uint32_t docIdL
 
 void FileChunk::verify(bool reportOnly) const {
     (void)reportOnly;
-    LOG(info, "Verifying file '%s' with fileid '%u'. erased-count='%zu' and erased-bytes='%zu'. diskFootprint='%zu'",
-        _name.c_str(), _fileId.getId(), getErasedCount(), getErasedBytes(),
-        _diskFootprint.load(std::memory_order_relaxed));
+    LOGF(info, "Verifying file '{}' with fileid '{}'. erased-count='{}' and erased-bytes='{}'. diskFootprint='{}'",
+         _name, _fileId.getId(), getErasedCount(), getErasedBytes(), _diskFootprint.load(std::memory_order_relaxed));
     uint64_t lastSerial(0);
     size_t   chunkId(0);
     bool     errorInPrev(false);
@@ -480,14 +477,14 @@ void FileChunk::verify(bool reportOnly) const {
             CHECK(chunk.getLastSerial() >= lastSerial);
             lastSerial = chunk.getLastSerial();
             if (errorInPrev) {
-                LOG(error, "Last serial number in first good chunk is %" PRIu64, chunk.getLastSerial());
+                LOGF(error, "Last serial number in first good chunk is {}", chunk.getLastSerial());
                 errorInPrev = false;
             }
         } catch (const std::exception& e) {
-            LOG(error,
-                "Errors in chunk number %zu/%zu at file offset %" PRIu64 " and size %u."
-                " Last known good serial number = %" PRIu64 "\n.Got Exception : %s",
-                chunkId, _chunkInfo.size(), ci.getOffset(), ci.getSize(), lastSerial, e.what());
+            LOGF(error,
+                 "Errors in chunk number {}/{} at file offset {} and size {}. "
+                 "Last known good serial number = {}\n.Got Exception : {}",
+                 chunkId, _chunkInfo.size(), ci.getOffset(), ci.getSize(), lastSerial, e.what());
             errorInPrev = true;
         }
     }

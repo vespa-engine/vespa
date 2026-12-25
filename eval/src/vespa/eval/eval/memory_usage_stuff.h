@@ -13,7 +13,7 @@ template <typename T> MemoryUsage self_memory_usage() {
 }
 
 template <typename V> MemoryUsage vector_extra_memory_usage(const V& vec) {
-    using T = typename V::value_type;
+    using T = V::value_type;
     MemoryUsage usage;
     usage.incAllocatedBytes(sizeof(T) * vec.capacity());
     usage.incUsedBytes(sizeof(T) * vec.size());

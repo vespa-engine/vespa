@@ -17,21 +17,19 @@
 
 #include <vespa/vespalib/stllike/hash_map.hpp>
 
+#include <format>
 #include <fstream>
 #include <set>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".documenttyperepo");
 
 using std::fstream;
-using std::make_pair;
-using std::pair;
 using std::string;
 using std::unique_ptr;
 using std::vector;
 using vespalib::hash_map;
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 
 namespace document {
 
@@ -97,18 +95,18 @@ bool Repo::addDataType(const DataType& type) {
             return false; // Redefinition of identical type is ok.
         }
         throw IllegalArgumentException(
-            make_string("Redefinition of data type %d, \"%s\". Previously defined as \"%s\".", type.getId(),
-                        type.getName().c_str(), data_type->getName().c_str()));
+            std::format("Redefinition of data type {}, \"{}\". Previously defined as \"{}\".", type.getId(),
+                        type.getName(), data_type->getName()));
     }
     const DataType*& data_type_by_name = _name_map[type.getName()];
     if (data_type_by_name) {
         throw IllegalArgumentException(
-            make_string("Redefinition of data type \"%s\", with id %d. Previously defined with id %d.",
-                        type.getName().c_str(), type.getId(), data_type_by_name->getId()));
+            std::format("Redefinition of data type \"{}\", with id {}. Previously defined with id {}.",
+                        type.getName(), type.getId(), data_type_by_name->getId()));
     }
     data_type = &type;
     data_type_by_name = &type;
-    LOG(spam, "Added data type to repo: %s [%d]", type.getName().c_str(), type.getId());
+    LOGF(spam, "Added data type to repo: {} [{}]", type.getName(), type.getId());
     return true;
 }
 
@@ -144,7 +142,7 @@ const DataType& Repo::findOrThrow(int32_t id) const {
     if (type) {
         return *type;
     }
-    throw IllegalArgumentException(make_string("Unknown datatype %d", id));
+    throw IllegalArgumentException(std::format("Unknown datatype {}", id));
 }
 
 const DataType& Repo::findOrThrowOrCreate(int32_t id, const string& detailedType) {
@@ -177,8 +175,8 @@ AnnotationType* AnnotationTypeRepo::addAnnotationType(AnnotationType::UP type) {
     if (a_type) {
         if (*type != *a_type) {
             throw IllegalArgumentException(
-                make_string("Redefinition of annotation type %d, \"%s\". Previously defined as \"%s\".",
-                            type->getId(), type->getName().c_str(), a_type->getName().c_str()));
+                std::format("Redefinition of annotation type {}, \"{}\". Previously defined as \"{}\".",
+                            type->getId(), type->getName(), a_type->getName()));
         }
     } else {
         a_type = type.get();
@@ -194,9 +192,9 @@ void AnnotationTypeRepo::setAnnotationDataType(int32_t id, const DataType& d) {
         annotation_type->setDataType(d);
     } else if (!annotation_type->getDataType()->equals(d)) {
         throw IllegalArgumentException(
-            make_string("Redefinition of annotation type %d, \"%s\" = '%s'. Previously defined as '%s'.",
-                        annotation_type->getId(), annotation_type->getName().c_str(),
-                        annotation_type->getDataType()->toString().c_str(), d.toString().c_str()));
+            std::format("Redefinition of annotation type {}, \"{}\" = '{}'. Previously defined as '{}'.",
+                        annotation_type->getId(), annotation_type->getName(),
+                        annotation_type->getDataType()->toString(), d.toString()));
     }
 }
 
@@ -251,7 +249,7 @@ void setAnnotationDataTypes(const vector<DocumenttypesConfig::Documenttype::Anno
 using Datatype = DocumenttypesConfig::Documenttype::Datatype;
 
 void addField(const Datatype::Sstruct::Field& field, Repo& repo, StructDataType& struct_type) {
-    LOG(spam, "Adding field %s to %s", field.name.c_str(), struct_type.getName().c_str());
+    LOGF(spam, "Adding field {} to {}", field.name, struct_type.getName());
     const DataType& field_type = repo.findOrThrowOrCreate(field.datatype, field.detailedtype);
     struct_type.addField(Field(field.name, field.id, field_type));
 }
@@ -269,25 +267,25 @@ void addStruct(int32_t id, const Datatype::Sstruct& s, Repo& repo) {
     } else if (name.rfind(".header") != std::string::npos) {
         const DataType* existing = repo.lookup(name);
         if (existing) {
-            LOG(spam, "Reusing id %u from body struct since its fields have already been inserted",
-                existing->getId());
+            LOGF(spam, "Reusing id {} from body struct since its fields have already been inserted",
+                 existing->getId());
             id = existing->getId();
         }
         useUglyStructHack = true;
     }
 
-    LOG(debug, "Adding struct type %s (%s) with id %u", s.name.c_str(), name.c_str(), id);
+    LOGF(debug, "Adding struct type {} ({}) with id {}", s.name, name, id);
 
     StructDataType::UP struct_type_ap;
     StructDataType*    struct_type;
     const DataType*    existing = repo.lookup(name);
     if (useUglyStructHack && existing) {
-        LOG(spam, "Type %s already existed", name.c_str());
+        LOGF(spam, "Type {} already existed", name);
         const StructDataType& cdt = dynamic_cast<const StructDataType&>(*existing);
         struct_type = const_cast<StructDataType*>(&cdt);
     } else {
         const DataType* existing_retry = repo.lookup(id);
-        LOG(spam, "Type %s not found, adding it", name.c_str());
+        LOGF(spam, "Type {} not found, adding it", name);
         struct_type_ap = std::make_unique<StructDataType>(name, id);
         struct_type = struct_type_ap.get();
         repo.addDataType(std::move(struct_type_ap));
@@ -321,7 +319,7 @@ void addMap(int32_t id, const Datatype::Map& m, Repo& repo) {
 void addAnnotationRef(int32_t id, const Datatype::Annotationref& a, Repo& r, const AnnotationTypeRepo& annotations) {
     const AnnotationType* type = annotations.lookup(a.annotation.id);
     if (!type) {
-        throw IllegalArgumentException(make_string("Unknown AnnotationType %d", a.annotation.id));
+        throw IllegalArgumentException(std::format("Unknown AnnotationType {}", a.annotation.id));
     }
     r.addDataType(std::make_unique<AnnotationReferenceDataType>(*type, id));
 }
@@ -341,7 +339,7 @@ void addDataType(const Datatype& type, Repo& repo, const AnnotationTypeRepo& a_r
         return addAnnotationRef(type.id, type.annotationref, repo, a_repo);
     default:
         throw IllegalArgumentException(
-            make_string("Unknown datatype type %d for id %d", static_cast<int>(type.type), type.id));
+            std::format("Unknown datatype type {} for id {}", static_cast<int>(type.type), type.id));
     }
 }
 
@@ -381,7 +379,7 @@ const DataTypeRepo& lookupRepo(int32_t id, const DocumentTypeMap& type_map) {
     if (const auto* p = type_map.findRepo(id)) {
         return *p;
     } else {
-        throw IllegalArgumentException(make_string("Unable to find document type %d.", id));
+        throw IllegalArgumentException(std::format("Unable to find document type {}.", id));
     }
 }
 
@@ -459,7 +457,7 @@ void configureDataTypeRepo(const DocumenttypesConfig::Documenttype& doc_type, Do
 void addDataTypeRepo(DataTypeRepo::UP data_types, DocumentTypeMap& doc_types) {
     auto& p = doc_types[data_types->doc()->getId()];
     if (p) {
-        LOG(warning, "Type repo already exists for id %d.", data_types->doc()->getId());
+        LOGF(warning, "Type repo already exists for id {}.", data_types->doc()->getId());
         throw IllegalArgumentException("Trying to redefine a document type.");
     }
     p = std::move(data_types);
@@ -523,10 +521,10 @@ private:
         DocTypeInProgress(const CDocType& config, DocumentTypeMap& doc_types) : cfg(config) {
             auto iter = doc_types.find(cfg.internalid);
             if (iter != doc_types.end()) {
-                LOG(debug, "old doct : %s [%d]", cfg.name.c_str(), cfg.internalid);
+                LOGF(debug, "old doct : {} [{}]", cfg.name, cfg.internalid);
                 builtin = true;
             } else {
-                LOG(debug, "new doct : %s [%d]", cfg.name.c_str(), cfg.internalid);
+                LOGF(debug, "new doct : {} [{}]", cfg.name, cfg.internalid);
                 doc_types.emplace(cfg.internalid, std::make_unique<DataTypeRepo>());
             }
             iter = doc_types.find(cfg.internalid);
@@ -574,7 +572,7 @@ private:
                 t = dtInP.repo().lookup(name);
             }
             if (t == nullptr) {
-                LOG(error, "Missing primitive type '%s'", primT.name.c_str());
+                LOGF(error, "Missing primitive type '{}'", primT.name);
                 throw IllegalArgumentException("missing primitive type");
             } else {
                 madeType(t, primT.idx);
@@ -592,8 +590,8 @@ private:
             if (const auto* oldt = dtInP.repo().lookup(structT.internalid)) {
                 auto st = dynamic_cast<const StructDataType*>(oldt);
                 if (st) {
-                    LOG(debug, "already has %s [%d], wanted to add %s [%d]", st->getName().c_str(), st->getId(),
-                        structT.name.c_str(), structT.internalid);
+                    LOGF(debug, "already has {} [{}], wanted to add {} [{}]", st->getName(), st->getId(),
+                         structT.name, structT.internalid);
                     in_progress.oldtype = st;
                     in_progress.finished = true;
                     madeType(st, structT.idx);
@@ -636,19 +634,19 @@ private:
             dtInP.data_type_repo->doc_type = std::make_unique<DocumentType>(docT.name, docT.internalid, *fields);
             madeType(dtInP.data_type_repo->doc(), docT.idx);
         } else {
-            LOG(error, "Missing content struct for '%s' (idx %d not found)", docT.name.c_str(), docT.contentstruct);
+            LOGF(error, "Missing content struct for '{}' (idx {} not found)", docT.name, docT.contentstruct);
             throw IllegalArgumentException("missing content struct");
         }
         // depends on config in inheritance order
         for (const auto& inheritD : docT.inherits) {
             const DataType* dt = _made_types[inheritD.idx];
             if (dt == nullptr) {
-                LOG(error, "parent datatype [idx %d] missing for document %s", inheritD.idx, docT.name.c_str());
+                LOGF(error, "parent datatype [idx {}] missing for document {}", inheritD.idx, docT.name);
                 throw IllegalArgumentException("Unable to find document for inheritance");
             }
             const DataTypeRepo* parentRepo = _output.findRepo(dt->getId());
             if (parentRepo == nullptr) {
-                LOG(error, "parent repo [id %d] missing for document %s", dt->getId(), docT.name.c_str());
+                LOGF(error, "parent repo [id {}] missing for document {}", dt->getId(), docT.name);
                 throw IllegalArgumentException("missing parent repo");
             }
             dtInP.data_type_repo->repo.inherit(parentRepo->repo);
@@ -674,7 +672,7 @@ private:
         for (const auto& aRef : dtInP.cfg.annotationref) {
             const AnnotationType* target = _annotations_by_idx[aRef.annotationtype];
             if (target == nullptr) {
-                LOG(error, "Missing annotation type [idx %d] for annotationref", aRef.annotationtype);
+                LOGF(error, "Missing annotation type [idx {}] for annotationref", aRef.annotationtype);
                 throw IllegalArgumentException("missing annotation type");
             } else {
                 auto ar = std::make_unique<AnnotationReferenceDataType>(*target, aRef.internalid);
@@ -684,7 +682,7 @@ private:
         for (const auto& refT : dtInP.cfg.documentref) {
             const auto* target = dynamic_cast<const DocumentType*>(_made_types[refT.targettype]);
             if (target == nullptr) {
-                LOG(error, "Missing target document type for reference (idx %d)", refT.targettype);
+                LOGF(error, "Missing target document type for reference (idx {})", refT.targettype);
                 throw IllegalArgumentException("missing target type");
             } else {
                 auto rt = std::make_unique<ReferenceDataType>(*target, refT.internalid);
@@ -706,8 +704,8 @@ private:
             for (const auto& fieldD : in_progress.cfg.field) {
                 const DataType* ft = _made_types[fieldD.type];
                 if (ft == nullptr) {
-                    LOG(error, "Missing type [idx %d] for struct %s field %s", fieldD.type,
-                        in_progress.cfg.name.c_str(), fieldD.name.c_str());
+                    LOGF(error, "Missing type [idx {}] for struct {} field {}", fieldD.type, in_progress.cfg.name,
+                         fieldD.name);
                     throw IllegalArgumentException("missing datatype");
                 } else {
                     st->addField(Field(fieldD.name, fieldD.internalid, *ft));
@@ -730,7 +728,7 @@ private:
             const DataType*     dt = _made_types[inheritD.idx];
             const DocumentType* parent = dynamic_cast<const DocumentType*>(dt);
             if (parent == nullptr) {
-                LOG(error, "missing parent type [idx %d] for document %s", inheritD.idx, docT.name.c_str());
+                LOGF(error, "missing parent type [idx {}] for document {}", inheritD.idx, docT.name);
                 throw IllegalArgumentException("missing parent type");
             } else {
                 doc_type->inherit(*parent);
@@ -751,7 +749,7 @@ private:
             if (annT.datatype != -1) {
                 const DataType* dt = _made_types[annT.datatype];
                 if (dt == nullptr) {
-                    LOG(error, "Missing datatype [idx %d] for annotation type %s", annT.datatype, annT.name.c_str());
+                    LOGF(error, "Missing datatype [idx {}] for annotation type {}", annT.datatype, annT.name);
                     throw IllegalArgumentException("missing datatype");
                 } else {
                     at->setDataType(*dt);
@@ -761,7 +759,7 @@ private:
                 LOG_ASSERT(at != nullptr);
                 const AnnotationType* parent = _annotations_by_idx[inheritD.idx];
                 if (parent == nullptr) {
-                    LOG(error, "missing parent [idx %d] for annotation %s", inheritD.idx, annT.name.c_str());
+                    LOGF(error, "missing parent [idx {}] for annotation {}", inheritD.idx, annT.name);
                     throw IllegalArgumentException("missing parent");
                 }
             }
@@ -777,11 +775,11 @@ private:
             if (!succ) {
                 throw IllegalArgumentException("duplicate type idx");
             }
-            LOG(debug, "ensure indexes: add %d", idx);
+            LOGF(debug, "ensure indexes: add {}", idx);
         }
         void check(int idx) {
             if (!_set.contains(idx)) {
-                LOG(error, "ensure indexes: missing %d", idx);
+                LOGF(error, "ensure indexes: missing {}", idx);
                 throw IllegalArgumentException("needed idx missing");
             }
         }
@@ -790,13 +788,13 @@ private:
     void findNeeded() {
         EnsureIndexes idx_set;
         for (const auto& docT : _input) {
-            LOG(debug, "doc %s", docT.name.c_str());
+            LOGF(debug, "doc {}", docT.name);
             idx_set.add(docT.idx);
             for (const auto& structT : docT.structtype) {
                 idx_set.add(structT.idx);
                 for (const auto& fieldD : structT.field) {
-                    LOG(debug, "doc %s struct %s field %s needs [idx %d]", docT.name.c_str(), structT.name.c_str(),
-                        fieldD.name.c_str(), fieldD.type);
+                    LOGF(debug, "doc {} struct {} field {} needs [idx {}]", docT.name, structT.name, fieldD.name,
+                         fieldD.type);
                     _needed_idx_set.insert(fieldD.type);
                 }
             }
@@ -808,40 +806,39 @@ private:
             }
             for (const auto& arrT : docT.arraytype) {
                 idx_set.add(arrT.idx);
-                LOG(debug, "doc %s array needs [idx %d]", docT.name.c_str(), arrT.elementtype);
+                LOGF(debug, "doc {} array needs [idx {}]", docT.name, arrT.elementtype);
                 _needed_idx_set.insert(arrT.elementtype);
             }
             for (const auto& wsetT : docT.wsettype) {
                 idx_set.add(wsetT.idx);
-                LOG(debug, "doc %s wset needs [idx %d]", docT.name.c_str(), wsetT.elementtype);
+                LOGF(debug, "doc {} wset needs [idx {}]", docT.name, wsetT.elementtype);
                 _needed_idx_set.insert(wsetT.elementtype);
             }
             for (const auto& mapT : docT.maptype) {
                 idx_set.add(mapT.idx);
-                LOG(debug, "doc %s wset needs [idx %d] and [idx %d]", docT.name.c_str(), mapT.keytype,
-                    mapT.valuetype);
+                LOGF(debug, "doc {} wset needs [idx {}] and [idx {}]", docT.name, mapT.keytype, mapT.valuetype);
                 _needed_idx_set.insert(mapT.keytype);
                 _needed_idx_set.insert(mapT.valuetype);
             }
             for (const auto& annT : docT.annotationtype) {
                 idx_set.add(annT.idx);
                 if (annT.datatype != -1) {
-                    LOG(debug, "doc %s ann needs datatype [idx %d]", docT.name.c_str(), annT.datatype);
+                    LOGF(debug, "doc {} ann needs datatype [idx {}]", docT.name, annT.datatype);
                     _needed_idx_set.insert(annT.datatype);
                 }
                 for (const auto& inheritD : annT.inherits) {
-                    LOG(debug, "doc %s ann needs parent [idx %d]", docT.name.c_str(), inheritD.idx);
+                    LOGF(debug, "doc {} ann needs parent [idx {}]", docT.name, inheritD.idx);
                     _needed_idx_set.insert(inheritD.idx);
                 }
             }
             for (const auto& aRef : docT.annotationref) {
                 idx_set.add(aRef.idx);
-                LOG(debug, "doc %s ann ref needs annotation [idx %d]", docT.name.c_str(), aRef.annotationtype);
+                LOGF(debug, "doc {} ann ref needs annotation [idx {}]", docT.name, aRef.annotationtype);
                 _needed_idx_set.insert(aRef.annotationtype);
             }
             for (const auto& refT : docT.documentref) {
                 idx_set.add(refT.idx);
-                LOG(debug, "doc %s doc ref needs target [idx %d]", docT.name.c_str(), refT.targettype);
+                LOGF(debug, "doc {} doc ref needs target [idx {}]", docT.name, refT.targettype);
                 _needed_idx_set.insert(refT.targettype);
             }
         }
@@ -863,7 +860,7 @@ private:
         for (const auto& inheritD : structT.inherits) {
             const auto* parent = performStructInherit(inheritD.type);
             if (parent == nullptr) {
-                LOG(error, "Missing parent type [idx %d] for struct %s", inheritD.type, structT.name.c_str());
+                LOGF(error, "Missing parent type [idx {}] for struct {}", inheritD.type, structT.name);
                 throw IllegalArgumentException("missing parent type");
             }
             for (const auto& field : parent->getFieldSet()) {
@@ -929,11 +926,11 @@ void ApplyNewDoctypeConfig::createComplexTypes() {
         }
         if (_needed_idx_set.size() == missing_cnt) {
             for (int idx : _needed_idx_set) {
-                LOG(error, "no progress, datatype [idx %d] still missing", idx);
+                LOGF(error, "no progress, datatype [idx {}] still missing", idx);
             }
             throw IllegalArgumentException("no progress");
         }
-        LOG(debug, "retry complex types, %zd missing", _needed_idx_set.size());
+        LOGF(debug, "retry complex types, {} missing", _needed_idx_set.size());
     }
 }
 
@@ -971,7 +968,7 @@ void ApplyNewDoctypeConfig::createComplexTypesForDocType(const CDocType& docT, R
 }
 
 void configureDocTypes(const DocumenttypesConfig::DoctypeVector& t, DocumentTypeMap& type_map) {
-    LOG(debug, "applying new doc type config");
+    LOGF(debug, "applying new doc type config");
     ApplyNewDoctypeConfig(t, type_map);
 }
 

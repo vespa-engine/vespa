@@ -73,7 +73,12 @@ public class SpladeEmbedder extends AbstractComponent implements Embedder {
         this.tokenizer = builder.build();
 
         var resolver = new OnnxExternalDataResolver();
-        var onnxOpts = OnnxEvaluatorOptions.of(onnxConfig).withAttentionMask(attentionMaskName).withMaxTokens(maxLength);
+        // The first dimension of an embedder's model is a batch of texts.
+        var onnxOpts = OnnxEvaluatorOptions.builder(onnxConfig)
+                .setFirstDimensionIsBatch(true)
+                .setPaddingAttentionMask(attentionMaskName)
+                .setPaddingMaxTokens(maxLength)
+                .build();
         var modelPath = resolver.resolveOnnxModel(embedderConfig.transformerModelReference()).toString();
         this.evaluator = onnx.evaluatorOf(modelPath, onnxOpts);
         
@@ -118,7 +123,7 @@ public class SpladeEmbedder extends AbstractComponent implements Embedder {
         }
         var start = System.nanoTime();
 
-        var encoding = tokenizer.encode(text, context.getLanguage());
+        var encoding = tokenizer.encodeWithoutOverflow(text, context.getLanguage());
         runtime.sampleSequenceLength(encoding.ids().size(), context);
         runtime.samplePaddedSequenceLength(evaluator.paddedLength(encoding.ids().size()), context);
 
@@ -130,7 +135,7 @@ public class SpladeEmbedder extends AbstractComponent implements Embedder {
                                             attentionMaskName, attentionMask.expand("d0"),
                                             tokenTypeIdsName, tokenTypeIds.expand("d0"));
         IndexedTensor output = (IndexedTensor) evaluator
-                .evaluate(inputs, OnnxEmbedderTimeout.remainingOrThrow(context))
+                .evaluate(inputs, OnnxEmbedderDeadline.deadlineOrThrow(context))
                 .get(outputName);
         Tensor spladeTensor = useCustomReduce
                 ? sparsifyCustomReduce(output, tensorType)

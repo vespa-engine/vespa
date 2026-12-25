@@ -1,5 +1,7 @@
 # Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 vespa_add_library(searchcore_pcommon STATIC
+    INSTALL lib64
+    OUTPUT_NAME vespa_searchcore_pcommon
     SOURCES
     alloc_config.cpp
     alloc_strategy.cpp
@@ -9,6 +11,7 @@ vespa_add_library(searchcore_pcommon STATIC
     commit_time_tracker.cpp
     dbdocumentid.cpp
     doctypename.cpp
+    doc_type_and_subdb_name.cpp
     document_type_inspector.cpp
     eventlogger.cpp
     feeddebugger.cpp

@@ -4,11 +4,11 @@
 
 #include <vespa/searchlib/index/schemautil.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using search::index::SchemaUtil;
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 
 namespace search::diskindex {
 
@@ -21,14 +21,13 @@ FusionInputIndex::~FusionInputIndex() = default;
 void FusionInputIndex::setup() {
     std::string fname = _path + "/schema.txt";
     if (!_schema.loadFromFile(fname)) {
-        throw IllegalArgumentException(make_string("Failed loading schema %s", fname.c_str()));
+        throw IllegalArgumentException(std::format("Failed loading schema {}", fname));
     }
     if (!SchemaUtil::validateSchema(_schema)) {
-        throw IllegalArgumentException(make_string("Failed validating schema %s", fname.c_str()));
+        throw IllegalArgumentException(std::format("Failed validating schema {}", fname));
     }
     if (!_docIdMapping.readDocIdLimit(_path)) {
-        throw IllegalArgumentException(
-            make_string("Cannot determine docIdLimit for old index \"%s\"", _path.c_str()));
+        throw IllegalArgumentException(std::format("Cannot determine docIdLimit for old index \"{}\"", _path));
     }
     _docIdMapping.setup(_docIdMapping._docIdLimit, _selector, _index);
 }

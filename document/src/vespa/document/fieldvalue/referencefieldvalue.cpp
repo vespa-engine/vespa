@@ -4,12 +4,11 @@
 
 #include <vespa/check_require.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <ostream>
 
 using vespalib::IllegalArgumentException;
-using vespalib::make_string;
 
 namespace document {
 
@@ -29,21 +28,20 @@ ReferenceFieldValue::~ReferenceFieldValue() = default;
 
 void ReferenceFieldValue::requireIdOfMatchingType(const DocumentId& id, const DocumentType& type) {
     if (id.getDocType() != type.getName()) {
-        throw IllegalArgumentException(make_string("Can't assign document ID '%s' (of type '%s') to "
-                                                   "reference of document type '%s'",
-                                                   id.toString().c_str(), std::string(id.getDocType()).c_str(),
-                                                   type.getName().c_str()),
-                                       VESPA_STRLOC);
+        throw IllegalArgumentException(std::format("Can't assign document ID '{}' (of type '{}') to "
+                                                   "reference of document type '{}'",
+                                                   id.toString(), id.getDocType(), type.getName()),
+                                       VESPA_STRLOC_F);
     }
 }
 
 FieldValue& ReferenceFieldValue::assign(const FieldValue& rhs) {
     const auto* refValueRhs(dynamic_cast<const ReferenceFieldValue*>(&rhs));
     if (refValueRhs == nullptr) {
-        throw IllegalArgumentException(make_string("Can't assign field value of type %s to "
+        throw IllegalArgumentException(std::format("Can't assign field value of type {} to "
                                                    "a ReferenceFieldValue",
-                                                   rhs.getDataType()->getName().c_str()),
-                                       VESPA_STRLOC);
+                                                   rhs.getDataType()->getName()),
+                                       VESPA_STRLOC_F);
     }
     if (refValueRhs == this) {
         return *this;

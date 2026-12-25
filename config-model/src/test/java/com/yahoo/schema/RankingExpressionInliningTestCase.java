@@ -50,18 +50,18 @@ public class RankingExpressionInliningTestCase extends AbstractSchemaTestCase {
                         "            expression: p1 * add\n" +
                         "        }\n" +
                         "        function inline add() {\n" +
-                        "            expression: 3 + attribute(a) + attribute(b) * mul3\n" +
+                        "            3 + attribute(a) + attribute(b) * mul3\n" +
                         "        }\n" +
                         "        function inline mul3() {\n" +
-                        "            expression: attribute(a) * 3 + singleif\n" +
+                        "            attribute(a) * 3 + singleif\n" +
                         "        }\n" +
                         "        function inline singleif() {\n" +
-                        "            expression: if (p1 < attribute(a), 1, 2) == 0\n" +
+                        "            if (p1 < attribute(a), 1, 2) == 0\n" +
                         "        }\n" +
                         "    }\n" +
                         "    rank-profile child inherits parent {\n" +
                         "        function inline add() {\n" +
-                        "            expression: 9 + attribute(a)\n" +
+                        "            9 + attribute(a)\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +
@@ -87,11 +87,11 @@ public class RankingExpressionInliningTestCase extends AbstractSchemaTestCase {
                           "    \n" +
                           "    rank-profile parent {\n" +
                           "function foo() {\n" +
-                          "   expression: 3 * bar\n" +
+                          "   3 * bar\n" +
                           "}\n" +
                           "\n" +
                           "function inline bar() {\n" +
-                          "   expression: query(test) > 2.0\n" +
+                          "   query(test) > 2.0\n" +
                           "}\n" +
                           "}\n" +
                           "}\n");
@@ -128,7 +128,7 @@ public class RankingExpressionInliningTestCase extends AbstractSchemaTestCase {
                         "            expression: p2 * foo\n" +
                         "        }\n" +
                         "        function inline foo() {\n" +
-                        "            expression: 3 + p1 + p2\n" +
+                        "            3 + p1 + p2\n" +
                         "        }\n" +
                         "    }\n" +
                         "    rank-profile child inherits parent {\n" +
@@ -139,16 +139,16 @@ public class RankingExpressionInliningTestCase extends AbstractSchemaTestCase {
                         "            p2: 2.0 \n" +
                         "        }\n" +
                         "        function bar() {\n" +
-                        "            expression: p2*p1\n" +
+                        "            p2*p1\n" +
                         "        }\n" +
                         "        function inline baz() {\n" +
-                        "            expression: p2+p1+boz\n" +
+                        "            p2+p1+boz\n" +
                         "        }\n" +
                         "        function inline boz() {\n" +
-                        "            expression: 3.0\n" +
+                        "            3.0\n" +
                         "        }\n" +
                         "        function inline arg(a1) {\n" +
-                        "            expression: a1*2\n" +
+                        "            a1*2\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +
@@ -195,16 +195,16 @@ public class RankingExpressionInliningTestCase extends AbstractSchemaTestCase {
                         "            expression: A + C - D\n" +
                         "        }\n" +
                         "        function inline D() {\n" +
-                        "            expression: B + 1\n" +
+                        "            B + 1\n" +
                         "        }\n" +
                         "        function C() {\n" +
-                        "            expression: A + B\n" +
+                        "            A + B\n" +
                         "        }\n" +
                         "        function inline B() {\n" +
-                        "            expression: attribute(b)\n" +
+                        "            attribute(b)\n" +
                         "        }\n" +
                         "        function inline A() {\n" +
-                        "            expression: attribute(a)\n" +
+                        "            attribute(a)\n" +
                         "        }\n" +
                         "    }\n" +
                         "\n" +
@@ -237,10 +237,10 @@ public class RankingExpressionInliningTestCase extends AbstractSchemaTestCase {
                             "            expression: foo\n" +
                             "        }\n" +
                             "        function foo(x) {\n" +
-                            "            expression: x + x\n" +
+                            "            x + x\n" +
                             "        }\n" +
                             "        function inline foo() {\n" +
-                            "            expression: foo(2)\n" +
+                            "            foo(2)\n" +
                             "        }\n" +
                             "    }\n" +
                             "}\n");

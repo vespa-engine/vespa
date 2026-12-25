@@ -14,9 +14,6 @@
 
 #include <arpa/inet.h>
 
-#include <sstream>
-
-using vespalib::make_string;
 using vespalib::alloc::Alloc;
 
 namespace document {
@@ -26,7 +23,7 @@ namespace {
 [[noreturn]] static void throwOutOfBounds(size_t want, size_t has) __attribute__((noinline));
 
 void throwOutOfBounds(size_t want, size_t has) {
-    throw BufferOutOfBoundsException(want, has, VESPA_STRLOC);
+    throw BufferOutOfBoundsException(want, has, VESPA_STRLOC_F);
 }
 
 } // namespace

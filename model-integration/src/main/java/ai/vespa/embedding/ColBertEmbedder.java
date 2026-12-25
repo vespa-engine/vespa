@@ -114,9 +114,12 @@ public class ColBertEmbedder extends AbstractComponent implements Embedder {
         );
         
         var resolver = new OnnxExternalDataResolver();
-        var onnxOpts = OnnxEvaluatorOptions.of(onnxConfig)
-                                           .withAttentionMask(attentionMaskName)
-                                           .withMaxTokens(Math.max(maxDocumentTokens, maxQueryTokens));
+        // The first dimension of an embedder's model is a batch of texts.
+        var onnxOpts = OnnxEvaluatorOptions.builder(onnxConfig)
+                .setFirstDimensionIsBatch(true)
+                .setPaddingAttentionMask(attentionMaskName)
+                .setPaddingMaxTokens(Math.max(maxDocumentTokens, maxQueryTokens))
+                .build();
         var modelPath = resolver.resolveOnnxModel(embedderConfig.transformerModelReference()).toString();
         this.evaluator = onnx.evaluatorOf(modelPath, onnxOpts);
         
@@ -221,7 +224,7 @@ public class ColBertEmbedder extends AbstractComponent implements Embedder {
 
     private EmbeddingResult evaluate(Context context, String text, boolean isQuery) {
         var start = System.nanoTime();
-        var encoding = tokenizer.encode(text, context.getLanguage());
+        var encoding = tokenizer.encodeWithoutOverflow(text, context.getLanguage());
         runtime.sampleSequenceLength(encoding.ids().size(), context);
         TransformerInput input = buildTransformerInput(encoding.ids(), isQuery ? maxQueryTokens : maxDocumentTokens, isQuery);
         // Use the length of the model input, not of the encoding: the input also has the special tokens,
@@ -232,7 +235,7 @@ public class ColBertEmbedder extends AbstractComponent implements Embedder {
         var inputs = Map.of(inputIdsName,
                             inputIdsTensor.expand("d0"),
                             attentionMaskName, attentionMaskTensor.expand("d0"));
-        Map<String, Tensor> outputs = evaluator.evaluate(inputs, OnnxEmbedderTimeout.remainingOrThrow(context));
+        Map<String, Tensor> outputs = evaluator.evaluate(inputs, OnnxEmbedderDeadline.deadlineOrThrow(context));
         runtime.sampleEmbeddingLatency((System.nanoTime() - start) / 1_000_000d, context);
         // Number of token-rows to emit downstream. For queries with
         // attendToExpansionTokens=false, drop the [MASK] expansion positions so

@@ -2,6 +2,7 @@
 
 #include <vespa/check_require.h>
 #include <vespa/document/datatype/documenttype.h>
+#include <vespa/searchcommon/attribute/config.h>
 #include <vespa/searchcommon/attribute/iattributevector.h>
 #include <vespa/searchcore/grouping/groupingcontext.h>
 #include <vespa/searchcore/grouping/groupingmanager.h>
@@ -11,15 +12,21 @@
 #include <vespa/searchlib/aggregation/maxaggregationresult.h>
 #include <vespa/searchlib/aggregation/minaggregationresult.h>
 #include <vespa/searchlib/aggregation/sumaggregationresult.h>
+#include <vespa/searchlib/attribute/attributefactory.h>
 #include <vespa/searchlib/attribute/extendableattributes.h>
 #include <vespa/searchlib/common/allocatedbitvector.h>
 #include <vespa/searchlib/expression/attributenode.h>
+#include <vespa/searchlib/expression/enumresultnode.h>
+#include <vespa/searchlib/expression/fast_search_map_decode_node.h>
 #include <vespa/searchlib/expression/integerresultnode.h>
+#include <vespa/searchlib/expression/numelemfunctionnode.h>
+#include <vespa/searchlib/expression/stringresultnode.h>
 #include <vespa/searchlib/test/mock_attribute_context.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/testclock.h>
 
 #include <iostream>
+#include <map>
 
 #include <vespa/log/log.h>
 LOG_SETUP("grouping_test");
@@ -264,6 +271,37 @@ TEST(GroupingTest, testGroupingManager) {
     context.addGrouping(bp);
     GroupingManager manager(context);
     ASSERT_TRUE(!manager.empty());
+}
+
+TEST(GroupingTest, enum_optimization_can_be_disabled_per_context) {
+    DoomFixture f1;
+    MyWorld     world;
+    world.attributeContext.add(
+        AttributeFactory::createAttribute("str", Config(BasicType::STRING, CollectionType::SINGLE)));
+    AllocatedBitVector bv(1);
+
+    GroupingContext context(bv, f1.clock.nowRef(), f1.timeOfDoom);
+    EXPECT_TRUE(context.enum_optimization_enabled());
+    context.set_enum_optimization_enabled(false);
+    GroupingContext copy(context);
+    EXPECT_FALSE(copy.enum_optimization_enabled());
+
+    for (bool enabled : {true, false}) {
+        SCOPED_TRACE(enabled ? "enabled" : "disabled");
+        GroupingContext ctx(bv, f1.clock.nowRef(), f1.timeOfDoom);
+        ctx.set_enum_optimization_enabled(enabled);
+        auto request = std::make_shared<Grouping>();
+        request->setFirstLevel(0).setLastLevel(0).addLevel(
+            createGL(MU<AttributeNode>("str"), MU<AttributeNode>("attr0")));
+        ctx.addGrouping(request);
+        GroupingManager manager(ctx);
+        manager.init(world.attributeContext, nullptr);
+        ASSERT_EQ(1u, ctx.getGroupingList().size());
+        const ResultNode* result = ctx.getGroupingList()[0]->levels()[0].getExpression().getResult();
+        ASSERT_TRUE(result != nullptr);
+        EXPECT_EQ(enabled, result->inherits(EnumResultNode::classId));
+        EXPECT_EQ(!enabled, result->inherits(StringResultNode::classId));
+    }
 }
 
 TEST(GroupingTest, testGroupingSession) {
@@ -624,6 +662,129 @@ TEST(GroupingTest, test_grouping_fork_and_join) {
     GroupingContext::GroupingList list = context.getGroupingList();
     ASSERT_TRUE(list.size() == 1);
     EXPECT_EQ(expect.asString(), list[0]->asString());
+}
+
+namespace {
+
+struct FastMapWorld {
+    using ValueType = FastSearchMapDecodeNode::ValueType;
+
+    MockAttributeContext       attributeContext;
+    search::AllocatedBitVector bv;
+
+    static std::string entry(const std::string& key, const std::string& encoded_value) {
+        return key + FastSearchMapDecodeNode::encoded_separator + encoded_value;
+    }
+
+    FastMapWorld() : attributeContext(), bv(4) {
+        bv.setInterval(0, 3);
+        std::vector<std::vector<std::string>> entries{
+            {entry("a", "80000001"), entry("b", "7fffffff")}, {entry("a", "80000001")}, {}};
+        auto                   map = std::make_shared<MultiStringExtAttribute>("m$lookup");
+        auto                   val = std::make_shared<SingleInt32ExtAttribute>("val");
+        AttributeVector::DocId docid;
+        for (uint32_t i = 0; i < entries.size(); ++i) {
+            map->addDoc(docid);
+            for (const auto& e : entries[i]) {
+                map->add(e.c_str());
+            }
+            val->addDoc(docid);
+            val->add(i + 1, docid); // value = docid + 1
+        }
+        attributeContext.add(map);
+        attributeContext.add(val);
+    }
+    ~FastMapWorld();
+
+    static Grouping make_request(const std::string& attribute_name = "m$lookup",
+                                 ValueType          value_type = ValueType::INT) {
+        return make_request(MU<FastSearchMapDecodeNode>(attribute_name, value_type));
+    }
+
+    static Grouping make_request(ExpressionNode::UP level_expression) {
+        Grouping request;
+        request.setFirstLevel(0).setLastLevel(1).addLevel(
+            createGL(std::move(level_expression), MU<AttributeNode>("val")));
+        return request;
+    }
+
+    // Returns the sum of 'val' per decoded entry, after grouping all documents.
+    static std::map<std::string, int64_t> group(GroupingContext& context) {
+        std::vector<RankedHit> hits{{0, 30.0}, {1, 20.0}, {2, 10.0}};
+        GroupingManager        man(context);
+        man.groupInRelevanceOrder(0, {hits.data(), hits.size()});
+        std::map<std::string, int64_t> result;
+        for (const auto& grouping : context.getGroupingList()) {
+            const Group& root = grouping->getRoot();
+            for (uint32_t i = 0; i < root.getChildrenSize(); ++i) {
+                const Group& group = *root.groups()[i];
+                char         buf[100];
+                auto         id = group.getId().getString(vespalib::BufferRef(buf, sizeof(buf)));
+                auto&        sum = static_cast<const SumAggregationResult&>(group.getAggregationResult(0));
+                result[std::string(id.c_str(), id.size())] = sum.getSum().getInteger();
+            }
+        }
+        return result;
+    }
+};
+
+FastMapWorld::~FastMapWorld() = default;
+
+} // namespace
+
+TEST(GroupingTest, fast_search_map_decode_nodes_are_wired_and_grouped) {
+    DoomFixture     f1;
+    FastMapWorld    world;
+    GroupingContext context(world.bv, f1.clock.nowRef(), f1.timeOfDoom);
+    context.addGrouping(std::make_shared<Grouping>(FastMapWorld::make_request()));
+    GroupingManager manager(context);
+    manager.init(world.attributeContext, nullptr);
+    ASSERT_EQ(1u, context.getGroupingList().size());
+    std::map<std::string, int64_t> expected{{"a:1", 3}, {"b:-1", 1}};
+    EXPECT_EQ(expected, FastMapWorld::group(context));
+}
+
+TEST(GroupingTest, fast_search_map_decode_nodes_are_grouped_in_thread_contexts) {
+    DoomFixture     f1;
+    FastMapWorld    world;
+    GroupingContext context(world.bv, f1.clock.nowRef(), f1.timeOfDoom);
+    context.addGrouping(std::make_shared<Grouping>(FastMapWorld::make_request()));
+    GroupingSession session(SessionId(), context, world.attributeContext, nullptr);
+    session.prepareThreadContextCreation(2);
+    // The second thread context is deserialized, and must keep the value type.
+    auto ctx1 = session.createThreadContext(1, world.attributeContext, nullptr);
+    ASSERT_EQ(1u, ctx1->getGroupingList().size());
+    std::map<std::string, int64_t> expected{{"a:1", 3}, {"b:-1", 1}};
+    EXPECT_EQ(expected, FastMapWorld::group(*ctx1));
+}
+
+TEST(GroupingTest, fast_search_map_decode_nodes_nested_in_functions_are_wired) {
+    DoomFixture     f1;
+    FastMapWorld    world;
+    GroupingContext context(world.bv, f1.clock.nowRef(), f1.timeOfDoom);
+    // numelem(fastsearchmap.decode(m.lookup)): the decode node and its input are reached through the function node
+    context.addGrouping(std::make_shared<Grouping>(FastMapWorld::make_request(
+        MU<NumElemFunctionNode>(MU<FastSearchMapDecodeNode>("m$lookup", FastMapWorld::ValueType::INT)))));
+    GroupingManager manager(context);
+    manager.init(world.attributeContext, nullptr);
+    ASSERT_EQ(1u, context.getGroupingList().size());
+    std::map<std::string, int64_t> expected{{"0", 3}, {"1", 2}, {"2", 1}};
+    EXPECT_EQ(expected, FastMapWorld::group(context));
+}
+
+TEST(GroupingTest, grouping_with_missing_fast_map_lookup_attribute_or_unknown_value_type_is_ignored) {
+    DoomFixture  f1;
+    FastMapWorld world;
+    for (const auto& [attribute_name, value_type] : {std::pair{"m$other", FastMapWorld::ValueType::INT},
+                                                     std::pair{"m$lookup", FastMapWorld::ValueType::UNKNOWN}})
+    {
+        SCOPED_TRACE(attribute_name);
+        GroupingContext context(world.bv, f1.clock.nowRef(), f1.timeOfDoom);
+        context.addGrouping(std::make_shared<Grouping>(FastMapWorld::make_request(attribute_name, value_type)));
+        GroupingManager manager(context);
+        manager.init(world.attributeContext, nullptr);
+        EXPECT_TRUE(context.getGroupingList().empty());
+    }
 }
 
 TEST(GroupingTest, test_session_timeout) {

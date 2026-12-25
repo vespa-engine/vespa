@@ -7,7 +7,7 @@
 
 #include <sstream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".fef.featuretest");
 
 namespace search::fef::test {
@@ -46,7 +46,7 @@ FeatureTest::FeatureTest(BlueprintFactory& factory, const IndexEnvironment& inde
 
 bool FeatureTest::setup() {
     if (_doneSetup) {
-        LOG(error, "Setup already done.");
+        LOGF(error, "Setup already done.");
         return false;
     }
 
@@ -59,10 +59,10 @@ bool FeatureTest::setup() {
 
     if (!_resolver->compile()) {
         auto& warnings = _resolver->getWarnings();
-        for (auto& warning : warnings) {
-            LOG(warning, "%s", warning.c_str());
+        for (auto& warn : warnings) {
+            LOGF(warning, "{}", warn);
         }
-        LOG(error, "Failed to compile blueprint resolver.");
+        LOGF(error, "Failed to compile blueprint resolver.");
         return false;
     }
     for (const auto& spec : _resolver->getExecutorSpecs()) {
@@ -77,7 +77,7 @@ MatchDataBuilder::UP FeatureTest::createMatchDataBuilder() {
     if (_doneSetup) {
         return MatchDataBuilder::UP(new MatchDataBuilder(_queryEnv, *_match_data));
     }
-    LOG(warning, "Match data not initialized.");
+    LOGF(warning, "Match data not initialized.");
     return MatchDataBuilder::UP();
 }
 
@@ -92,9 +92,9 @@ bool FeatureTest::execute(const RankResult& expected, uint32_t docId) {
         exp << "Expected: " << expected;
         act << "Actual  : " << result;
 
-        LOG(error, "Expected result not present in actual result after execution:");
-        LOG(error, "%s", exp.str().c_str());
-        LOG(error, "%s", act.str().c_str());
+        LOGF(error, "Expected result not present in actual result after execution:");
+        LOGF(error, "{}", exp.str());
+        LOGF(error, "{}", act.str());
 
         return false;
     }
@@ -107,7 +107,7 @@ bool FeatureTest::execute(feature_t expected, double epsilon, uint32_t docId) {
 
 bool FeatureTest::executeOnly(RankResult& result, uint32_t docId) {
     if (!_doneSetup) {
-        LOG(error, "Setup not done.");
+        LOGF(error, "Setup not done.");
         return false;
     }
     std::map<std::string, feature_t> all = Utils::getAllFeatures(*_rankProgram, docId);

@@ -16,6 +16,7 @@
 #include <tests/common/storage_config_set.h>
 #include <tests/common/teststorageapp.h>
 
+#include <format>
 #include <string>
 
 using namespace ::testing;
@@ -24,12 +25,12 @@ std::string fetch(int port, const std::string& path) {
     auto crypto = vespalib::CryptoEngine::get_default();
     auto socket = vespalib::SocketSpec::from_port(port).client_address().connect();
     CHECK(socket.valid());
-    auto        conn = vespalib::SyncCryptoSocket::create_client(*crypto, std::move(socket),
-                                                                 vespalib::SocketSpec::from_host_port("localhost", port));
-    std::string http_req = vespalib::make_string("GET %s HTTP/1.1\r\n"
-                                                 "Host: localhost:%d\r\n"
-                                                 "\r\n",
-                                                 path.c_str(), port);
+    auto conn = vespalib::SyncCryptoSocket::create_client(*crypto, std::move(socket),
+                                                          vespalib::SocketSpec::from_host_port("localhost", port));
+    std::string http_req = std::format("GET {} HTTP/1.1\r\n"
+                                       "Host: localhost:{}\r\n"
+                                       "\r\n",
+                                       path, port);
     CHECK(conn->write(http_req.data(), http_req.size()) == ssize_t(http_req.size()));
     char        buf[1024];
     std::string result;
@@ -116,22 +117,22 @@ TEST_F(StatusTest, index_status_page) {
                               config::ConfigUri("raw:httpport 0"));
     auto            actual = fetch(webServer.getListenPort(), "/");
     std::string     expected("HTTP\\/1.1 200 OK\r\n"
-                                 "Connection: close\r\n"
-                                 "Content-Type: text\\/html\r\n"
-                                 "Content-Length: [0-9]+\r\n" +
+                             "Connection: close\r\n"
+                             "Content-Type: text\\/html\r\n"
+                             "Content-Length: [0-9]+\r\n" +
                              additional_fixed_http_response_headers() +
                              "\r\n"
-                                 "<html>\n"
-                                 "<head>\n"
-                                 "  <title>Index page</title>\n"
-                                 "<\\/head>\n"
-                                 "<body>\n"
-                                 "  <h1>Index page</h1>\n"
-                                 "<p><b>Binary version of Vespa:<\\/b> [0-9.]+<\\/p>\n"
-                                 "<a href=\"fooid\">Foo impl<\\/a><br>\n"
-                                 "<a href=\"barid\">Bar impl<\\/a><br>\n"
-                                 "<\\/body>\n"
-                                 "<\\/html>\n");
+                             "<html>\n"
+                             "<head>\n"
+                             "  <title>Index page</title>\n"
+                             "<\\/head>\n"
+                             "<body>\n"
+                             "  <h1>Index page</h1>\n"
+                             "<p><b>Binary version of Vespa:<\\/b> [0-9.]+<\\/p>\n"
+                             "<a href=\"fooid\">Foo impl<\\/a><br>\n"
+                             "<a href=\"barid\">Bar impl<\\/a><br>\n"
+                             "<\\/body>\n"
+                             "<\\/html>\n");
     EXPECT_THAT(actual, MatchesRegex(expected));
 }
 
@@ -142,19 +143,19 @@ TEST_F(StatusTest, html_status) {
                               config::ConfigUri("raw:httpport 0"));
     auto            actual = fetch(webServer.getListenPort(), "/fooid?unusedParam");
     std::string     expected("HTTP/1.1 200 OK\r\n"
-                                 "Connection: close\r\n"
-                                 "Content-Type: text/html\r\n"
-                                 "Content-Length: 117\r\n" +
+                             "Connection: close\r\n"
+                             "Content-Type: text/html\r\n"
+                             "Content-Length: 117\r\n" +
                              additional_fixed_http_response_headers() +
                              "\r\n"
-                                 "<html>\n"
-                                 "<head>\n"
-                                 "  <title>Foo impl</title>\n"
-                                 "<!-- script --></head>\n"
-                                 "<body>\n"
-                                 "  <h1>Foo impl</h1>\n"
-                                 "<p>info</p></body>\n"
-                                 "</html>\n");
+                             "<html>\n"
+                             "<head>\n"
+                             "  <title>Foo impl</title>\n"
+                             "<!-- script --></head>\n"
+                             "<body>\n"
+                             "  <h1>Foo impl</h1>\n"
+                             "<p>info</p></body>\n"
+                             "</html>\n");
     EXPECT_EQ(expected, std::string(actual));
 }
 
@@ -165,19 +166,19 @@ TEST_F(StatusTest, path_with_v1_prefix_aliases_to_handler_under_root) {
                               config::ConfigUri("raw:httpport 0"));
     auto            actual = fetch(webServer.getListenPort(), "/contentnode-status/v1/fooid?unusedParam");
     std::string     expected("HTTP/1.1 200 OK\r\n"
-                                 "Connection: close\r\n"
-                                 "Content-Type: text/html\r\n"
-                                 "Content-Length: 117\r\n" +
+                             "Connection: close\r\n"
+                             "Content-Type: text/html\r\n"
+                             "Content-Length: 117\r\n" +
                              additional_fixed_http_response_headers() +
                              "\r\n"
-                                 "<html>\n"
-                                 "<head>\n"
-                                 "  <title>Foo impl</title>\n"
-                                 "<!-- script --></head>\n"
-                                 "<body>\n"
-                                 "  <h1>Foo impl</h1>\n"
-                                 "<p>info</p></body>\n"
-                                 "</html>\n");
+                             "<html>\n"
+                             "<head>\n"
+                             "  <title>Foo impl</title>\n"
+                             "<!-- script --></head>\n"
+                             "<body>\n"
+                             "  <h1>Foo impl</h1>\n"
+                             "<p>info</p></body>\n"
+                             "</html>\n");
     EXPECT_EQ(expected, std::string(actual));
 }
 
@@ -187,15 +188,15 @@ TEST_F(StatusTest, xml_sStatus) {
                               config::ConfigUri("raw:httpport 0"));
     auto            actual = fetch(webServer.getListenPort(), "/fooid?unusedParam");
     std::string     expected("HTTP/1.1 200 OK\r\n"
-                                 "Connection: close\r\n"
-                                 "Content-Type: application/xml\r\n"
-                                 "Content-Length: 100\r\n" +
+                             "Connection: close\r\n"
+                             "Content-Type: application/xml\r\n"
+                             "Content-Length: 100\r\n" +
                              additional_fixed_http_response_headers() +
                              "\r\n"
-                                 "<?xml version=\"1.0\"?>\n"
-                                 "<status id=\"fooid\" name=\"Foo impl\">\n"
-                                 "<mytag foo=\"bar\">content</mytag>\n"
-                                 "</status>");
+                             "<?xml version=\"1.0\"?>\n"
+                             "<status id=\"fooid\" name=\"Foo impl\">\n"
+                             "<mytag foo=\"bar\">content</mytag>\n"
+                             "</status>");
     EXPECT_EQ(expected, std::string(actual));
 }
 
@@ -204,8 +205,8 @@ TEST_F(StatusTest, test404) {
                               config::ConfigUri("raw:httpport 0"));
     auto            actual = fetch(webServer.getListenPort(), "/fooid?unusedParam");
     std::string     expected("HTTP/1.1 404 Not Found\r\n"
-                                 "Connection: close\r\n"
-                                 "\r\n");
+                             "Connection: close\r\n"
+                             "\r\n");
     EXPECT_EQ(expected, std::string(actual));
 }
 

@@ -30,10 +30,10 @@ template <> ssize_t EnumStoreT<const char*>::load_unique_value(const void* src, 
     return sz;
 }
 
-std::unique_ptr<vespalib::datastore::IUniqueStoreDictionary>
-make_enum_store_dictionary(IEnumStore& store, bool has_postings, const DictionaryConfig& dict_cfg,
-                           std::unique_ptr<EntryComparator> compare,
-                           std::unique_ptr<EntryComparator> folded_compare) {
+std::unique_ptr<IEnumStoreDictionary> make_enum_store_dictionary(IEnumStore& store, bool has_postings,
+                                                                 const DictionaryConfig&          dict_cfg,
+                                                                 std::unique_ptr<EntryComparator> compare,
+                                                                 std::unique_ptr<EntryComparator> folded_compare) {
     using NoBTreeDictionary = vespalib::datastore::NoBTreeDictionary;
     using ShardedHashMap = vespalib::datastore::ShardedHashMap;
     if (has_postings) {
@@ -66,8 +66,8 @@ template class DataStoreT<search::IEnumStore::InternalIndex>;
 
 namespace vespalib::btree {
 
-template class BTreeBuilder<search::IEnumStore::Index, BTreeNoLeafData, NoAggregated,
-                            search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;
+template class BTreeBuilder<search::IEnumStore::Index, void, NoAggregated, search::EnumTreeTraits::INTERNAL_SLOTS,
+                            search::EnumTreeTraits::LEAF_SLOTS>;
 
 template class BTreeBuilder<search::IEnumStore::Index, vespalib::datastore::EntryRef, NoAggregated,
                             search::EnumTreeTraits::INTERNAL_SLOTS, search::EnumTreeTraits::LEAF_SLOTS>;

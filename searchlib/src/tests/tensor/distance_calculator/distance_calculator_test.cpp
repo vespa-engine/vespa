@@ -7,6 +7,7 @@
 #include <vespa/searchlib/attribute/attributevector.h>
 #include <vespa/searchlib/tensor/distance_calculator.h>
 #include <vespa/searchlib/test/attribute_builder.h>
+#include <vespa/searchlib/test/test_quantization_params.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/util/exceptions.h>
 
@@ -29,32 +30,38 @@ public:
 
     DistanceCalculatorTest() : attr() {}
 
-    void build_attribute(const std::string& tensor_type, const std::vector<std::string>& tensor_values) {
+    void build_attribute(const std::string& tensor_type, const std::vector<std::string>& tensor_values,
+                         bool quantized = false) {
         Config cfg(BasicType::TENSOR);
-        cfg.setTensorType(ValueType::from_spec(tensor_type));
+        if (!quantized) {
+            cfg.setTensorType(ValueType::from_spec(tensor_type));
+        } else {
+            cfg.set_tensor_type_with_quantization(ValueType::from_spec(tensor_type),
+                                                  search::test::mse_4bit_quantization_params());
+        }
         cfg.set_distance_metric(DistanceMetric::Euclidean);
         attr = AttributeBuilder("doc_tensor", cfg).fill_tensor(tensor_values).get();
         ASSERT_TRUE(attr.get() != nullptr);
     }
-    double calc_distance(uint32_t docid, const std::string& query_tensor) {
+    double calc_distance(uint32_t docid, const std::string& query_tensor, bool quantized_query = false) {
         auto qt = make_tensor(query_tensor);
-        auto calc = DistanceCalculator::make_with_validation(*attr, *qt);
+        auto calc = DistanceCalculator::make_with_validation(*attr, *qt, quantized_query);
         return calc->has_single_subspace() ? calc->calc_with_limit<true>(docid, std::numeric_limits<double>::max())
                                            : calc->calc_with_limit<false>(docid, std::numeric_limits<double>::max());
     }
-    double calc_rawscore(uint32_t docid, const std::string& query_tensor) {
+    double calc_rawscore(uint32_t docid, const std::string& query_tensor, bool quantized_query = false) {
         auto qt = make_tensor(query_tensor);
-        auto calc = DistanceCalculator::make_with_validation(*attr, *qt);
+        auto calc = DistanceCalculator::make_with_validation(*attr, *qt, quantized_query);
         return calc->has_single_subspace() ? calc->calc_raw_score<true>(docid) : calc->calc_raw_score<false>(docid);
     }
-    OptSubspace calc_closest_subspace(uint32_t docid, const std::string& query_tensor) {
+    OptSubspace calc_closest_subspace(uint32_t docid, const std::string& query_tensor, bool quantized_query = false) {
         auto qt = make_tensor(query_tensor);
-        auto calc = DistanceCalculator::make_with_validation(*attr, *qt);
+        auto calc = DistanceCalculator::make_with_validation(*attr, *qt, quantized_query);
         return calc->calc_closest_subspace(attr->asTensorAttribute()->get_vectors(docid));
     }
     void make_calc_throws(const std::string& query_tensor) {
         auto qt = make_tensor(query_tensor);
-        DistanceCalculator::make_with_validation(*attr, *qt);
+        (void)DistanceCalculator::make_with_validation(*attr, *qt);
     }
     void verify_mixed_tensors(const std::string& qt_1, const std::string& qt_2);
 };
@@ -113,6 +120,30 @@ TEST_F(DistanceCalculatorTest, make_calculator_for_unsupported_types_throws) {
     build_attribute("tensor(x{},y[2])", {});
     EXPECT_THROW(make_calc_throws("tensor(y{}):{{y:\"a\"}:9,{y:\"b\"}:10}"), vespalib::IllegalArgumentException);
     EXPECT_THROW(make_calc_throws("tensor(y[3]):[9,10]"), vespalib::IllegalArgumentException);
+}
+
+TEST_F(DistanceCalculatorTest, calculation_over_quantized_dense_tensor_attribute_with_float_query) {
+    build_attribute("tensor(y[2])", {"[3,10]", ""}, true);
+    std::string qt = "tensor(y[2]):[7,10]";
+    EXPECT_NEAR(16, calc_distance(1, qt), 1.0);
+    EXPECT_DOUBLE_EQ(max_distance, calc_distance(2, qt));
+    EXPECT_EQ(OptSubspace(0), calc_closest_subspace(1, qt));
+
+    EXPECT_NEAR(1.0 / (1.0 + 4.0), calc_rawscore(1, qt), 0.01);
+    EXPECT_DOUBLE_EQ(0.0, calc_rawscore(2, qt));
+    EXPECT_EQ(OptSubspace(), calc_closest_subspace(2, qt));
+}
+
+TEST_F(DistanceCalculatorTest, calculation_over_quantized_dense_tensor_attribute_with_quantized_query) {
+    build_attribute("tensor(y[2])", {"[3,10]", ""}, true);
+    std::string qt = "tensor(y[2]):[7,10]";
+    EXPECT_NEAR(16, calc_distance(1, qt, true), 2.5); // Greater absolute error since both sides are quantized
+    EXPECT_DOUBLE_EQ(max_distance, calc_distance(2, qt, true));
+    EXPECT_EQ(OptSubspace(0), calc_closest_subspace(1, qt, true));
+
+    EXPECT_NEAR(1.0 / (1.0 + 4.0), calc_rawscore(1, qt, true), 0.01);
+    EXPECT_DOUBLE_EQ(0.0, calc_rawscore(2, qt, true));
+    EXPECT_EQ(OptSubspace(), calc_closest_subspace(2, qt, true));
 }
 
 GTEST_MAIN_RUN_ALL_TESTS()

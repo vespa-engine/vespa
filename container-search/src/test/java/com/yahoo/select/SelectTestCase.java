@@ -497,6 +497,15 @@ public class SelectTestCase {
     }
 
     @Test
+    void testSameElementWithLabel() {
+        QueryTree tree = parseWhere("{ \"contains\": [ \"baz\", {\"sameElement\" : { \"children\" : [ { \"contains\" : [\"f1\", \"a\"] } ], \"attributes\" : {\"label\" : \"se\"} } } ] }");
+        SameElementItem sameElement = (SameElementItem) tree.getRoot();
+        assertEquals("se", sameElement.getLabel());
+        // The label is not propagated to the children
+        assertNull(sameElement.getItem(0).getLabel());
+    }
+
+    @Test
     void testPhrase() {
         assertParse("{ \"contains\": [ \"baz\", {\"phrase\" : [ \"a\", \"b\"] } ] }",
                 "baz:\"a b\"");
@@ -768,6 +777,20 @@ public class SelectTestCase {
                 "NEAREST_NEIGHBOR {field=f3field,queryTensorName=q4prop,targetHits=37,distanceThreshold=100100.25,hnsw.exploreAdditionalHits=42}");
         assertParse("{ \"nearestNeighbor\": { \"children\" : [ \"f3field\", \"q4prop\" ], \"attributes\" : {\"totalTargetHits\": 100, \"minTargetHits\": 11, \"hnsw.exploreAdditionalHits\": 42, \"distanceThreshold\": 100100.25 } }}",
                     "NEAREST_NEIGHBOR {field=f3field,queryTensorName=q4prop,totalTargetHits=100,minTargetHits=11,distanceThreshold=100100.25,hnsw.exploreAdditionalHits=42}");
+        assertParse("{ \"nearestNeighbor\": { \"children\" : [ \"f3field\", \"q4prop\" ], \"attributes\" : {\"quantizeQuery\": true} }}",
+                "NEAREST_NEIGHBOR {field=f3field,queryTensorName=q4prop,quantizeQuery=true}");
+    }
+
+    @Test
+    void testSparseTensorDotProduct() {
+        assertParse("{ \"sparseTensorDotProduct\": [ \"f1field\", { \"a\": 1.5, \"b\": -2, \"c\": 3 } ] }",
+                    "SPARSE_TENSOR_DOT_PRODUCT {field=f1field,labels={a=1.5, b=-2.0, c=3.0}}");
+        assertParse("{ \"sparseTensorDotProduct\": { \"children\" : [ \"f3field\", { \"a\": 0.25 } ], \"attributes\" : { \"label\": \"foo\" } } }",
+                    "SPARSE_TENSOR_DOT_PRODUCT {field=f3field,labels={a=0.25}}");
+        assertParseFail("{ \"sparseTensorDotProduct\": [ \"f1field\", { \"a\": \"x\" } ] }",
+                        new IllegalArgumentException("Expected a numeric weight for label 'a', but got STRING"));
+        assertParseFail("{ \"sparseTensorDotProduct\": [ \"f1field\", { \"a\": 1e400 } ] }",
+                        new IllegalArgumentException("The weight of label 'a' must be a finite number, but was Infinity"));
     }
 
     @Test
@@ -865,7 +888,7 @@ public class SelectTestCase {
     @Test
     void testOpenIntervals() {
         assertParse("{ \"range\" : { \"children\":[ \"title\", { \">=\" : 0.0, \"<=\" : 500.0 }] } }" +
-                "select * from sources * where range(title, 0.0, 500.0)",
+                "select * where range(title, 0.0, 500.0)",
                 "title:[0.0;500.0]");
         assertParse(
                 "{ \"range\" : { \"children\":[ \"title\", { \">\" : 0.0, \"<\" : 500.0 }] } }",

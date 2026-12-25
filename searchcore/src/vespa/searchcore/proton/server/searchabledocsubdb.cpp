@@ -49,7 +49,7 @@ SearchableDocSubDB::SearchableDocSubDB(const Config& cfg, const Context& ctx)
       _tensorLoader(FastValueBuilderFactory::get()),
       _constantValueCache(_tensorLoader),
       _configurer(_iSummaryMgr, _rSearchView, _rFeedView, ctx._queryLimiter, _constantValueCache, ctx._now_ref,
-                  getSubDbName(), ctx._fastUpdCtx._storeOnlyCtx._owner.getDistributionKey(),
+                  get_document_type_and_subdb_name(), ctx._fastUpdCtx._storeOnlyCtx._owner.getDistributionKey(),
                   ctx._delete_search_view_executor),
       _warmupExecutor(ctx._warmupExecutor),
       _realGidToLidChangeHandler(std::make_shared<GidToLidChangeHandler>()),
@@ -88,10 +88,10 @@ initializer::InitializerTask::SP SearchableDocSubDB::createIndexManagerInitializ
     std::string   vespaIndexDir(_baseDir + "/index");
     // Note: const_cast for reconfigurer role
     return std::make_shared<IndexManagerInitializer>(
-        vespaIndexDir, indexCfg, schema, configSerialNum, const_cast<SearchableDocSubDB&>(*this), _writeService,
-        _warmupExecutor, configSnapshot.getTuneFileDocumentDBSP()->_index,
-        configSnapshot.getTuneFileDocumentDBSP()->_attr, _fileHeaderContext, _posting_list_cache,
-        std::move(indexManager));
+        vespaIndexDir, _doc_type_and_subdb_name, indexCfg, schema, configSerialNum,
+        const_cast<SearchableDocSubDB&>(*this), _writeService, _warmupExecutor,
+        configSnapshot.getTuneFileDocumentDBSP()->_index, configSnapshot.getTuneFileDocumentDBSP()->_attr,
+        _fileHeaderContext, _posting_list_cache, std::move(indexManager));
 }
 
 void SearchableDocSubDB::setupIndexManager(searchcorespi::IIndexManager::SP indexManager, const Schema& schema) {
@@ -187,7 +187,7 @@ void SearchableDocSubDB::setBucketStateCalculator(const std::shared_ptr<IBucketS
 }
 
 void SearchableDocSubDB::initViews(const DocumentDBConfig& configSnapshot) {
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
 
     AttributeManager::SP     attrMgr = getAndResetInitAttributeManager();
     const IIndexManager::SP& indexMgr = getIndexManager();
@@ -209,7 +209,7 @@ void SearchableDocSubDB::initViews(const DocumentDBConfig& configSnapshot) {
 }
 
 void SearchableDocSubDB::initFeedView(IAttributeWriter::SP attrWriter, const DocumentDBConfig& configSnapshot) {
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
     auto feedView = std::make_shared<SearchableFeedView>(
         getStoreOnlyFeedViewContext(configSnapshot), getFeedViewPersistentParams(),
         FastAccessFeedView::Context(std::move(attrWriter), _docIdLimit),
@@ -227,7 +227,7 @@ void SearchableDocSubDB::initFeedView(IAttributeWriter::SP attrWriter, const Doc
  * flush engine has not started.
  */
 bool SearchableDocSubDB::reconfigure(std::unique_ptr<Configure> configure) {
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
 
     getFeedView()->forceCommitAndWait(
         search::CommitParam(_getSerialNum.getSerialNum(), search::CommitParam::UpdateStats::SKIP));
@@ -272,7 +272,7 @@ void SearchableDocSubDB::reconfigure_index_metrics(const Schema& schema) {
 }
 
 void SearchableDocSubDB::setIndexSchema(std::shared_ptr<const Schema> schema, SerialNum serialNum) {
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
 
     SearchView::SP oldSearchView = _rSearchView.get();
     IFeedView::SP  oldFeedView = _iFeedView.get();

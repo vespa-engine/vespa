@@ -25,30 +25,30 @@ class MultiValueNumericPostingAttribute
       protected PostingListAttributeSubBase<AttributeWeightPosting, typename B::LoadedVector,
                                             typename B::LoadedValueType, typename B::EnumStore> {
 public:
-    using EnumStore = typename B::EnumStore;
-    using EnumIndex = typename EnumStore::Index;
-    using EnumStoreBatchUpdater = typename EnumStore::BatchUpdater;
+    using EnumStore = B::EnumStore;
+    using EnumIndex = EnumStore::Index;
+    using EnumStoreBatchUpdater = EnumStore::BatchUpdater;
 
 private:
     friend class PostingListAttributeTest;
     template <typename, typename, typename> friend class attribute::PostingSearchContext; // getEnumStore()
 
     using SelfType = MultiValueNumericPostingAttribute<B, M>;
-    using LoadedVector = typename B::LoadedVector;
+    using LoadedVector = B::LoadedVector;
     using PostingParent =
         PostingListAttributeSubBase<AttributeWeightPosting, LoadedVector, typename B::LoadedValueType, EnumStore>;
 
-    using ComparatorType = typename EnumStore::ComparatorType;
+    using ComparatorType = EnumStore::ComparatorType;
     using Dictionary = EnumPostingTree;
-    using DictionaryConstIterator = typename Dictionary::ConstIterator;
-    using DocId = typename B::DocId;
-    using DocIndices = typename MultiValueNumericEnumAttribute<B, M>::DocIndices;
-    using FrozenDictionary = typename Dictionary::FrozenView;
-    using Posting = typename PostingParent::Posting;
-    using PostingStore = typename PostingParent::PostingStore;
-    using PostingMap = typename PostingParent::PostingMap;
+    using DictionaryConstIterator = Dictionary::ConstIterator;
+    using DocId = B::DocId;
+    using DocIndices = MultiValueNumericEnumAttribute<B, M>::DocIndices;
+    using FrozenDictionary = Dictionary::FrozenView;
+    using Posting = PostingParent::Posting;
+    using PostingStore = PostingParent::PostingStore;
+    using PostingMap = PostingParent::PostingMap;
     using QueryTermSimpleUP = AttributeVector::QueryTermSimpleUP;
-    using WeightedIndex = typename MultiValueNumericEnumAttribute<B, M>::WeightedIndex;
+    using WeightedIndex = MultiValueNumericEnumAttribute<B, M>::WeightedIndex;
 
     using DirectPostingStoreAdapterType =
         attribute::NumericDirectPostingStoreAdapter<IDocidWithWeightPostingStore, PostingStore, EnumStore>;

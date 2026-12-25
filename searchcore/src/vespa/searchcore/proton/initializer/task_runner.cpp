@@ -5,11 +5,14 @@
 #include "load_order_compare.h"
 
 #include <vespa/check_require.h>
+#include <vespa/searchcorespi/common/tracing.h>
 #include <vespa/vespalib/util/lambdatask.h>
 #include <vespa/vespalib/util/threadstackexecutor.h>
 
 #include <future>
 
+using opentelemetry::trace::Span;
+using searchcorespi::common::get_tracer;
 using vespalib::makeLambdaTask;
 
 namespace proton::initializer {
@@ -70,7 +73,12 @@ void TaskRunner::internalRunTask(InitializerTask::SP task, Context::SP context) 
     setTaskRunning(*task);
     auto done(makeLambdaTask([this, task, context]() { setTaskDone(*task, context); }));
     _executor.execute(makeLambdaTask([task, context, done(std::move(done))]() mutable {
-        task->run();
+        {
+            auto tracer = get_tracer();
+            auto parent_span = context->parent_span();
+            auto scope = tracer->WithActiveSpan(parent_span);
+            task->run();
+        }
         context->execute(std::move(done));
     }));
 }
@@ -111,7 +119,9 @@ void TaskRunner::pollTask(Context::SP context) {
 
 void TaskRunner::runTask(InitializerTask::SP rootTask, vespalib::Executor& contextExecutor,
                          vespalib::Executor::Task::UP doneTask) {
-    auto context(std::make_shared<Context>(rootTask, contextExecutor, std::move(doneTask)));
+    auto tracer = get_tracer();
+    auto parent_span = tracer->GetCurrentSpan();
+    auto context(std::make_shared<Context>(rootTask, contextExecutor, std::move(doneTask), std::move(parent_span)));
     context->execute(makeLambdaTask([this, context = std::move(context)]() { pollTask(context); }));
 }
 

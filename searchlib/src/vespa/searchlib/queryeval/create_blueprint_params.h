@@ -18,6 +18,7 @@ struct CreateBlueprintParams {
     double                            filter_first_exploration;
     double                            exploration_slack;
     bool                              prefetch_tensors;
+    bool                              quantize_query;
     double                            target_hits_max_adjustment_factor;
     vespalib::FuzzyMatchingAlgorithm  fuzzy_matching_algorithm;
     queryeval::wand::StopWordStrategy weakand_stop_word_strategy;
@@ -25,7 +26,7 @@ struct CreateBlueprintParams {
 
     CreateBlueprintParams(double global_filter_lower_limit_in, double global_filter_upper_limit_in,
                           double filter_first_upper_limit_in, double filter_first_exploration_in,
-                          double exploration_slack_in, bool prefetch_tensors_in,
+                          double exploration_slack_in, bool prefetch_tensors_in, bool quantize_query_in,
                           double                            target_hits_max_adjustment_factor_in,
                           vespalib::FuzzyMatchingAlgorithm  fuzzy_matching_algorithm_in,
                           queryeval::wand::StopWordStrategy weakand_stop_word_strategy_in,
@@ -36,6 +37,7 @@ struct CreateBlueprintParams {
           filter_first_exploration(filter_first_exploration_in),
           exploration_slack(exploration_slack_in),
           prefetch_tensors(prefetch_tensors_in),
+          quantize_query(quantize_query_in),
           target_hits_max_adjustment_factor(target_hits_max_adjustment_factor_in),
           fuzzy_matching_algorithm(fuzzy_matching_algorithm_in),
           weakand_stop_word_strategy(weakand_stop_word_strategy_in),
@@ -48,6 +50,7 @@ struct CreateBlueprintParams {
                                 fef::indexproperties::matching::FilterFirstExploration::DEFAULT_VALUE,
                                 fef::indexproperties::matching::ExplorationSlack::DEFAULT_VALUE,
                                 fef::indexproperties::matching::TensorsPrefetch::DEFAULT_VALUE,
+                                fef::indexproperties::matching::QuantizeQuery::DEFAULT_VALUE,
                                 fef::indexproperties::matching::TargetHitsMaxAdjustmentFactor::DEFAULT_VALUE,
                                 fef::indexproperties::matching::FuzzyAlgorithm::DEFAULT_VALUE,
                                 queryeval::wand::StopWordStrategy::none(), std::nullopt) {}

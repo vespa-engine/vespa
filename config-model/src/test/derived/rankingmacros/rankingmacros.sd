@@ -33,7 +33,7 @@ schema rankingmacros {
 
   rank-profile standalone {
     macro fourtimessum(var1, var2) {
-      expression: 4*(var1+var2)
+      4*(var1+var2)
     }
     macro myfeature() {
        expression {
@@ -41,13 +41,13 @@ schema rankingmacros {
        }
     }
     macro anotherfeature() {
-      expression: 10*myfeature
+      10*myfeature
     }
     macro yetanotherfeature() {
-      expression: 100*rankingExpression(myfeature) # legacy form
+      100*rankingExpression(myfeature) # legacy form
     }
     macro macro_with_dollar$() { # Not allowed
-      expression: 69
+      69
     }
     first-phase {
       expression: match + fieldMatch(title) + myfeature
@@ -67,7 +67,7 @@ schema rankingmacros {
   # Profile with macro and constants
   rank-profile constantsAndMacro {
     macro c() {
-      expression: attribute(num)
+      attribute(num)
     }
 
     constants {
@@ -87,10 +87,10 @@ schema rankingmacros {
   # The example in the docs
   rank-profile doc inherits default {
     macro myfeature() {
-      expression: fieldMatch(title) + freshness(timestamp)
+      fieldMatch(title) + freshness(timestamp)
     }
     macro otherfeature(foo) {
-      expression{ nativeRank(foo, body) }
+      nativeRank(foo, body)
     }
 
     first-phase {

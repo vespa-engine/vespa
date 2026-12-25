@@ -14,8 +14,8 @@ template <typename EntryT, typename RefT, typename ReclaimerT>
 class FreeListAllocator : public Allocator<EntryT, RefT> {
 public:
     using ParentType = Allocator<EntryT, RefT>;
-    using HandleType = typename ParentType::HandleType;
-    using ConstArrayRef = typename ParentType::ConstArrayRef;
+    using HandleType = ParentType::HandleType;
+    using ConstArrayRef = ParentType::ConstArrayRef;
 
 private:
     using ParentType::_store;

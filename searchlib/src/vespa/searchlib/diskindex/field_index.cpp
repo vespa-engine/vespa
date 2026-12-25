@@ -13,7 +13,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".diskindex.field_index");
 
 using search::index::BitVectorDictionaryLookupResult;
@@ -85,7 +85,7 @@ bool FieldIndex::open_dictionary(const std::string& field_dir, const TuneFileSea
     std::string dictName = field_dir + "/dictionary";
     auto        dict = std::make_unique<PageDict4RandRead>();
     if (!dict->open(dictName, tune_file_search._read)) {
-        LOG(error, "Could not open disk dictionary '%s'", dictName.c_str());
+        LOGF(error, "Could not open disk dictionary '{}'", dictName);
         return false;
     }
     _dict = std::move(dict);
@@ -112,19 +112,19 @@ bool FieldIndex::open(const std::string& field_dir, const TuneFileSearch& tune_f
         {
             dynamicK = false;
         } else {
-            LOG(error, "Could not detect format for posocc file read %s", postingName.c_str());
+            LOGF(error, "Could not detect format for posocc file read {}", postingName);
         }
     }
     pFile = dynamicK ? std::make_shared<DiskPostingFileDynamicKReal>() : std::make_shared<DiskPostingFileReal>();
     auto tune_file_search_posting_list = tune_file_search.get_tune_file_search_posting_list();
     if (!pFile->open(postingName, tune_file_search_posting_list)) {
-        LOG(error, "Could not open posting list file '%s'", postingName.c_str());
+        LOGF(error, "Could not open posting list file '{}'", postingName);
         return false;
     }
 
     bDict = std::make_shared<BitVectorDictionary>();
     if (!bDict->open(field_dir, tune_file_search._read, BitVectorKeyScope::PERFIELD_WORDS)) {
-        LOG(error, "Could not open bit vector dictionary in '%s'", field_dir.c_str());
+        LOGF(error, "Could not open bit vector dictionary in '{}'", field_dir);
         return false;
     }
     _posting_file = std::move(pFile);

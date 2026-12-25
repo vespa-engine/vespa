@@ -32,9 +32,15 @@ public class TypedBinaryFormat {
     private static final int INT8_VALUE_TYPE = 3;
 
     public static byte[] encode(Tensor tensor) {
-        GrowableByteBuffer buffer = new GrowableByteBuffer();
+        GrowableByteBuffer buffer = new GrowableByteBuffer(initialBufferSize(tensor));
         return asByteArray(encode(tensor, buffer));
     }
+
+    private static int initialBufferSize(Tensor tensor) {
+        long bytesPerCell = tensor.type().hasIndexedDimensions() ? Double.BYTES : 128;
+        return (int) Math.min(GrowableByteBuffer.DEFAULT_BASE_SIZE, 64 + tensor.size() * bytesPerCell);
+    }
+
     public static GrowableByteBuffer encode(Tensor tensor, GrowableByteBuffer buffer) {
         BinaryFormat encoder = getFormatEncoder(buffer, tensor);
         encoder.encode(buffer, tensor);

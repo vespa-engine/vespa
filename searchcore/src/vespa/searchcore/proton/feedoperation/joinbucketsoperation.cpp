@@ -3,11 +3,11 @@
 #include "joinbucketsoperation.h"
 
 #include <vespa/check_require.h>
-#include <vespa/vespalib/util/stringfmt.h>
+
+#include <format>
 
 using document::BucketId;
 using document::DocumentTypeRepo;
-using vespalib::make_string;
 
 namespace proton {
 
@@ -45,10 +45,8 @@ void JoinBucketsOperation::deserialize(vespalib::nbostream& is, const DocumentTy
 }
 
 std::string JoinBucketsOperation::toString() const {
-    return make_string("JoinBuckets(source1=%s, source2=%s, target=%s, "
-                       "serialNum=%" PRIu64 ")",
-                       _source1.toString().c_str(), _source2.toString().c_str(), _target.toString().c_str(),
-                       getSerialNum());
+    return std::format("JoinBuckets(source1={}, source2={}, target={}, serialNum={})", _source1.toString(),
+                       _source2.toString(), _target.toString(), getSerialNum());
 }
 
 } // namespace proton

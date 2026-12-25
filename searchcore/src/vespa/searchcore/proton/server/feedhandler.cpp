@@ -25,9 +25,10 @@
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/lambdatask.h>
 
+#include <format>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.feedhandler");
 
 using document::BucketId;
@@ -42,7 +43,6 @@ using storage::spi::Timestamp;
 using storage::spi::UpdateResult;
 using vespalib::Executor;
 using vespalib::IllegalStateException;
-using vespalib::make_string;
 using vespalib::makeLambdaTask;
 using namespace vespalib::atomic;
 
@@ -75,8 +75,8 @@ void TlsMgrWriter::appendOperation(const FeedOperation& op, DoneCallback onDone)
     using Packet = search::transactionlog::Packet;
     vespalib::nbostream stream;
     op.serialize(stream);
-    LOG(debug, "appendOperation(): serialNum(%" PRIu64 "), type(%u), size(%zu)", op.getSerialNum(),
-        (uint32_t)op.getType(), stream.size());
+    LOGF(debug, "appendOperation(): serialNum({}), type({}), size({})", op.getSerialNum(), (uint32_t)op.getType(),
+         stream.size());
     Packet::Entry entry(op.getSerialNum(), op.getType(), vespalib::ConstBufferRef(stream.data(), stream.size()));
     Packet        packet(entry.serializedSize());
     packet.add(entry);
@@ -90,20 +90,20 @@ bool TlsMgrWriter::erase(SerialNum oldest_to_keep) {
 SerialNum TlsMgrWriter::sync(SerialNum syncTo) {
     for (int retryCount = 0; retryCount < 10; ++retryCount) {
         SerialNum syncedTo(0);
-        LOG(debug, "Trying tls sync(%" PRIu64 ")", syncTo);
+        LOGF(debug, "Trying tls sync({})", syncTo);
         bool res = _tls_mgr.getSession()->sync(syncTo, syncedTo);
         if (!res) {
-            LOG(debug, "Tls sync failed, retrying");
+            LOGF(debug, "Tls sync failed, retrying");
             std::this_thread::sleep_for(100ms);
             continue;
         }
         if (syncedTo >= syncTo) {
-            LOG(debug, "Tls sync complete, reached %" PRIu64 ", returning", syncedTo);
+            LOGF(debug, "Tls sync complete, reached {}, returning", syncedTo);
             return syncedTo;
         }
-        LOG(debug, "Tls sync incomplete, reached %" PRIu64 ", retrying", syncedTo);
+        LOGF(debug, "Tls sync incomplete, reached {}, retrying", syncedTo);
     }
-    throw IllegalStateException(make_string("Failed to sync TLS to token %" PRIu64 ".", syncTo));
+    throw IllegalStateException(std::format("Failed to sync TLS to token {}.", syncTo));
 }
 
 class OnCommitDone : public vespalib::IDestructorCallback {
@@ -136,8 +136,8 @@ DaisyChainedFeedToken::~DaisyChainedFeedToken() = default;
 } // namespace
 
 void FeedHandler::doHandleOperation(FeedToken token, FeedOperation::UP op) {
-    CHECK(_writeService.master().isCurrentThread());
-    // Since _feedState is only modified in the master thread we can skip the lock here.
+    CHECK(_writeService.main().isCurrentThread());
+    // Since _feedState is only modified in the document db main executor thread we can skip the lock here.
     _feedState->handleOperation(std::move(token), std::move(op));
 }
 
@@ -146,9 +146,9 @@ void FeedHandler::performPut(FeedToken token, PutOperation& op) {
     op.set_prepare_serial_num(inc_prepare_serial_num());
     _activeFeedView->preparePut(op);
     if (ignoreOperation(op)) {
-        LOG(debug, "performPut(): ignoreOperation: docId(%s), timestamp(%" PRIu64 "), prevTimestamp(%" PRIu64 ")",
-            op.getDocument()->getId().toString().c_str(), (uint64_t)op.getTimestamp(),
-            (uint64_t)op.getPrevTimestamp());
+        LOGF(debug, "performPut(): ignoreOperation: docId({}), timestamp({}), prevTimestamp({})",
+             op.getDocument()->getId().toString(), static_cast<uint64_t>(op.getTimestamp()),
+             static_cast<uint64_t>(op.getPrevTimestamp()));
         if (token) {
             token->setResult(make_unique<Result>(), false);
         }
@@ -216,8 +216,8 @@ void FeedHandler::performRemove(FeedToken token, RemoveOperation& op) {
     op.set_prepare_serial_num(inc_prepare_serial_num());
     _activeFeedView->prepareRemove(op);
     if (ignoreOperation(op)) {
-        LOG(debug, "performRemove(): ignoreOperation: remove(%s), timestamp(%" PRIu64 "), prevTimestamp(%" PRIu64 ")",
-            op.toString().c_str(), (uint64_t)op.getTimestamp(), (uint64_t)op.getPrevTimestamp());
+        LOGF(debug, "performRemove(): ignoreOperation: remove({}), timestamp({}), prevTimestamp({})", op.toString(),
+             static_cast<uint64_t>(op.getTimestamp()), static_cast<uint64_t>(op.getPrevTimestamp()));
         if (token) {
             token->setResult(make_unique<RemoveResult>(false), false);
         }
@@ -275,13 +275,13 @@ void FeedHandler::performJoin(FeedToken token, JoinBucketsOperation& op) {
 }
 
 void FeedHandler::performEof() {
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
     _activeFeedView->forceCommitAndWait(CommitParam(load_relaxed(_serialNum), CommitParam::UpdateStats::SKIP));
-    LOG(debug, "Visiting done for transaction log domain '%s', eof received", _tlsMgr.getDomainName().c_str());
+    LOGF(debug, "Visiting done for transaction log domain '{}', eof received", _tlsMgr.getDomainName());
     // Replay must be complete
     if (_replay_end_serial_num != load_relaxed(_serialNum)) {
-        LOG(warning, "Expected replay end serial number %" PRIu64 ", got serial number %" PRIu64,
-            _replay_end_serial_num, load_relaxed(_serialNum));
+        LOGF(warning, "Expected replay end serial number {}, got serial number {}", _replay_end_serial_num,
+             load_relaxed(_serialNum));
         CHECK(_replay_end_serial_num == load_relaxed(_serialNum));
     }
     _owner.onTransactionLogReplayDone();
@@ -291,7 +291,7 @@ void FeedHandler::performEof() {
 }
 
 void FeedHandler::performFlushDone(SerialNum flushedSerial) {
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
     // XXX: flushedSerial can go backwards when attribute vectors are
     // resurrected.  This can be avoided if resurrected attribute vectors
     // pretends to have been flushed at resurrect time.
@@ -310,11 +310,11 @@ void FeedHandler::performFlushDone(SerialNum flushedSerial) {
 void FeedHandler::performPrune(SerialNum flushedSerial) {
     try {
         tlsPrune(flushedSerial); // throws on error
-        LOG(debug, "Pruned TLS to token %" PRIu64 ".", flushedSerial);
+        LOGF(debug, "Pruned TLS to token {}.", flushedSerial);
         _owner.onPerformPrune(flushedSerial);
         EventLogger::transactionLogPruneComplete(_tlsMgr.getDomainName(), flushedSerial);
     } catch (const IllegalStateException& e) {
-        LOG(warning, "FeedHandler::performPrune failed due to '%s'.", e.what());
+        LOGF(warning, "FeedHandler::performPrune failed due to '{}'.", e.what());
     }
 }
 
@@ -331,18 +331,18 @@ std::shared_ptr<FeedState> FeedHandler::getFeedState() const {
 }
 
 void FeedHandler::changeFeedState(FeedStateSP newState) {
-    if (_writeService.master().isCurrentThread()) {
+    if (_writeService.main().isCurrentThread()) {
         doChangeFeedState(std::move(newState));
     } else {
-        _writeService.master().execute(
+        _writeService.main().execute(
             makeLambdaTask([this, newState = std::move(newState)]() { doChangeFeedState(std::move(newState)); }));
-        _writeService.master().sync();
+        _writeService.main().sync();
     }
 }
 
 void FeedHandler::doChangeFeedState(FeedStateSP newState) {
     WriteGuard guard(_feedLock);
-    LOG(debug, "Change feed state from '%s' -> '%s'", _feedState->getName().c_str(), newState->getName().c_str());
+    LOGF(debug, "Change feed state from '{}' -> '{}'", _feedState->getName(), newState->getName());
     _feedState = std::move(newState);
 }
 
@@ -431,8 +431,8 @@ void FeedHandler::replayTransactionLog(SerialNum flushedIndexMgrSerial, SerialNu
 
 void FeedHandler::flushDone(SerialNum flushedSerial) {
     // Called by flush scheduler thread after flush worker thread has completed a flush task
-    _writeService.master().execute(makeLambdaTask([this, flushedSerial]() { performFlushDone(flushedSerial); }));
-    _writeService.master().sync();
+    _writeService.main().execute(makeLambdaTask([this, flushedSerial]() { performFlushDone(flushedSerial); }));
+    _writeService.main().sync();
 }
 
 void FeedHandler::changeToNormalFeedState() {
@@ -465,14 +465,14 @@ void FeedHandler::onCommitDone(size_t numOperations, vespalib::steady_time start
 }
 
 void FeedHandler::enqueCommitTask() {
-    _writeService.master().execute(
+    _writeService.main().execute(
         makeLambdaTask([this, start_time(vespalib::steady_clock::now())]() { initiateCommit(start_time); }));
 }
 
 void FeedHandler::initiateCommit(vespalib::steady_time start_time) {
     auto onCommitDoneContext = std::make_shared<OnCommitDone>(
-        _writeService.master(), makeLambdaTask([this, operations = _numOperations.operationsSinceLastCommitStart(),
-                                                start_time]() { onCommitDone(operations, start_time); }));
+        _writeService.main(), makeLambdaTask([this, operations = _numOperations.operationsSinceLastCommitStart(),
+                                              start_time]() { onCommitDone(operations, start_time); }));
     auto commitResult = _tlsWriter->startCommit(onCommitDoneContext);
     _numOperations.startCommit();
     if (_activeFeedView) {
@@ -507,7 +507,7 @@ FeedHandler::CommitResult FeedHandler::storeOperationSync(const FeedOperation& o
 
 void FeedHandler::tlsPrune(SerialNum oldest_to_keep) {
     if (!_tlsWriter->erase(oldest_to_keep)) {
-        throw IllegalStateException(make_string("Failed to prune TLS to token %" PRIu64 ".", oldest_to_keep));
+        throw IllegalStateException(std::format("Failed to prune TLS to token {}.", oldest_to_keep));
     }
     _prunedSerialNum = oldest_to_keep;
 }
@@ -525,23 +525,23 @@ bool FeedHandler::considerUpdateOperationForRejection(FeedToken& token, UpdateOp
         } catch (document::FieldNotFoundException& e) {
             if (token) {
                 auto message =
-                    make_string("Update operation rejected for document '%s' of type '%s': 'Field not found'",
-                                update.getId().toString().c_str(), _docTypeName.toString().c_str());
+                    std::format("Update operation rejected for document '{}' of type '{}': 'Field not found'",
+                                update.getId().toString(), _docTypeName.toString());
                 token->setResult(make_unique<UpdateResult>(Result::ErrorType::TRANSIENT_ERROR, message), false);
                 token->fail();
             }
             return true;
         } catch (document::DocumentTypeNotFoundException& e) {
-            auto message = make_string(
-                "Update operation rejected for document '%s' of type '%s': 'Uknown document type', expected '%s'",
-                update.getId().toString().c_str(), e.getDocumentTypeName().c_str(), _docTypeName.toString().c_str());
+            auto message = std::format(
+                "Update operation rejected for document '{}' of type '{}': 'Uknown document type', expected '{}'",
+                update.getId().toString(), e.getDocumentTypeName(), _docTypeName.toString());
             token->setResult(make_unique<UpdateResult>(Result::ErrorType::TRANSIENT_ERROR, message), false);
             token->fail();
             return true;
         } catch (document::WrongTensorTypeException& e) {
-            auto message = make_string(
-                "Update operation rejected for document '%s' of type '%s': 'Wrong tensor type: %s'",
-                update.getId().toString().c_str(), _docTypeName.toString().c_str(), e.getMessage().c_str());
+            auto message =
+                std::format("Update operation rejected for document '{}' of type '{}': 'Wrong tensor type: {}'",
+                            update.getId().toString(), _docTypeName.toString(), e.getMessage());
             token->setResult(make_unique<UpdateResult>(Result::ErrorType::TRANSIENT_ERROR, message), false);
             token->fail();
             return true;
@@ -585,12 +585,12 @@ void FeedHandler::performOperation(FeedToken token, FeedOperation::UP op) {
 
 void FeedHandler::handleOperation(FeedToken token, FeedOperation::UP op) {
     // This function is only called when handling external feed operations (see PersistenceHandlerProxy),
-    // and ensures that the calling thread (persistence thread) is blocked until the master thread has capacity to
+    // and ensures that the calling thread (persistence thread) is blocked until the main executor has capacity to
     // handle more tasks. This helps keeping feed operation latencies and memory usage in check. NOTE: Tasks that are
-    // created and executed from the master thread itself or some of its helpers
-    //       cannot use blocking_master_execute() as that could lead to deadlocks.
+    // created and executed from the main executor itself or some of its helpers
+    //       cannot use blocking_main_execute() as that could lead to deadlocks.
     //       See FeedHandler::initiateCommit() for a concrete example.
-    _writeService.blocking_master_execute(
+    _writeService.blocking_main_execute(
         makeLambdaTask([this, token = std::move(token), op = std::move(op)]() mutable {
             doHandleOperation(std::move(token), std::move(op));
         }));
@@ -598,7 +598,7 @@ void FeedHandler::handleOperation(FeedToken token, FeedOperation::UP op) {
 
 IDocumentMoveHandler::MoveResult FeedHandler::handleMove(MoveOperation&                    op,
                                                          vespalib::IDestructorCallback::SP moveDoneCtx) {
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
     if (!_activeFeedView->isMoveStillValid(op)) {
         return MoveResult::FAILURE;
     }
@@ -614,7 +614,7 @@ IDocumentMoveHandler::MoveResult FeedHandler::handleMove(MoveOperation&         
 }
 
 void FeedHandler::heartBeat() {
-    CHECK(_writeService.master().isCurrentThread());
+    CHECK(_writeService.main().isCurrentThread());
     _heart_beat_time.store(vespalib::steady_clock::now());
     _activeFeedView->heartBeat(load_relaxed(_serialNum), vespalib::IDestructorCallback::SP());
 }
@@ -623,14 +623,14 @@ FeedHandler::RPC::Result FeedHandler::receive(const Packet& packet) {
     // Called directly when replaying transaction log (by fnet thread).
     FeedStateSP state = getFeedState();
     auto        wrap = make_shared<PacketWrapper>(packet, _tlsReplayProgress.get());
-    state->receive(wrap, _writeService.master());
+    state->receive(wrap, _writeService.main());
     wrap->gate.await();
     return wrap->result;
 }
 
 void FeedHandler::eof() {
     // Only called by visit, subscription gets one or more inSync() callbacks.
-    _writeService.master().execute(makeLambdaTask([this]() { performEof(); }));
+    _writeService.main().execute(makeLambdaTask([this]() { performEof(); }));
 }
 
 void FeedHandler::performPruneRemovedDocuments(PruneRemovedDocumentsOperation& pruneOp) {
@@ -650,7 +650,7 @@ void FeedHandler::syncTls(SerialNum syncTo) {
         }
     }
     if (!_allowSync) {
-        throw IllegalStateException(make_string("Attempted to sync TLS to token %" PRIu64 " at wrong time.", syncTo));
+        throw IllegalStateException(std::format("Attempted to sync TLS to token {} at wrong time.", syncTo));
     }
     SerialNum syncedTo(_tlsWriter->sync(syncTo));
     {

@@ -1,5 +1,7 @@
 # Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 vespa_add_library(searchcore_attribute STATIC
+    INSTALL lib64
+    OUTPUT_NAME vespa_searchcore_attribute
     SOURCES
     address_space_usage_stats.cpp
     attribute_aspect_delayer.cpp
@@ -11,6 +13,7 @@ vespa_add_library(searchcore_attribute STATIC
     attribute_factory.cpp
     attribute_initialization_status_collector.cpp
     attribute_initializer.cpp
+    attribute_initializer_task.cpp
     attribute_initializer_result.cpp
     attribute_load_memory_calculator.cpp
     attribute_manager_explorer.cpp

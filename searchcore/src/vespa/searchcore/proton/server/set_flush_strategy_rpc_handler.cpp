@@ -8,8 +8,7 @@
 
 #include <algorithm>
 
-#include <vespa/log/log.h>
-
+#include <vespa/log/logf.h>
 LOG_SETUP(".proton.server.set_flush_strategy_rpc_handler");
 
 using proton::flushengine::FlushStrategyIdListener;
@@ -31,8 +30,8 @@ SetFlushStrategyRpcHandler::SetFlushStrategyRpcHandler(std::shared_ptr<DetachedR
       _completed(Completed::started),
       _start_time(std::chrono::steady_clock::now()),
       _timeout(timeout) {
-    LOG(debug, "SetFlushStrategyHandler::SetFlushStrategyHandler, timeout=%f",
-        duration_cast<std::chrono::duration<double>>(_timeout).count());
+    LOGF(debug, "SetFlushStrategyHandler::SetFlushStrategyHandler, timeout={}",
+         duration_cast<std::chrono::duration<double>>(_timeout).count());
 }
 
 SetFlushStrategyRpcHandler::~SetFlushStrategyRpcHandler() = default;
@@ -64,7 +63,7 @@ void SetFlushStrategyRpcHandler::setup() {
 std::future<void> SetFlushStrategyRpcHandler::owner_aborted() {
     auto self = shared_from_this();
     CHECK(self);
-    LOG(debug, "PrepareRestart2Handler::owner_aborted");
+    LOGF(debug, "PrepareRestart2Handler::owner_aborted");
     auto future = _promise.get_future();
     if (set_complete(Completed::owner_aborted)) {
         Kill();
@@ -79,8 +78,8 @@ void SetFlushStrategyRpcHandler::set_strategy_id(uint32_t strategy_id) {
     CHECK(self);
     {
         std::lock_guard guard(_lock);
-        LOG(debug, "PrepareRestart2Handler::set_strategy_id(%u), _strategy_id=%u, _wait_strategy_id=%u", strategy_id,
-            _strategy_id, _wait_strategy_id);
+        LOGF(debug, "PrepareRestart2Handler::set_strategy_id({}), _strategy_id={}, _wait_strategy_id={}", strategy_id,
+             _strategy_id, _wait_strategy_id);
         if (strategy_id <= _strategy_id) {
             return;
         }
@@ -90,7 +89,7 @@ void SetFlushStrategyRpcHandler::set_strategy_id(uint32_t strategy_id) {
         }
     }
     if (set_complete(Completed::done)) {
-        LOG(debug, "PrepareRestart2Handler::set_strategy_id(%u) completed request", strategy_id);
+        LOGF(debug, "PrepareRestart2Handler::set_strategy_id({}) completed request", strategy_id);
         make_result();
         _req.internal_detach()->Return(); // handover
         Kill();
@@ -102,7 +101,7 @@ void SetFlushStrategyRpcHandler::set_strategy_id(uint32_t strategy_id) {
 void SetFlushStrategyRpcHandler::notifier_closed() {
     auto self = shared_from_this();
     CHECK(self);
-    LOG(debug, "PrepareRestart2Handler::notifier_close");
+    LOGF(debug, "PrepareRestart2Handler::notifier_close");
     if (set_complete(Completed::notifier_closed)) {
         Kill();
         remove_from_owner(self);
@@ -119,12 +118,12 @@ void SetFlushStrategyRpcHandler::PerformTask() {
     double timeout_s = duration_cast<std::chrono::duration<double>>(_timeout).count();
     double time_left = timeout_s - elapsed_s;
     ++_ticks;
-    LOG(debug, "PrepareRestart2Handler::PerformTask, _ticks=%u, elapsed=%f, timeout=%f", _ticks, elapsed_s,
-        timeout_s);
+    LOGF(debug, "PrepareRestart2Handler::PerformTask, _ticks={}, elapsed={}, timeout={}", _ticks, elapsed_s,
+         timeout_s);
     if (time_left <= 0.0) {
         if (set_complete(Completed::timeout)) {
-            LOG(debug, "PrepareRestart2Handler::PerformTask, _ticks=%u, elapsed=%f considered a timeout", _ticks,
-                elapsed_s);
+            LOGF(debug, "PrepareRestart2Handler::PerformTask, _ticks={}, elapsed={} considered a timeout", _ticks,
+                 elapsed_s);
             make_result();
             _req.internal_detach()->Return(); // handover
             // No reschedule
@@ -133,8 +132,8 @@ void SetFlushStrategyRpcHandler::PerformTask() {
         }
     } else if (_conn->GetState() >= FNET_Connection::State::FNET_CLOSING) {
         if (set_complete(Completed::lost_conn)) {
-            LOG(debug, "PrepareRestart2Handler::PerformTask, _ticks=%u elapsed=%f lost connection", _ticks,
-                elapsed_s);
+            LOGF(debug, "PrepareRestart2Handler::PerformTask, _ticks={} elapsed={} lost connection", _ticks,
+                 elapsed_s);
             // No reschedule
             remove_from_owner(self);
             remove_from_notifier(self);

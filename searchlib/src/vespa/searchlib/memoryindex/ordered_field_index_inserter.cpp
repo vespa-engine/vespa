@@ -7,7 +7,6 @@
 #include <vespa/check_require.h>
 #include <vespa/searchlib/index/docidandfeatures.h>
 #include <vespa/vespalib/util/exceptions.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/vespalib/btree/btree.hpp>
 #include <vespa/vespalib/btree/btreeiterator.hpp>

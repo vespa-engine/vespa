@@ -52,6 +52,7 @@ public:
     virtual void visit(typename NodeTypes::RegExpTerm&) = 0;
     virtual void visit(typename NodeTypes::NearestNeighborTerm&) = 0;
     virtual void visit(typename NodeTypes::SparseTensorWandTerm&) = 0;
+    virtual void visit(typename NodeTypes::SparseTensorDotProductTerm&) = 0;
     virtual void visit(typename NodeTypes::TrueQueryNode&) = 0;
     virtual void visit(typename NodeTypes::FalseQueryNode&) = 0;
     virtual void visit(typename NodeTypes::FuzzyTerm&) = 0;
@@ -61,37 +62,38 @@ public:
 private:
     // Route QueryVisit requests to the correct custom type.
 
-    using TAnd = typename NodeTypes::And;
-    using TAndNot = typename NodeTypes::AndNot;
-    using TEquiv = typename NodeTypes::Equiv;
-    using TNumberTerm = typename NodeTypes::NumberTerm;
-    using TLocTrm = typename NodeTypes::LocationTerm;
-    using TNear = typename NodeTypes::Near;
-    using TONear = typename NodeTypes::ONear;
-    using TOr = typename NodeTypes::Or;
-    using TPhrase = typename NodeTypes::Phrase;
-    using TSameElement = typename NodeTypes::SameElement;
-    using TPrefixTerm = typename NodeTypes::PrefixTerm;
-    using TRangeTerm = typename NodeTypes::RangeTerm;
-    using TStringRangeTerm = typename NodeTypes::StringRangeTerm;
-    using TRank = typename NodeTypes::Rank;
-    using TLabelWrapper = typename NodeTypes::LabelWrapper;
-    using TStringTerm = typename NodeTypes::StringTerm;
-    using TSubstrTr = typename NodeTypes::SubstringTerm;
-    using TSuffixTerm = typename NodeTypes::SuffixTerm;
-    using TWeakAnd = typename NodeTypes::WeakAnd;
-    using TWeightedSetTerm = typename NodeTypes::WeightedSetTerm;
-    using TDotProduct = typename NodeTypes::DotProduct;
-    using TWandTerm = typename NodeTypes::WandTerm;
-    using TPredicateQuery = typename NodeTypes::PredicateQuery;
-    using TRegExpTerm = typename NodeTypes::RegExpTerm;
-    using TNearestNeighborTerm = typename NodeTypes::NearestNeighborTerm;
-    using TSparseTensorWandTerm = typename NodeTypes::SparseTensorWandTerm;
-    using TTrueQueryNode = typename NodeTypes::TrueQueryNode;
-    using TFalseQueryNode = typename NodeTypes::FalseQueryNode;
-    using TFuzzyTerm = typename NodeTypes::FuzzyTerm;
-    using TInTerm = typename NodeTypes::InTerm;
-    using TWordAlternatives = typename NodeTypes::WordAlternatives;
+    using TAnd = NodeTypes::And;
+    using TAndNot = NodeTypes::AndNot;
+    using TEquiv = NodeTypes::Equiv;
+    using TNumberTerm = NodeTypes::NumberTerm;
+    using TLocTrm = NodeTypes::LocationTerm;
+    using TNear = NodeTypes::Near;
+    using TONear = NodeTypes::ONear;
+    using TOr = NodeTypes::Or;
+    using TPhrase = NodeTypes::Phrase;
+    using TSameElement = NodeTypes::SameElement;
+    using TPrefixTerm = NodeTypes::PrefixTerm;
+    using TRangeTerm = NodeTypes::RangeTerm;
+    using TStringRangeTerm = NodeTypes::StringRangeTerm;
+    using TRank = NodeTypes::Rank;
+    using TLabelWrapper = NodeTypes::LabelWrapper;
+    using TStringTerm = NodeTypes::StringTerm;
+    using TSubstrTr = NodeTypes::SubstringTerm;
+    using TSuffixTerm = NodeTypes::SuffixTerm;
+    using TWeakAnd = NodeTypes::WeakAnd;
+    using TWeightedSetTerm = NodeTypes::WeightedSetTerm;
+    using TDotProduct = NodeTypes::DotProduct;
+    using TWandTerm = NodeTypes::WandTerm;
+    using TPredicateQuery = NodeTypes::PredicateQuery;
+    using TRegExpTerm = NodeTypes::RegExpTerm;
+    using TNearestNeighborTerm = NodeTypes::NearestNeighborTerm;
+    using TSparseTensorWandTerm = NodeTypes::SparseTensorWandTerm;
+    using TSparseTensorDotProductTerm = NodeTypes::SparseTensorDotProductTerm;
+    using TTrueQueryNode = NodeTypes::TrueQueryNode;
+    using TFalseQueryNode = NodeTypes::FalseQueryNode;
+    using TFuzzyTerm = NodeTypes::FuzzyTerm;
+    using TInTerm = NodeTypes::InTerm;
+    using TWordAlternatives = NodeTypes::WordAlternatives;
 
     void visit(And& n) override { visit(static_cast<TAnd&>(n)); }
     void visit(AndNot& n) override { visit(static_cast<TAndNot&>(n)); }
@@ -119,6 +121,7 @@ private:
     void visit(RegExpTerm& n) override { visit(static_cast<TRegExpTerm&>(n)); }
     void visit(NearestNeighborTerm& n) override { visit(static_cast<TNearestNeighborTerm&>(n)); }
     void visit(SparseTensorWandTerm& n) override { visit(static_cast<TSparseTensorWandTerm&>(n)); }
+    void visit(SparseTensorDotProductTerm& n) override { visit(static_cast<TSparseTensorDotProductTerm&>(n)); }
     void visit(TrueQueryNode& n) override { visit(static_cast<TTrueQueryNode&>(n)); }
     void visit(FalseQueryNode& n) override { visit(static_cast<TFalseQueryNode&>(n)); }
     void visit(FuzzyTerm& n) override { visit(static_cast<TFuzzyTerm&>(n)); }
