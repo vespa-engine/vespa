@@ -6,7 +6,7 @@ dependencies of Vespa detected by scanning package manifests.
 For the hand-maintained list of vendored C/C++ libraries (Boost, OpenSSL,
 ICU, etc.), see [`NOTICES`](NOTICES).
 
-Last updated: 2026-12-15
+Last updated: 2026-12-26
 
 ---
 
@@ -108,7 +108,7 @@ Last updated: 2026-12-15
 
 ---
 
-## Ascii85 2.0.2 — MIT
+## Ascii85 3.0.0 — MIT
 
 - Homepage: <https://github.com/DataWraith/ascii85gem/>
 - Copyright 2009 Johannes Holzfuß
@@ -207,13 +207,13 @@ Last updated: 2026-12-15
 
 ---
 
-## com.github.luben 1.6.0-1 — BSD 2
+## com.github.luben 1.6.0-2 — BSD 2
 
 - Copyright 2015 Luben Karavelov/
 
 ---
 
-## com.google.errorprone 2.53.0 — Apache 2.0
+## com.google.errorprone 2.54.0 — Apache 2.0
 
 - Homepage: <https://www.google.com>
 - Copyright 2015 The Error Prone Authors
@@ -287,7 +287,7 @@ Last updated: 2026-12-15
 
 ---
 
-## csv 3.3.7 — BSD 2
+## csv 3.3.8 — BSD 2
 
 - Homepage: <https://github.com/ruby/csv>
 - Copyright 2007-2017 Yukihiro Matsumoto
@@ -297,9 +297,27 @@ Last updated: 2026-12-15
 - Copyright 2017-2018 Steven Daniels
 - Copyright 2017 Espartaco Palma
 - Copyright 2018 Tomohiro Ogoke
-- Copyright 2017 SHIBATA Hiroshi
-- Copyright 2017 Olivier Lacan
 - Copyright 2005-2016 James Edward Gray II
+- Copyright 2017 Olivier Lacan
+- Copyright 2017 SHIBATA Hiroshi
+- Copyright 2017 Marcus Stollsteimer
+- Copyright 2018 Mitsutaka Mimura
+
+---
+
+## csv 3.3.8 — Ruby
+
+- Homepage: <https://github.com/ruby/csv>
+- Copyright 2007-2017 Yukihiro Matsumoto
+- Copyright 2017 pavel
+- Copyright 2018 Kouhei Sutou
+- Copyright 2018 Vladislav
+- Copyright 2017-2018 Steven Daniels
+- Copyright 2017 Espartaco Palma
+- Copyright 2018 Tomohiro Ogoke
+- Copyright 2005-2016 James Edward Gray II
+- Copyright 2017 Olivier Lacan
+- Copyright 2017 SHIBATA Hiroshi
 - Copyright 2017 Marcus Stollsteimer
 - Copyright 2018 Mitsutaka Mimura
 
@@ -450,9 +468,9 @@ Last updated: 2026-12-15
 
 ---
 
-## github.com/mattn/go-runewidth v0.0.31 — MIT
+## github.com/mattn/go-runewidth v0.0.33 — MIT
 
-- Homepage: <https://pkg.go.dev/github.com/mattn/go-runewidth@v0.0.31>
+- Homepage: <https://pkg.go.dev/github.com/mattn/go-runewidth@v0.0.33>
 - Copyright 2016 Yasuhiro Matsumoto
 
 ---
@@ -492,9 +510,9 @@ Last updated: 2026-12-15
 
 ---
 
-## github.com/zalando/go-keyring v0.2.8 — MIT
+## github.com/zalando/go-keyring v0.2.9 — MIT
 
-- Homepage: <https://pkg.go.dev/github.com/zalando/go-keyring@v0.2.8>
+- Homepage: <https://pkg.go.dev/github.com/zalando/go-keyring@v0.2.9>
 - Copyright 2016 Zalando SE
 
 ---
@@ -551,7 +569,7 @@ Last updated: 2026-12-15
 
 ---
 
-## google-protobuf 4.36.2 — BSD 3
+## google-protobuf 4.37.1 — BSD 3
 
 - Homepage: <https://developers.google.com/protocol-buffers>
 
@@ -941,24 +959,23 @@ Last updated: 2026-12-15
 
 ---
 
-## org.codehaus.plexus 1.30.0 — Apache 2.0
-
-- Homepage: <https://codehaus-plexus.github.io/plexus-pom/>
-- Codehaus Plexus
-
----
-
-## org.codehaus.plexus 3.8.0 — Apache 2.0
+## org.codehaus.plexus 3.8.3 — Apache 2.0
 
 - Homepage: <https://codehaus-plexus.github.io/>
 - Codehaus Plexus
 
 ---
 
-## org.codehaus.plexus 4.1.0 — Apache 2.0
+## org.codehaus.plexus 4.16.1 — Apache 2.0
 
-- Homepage: <https://codehaus-plexus.github.io/plexus-utils/>
-- Copyright 2001-2003 ThoughtWorks, Inc
+- Homepage: <https://codehaus-plexus.github.io/>
+- Codehaus Plexus
+
+---
+
+## org.codehaus.plexus 4.2.2 — Apache 2.0
+
+- Homepage: <https://codehaus-plexus.github.io/>
 - Copyright 2002 Extreme!
 - Copyright 2006 Javolution http://javolution.org
 - Codehaus Plexus
@@ -966,16 +983,9 @@ Last updated: 2026-12-15
 
 ---
 
-## org.codehaus.plexus 4.14.0 — Apache 2.0
+## org.codehaus.plexus 4.3.0 — Apache 2.0
 
-- Homepage: <https://codehaus-plexus.github.io/plexus-archiver/>
-- Codehaus Plexus
-
----
-
-## org.codehaus.plexus 4.2.0 — Apache 2.0
-
-- Homepage: <https://codehaus-plexus.github.io/plexus-xml/>
+- Homepage: <https://codehaus-plexus.github.io/>
 - Copyright 2002 Extreme!
 - Copyright 2006 Javolution http://javolution.org
 - Codehaus Plexus
@@ -1040,7 +1050,7 @@ Last updated: 2026-12-15
 
 ---
 
-## pdf-reader 2.16.0 — MIT
+## pdf-reader 2.17.0 — MIT
 
 - Homepage: <https://github.com/yob/pdf-reader>
 - Copyright 2009 Peter Jones
@@ -1150,7 +1160,7 @@ Last updated: 2026-12-15
 
 ---
 
-## rexml 3.4.4 — BSD 2
+## rexml 3.5.1 — BSD 2
 
 - Homepage: <https://github.com/ruby/rexml>
 - Copyright 1993-2013 Yukihiro Matsumoto
@@ -1180,7 +1190,7 @@ Last updated: 2026-12-15
 
 ---
 
-## sass-embedded 1.108.2 — MIT
+## sass-embedded 1.109.0 — MIT
 
 - Homepage: <https://github.com/sass-contrib/sass-embedded-host-ruby>
 
