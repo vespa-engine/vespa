@@ -35,10 +35,20 @@ import static com.yahoo.vespa.model.container.xml.ModelIdResolver.GGUF_MODEL;
  */
 public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.Producer, EmbedderComponent {
 
-    /** The default max-tokens with a projector, as in the Hugging Face embedder. */
-    private static final int DEFAULT_MAX_PROMPT_TOKENS = 512;
+    /**
+     * The default max-tokens without a projector.
+     * An input and one spare token then fill 512 tokens per sequence.
+     * llama.cpp rounds the context of each sequence up to a multiple of 256 tokens, so 513 tokens would take 768.
+     */
+    private static final int DEFAULT_MAX_PROMPT_TOKENS_WITHOUT_PROJECTOR = 511;
 
-    /** The default image-max-tokens, the same as the default max-tokens. */
+    /**
+     * The default max-tokens with a projector, as in the Hugging Face embedder.
+     * An input then also holds an image, so it exceeds 512 tokens anyway.
+     */
+    private static final int DEFAULT_MAX_PROMPT_TOKENS_WITH_PROJECTOR = 512;
+
+    /** The default image-max-tokens, the same as the default max-tokens with a projector. */
     private static final int DEFAULT_IMAGE_MAX_TOKENS = 512;
 
     /** llama.cpp's default physical batch size (ubatch-size). */
@@ -116,11 +126,9 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         int sequences = Math.max(1, withDefaults.parallel());
         boolean hasProjector = multimodalProjector.isPresent();
 
-        // A text embedder defaults to max-tokens 511, so that an input and a spare token fit 512 tokens per sequence.
-        // llama.cpp rounds the context of each sequence up to a multiple of 256 tokens, so 513 tokens would take 768.
-        // With a projector, an input also holds an image and exceeds 512 anyway, so the default stays 512.
         int promptTokens = maxPromptTokens != null ? maxPromptTokens
-                                                   : hasProjector ? DEFAULT_MAX_PROMPT_TOKENS : DEFAULT_MAX_PROMPT_TOKENS - 1;
+                           : hasProjector ? DEFAULT_MAX_PROMPT_TOKENS_WITH_PROJECTOR
+                           : DEFAULT_MAX_PROMPT_TOKENS_WITHOUT_PROJECTOR;
         // The batch and context sizes below reserve image-max-tokens tokens for each image.
         // A projector may allow thousands of tokens per image, so the default image-max-tokens is lower.
         // Only projectors with dynamic resolution apply image-max-tokens.
