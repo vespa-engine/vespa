@@ -106,8 +106,10 @@ else
     if [[ -n "${MAVEN_GLOBAL_SETTINGS:-}" ]]; then
         maven_wrapper_args=(-gs "$MAVEN_GLOBAL_SETTINGS" -B)
     fi
+    # Pin the plugin version: 3.4.0 fails on Maven 3.x (needs maven-resolver-util,
+    # which Maven core does not export to plugins).
     # shellcheck disable=SC2086 # allow word splitting for maven extra opts
-    mvn "${maven_wrapper_args[@]}" wrapper:wrapper -Dmaven="${wanted_mvn_version}" -N ${MAVEN_EXTRA_OPTS}
+    mvn "${maven_wrapper_args[@]}" org.apache.maven.plugins:maven-wrapper-plugin:3.3.4:wrapper -Dmaven="${wanted_mvn_version}" -N ${MAVEN_EXTRA_OPTS}
 
     # Keep verification independent of the mirror used to fetch the wrapper.
     wrapper_properties=.mvn/wrapper/maven-wrapper.properties
