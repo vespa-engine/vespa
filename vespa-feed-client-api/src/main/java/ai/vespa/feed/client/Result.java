@@ -20,4 +20,11 @@ public interface Result {
     DocumentId documentId();
     Optional<String> resultMessage();
     Optional<String> traceMessage();
+
+    /**
+     * Returns whether the operation was successfully processed, but ignored by Vespa because the document
+     * did not match the document selection of any content cluster. The result type is {@link Type#success} in this case.
+     */
+    default boolean ignored() { return false; }
+
 }

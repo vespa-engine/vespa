@@ -205,6 +205,7 @@
       "public abstract int code()",
       "public abstract byte[] body()",
       "public java.lang.String contentType()",
+      "public boolean ignoredOperation()",
       "public static ai.vespa.feed.client.HttpResponse of(int, byte[])"
     ],
     "fields" : [ ]
@@ -379,7 +380,8 @@
       "public abstract ai.vespa.feed.client.Result$Type type()",
       "public abstract ai.vespa.feed.client.DocumentId documentId()",
       "public abstract java.util.Optional resultMessage()",
-      "public abstract java.util.Optional traceMessage()"
+      "public abstract java.util.Optional traceMessage()",
+      "public boolean ignored()"
     ],
     "fields" : [ ]
   },

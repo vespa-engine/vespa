@@ -296,7 +296,7 @@ class HttpFeedClient implements FeedClient {
         if (outcome == Outcome.vespaFailure)
             throw new ResultException(documentId, mat.message, mat.trace);
 
-        return new ResultImpl(toResultType(outcome), documentId, mat.message, mat.trace);
+        return new ResultImpl(toResultType(outcome), documentId, mat.message, mat.trace, response.ignoredOperation());
     }
 
     static String getPath(DocumentId documentId) {

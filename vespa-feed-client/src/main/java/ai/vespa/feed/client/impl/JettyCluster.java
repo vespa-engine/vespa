@@ -276,7 +276,9 @@ class JettyCluster implements Cluster {
         return String.format(Locale.ROOT, "%s://%s:%s", uri.getScheme(), uri.getHost(), portOf(uri));
     }
 
-    private static class JettyResponse implements HttpResponse {
+    static class JettyResponse implements HttpResponse {
+        static final String IGNORED_OPERATION_HEADER = "X-Vespa-Ignored-Operation";
+
         final Response response;
         final byte[] content;
 
@@ -285,6 +287,7 @@ class JettyCluster implements Cluster {
         @Override public int code() { return response.getStatus(); }
         @Override public byte[] body() { return content; }
         @Override public String contentType() { return response.getHeaders().get(HttpHeader.CONTENT_TYPE); }
+        @Override public boolean ignoredOperation() { return "true".equalsIgnoreCase(response.getHeaders().get(IGNORED_OPERATION_HEADER)); }
     }
 
     private static class EndpointClient {
