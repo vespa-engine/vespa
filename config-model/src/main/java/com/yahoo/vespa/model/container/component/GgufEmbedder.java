@@ -36,9 +36,8 @@ import static com.yahoo.vespa.model.container.xml.ModelIdResolver.GGUF_MODEL;
 public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.Producer, EmbedderComponent {
 
     /**
-     * The default max-tokens without a projector.
-     * An input and one spare token then fill 512 tokens per sequence.
-     * llama.cpp rounds the context of each sequence up to a multiple of 256 tokens, so 513 tokens would take 768.
+     * The default max-tokens without a projector, so that an input and one spare token fill 512 tokens per sequence.
+     * llama.cpp rounds the context of each sequence up to a multiple of 256 tokens.
      */
     private static final int DEFAULT_MAX_PROMPT_TOKENS_WITHOUT_PROJECTOR = 511;
 
