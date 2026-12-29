@@ -156,7 +156,7 @@ public class GroupingExecutor extends Searcher {
             // the reason we need to do this fix is that the docsum packet protocol uses null summary class name to
             // signal that the backend should use its configured default, whereas for grouping it uses the literal
             // "default" to signal the same
-            for (Hit hit : defaultResult.hits()) {
+            for (Hit hit : defaultResult.hits().asUnorderedHits()) { // order is irrelevant, and hits from grouping have no sort data
                 hit.setFilled(null);
             }
         }

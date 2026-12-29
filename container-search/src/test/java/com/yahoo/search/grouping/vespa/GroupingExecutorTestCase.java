@@ -458,6 +458,49 @@ public class GroupingExecutorTestCase {
     }
 
     @Test
+    void requireThatHitsWithDefaultSummaryAreFilledWhenSortingByFeature() {
+        Query query = newQuery();
+        query.getRanking().setSorting("-feature(foo)");
+        GroupingRequest req = GroupingRequest.newInstance(query);
+        req.setRootOperation(GroupingOperation.fromString("all(group(foo) each(each(output(summary()))) as(foo))"));
+
+        Grouping pass0 = new Grouping(0);
+        pass0.setRoot(new com.yahoo.searchlib.aggregation.Group()
+                .addChild(new com.yahoo.searchlib.aggregation.Group()
+                        .setId(new StringResultNode("foo"))
+                        .addAggregationResult(
+                                new HitsAggregationResult(2, ExpressionConverter.DEFAULT_SUMMARY_NAME))));
+        Grouping pass1 = new Grouping(0);
+        pass1.setRoot(new com.yahoo.searchlib.aggregation.Group()
+                .addChild(new com.yahoo.searchlib.aggregation.Group()
+                        .setId(new StringResultNode("foo"))
+                        .addAggregationResult(
+                                new HitsAggregationResult(2, ExpressionConverter.DEFAULT_SUMMARY_NAME)
+                                        .addHit(fs4hit())
+                                        .addHit(fs4hit()))));
+        Searcher filler = new Searcher() {
+            @Override
+            public Result search(Query query, Execution execution) { return execution.search(query); }
+            @Override
+            public void fill(Result result, String summaryClass, Execution execution) {
+                result.hits().asUnorderedHits().forEach(hit -> hit.setFilled(summaryClass));
+            }
+        };
+        Execution exec = newExecution(new GroupingExecutor(),
+                filler,
+                new ResultProvider(List.of(
+                        new GroupingListHit(List.of(pass0), null, query),
+                        new GroupingListHit(List.of(pass1), null, query))));
+        Result res = exec.search(query);
+        exec.fill(res);
+
+        HitList hits = (HitList) ((Group) ((GroupList) req.getResultGroup(res).get(0)).get(0)).get(0);
+        assertEquals(2, hits.size());
+        assertTrue(hits.get(0).isFilled(null));
+        assertTrue(hits.get(1).isFilled(null));
+    }
+
+    @Test
     void requireThatHitsAreAttachedToCorrectQuery() {
         Query queryA = newQuery();
         GroupingRequest req = GroupingRequest.newInstance(queryA);

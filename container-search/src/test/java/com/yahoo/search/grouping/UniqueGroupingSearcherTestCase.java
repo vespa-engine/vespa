@@ -14,10 +14,12 @@ import com.yahoo.search.query.Sorting;
 import com.yahoo.search.result.Hit;
 import com.yahoo.search.result.Relevance;
 import com.yahoo.search.searchchain.Execution;
+import com.yahoo.search.yql.MinimalQueryInserter;
 import com.yahoo.yolean.Exceptions;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
@@ -49,6 +51,20 @@ public class UniqueGroupingSearcherTestCase {
             assertEquals("Cannot use unique grouping with feature(...) sorting",
                          Exceptions.toMessageString(e));
         }
+    }
+
+    @Test
+    void testRejectFeatureSortingFromYql() {
+        // The YQL is parsed after UniqueGroupingSearcher has looked at the sorting
+        var chain = new Chain<Searcher>(new UniqueGroupingSearcher(), new MinimalQueryInserter(),
+                                        new MockResultProvider(0, true).addGroupList(new GroupList("fingerprint")));
+        var query = new Query.Builder().build();
+        query.properties().set("unique", "fingerprint");
+        query.properties().set("yql", "select * from sources * where true order by {function: \"feature\"}foo");
+        var e = assertThrows(IllegalArgumentException.class,
+                             () -> new Execution(chain, Execution.Context.createContextStub()).search(query));
+        assertEquals("Cannot use unique grouping with feature(...) sorting", Exceptions.toMessageString(e));
+        assertEquals(10, query.getHits()); // restored, as the query is used to log the request
     }
 
     @Test

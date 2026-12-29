@@ -78,13 +78,8 @@ public class UniqueGroupingSearcher extends Searcher {
      */
     private static Result dedupe(Query query, Execution execution, String dedupField) {
         Sorting sorting = query.getRanking().getSorting();
+        rejectUnsupportedSorting(sorting);
         if (sorting != null) {
-            for (Sorting.FieldOrder fieldOrder : sorting.fieldOrders()) {
-                if (fieldOrder.getSorter() instanceof Sorting.FeatureSorter) {
-                    throw new IllegalInputException(
-                            "Cannot use unique grouping with feature(...) sorting");
-                }
-            }
             if (sorting.fieldOrders().size() > 1) {
                 query.trace("Can not use grouping for deduping with multi-level sorting.", 3);
                 // To support this we'd have to generate a grouping expression with as many levels
@@ -113,6 +108,7 @@ public class UniqueGroupingSearcher extends Searcher {
         query = result.getQuery(); // query could have changed further down in the chain
         query.setHits(hits);
         query.setOffset(offset);
+        rejectUnsupportedSorting(query.getRanking().getSorting()); // sorting in YQL may not be parsed until the search
 
         Group root = groupingRequest.getResultGroup(result);
         if (null == root) {
@@ -139,6 +135,16 @@ public class UniqueGroupingSearcher extends Searcher {
         result.setTotalHitCount(count);
 
         return result;
+    }
+
+    private static void rejectUnsupportedSorting(Sorting sorting) {
+        if (sorting == null) return;
+        for (Sorting.FieldOrder fieldOrder : sorting.fieldOrders()) {
+            if (fieldOrder.getSorter() instanceof Sorting.FeatureSorter) {
+                throw new IllegalInputException(
+                        "Cannot use unique grouping with feature(...) sorting");
+            }
+        }
     }
 
     /**
