@@ -736,7 +736,7 @@ TEST(CachedSelectTest, Test_performance_when_using_attributes) {
     const NodeUP&  sel(cs->preDocOnlySelect());
     uint32_t       i;
     const uint32_t loopcnt = 30000;
-    LOGF(info, "Starting minibm loop, {} ierations of 4 docs each", loopcnt);
+    LOGF(info, "Starting minibm loop, {} iterations of 4 docs each", loopcnt);
     vespalib::Timer sw;
     for (i = 0; i < loopcnt; ++i) {
         ctx._lid = 1u;
