@@ -21,6 +21,7 @@
 #include <vespa/vespalib/util/string_escape.h>
 #include <vespa/vespalib/util/time.h>
 
+#include <cinttypes>
 #include <format>
 #include <fstream>
 #include <ranges>

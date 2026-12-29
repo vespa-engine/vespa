@@ -11,6 +11,7 @@
 #include <vespa/document/select/parser.h>
 #include <vespa/persistence/spi/persistenceprovider.h>
 
+#include <cinttypes>
 #include <format>
 
 #include <vespa/log/log.h>
