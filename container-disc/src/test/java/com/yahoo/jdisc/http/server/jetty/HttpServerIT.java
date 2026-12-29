@@ -109,6 +109,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -964,6 +965,68 @@ public class HttpServerIT {
                 .createContext(eq(Map.of("mode", "RFC7230_VESPA", "violation", "MISMATCHED_AUTHORITY")));
 
         assertTrue(driver.close());
+    }
+
+    @Test
+    void rejectedHttpComplianceViolationIsNotCounted() throws Exception {
+        var metricConsumer = new MetricConsumerMock();
+        JettyTestDriver driver = JettyTestDriver.newConfiguredInstance(
+                new EchoRequestHandler(), new ServerConfig.Builder(), new ConnectorConfig.Builder(),
+                metricConsumer.asGuiceModule());
+        driver.client()
+                .newGet("/status.html").addHeader("Host", "localhost").addHeader("Host", "vespa.ai").execute()
+                .expectStatusCode(is(BAD_REQUEST));
+
+        verify(metricConsumer.mockitoMock(), never())
+                .add(eq(ContainerMetrics.JETTY_HTTP_COMPLIANCE_VIOLATION.baseName()), Mockito.anyLong(), Mockito.any());
+        assertTrue(driver.close());
+    }
+
+    @Test
+    void allowedUriComplianceViolationIsNotCounted() throws Exception {
+        // Vespa uses UriCompliance.LEGACY, which allows e.g. an encoded slash. The feed client and CLI
+        // encode a slash in a document id as %2F, so such requests must not be counted as violations.
+        var metricConsumer = new MetricConsumerMock();
+        JettyTestDriver driver = JettyTestDriver.newConfiguredInstance(
+                new EchoRequestHandler(), new ServerConfig.Builder(), new ConnectorConfig.Builder(),
+                metricConsumer.asGuiceModule());
+        assertStatusLine(sendRawGet(driver, "/a%2Fb"), 200);
+        assertStatusLine(sendRawGet(driver, "/document/v1/ns/music/docid/a%2Fb"), 200);
+
+        verify(metricConsumer.mockitoMock(), never())
+                .add(eq(ContainerMetrics.JETTY_HTTP_COMPLIANCE_VIOLATION.baseName()), Mockito.anyLong(), Mockito.any());
+        assertTrue(driver.close());
+    }
+
+    @Test
+    void rejectedUriComplianceViolationIsCounted() throws Exception {
+        var metricConsumer = new MetricConsumerMock();
+        JettyTestDriver driver = JettyTestDriver.newConfiguredInstance(
+                new EchoRequestHandler(), new ServerConfig.Builder(), new ConnectorConfig.Builder(),
+                metricConsumer.asGuiceModule());
+        assertStatusLine(sendRawGet(driver, "/a%FFb"), 400);
+
+        verify(metricConsumer.mockitoMock(), times(1))
+                .add(eq(ContainerMetrics.JETTY_HTTP_COMPLIANCE_VIOLATION.baseName()), eq(1L), Mockito.any());
+        verify(metricConsumer.mockitoMock())
+                .createContext(eq(Map.of("mode", "LEGACY", "violation", "BAD_UTF8_ENCODING")));
+        assertTrue(driver.close());
+    }
+
+    private static String sendRawGet(JettyTestDriver driver, String rawPath) throws IOException {
+        try (var socket = new Socket("localhost", driver.server().getListenPort())) {
+            socket.setSoTimeout(30_000);
+            socket.getOutputStream().write(
+                    ("GET " + rawPath + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").getBytes(UTF_8));
+            socket.getOutputStream().flush();
+            return new BufferedReader(new InputStreamReader(socket.getInputStream(), UTF_8)).readLine();
+        }
+    }
+
+    private static void assertStatusLine(String statusLine, int expectedStatus) {
+        assertNotNull(statusLine, "Connection closed without a response");
+        assertTrue(statusLine.startsWith("HTTP/1.1 " + expectedStatus + " "),
+                   "Expected status " + expectedStatus + ", got: " + statusLine);
     }
 
     @Test
