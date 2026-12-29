@@ -257,6 +257,15 @@ std::shared_ptr<const BitVector> FieldIndex::read_bit_vector(BitVectorDictionary
     return result;
 }
 
+namespace {
+
+// The advisor collects ranges for the whole query, so this limits the prefetch per query.
+vespalib::alloc::WillNeedAdvisor::Budget query_budget(const TunePostingListPrefetch& tune) noexcept {
+    return {tune.max_query_hints, tune.max_query_bytes};
+}
+
+} // namespace
+
 void FieldIndex::add_posting_list_prefetch(const DictionaryLookupResult& lookup_result,
                                            const PostingListHandle& handle, bool strict, double hit_rate,
                                            uint32_t docid_limit, vespalib::alloc::WillNeedAdvisor& advisor) const {
@@ -271,7 +280,7 @@ void FieldIndex::add_posting_list_prefetch(const DictionaryLookupResult& lookup_
         size = std::min(size, size_t(_prefetch.posting_file_size - range.start_offset));
     }
     size = prefetch_size(size, strict, hit_rate, docid_limit, _prefetch.tune, _prefetch.fault_read_size);
-    advisor.add(handle._mem, size, _prefetch.max_range_size);
+    advisor.add(handle._mem, size, _prefetch.max_range_size, query_budget(_prefetch.tune));
 }
 
 void FieldIndex::add_bit_vector_prefetch(BitVectorDictionaryLookupResult lookup_result, const BitVector& bit_vector,
@@ -283,7 +292,7 @@ void FieldIndex::add_bit_vector_prefetch(BitVectorDictionaryLookupResult lookup_
     }
     size_t size = prefetch_size(get_bitvector_file_range(lookup_result).size(), strict, hit_rate, docid_limit,
                                 _prefetch.tune, _prefetch.fault_read_size);
-    advisor.add(bit_vector.getStart(), size, _prefetch.max_range_size);
+    advisor.add(bit_vector.getStart(), size, _prefetch.max_range_size, query_budget(_prefetch.tune));
 }
 
 size_t FieldIndex::prefetch_size(size_t size, bool strict, double hit_rate, uint32_t docid_limit,

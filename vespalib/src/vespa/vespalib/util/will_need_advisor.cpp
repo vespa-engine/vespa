@@ -134,17 +134,44 @@ std::optional<size_t> read_sysfs_kb(const std::string& path) {
 
 } // namespace
 
-WillNeedAdvisor::WillNeedAdvisor(size_t max_range_size) : _ranges(), _max_range_size(max_range_size) {
+WillNeedAdvisor::WillNeedAdvisor(size_t max_range_size)
+    : _ranges(),
+      _max_range_size(max_range_size),
+      _used_ranges(0),
+      _used_bytes(0) {
 }
 
 WillNeedAdvisor::~WillNeedAdvisor() = default;
 
-void WillNeedAdvisor::add(const void* buf, size_t size, size_t max_range_size) {
+void WillNeedAdvisor::add(const void* buf, size_t size, size_t max_range_size, Budget budget) {
     if (buf == nullptr || size == 0) {
         return;
     }
-    auto start = reinterpret_cast<uintptr_t>(buf);
-    _ranges.push_back(Range{start, start + size, max_range_size});
+    auto            start = reinterpret_cast<uintptr_t>(buf);
+    const uintptr_t page_mask = ~static_cast<uintptr_t>(page_size - 1);
+    const uintptr_t first_page = start & page_mask;
+    // Same chunk size as used by merge_page_ranges().
+    const size_t chunk_size =
+        std::max(((max_range_size != 0) ? max_range_size : _max_range_size) & page_mask, page_size);
+    size_t bytes = ((start + size + (page_size - 1)) & page_mask) - first_page;
+    if (budget.max_bytes != 0) {
+        size_t left = budget.max_bytes - std::min(budget.max_bytes, _used_bytes);
+        bytes = std::min(bytes, left & page_mask);
+    }
+    size_t chunks = (bytes + (chunk_size - 1)) / chunk_size;
+    if (budget.max_ranges != 0) {
+        size_t left = budget.max_ranges - std::min(budget.max_ranges, _used_ranges);
+        if (chunks > left) {
+            chunks = left;
+            bytes = chunks * chunk_size;
+        }
+    }
+    if (bytes == 0) {
+        return;
+    }
+    _used_ranges += chunks;
+    _used_bytes += bytes;
+    _ranges.push_back(Range{start, std::min(start + size, first_page + bytes), max_range_size});
 }
 
 WillNeedAdvisor::Result WillNeedAdvisor::advise(Method method) {
@@ -168,6 +195,8 @@ WillNeedAdvisor::Result WillNeedAdvisor::advise(Method method) {
         }
     }
     _ranges.clear();
+    _used_ranges = 0;
+    _used_bytes = 0;
     return result;
 }
 

@@ -135,8 +135,10 @@ public:
  */
 struct TunePostingListPrefetch {
     bool   enabled = false;
-    size_t max_bytes = 0;     // max bytes prefetched per posting list or bitvector, 0 means no limit
-    bool   all_terms = false; // prefetch all data of non-strict terms expected to touch only parts of it
+    size_t max_bytes = 0;                // max bytes prefetched per posting list or bitvector, 0 means no limit
+    size_t max_query_hints = 32;         // max ranges (disk reads) hinted per query, 0 means no limit
+    size_t max_query_bytes = 256 * 1024; // max bytes prefetched per query, 0 means no limit
+    bool   all_terms = false;            // prefetch all data of non-strict terms expected to touch only parts of it
     bool operator==(const TunePostingListPrefetch& rhs) const noexcept = default;
 };
 

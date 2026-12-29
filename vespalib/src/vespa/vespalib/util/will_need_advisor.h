@@ -55,6 +55,11 @@ public:
         // The longest range the kernel reads ahead for a single MADV_WILLNEED range.
         size_t max_will_need() const noexcept { return (read_ahead > max_io) ? read_ahead : max_io; }
     };
+    // Limits the total amount of memory added to an advisor, see add(). 0 means no limit.
+    struct Budget {
+        size_t max_ranges; // max number of ranges after chunking, i.e. ranges passed to the kernel
+        size_t max_bytes;  // max number of bytes, after widening to page boundaries
+    };
     struct Result {
         size_t ranges = 0;   // number of ranges (after merging and chunking) successfully advised
         size_t bytes = 0;    // number of bytes successfully advised, after widening to page boundaries
@@ -70,6 +75,8 @@ public:
 private:
     std::vector<Range> _ranges;
     size_t             _max_range_size;
+    size_t             _used_ranges; // chunks added since the last call to advise()
+    size_t             _used_bytes;  // page aligned bytes added since the last call to advise()
 
 public:
     WillNeedAdvisor() : WillNeedAdvisor(default_max_range_size) {}
@@ -78,9 +85,14 @@ public:
     void reserve(size_t num_ranges) { _ranges.reserve(num_ranges); }
     // Add a range. max_range_size (if not 0) overrides the advisor default for this range; when merged
     // with other ranges the smallest max range size is used.
-    void add(const void* buf, size_t size, size_t max_range_size = 0);
+    //
+    // The range is truncated (or dropped) if it, together with the ranges already added, exceeds the
+    // budget. Ranges added first are thus preferred, so the caller should add the most important ranges
+    // first. Ranges are charged as added: overlapping ranges are charged more than once, even if
+    // advise() merges them.
+    void add(const void* buf, size_t size, size_t max_range_size = 0, Budget budget = Budget{0, 0});
     bool empty() const noexcept { return _ranges.empty(); }
-    // The ranges added since the last call to advise(), as added.
+    // The ranges added since the last call to advise(), as added (after truncating to the budget).
     const std::vector<Range>& ranges() const noexcept { return _ranges; }
     Result advise(Method method = Method::BATCHED);
 

@@ -195,6 +195,15 @@ search.mmap.prefetch.enabled bool default=false restart
 ## Max bytes prefetched per posting list or bitvector. 0 means no limit.
 search.mmap.prefetch.maxbytes long default=0 restart
 
+## Max number of prefetch hints per query (per content node). One hint is one contiguous range the
+## kernel reads ahead, limited by the max I/O size of the device, so a long posting list needs several.
+## Terms are prefetched in query evaluation order until the budget is used; the data of the remaining
+## terms is read on demand during matching. 0 means no limit.
+search.mmap.prefetch.maxhintsperquery int default=32 restart
+
+## Max total bytes prefetched per query (per content node). 0 means no limit.
+search.mmap.prefetch.maxbytesperquery long default=262144 restart
+
 ## Max number of match threads allowed to do memory-heavy result processing
 ## concurrently. Positive number means there is a limit, 0 or negative means no limit.
 ## Queries sorting on feature values always take one unit per match thread

@@ -237,11 +237,15 @@ TEST(ProtonConfigFetcherTest, require_that_posting_list_prefetch_config_is_propa
     EXPECT_EQ(search::TunePostingListPrefetch(), f2.getConfig()->getTuneFileDocumentDBSP()->_index._search._prefetch);
     f1.bootstrap_config_builder.proton.search.mmap.prefetch.enabled = true;
     f1.bootstrap_config_builder.proton.search.mmap.prefetch.maxbytes = 65536;
+    f1.bootstrap_config_builder.proton.search.mmap.prefetch.maxhintsperquery = 16;
+    f1.bootstrap_config_builder.proton.search.mmap.prefetch.maxbytesperquery = 1048576;
     f1.reload();
     f2.update(f3.getBootstrapConfigs());
     const auto& prefetch = f2.getConfig()->getTuneFileDocumentDBSP()->_index._search._prefetch;
     EXPECT_TRUE(prefetch.enabled);
     EXPECT_EQ(65536u, prefetch.max_bytes);
+    EXPECT_EQ(16u, prefetch.max_query_hints);
+    EXPECT_EQ(1048576u, prefetch.max_query_bytes);
     EXPECT_FALSE(prefetch.all_terms);
 }
 

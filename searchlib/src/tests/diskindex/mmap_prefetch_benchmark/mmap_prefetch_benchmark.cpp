@@ -29,7 +29,9 @@
  *                                    (search.mmap.prefetch.enabled=true)
  *                            all     prefetch all terms
  *                          optionally followed by a byte limit per posting list or bitvector
- *                          (search.mmap.prefetch.maxbytes), e.g. auto:65536, all:64K, auto:1M
+ *                          (search.mmap.prefetch.maxbytes), e.g. auto:65536, all:64K, auto:1M,
+ *                          a limit on the number of hints per query (maxhintsperquery) and a byte limit per
+ *                          query (maxbytesperquery), e.g. auto:0:32:256K. Omitted or 0 means no limit.
  *
  * For a cold run all index files are evicted from the page cache with
  * posix_fadvise(POSIX_FADV_DONTNEED) before each query. The disk index is reopened before each query.
@@ -130,11 +132,11 @@ public:
     }
 };
 
-std::vector<std::string> split(const std::string& spec) {
+std::vector<std::string> split(const std::string& spec, char separator = ',') {
     std::vector<std::string> res;
     size_t                   pos = 0;
     while (pos <= spec.size()) {
-        size_t end = std::min(spec.find(',', pos), spec.size());
+        size_t end = std::min(spec.find(separator, pos), spec.size());
         res.push_back(spec.substr(pos, end - pos));
         pos = end + 1;
     }
@@ -160,15 +162,14 @@ struct PrefetchSetting {
         } else if (!suffix.empty()) {
             throw std::invalid_argument(std::format("bad byte limit '{}'", spec));
         }
-        CHECK(value > 0);
         return value;
     }
     static PrefetchSetting parse(const std::string& spec) {
-        auto            colon = spec.find(':');
-        std::string     mode = spec.substr(0, colon);
+        auto            parts = split(spec, ':');
+        std::string     mode = parts[0];
         PrefetchSetting res{spec, {}};
         if (mode == "off") {
-            CHECK(colon == std::string::npos);
+            CHECK(parts.size() == 1);
             return res;
         }
         if (mode != "auto" && mode != "all") {
@@ -176,9 +177,10 @@ struct PrefetchSetting {
         }
         res.tune.enabled = true;
         res.tune.all_terms = (mode == "all");
-        if (colon != std::string::npos) {
-            res.tune.max_bytes = parse_bytes(spec.substr(colon + 1));
-        }
+        CHECK(parts.size() <= 4);
+        res.tune.max_bytes = (parts.size() > 1) ? parse_bytes(parts[1]) : 0;
+        res.tune.max_query_hints = (parts.size() > 2) ? parse_bytes(parts[2]) : 0;
+        res.tune.max_query_bytes = (parts.size() > 3) ? parse_bytes(parts[3]) : 0;
         return res;
     }
 };
@@ -411,7 +413,7 @@ int run(const std::string& index_dir, const Options& opts) {
                  "read_ahead_kb={} max_io_kb={}",
                  cfg.docid_limit, num_words, op, cfg.filter, cfg.unpack, cold, advise, iterations,
                  limits.read_ahead / 1_Ki, limits.max_io / 1_Ki);
-    std::println("{:>6} {:>12} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10}", "terms", "prefetch", "fetch_p50",
+    std::println("{:>6} {:>18} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10}", "terms", "prefetch", "fetch_p50",
                  "search_p50", "total_p50", "total_p90", "hits_avg", "read_kb");
     std::mt19937_64       rnd(4711);
     std::vector<uint32_t> all_words(num_words);
@@ -437,7 +439,7 @@ int run(const std::string& index_dir, const Options& opts) {
         }
         for (size_t s = 0; s < settings.size(); ++s) {
             const auto& smp = samples[s];
-            std::println("{:>6} {:>12} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.0f} {:>10.0f}", num_terms,
+            std::println("{:>6} {:>18} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.0f} {:>10.0f}", num_terms,
                          settings[s].name, percentile(smp.fetch, 0.5), percentile(smp.search, 0.5),
                          percentile(smp.total, 0.5), percentile(smp.total, 0.9), smp.hits / iterations,
                          smp.read_bytes / iterations / 1_Ki);

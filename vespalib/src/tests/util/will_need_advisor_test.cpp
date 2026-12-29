@@ -92,6 +92,40 @@ TEST(WillNeedAdvisorTest, empty_ranges_are_ignored) {
     EXPECT_EQ(0u, result.syscalls);
 }
 
+TEST(WillNeedAdvisorTest, byte_budget_truncates_and_then_drops_ranges) {
+    FileBackedMemory        mem(1_Mi);
+    WillNeedAdvisor         advisor(64 * page_size);
+    WillNeedAdvisor::Budget budget{0, 5 * page_size};
+    advisor.add(mem.page(40) + 10, 1, 0, budget); // charged one page
+    advisor.add(mem.page(20) + 10, 10 * page_size, 0, budget);
+    advisor.add(mem.page(0), 1, 0, budget);
+    auto addr = [&mem](size_t page) { return reinterpret_cast<uintptr_t>(mem.page(page)); };
+    EXPECT_EQ(Ranges({{addr(40) + 10, addr(40) + 11}, {addr(20) + 10, addr(24)}}), advisor.ranges());
+    auto result = advisor.advise(Method::PER_RANGE);
+    EXPECT_EQ(2u, result.ranges);
+    EXPECT_EQ(5 * page_size, result.bytes);
+    // advise() starts a new budget
+    advisor.add(mem.page(0), 1, 0, budget);
+    EXPECT_EQ(1u, advisor.advise(Method::PER_RANGE).ranges);
+    // a budget of less than one page allows nothing
+    advisor.add(mem.page(0), 1, 0, WillNeedAdvisor::Budget{0, 100});
+    EXPECT_TRUE(advisor.empty());
+}
+
+TEST(WillNeedAdvisorTest, range_budget_counts_chunks) {
+    FileBackedMemory        mem(1_Mi);
+    WillNeedAdvisor         advisor(64 * page_size);
+    WillNeedAdvisor::Budget budget{4, 0};
+    advisor.add(mem.page(100), 1, 4 * page_size, budget);              // 1 chunk
+    advisor.add(mem.page(0), 7 * page_size, 4 * page_size, budget);    // 2 chunks
+    advisor.add(mem.page(20), 100 * page_size, 4 * page_size, budget); // truncated to 1 chunk
+    advisor.add(mem.page(200), 1, 4 * page_size, budget);              // dropped
+    EXPECT_EQ(3u, advisor.ranges().size());
+    auto result = advisor.advise(Method::PER_RANGE);
+    EXPECT_EQ(4u, result.ranges);
+    EXPECT_EQ(12 * page_size, result.bytes);
+}
+
 TEST(WillNeedAdvisorTest, file_backed_memory_can_be_advised_per_range) {
     FileBackedMemory mem(1_Mi);
     WillNeedAdvisor  advisor;
