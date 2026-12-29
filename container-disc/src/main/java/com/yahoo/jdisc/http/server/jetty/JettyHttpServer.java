@@ -250,8 +250,6 @@ public class JettyHttpServer extends AbstractResource implements ServerProvider 
         return new DeflaterPool(capacity, compressionLevel, true);
     }
 
-    // TODO: GzipHandler is deprecated for removal in Jetty 12.1, migrate to CompressionHandler (jetty-compression-server)
-    @SuppressWarnings("removal")
     private static GzipHandler newGzipHandler(Handler handler, DeflaterPool deflaterPool) {
         var h = new GzipHandler(handler);
         h.setDeflaterPool(deflaterPool);
