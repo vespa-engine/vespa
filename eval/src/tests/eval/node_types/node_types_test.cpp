@@ -146,16 +146,15 @@ namespace {
 using UnaryPattern = std::format_string<const char*>;
 using BinaryPattern = std::format_string<const char*, const char*>;
 
-// strfmt was rewritten from using make_string to std::format to reuse the
-// same compile-time checked format pattern. std::move ensures std::format
-// deduces const char* rather than const char*& (since std::format forwards
-// references), for matching the pattern's argument types.
+// we need a temporary value to ensure std::format deduces const char* rather than
+// const char*& (std::format forwards references), matching the pattern's argument types.
+// auto(a) is the C++23 standard decay-copy idiom for this.
 std::string strfmt(UnaryPattern pattern, const char* a) {
-    return std::format(pattern, std::move(a));
+    return std::format(pattern, auto(a));
 }
 
 std::string strfmt(BinaryPattern pattern, const char* a, const char* b) {
-    return std::format(pattern, std::move(a), std::move(b));
+    return std::format(pattern, auto(a), auto(b));
 }
 
 void verify_op1(UnaryPattern pattern) {
