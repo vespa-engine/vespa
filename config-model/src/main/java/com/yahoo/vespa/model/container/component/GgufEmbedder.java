@@ -57,10 +57,14 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
     private static final int LLAMACPP_DEFAULT_BATCH_SIZE = 2048;
 
     /**
-     * Room for the marker tokens which llama.cpp puts around an image, such as the two of Qwen-VL.
+     * Room for the tokens which llama.cpp adds to an image beyond image-max-tokens.
+     * Most projectors put a few marker tokens around an image, such as the two of Qwen-VL.
+     * Pixtral puts a break token between rows of image patches.
+     * A Pixtral projector with a longest edge limits the rows, such as to 40 for Nemotron 3.5 Embed.
+     * Other Pixtral projectors can give a very tall image more break tokens than this room.
      * Projectors which slice an image put markers around each slice, and can need more room.
      */
-    private static final int IMAGE_MARKER_TOKEN_ALLOWANCE = 32;
+    private static final int IMAGE_EXTRA_TOKEN_ALLOWANCE = 64;
 
     private final ApplicationContainerCluster cluster;
     private final ModelReference embeddingModel;
@@ -138,7 +142,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
                           : Math.max(DEFAULT_IMAGE_MAX_TOKENS, withDefaults.imageMinTokens());
         if (maxPromptTokens == null) b.maxPromptTokens(promptTokens);
         if (hasProjector && imageMaxTokens == null) b.imageMaxTokens(imageTokens);
-        int inputTokens = hasProjector ? promptTokens + imageTokens + IMAGE_MARKER_TOKEN_ALLOWANCE : promptTokens;
+        int inputTokens = hasProjector ? promptTokens + imageTokens + IMAGE_EXTRA_TOKEN_ALLOWANCE : promptTokens;
 
         // llama-server splits an input over batches only for some pooling types, so the physical batch must hold a whole input.
         // For some models, llama-server lowers image-max-tokens to half the physical batch.

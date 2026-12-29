@@ -67,8 +67,8 @@ public class GgufEmbedderLimitsTest {
         var config = config(PROJECTOR);
 
         assertEquals(512, config.imageMaxTokens());
-        assertEquals(1056, config.physicalMaxBatchSize());
-        assertEquals(1057, config.contextSize());
+        assertEquals(1088, config.physicalMaxBatchSize());
+        assertEquals(1089, config.contextSize());
     }
 
     @Test
@@ -103,8 +103,8 @@ public class GgufEmbedderLimitsTest {
         var config = config(PROJECTOR + "<max-tokens>8192</max-tokens>");
 
         assertEquals(512, config.imageMaxTokens());
-        assertEquals(8736, config.physicalMaxBatchSize());
-        assertEquals(8737, config.contextSize());
+        assertEquals(8768, config.physicalMaxBatchSize());
+        assertEquals(8769, config.contextSize());
     }
 
     @Test
@@ -131,8 +131,8 @@ public class GgufEmbedderLimitsTest {
 
         assertEquals(280, config.imageMaxTokens());
         assertEquals(4096, config.maxPromptTokens());
-        assertEquals(4408, config.physicalMaxBatchSize());
-        assertEquals(4409, config.contextSize());
+        assertEquals(4440, config.physicalMaxBatchSize());
+        assertEquals(4441, config.contextSize());
     }
 
     private static GgufEmbedderConfig config(String elements) {

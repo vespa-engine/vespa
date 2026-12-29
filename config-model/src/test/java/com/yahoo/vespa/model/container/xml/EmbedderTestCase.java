@@ -333,9 +333,9 @@ public class EmbedderTestCase {
         assertEquals(List.of("Instruct: Find passages\nQuery: {text}"), config.promptTemplateQuery());
         assertEquals(List.of("passage: {text}"), config.promptTemplateDocument());
         assertEquals(4, config.parallel());
-        assertEquals(3300, config.contextSize());
+        assertEquals(3428, config.contextSize());
         assertEquals(-1, config.logicalMaxBatchSize());
-        assertEquals(824, config.physicalMaxBatchSize());
+        assertEquals(856, config.physicalMaxBatchSize());
         assertEquals(-1, config.gpuLayers());
         assertEquals(-1, config.seed());
         assertEquals(-0.5, config.threads());
