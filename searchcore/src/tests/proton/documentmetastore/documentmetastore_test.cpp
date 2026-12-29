@@ -709,9 +709,8 @@ TEST(DocumentMetaStore, stats_are_updated) {
     EXPECT_GE(dms.getStatus().getAllocated(), lastUsed);
     EXPECT_GT(dms.getStatus().getUsed(), lastUsed);
     EXPECT_GT(dms.getStatus().getUsed(), 3 * perGidUsed);
-    LOGF(info, "stats after 2 gids added: allocated {}, used is {} > {} (3 * {})",
-         static_cast<int>(dms.getStatus().getAllocated()), static_cast<int>(dms.getStatus().getUsed()),
-         static_cast<int>(3 * perGidUsed), static_cast<int>(perGidUsed));
+    LOGF(info, "stats after 2 gids added: allocated {}, used is {} > {} (3 * {})", dms.getStatus().getAllocated(),
+         dms.getStatus().getUsed(), 3 * perGidUsed, perGidUsed);
 }
 
 TEST(DocumentMetaStoreTest, can_put_and_remove_before_free_list_construct) {
