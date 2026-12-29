@@ -58,6 +58,7 @@ public class SortingDegrader extends Searcher {
 
         Sorting.FieldOrder primarySort = query.getRanking().getSorting().fieldOrders().get(0); // ensured above
         if (primarySort.getSorter() instanceof Sorting.FeatureSorter) return false;
+        if (primarySort.getSorter().getMapKey() != null) return false;
 
         Index index = indexFacts.getIndex(primarySort.getFieldName());
         if (index == null) return false;

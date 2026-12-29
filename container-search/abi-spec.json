@@ -6255,6 +6255,8 @@
       "public void <init>(java.lang.String)",
       "public java.lang.String getName()",
       "public void setName(java.lang.String)",
+      "public java.lang.String getMapKey()",
+      "public void setMapKey(java.lang.String)",
       "public java.lang.String toSerialForm()",
       "public java.lang.String toString()",
       "public int hashCode()",
@@ -6273,6 +6275,7 @@
     ],
     "methods" : [
       "public void <init>(java.lang.String)",
+      "public void setMapKey(java.lang.String)",
       "public java.lang.String toSerialForm()",
       "public int hashCode()",
       "public boolean equals(java.lang.Object)"

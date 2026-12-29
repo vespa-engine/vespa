@@ -1562,7 +1562,8 @@ public class YqlParser implements Parser {
         List<OperatorNode<?>> sortArguments = ast.getArgument(1);
         for (OperatorNode<?> op : sortArguments) {
             OperatorNode<ExpressionOperator> fieldNode = op.getArgument(0);
-            String field = fetchFieldName(fieldNode);
+            boolean isMapEntry = fieldNode.getOperator() == ExpressionOperator.MAPREF;
+            String field = fetchFieldName(isMapEntry ? fieldNode.getArgument(0) : fieldNode);
             String locale = getAnnotation(fieldNode, SORTING_LOCALE, String.class, null,
                                           "locale used by sorting function");
             String function = getAnnotation(fieldNode, SORTING_FUNCTION, String.class, null,
@@ -1614,6 +1615,9 @@ public class YqlParser implements Parser {
             } else {
                 throw newUnexpectedArgumentException(function, "lowercase", "raw", "uca", "feature");
             }
+            if (isMapEntry) {
+                sorter.setMapKey(fetchSortingMapKey(fieldNode.getArgument(1)));
+            }
             switch ((SortOperator) op.getOperator()) {
                 case ASC -> sortingInit.add(new FieldOrder(sorter, Order.ASCENDING));
                 case DESC -> sortingInit.add(new FieldOrder(sorter, Order.DESCENDING));
@@ -1623,6 +1627,14 @@ public class YqlParser implements Parser {
         }
         sorting = new Sorting(sortingInit);
         return ast.getArgument(0);
+    }
+
+    /** Returns the key of a map entry to sort by, which must be a string literal or a parameter. */
+    private String fetchSortingMapKey(OperatorNode<ExpressionOperator> key) {
+        if (key.getOperator() == ExpressionOperator.LITERAL && ! (key.getArgument(0) instanceof String)) {
+            throw new IllegalArgumentException("Expected a quoted map key in 'order by', got " + key.getArgument(0) + ".");
+        }
+        return getStringContents(key);
     }
 
     private OperatorNode<?> fetchOffsetAndHits(OperatorNode<?> ast) {

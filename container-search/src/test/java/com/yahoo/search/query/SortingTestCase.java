@@ -19,12 +19,14 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -278,16 +280,19 @@ public class SortingTestCase {
     }
 
     @Test
-    void hitGroupsAreNotComparedByFeature() {
-        Query query = new Query("?query=a&sorting=-feature(foo)");
-        Result result = new Result(query);
-        for (int i = 0; i < 2; i++) {
-            HitGroup group = new HitGroup("group:root:" + i, 1.0);
-            group.setMeta(false); // as groups from grouping
-            result.hits().add(group);
+    void hitGroupsAreNotComparedByFeatureOrMapKey() {
+        for (String spec : List.of("-m{\"k\"}", "-feature(foo)")) {
+            Query query = new Query();
+            query.getRanking().setSorting(spec);
+            Result result = new Result(query);
+            for (int i = 0; i < 2; i++) {
+                HitGroup group = new HitGroup("group:root:" + i, 1.0);
+                group.setMeta(false); // as groups from grouping
+                result.hits().add(group);
+            }
+            assertEquals("group:root:0", result.hits().get(0).getId().toString());
+            assertEquals("group:root:1", result.hits().get(1).getId().toString());
         }
-        assertEquals("group:root:0", result.hits().get(0).getId().toString());
-        assertEquals("group:root:1", result.hits().get(1).getId().toString());
     }
 
     @Test
@@ -298,6 +303,102 @@ public class SortingTestCase {
         result.hits().add(new Hit("id:ns:type::2", 2.0));
         var e = assertThrows(IllegalInputException.class, () -> result.hits().sort());
         assertTrue(e.getMessage().contains("feature(foo)"), e.getMessage());
+    }
+
+    @Test
+    void mapSortIsParsedAndSerialized() {
+        assertEquals("-m{\"k\"}", encodedSpec("m{\"k\"}"));
+        assertEquals("+m{\"k\"} -a", encodedSpec("+m{\"k\"} -a"));
+        assertEquals("+lowercase(m{\"k\"})", encodedSpec("+lowercase(m{\"k\"})"));
+        assertEquals("+uca(m{\"k\"},en_US,PRIMARY)", encodedSpec("+uca(m{\"k\"},en_US)"));
+        assertEquals("+uca(m{\"k\"},en_US,TERTIARY)", encodedSpec("+uca(m{\"k\"},en_US,tertiary)"));
+        assertEquals("+missing(m{\"k\"},first)", encodedSpec("+missing(m{\"k\"},first)"));
+        assertEquals("+missing(lowercase(m{\"k\"}),as,b)", encodedSpec("+missing(lowercase(m{\"k\"}),as,b)"));
+
+        var raw = Sorting.fromString("+raw(m{\"k\"})");
+        assertInstanceOf(Sorting.RawSorter.class, raw.fieldOrders().get(0).getSorter());
+        assertEquals("+m{\"k\"}", raw.toSerialForm());
+
+        var sorting = Sorting.fromString("+m{\"k\"}");
+        assertEquals("m", sorting.fieldOrders().get(0).getFieldName());
+        assertEquals("k", sorting.fieldOrders().get(0).getSorter().getMapKey());
+        assertEquals("+m{\"k\"}", sorting.toString());
+        assertNull(Sorting.fromString("+m").fieldOrders().get(0).getSorter().getMapKey());
+    }
+
+    @Test
+    void mapSortKeepsKeysUnchanged() {
+        for (String key : List.of("", " ", "a b", "a,b", "a(b)", "{a}", "}", "\"", "\\", "a\\\"b", "+K", "blåbær", "\uD83D\uDE00")) {
+            var sorter = new Sorting.AttributeSorter("m");
+            sorter.setMapKey(key);
+            var sorting = new Sorting(List.of(new Sorting.FieldOrder(sorter, Sorting.Order.ASCENDING)));
+            var parsed = Sorting.fromString(sorting.toSerialForm());
+            assertEquals(sorting, parsed);
+            assertEquals(key, parsed.fieldOrders().get(0).getSorter().getMapKey());
+        }
+        assertEquals("+m{\"a\\\\b\\\"c\"}", encodedSpec("+m{\"a\\\\b\\\"c\"}"));
+    }
+
+    @Test
+    void mapSortRejectsInvalidInput() {
+        assertEquals("Expected '\"', got 'k' at [m{][k}]", failedSpec("m{k}"));
+        assertEquals("Expected '\"', end of spec reached at [m{][]", failedSpec("m{"));
+        assertEquals("Expected '}', end of spec reached at [m{\"k\"][]", failedSpec("m{\"k\""));
+        assertEquals("Expected '}', got 'x' at [m{\"k\"][x}]", failedSpec("m{\"k\"x}"));
+        assertEquals("Expected ' ', got 'x' at [m{\"k\"}][x]", failedSpec("m{\"k\"}x"));
+        assertEquals("Expected a field name before '{' at [][{\"k\"}]", failedSpec("{\"k\"}"));
+        assertEquals("Map key is not allowed on sort function 'uca' in 'uca{\"k\"}(title)'", failedSpec("uca{\"k\"}(title)"));
+        assertEquals("Map key is not allowed on sort function 'missing' in 'missing{\"k\"}(title,first)'",
+                     failedSpec("missing{\"k\"}(title,first)"));
+        assertEquals("Illegal feature name 'm{' for sorting. Requires '[A-Za-z_][A-Za-z0-9_]*'", failedSpec("feature(m{\"k\"})"));
+        assertEquals("Illegal map key for sorting by field 'm': Not a valid text string", failedSpec("m{\"a\0b\"}"));
+        assertEquals("Illegal map key for sorting by field 'm': Not a valid text string", failedSpec("m{\"\uD83D\"}"));
+        assertThrows(IllegalInputException.class, () -> new Sorting.FeatureSorter("foo").setMapKey("k"));
+    }
+
+    @Test
+    void bracesAreOnlySpecialAfterAFieldName() {
+        assertEquals("+missing(title,as,a{b})", encodedSpec("+missing(title,as,a{b})"));
+        assertEquals("+missing(m{\"k\"},as,a{b})", encodedSpec("+missing(m{\"k\"},as,a{b})"));
+    }
+
+    @Test
+    void mapKeyIsPartOfSorterIdentity() {
+        for (String spec : List.of("m", "raw(m)", "lowercase(m)", "uca(m,en_US)")) {
+            var plain = Sorting.fromString(spec).fieldOrders().get(0);
+            var k1 = Sorting.fromString(spec.replace("m", "m{\"k1\"}")).fieldOrders().get(0);
+            var k2 = k1.clone();
+            assertEquals(k1, k2);
+            assertEquals(k1.hashCode(), k2.hashCode());
+            assertEquals("k1", k2.getSorter().getMapKey());
+            k2.getSorter().setMapKey("k2");
+            assertEquals("k1", k1.getSorter().getMapKey());
+            assertNotEquals(k1, k2);
+            assertNotEquals(k1.hashCode(), k2.hashCode());
+            assertNotEquals(plain, k1);
+            assertNotEquals(plain.hashCode(), k1.hashCode());
+        }
+    }
+
+    @Test
+    void mapNameButNotKeyIsCanonicalized() {
+        Query query = new Query();
+        var schema = new SearchDefinition("test");
+        schema.addIndex(new Index("m"));
+        schema.addAlias("aliasOfM", "m");
+        query.getModel().setExecution(new Execution(Execution.Context.createContextStub(new IndexFacts(new IndexModel(schema)))));
+        assertEquals("+lowercase(m{\"aliasOfM\"})", new Sorting("+lowercase(aliasOfM{\"aliasOfM\"})", query).toSerialForm());
+    }
+
+    @Test
+    void mapSortFallbackCompareIsRejectedOnCustomHits() {
+        Query query = new Query();
+        query.getRanking().setSorting("-m{\"k\"}");
+        Result result = new Result(query);
+        result.hits().add(new Hit("id:ns:type::1", 1.0));
+        result.hits().add(new Hit("id:ns:type::2", 2.0));
+        var e = assertThrows(IllegalInputException.class, () -> result.hits().sort());
+        assertEquals("Cannot sort hits by m{\"k\"} without backend sort data", e.getMessage());
     }
 
 }

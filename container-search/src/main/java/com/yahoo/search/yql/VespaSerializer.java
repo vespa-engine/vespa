@@ -1544,7 +1544,7 @@ public class VespaSerializer {
      * @param escaped the target buffer for escaped data
      * @return the same buffer as given in the "quoted" parameter
      */
-    private static StringBuilder escape(String in, StringBuilder escaped) {
+    public static StringBuilder escape(String in, StringBuilder escaped) {
         for (char c : in.toCharArray()) {
             switch (c) {
             case ('\b'):
