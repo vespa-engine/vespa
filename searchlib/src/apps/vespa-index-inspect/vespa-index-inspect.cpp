@@ -462,7 +462,7 @@ void ShowPostingListSubApp::showPostingList() {
     }
     _fieldOptions.validateFields(schema);
     if (_fieldOptions._ids.size() != 1) {
-        LOGF(error, "Wrong number of field arguments: {}", static_cast<int>(_fieldOptions._ids.size()));
+        LOGF(error, "Wrong number of field arguments: {}", _fieldOptions._ids.size());
         std::_Exit(1);
     }
     SchemaUtil::IndexIterator it(schema, _fieldOptions._ids.front());
@@ -686,7 +686,7 @@ void DumpWordsSubApp::dumpWords() {
     }
     _fieldOptions.validateFields(schema);
     if (_fieldOptions._ids.size() != 1) {
-        LOGF(error, "Wrong number of field arguments: {}", static_cast<int>(_fieldOptions._ids.size()));
+        LOGF(error, "Wrong number of field arguments: {}", _fieldOptions._ids.size());
         std::_Exit(1);
     }
 
