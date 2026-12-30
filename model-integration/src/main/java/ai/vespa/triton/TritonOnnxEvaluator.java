@@ -88,7 +88,9 @@ class TritonOnnxEvaluator implements OnnxEvaluator {
         try {
             return onnxClient.evaluate(modelName, modelMetadata, inputs, deadline);
         } catch (TritonException e) {
-            if (!isModelControlExplicit) {
+            // Vespa can load the model again only in EXPLICIT mode.
+            // Loading the model again does not help a request that is too large for the memory.
+            if (!isModelControlExplicit || TritonOnnxClient.isOutOfMemory(e)) {
                 throw e;
             }
 
