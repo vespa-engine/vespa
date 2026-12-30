@@ -182,7 +182,26 @@ func trimEntityTagID(s string) string {
 }
 
 func copyZipEntry(f *zip.File, destinationDir, zipEntryPrefix string) error {
-	destinationPath := filepath.Join(destinationDir, filepath.FromSlash(strings.TrimPrefix(f.Name, zipEntryPrefix)))
+	if !strings.HasPrefix(f.Name, zipEntryPrefix) {
+		return fmt.Errorf("zip entry name does not begin with expected prefix %q", zipEntryPrefix)
+	}
+	suffix := filepath.FromSlash(strings.TrimPrefix(f.Name, zipEntryPrefix))
+	isDirectory := strings.HasSuffix(f.Name, "/")
+	if !(isDirectory && suffix == "") && !filepath.IsLocal(suffix) {
+		return fmt.Errorf("zip entry path %q is not local", f.Name)
+	}
+	destinationRoot, err := filepath.Abs(destinationDir)
+	if err != nil {
+		return err
+	}
+	destinationPath := filepath.Join(destinationRoot, suffix)
+	relativePath, err := filepath.Rel(destinationRoot, destinationPath)
+	if err != nil {
+		return err
+	}
+	if relativePath == ".." || strings.HasPrefix(relativePath, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("zip entry path %q escapes destination directory", f.Name)
+	}
 	if strings.HasSuffix(f.Name, "/") {
 		return os.MkdirAll(destinationPath, 0o755)
 	}

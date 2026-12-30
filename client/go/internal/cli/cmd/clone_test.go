@@ -5,9 +5,12 @@
 package cmd
 
 import (
+	"archive/zip"
+	"bytes"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -97,6 +100,73 @@ func TestClone(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []string{"sample-apps-master_id1.zip"}, zipFiles)
+}
+
+func TestCloneRejectsUnsafeZipEntryPaths(t *testing.T) {
+	tests := []struct {
+		name string
+		path string
+	}{
+		{name: "traversal", path: "../../outside"},
+		{name: "absolute suffix", path: "/outside"},
+	}
+	if runtime.GOOS == "windows" {
+		tests = append(tests, struct{ name, path string }{name: "drive-prefixed suffix", path: `C:/outside`})
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tempDir := t.TempDir()
+			nestedDir := filepath.Join(tempDir, "nested")
+			require.NoError(t, os.Mkdir(nestedDir, 0o755))
+			destination := filepath.Join(nestedDir, "app")
+			sentinel := filepath.Join(tempDir, "outside")
+			const sentinelContents = "keep this file unchanged"
+			require.NoError(t, os.WriteFile(sentinel, []byte(sentinelContents), 0o644))
+
+			archive := zipFixture(t, map[string]string{"sample-apps-master/app/" + tt.path: "malicious"})
+			cli, _, _ := newTestCLI(t)
+			httpClient := &mock.HTTPClient{}
+			httpClient.NextResponseBytes(http.StatusOK, archive)
+			cli.httpClient = httpClient
+
+			err := (&cloner{cli: cli}).Clone("app", destination)
+			require.Error(t, err)
+			contents, readErr := os.ReadFile(sentinel)
+			require.NoError(t, readErr)
+			assert.Equal(t, sentinelContents, string(contents))
+		})
+	}
+}
+
+func TestCloneCopiesValidNestedZipEntry(t *testing.T) {
+	tempDir := t.TempDir()
+	destination := filepath.Join(tempDir, "app")
+	const contents = "nested fixture contents"
+	archive := zipFixture(t, map[string]string{"sample-apps-master/app/nested/file.txt": contents})
+	cli, _, _ := newTestCLI(t)
+	httpClient := &mock.HTTPClient{}
+	httpClient.NextResponseBytes(http.StatusOK, archive)
+	cli.httpClient = httpClient
+
+	require.NoError(t, (&cloner{cli: cli}).Clone("app", destination))
+	actual, err := os.ReadFile(filepath.Join(destination, "nested", "file.txt"))
+	require.NoError(t, err)
+	assert.Equal(t, contents, string(actual))
+}
+
+func zipFixture(t *testing.T, entries map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	for name, contents := range entries {
+		file, err := w.Create(name)
+		require.NoError(t, err)
+		_, err = file.Write([]byte(contents))
+		require.NoError(t, err)
+	}
+	require.NoError(t, w.Close())
+	return buf.Bytes()
 }
 
 func assertFiles(t *testing.T, app string) {
