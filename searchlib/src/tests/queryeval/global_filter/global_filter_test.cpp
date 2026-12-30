@@ -77,6 +77,7 @@ TEST(GlobalFilterTest, create_can_make_single_bitvector_filter) {
     EXPECT_EQ(bits->countTrueBits(), 9);
     auto filter = GlobalFilter::create(std::move(bits));
     verify(*filter);
+    EXPECT_EQ(filter->bit_vectors().value().size(), 1u);
 }
 
 TEST(GlobalFilterTest, global_filter_pointer_guard) {
@@ -106,6 +107,7 @@ TEST(GlobalFilterTest, create_can_make_multi_bitvector_filter) {
     }
     auto filter = GlobalFilter::create(std::move(bits));
     verify(*filter);
+    EXPECT_EQ(filter->bit_vectors().value().size(), 4u);
 }
 
 TEST(GlobalFilterTest, multi_bitvector_filter_with_empty_vectors) {
@@ -136,6 +138,7 @@ TEST(GlobalFilterTest, multi_bitvector_filter_with_no_vectors) {
     EXPECT_TRUE(filter->is_active());
     EXPECT_EQ(filter->size(), 1);
     EXPECT_EQ(filter->count(), 0);
+    EXPECT_TRUE(filter->bit_vectors().value().empty());
 }
 
 TEST(GlobalFilterTest, multi_bitvector_filter_requires_no_gaps) {
@@ -219,6 +222,7 @@ TEST(GlobalFilterTest, global_filter_not_matching_any_document_becomes_empty) {
     fprintf(stderr, "empty global filter class name: %s\n", class_name.c_str());
     EXPECT_TRUE(class_name.find("EmptyFilter") < class_name.size());
     verify(*filter, 1000, 100);
+    EXPECT_TRUE(filter->bit_vectors().value().empty());
 }
 
 TEST(GlobalFilterTest, global_filter_with_profiling_and_tracing) {

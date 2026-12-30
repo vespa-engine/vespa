@@ -9,6 +9,9 @@
 #include <vespa/searchlib/common/bitvector.h>
 #include <vespa/searchlib/tensor/distance_calculator.h>
 #include <vespa/searchlib/tensor/distance_function.h>
+#include <vespa/vespalib/util/optimized.h>
+
+#include <optional>
 
 using search::tensor::ITensorAttribute;
 using vespalib::eval::CellType;
@@ -43,20 +46,30 @@ class ExactNearestNeighborImpl final : public ExactNearestNeighborIterator {
 public:
     explicit ExactNearestNeighborImpl(bool readonly_distance_heap, Params params_in)
         : ExactNearestNeighborIterator(std::move(params_in)),
+          _bit_vectors((strict && has_filter) ? params().filter.bit_vectors() : std::nullopt),
+          _part_idx(0),
           _lastScore(0.0),
           _readonly_distance_heap(readonly_distance_heap),
           _distance_offset(params().distance_calc->distances_computed()) {}
 
     ~ExactNearestNeighborImpl() override;
 
+    void initRange(uint32_t begin_id, uint32_t end_id) override {
+        ExactNearestNeighborIterator::initRange(begin_id, end_id);
+        _part_idx = 0;
+    }
+
     void doSeek(uint32_t docId) override {
         double distanceLimit = params().distanceHeap.distanceLimit();
+        if constexpr (strict && has_filter) {
+            if (_bit_vectors.has_value()) {
+                seek_next_bitvector_hit(docId, distanceLimit);
+                return;
+            }
+        }
         while (__builtin_expect((docId < getEndId()), true)) {
             if ((!has_filter) || params().filter.check(docId)) {
-                double d = computeDistance(docId, distanceLimit);
-                if (d <= distanceLimit) {
-                    _lastScore = d;
-                    setDocId(docId);
+                if (try_match(docId, distanceLimit)) {
                     return;
                 }
             }
@@ -80,10 +93,61 @@ public:
     Trinary is_strict() const override { return strict ? Trinary::True : Trinary::False; }
 
 private:
+    bool try_match(uint32_t docId, double distanceLimit) {
+        double d = computeDistance(docId, distanceLimit);
+        if (d <= distanceLimit) {
+            _lastScore = d;
+            setDocId(docId);
+            return true;
+        }
+        return false;
+    }
+
+    bool scan_word(BitWord::Word word, uint32_t base, double distanceLimit) {
+        do {
+            uint32_t cand = base + vespalib::Optimized::lsbIdx(word);
+            word &= word - 1;
+            if (try_match(cand, distanceLimit)) {
+                return true;
+            }
+        } while (word != 0);
+        return false;
+    }
+
+    void seek_next_bitvector_hit(uint32_t docId, double distanceLimit) {
+        const uint32_t end = getEndId();
+        for (const auto parts = *_bit_vectors; _part_idx < parts.size(); ++_part_idx) {
+            const BitVector& bits = *parts[_part_idx];
+            uint32_t         first = std::max(docId, bits.getStartIndex());
+            uint32_t         limit = std::min(end, bits.size());
+            if (first < limit) {
+                const auto* words = static_cast<const BitWord::Word*>(bits.getStart());
+                uint32_t    index = BitWord::wordNum(first);
+                uint32_t    last = BitWord::wordNum(limit - 1);
+                auto        word = vespalib::atomic::load_ref_relaxed(words[index]) & ~BitWord::startBits(first);
+                for (; index < last; word = vespalib::atomic::load_ref_relaxed(words[++index])) {
+                    if ((word != 0) && scan_word(word, index << BitWord::numWordBits(), distanceLimit)) {
+                        return;
+                    }
+                }
+                word &= ~BitWord::endBits(limit - 1);
+                if ((word != 0) && scan_word(word, last << BitWord::numWordBits(), distanceLimit)) {
+                    return;
+                }
+            }
+            if (bits.size() >= end) {
+                break;
+            }
+        }
+        setAtEnd();
+    }
+
     double computeDistance(uint32_t docId, double limit) {
         return params().distance_calc->template calc_with_limit<has_single_subspace>(docId, limit);
     }
 
+    std::optional<GlobalFilter::BitVectorSpan> _bit_vectors;
+    size_t                                     _part_idx;
     double     _lastScore;
     const bool _readonly_distance_heap;
     size_t     _distance_offset;
