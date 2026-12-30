@@ -14,6 +14,7 @@ import com.yahoo.container.jdisc.ThreadedHttpRequestHandler;
 import com.yahoo.jdisc.Request;
 import com.yahoo.jdisc.test.MockMetric;
 import com.yahoo.language.process.Embedder;
+import com.yahoo.language.process.OverloadException;
 import com.yahoo.language.process.TimeoutException;
 import com.yahoo.language.simple.SimpleLinguistics;
 import com.yahoo.search.Query;
@@ -110,6 +111,16 @@ public class SearchHandlerTest {
             var response = tester.sendRequest("http://localhost?query=test&searchChain=timeoutInPlugin");
             response.readAll();
             assertEquals(504, response.getStatus());
+        }
+    }
+
+    @Test
+    void testOverloadInPluginReturnsTooManyRequests() {
+        try (var tester = new SearchHandlerTester()) {
+            var response = tester.sendRequest("http://localhost?query=test&searchChain=overloadInPlugin");
+            var body = response.readAll();
+            assertEquals(429, response.getStatus());
+            assertTrue(body.contains("\"summary\":\"Overloaded\""), body);
         }
     }
 
@@ -254,6 +265,16 @@ public class SearchHandlerTest {
             assertEquals(200, tester.httpStatus(result().withError().withHit().build()));
             assertEquals(200, tester.httpStatus(result().withError().withGroups().build()));
             assertEquals(200, tester.httpStatus(result().withError().withGroups().withHit().build()));
+        }
+    }
+
+    @Test
+    void testOverloadStatus() {
+        var overloaded = ErrorMessage.createOverloaded("Too much load");
+        try (var tester = new SearchHandlerTester()) {
+            assertEquals(429, tester.httpStatus(result().withError(overloaded).build()));
+            assertEquals(200, tester.httpStatus(result().withError(overloaded).withHit().build()),
+                         "A partial result is returned");
         }
     }
 
@@ -429,6 +450,15 @@ public class SearchHandlerTest {
 
     @Test
     void testEmbedderTimeoutReturnsTimeout() {
+        assertEquals(504, statusWithFailingEmbedder(new TimeoutException("Timed out")));
+    }
+
+    @Test
+    void testEmbedderOverloadReturnsTooManyRequests() {
+        assertEquals(429, statusWithFailingEmbedder(new OverloadException("Overloaded")));
+    }
+
+    private static int statusWithFailingEmbedder(RuntimeException failure) {
         var schemaInfo = new SchemaInfo(List.of(new Schema.Builder("test")
                                                         .add(new RankProfile.Builder("default")
                                                                      .addInput("query(q)", RankProfile.InputType.fromSpec("tensor<float>(x[2])"))
@@ -445,7 +475,7 @@ public class SearchHandlerTest {
                                                     new ComponentRegistry<>(),
                                                     null);
         var embedders = new ComponentRegistry<Embedder>();
-        embedders.register(ComponentId.fromString("timeoutThrowing"), new TimeoutThrowingEmbedder());
+        embedders.register(ComponentId.fromString("failing"), new FailingEmbedder(failure));
         embedders.freeze();
         var searchHandler = new SearchHandler(new MockMetric(),
                                               () -> Runnable::run,
@@ -459,20 +489,20 @@ public class SearchHandlerTest {
                                                                               URLEncoder.encode("input.query(q)", StandardCharsets.UTF_8) + "=" +
                                                                               URLEncoder.encode("embed(text)", StandardCharsets.UTF_8),
                                                                               com.yahoo.jdisc.http.HttpRequest.Method.GET));
-            assertEquals(504, response.getStatus());
+            return response.getStatus();
         }
         finally {
             executionFactory.deconstruct();
         }
     }
 
-    private static class TimeoutThrowingEmbedder implements Embedder {
+    private record FailingEmbedder(RuntimeException failure) implements Embedder {
 
         @Override
-        public List<Integer> embed(String text, Context context) { throw new TimeoutException("Timed out"); }
+        public List<Integer> embed(String text, Context context) { throw failure; }
 
         @Override
-        public Tensor embed(String text, Context context, TensorType tensorType) { throw new TimeoutException("Timed out"); }
+        public Tensor embed(String text, Context context, TensorType tensorType) { throw failure; }
 
     }
 
@@ -547,6 +577,14 @@ public class SearchHandlerTest {
 
         @Override
         public Result search(Query query, Execution execution) { throw new TimeoutException("Timed out"); }
+
+    }
+
+    /** Referenced from config */
+    public static class OverloadThrowingSearcher extends Searcher {
+
+        @Override
+        public Result search(Query query, Execution execution) { throw new OverloadException("Overloaded"); }
 
     }
 
@@ -697,7 +735,11 @@ public class SearchHandlerTest {
         }
 
         public ResultBuilder withError() {
-            result.hits().addError(ErrorMessage.createUnspecifiedError("Test error"));
+            return withError(ErrorMessage.createUnspecifiedError("Test error"));
+        }
+
+        public ResultBuilder withError(ErrorMessage error) {
+            result.hits().addError(error);
             return this;
         }
 

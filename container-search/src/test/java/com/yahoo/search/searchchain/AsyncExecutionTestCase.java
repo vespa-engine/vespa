@@ -4,6 +4,7 @@ package com.yahoo.search.searchchain;
 import com.yahoo.component.ComponentId;
 import com.yahoo.component.chain.Chain;
 import com.yahoo.container.protect.Error;
+import com.yahoo.language.process.OverloadException;
 import com.yahoo.language.process.TimeoutException;
 import com.yahoo.search.Query;
 import com.yahoo.search.Result;
@@ -156,6 +157,18 @@ public class AsyncExecutionTestCase {
         var error = future.get(10, TimeUnit.SECONDS).hits().getError();
         assertEquals(Error.TIMEOUT.code, error.getCode());
         assertTrue(error.getDetailedMessage().endsWith("Ran out of time"), error.getDetailedMessage());
+    }
+
+    @Test
+    void testSearcherThatIsOverloadedGivesAnOverloadedError() {
+        Chain<Searcher> chain = new Chain<>(new Searcher() {
+            @Override
+            public Result search(Query query, Execution execution) { throw new OverloadException("Too much load"); }
+        });
+        var future = new AsyncExecution(chain, Execution.Context.createContextStub()).search(new Query());
+        var error = future.get(10, TimeUnit.SECONDS).hits().getError();
+        assertEquals(Error.OVERLOADED.code, error.getCode());
+        assertTrue(error.getDetailedMessage().endsWith("Too much load"), error.getDetailedMessage());
     }
 
     @Test

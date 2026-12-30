@@ -353,6 +353,12 @@ public class ClusterSearcher extends Searcher {
                                                                         Exceptions.toMessageString(timeout)));
                 return;
             }
+            if (e.getCause() instanceof com.yahoo.language.process.OverloadException overload) {
+                mergedResult.hits().addError(ErrorMessage.createOverloaded("Overloaded querying '" +
+                                                                           query.getModel().getRestrict() + "': " +
+                                                                           Exceptions.toMessageString(overload)));
+                return;
+            }
             mergedResult.hits().addError(ErrorMessage.createInternalServerError("Failed querying '" +
                                                                                 query.getModel().getRestrict() + "': " +
                                                                                 Exceptions.toMessageString(e),

@@ -27,7 +27,8 @@ public enum Error {
     NOT_FOUND(16),
     BAD_REQUEST(17),
     INTERNAL_SERVER_ERROR(18),
-    INSUFFICIENT_STORAGE(19);
+    INSUFFICIENT_STORAGE(19),
+    OVERLOADED(20);
 
     public final int code;
 

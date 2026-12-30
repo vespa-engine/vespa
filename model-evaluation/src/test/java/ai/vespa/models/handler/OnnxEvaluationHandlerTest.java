@@ -7,6 +7,7 @@ import ai.vespa.models.evaluation.DeadlineRecordingRuntime;
 import com.yahoo.config.subscription.ConfigGetter;
 import com.yahoo.filedistribution.fileacquirer.FileAcquirer;
 import com.yahoo.filedistribution.fileacquirer.MockFileAcquirer;
+import com.yahoo.language.process.OverloadException;
 import com.yahoo.language.process.TimeoutException;
 import com.yahoo.tensor.Tensor;
 import com.yahoo.vespa.config.search.RankProfilesConfig;
@@ -154,6 +155,18 @@ public class OnnxEvaluationHandlerTest {
         properties.put("input2", "tensor<float>(d0[1]):[3]");
         String url = "http://localhost/model-evaluation/v1/add_mul/output1/eval";
         handler.assertResponse(url, properties, 504, "{\"error\":\"Evaluation ran out of time\"}");
+    }
+
+    @Test
+    public void testOverloadedEvaluationReturnsTooManyRequests() {
+        var runtime = new DeadlineRecordingRuntime(OnnxRuntime.testInstance());
+        runtime.failure = new OverloadException("Evaluation is overloaded");
+        var handler = new HandlerTester(createModels(runtime));
+        Map<String, String> properties = new HashMap<>();
+        properties.put("input1", "tensor<float>(d0[1]):[2]");
+        properties.put("input2", "tensor<float>(d0[1]):[3]");
+        String url = "http://localhost/model-evaluation/v1/add_mul/output1/eval";
+        handler.assertResponse(url, properties, 429, "{\"error\":\"Evaluation is overloaded\"}");
     }
 
     static private ModelsEvaluator createModels() {
