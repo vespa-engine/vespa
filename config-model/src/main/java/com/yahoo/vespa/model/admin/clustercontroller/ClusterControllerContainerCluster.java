@@ -22,9 +22,12 @@ public class ClusterControllerContainerCluster extends ContainerCluster<ClusterC
 
     private static final Set<Path> UNNECESSARY_BUNDLES = Set.copyOf(PlatformBundles.VESPA_SECURITY_BUNDLES);
 
+    private static final int BASE_HEAP_SIZE_MIB = 128;
+    private static final int MAX_HEAP_SIZE_MIB = 1000;
+    private static final int NODE_COUNT_STEP = 50;
+    private static final int HEAP_DIVISOR = 300;
+
     private final ReindexingContext reindexingContext;
-    private final int manyNodesThreshold;
-    private final double adjustmentFactorManyNodes;
 
     private int totalNumberOfContentNodes = 0;
 
@@ -33,8 +36,6 @@ public class ClusterControllerContainerCluster extends ContainerCluster<ClusterC
         super(parent, subId, name, deployState, false);
         addDefaultHandlersWithVip();
         this.reindexingContext = createReindexingContext(deployState);
-        this.manyNodesThreshold = deployState.featureFlags().clusterControllerHeapManyNodesThreshold();
-        this.adjustmentFactorManyNodes = deployState.featureFlags().clusterControllerHeapAdjustmentFactorManyNodes();
         setJvmGCOptions(deployState.getProperties().jvmGCOptionsFlag()
                                 .withClusterType(ClusterSpec.Type.admin)
                                 .withClusterId(ClusterSpec.Id.from(name))
@@ -60,21 +61,22 @@ public class ClusterControllerContainerCluster extends ContainerCluster<ClusterC
     }
 
     private int calculateHeapSize() {
-        int baseValue = 128;
-        if (!isHostedVespa) return baseValue;
+        if (!isHostedVespa) return BASE_HEAP_SIZE_MIB;
 
-        var maxHeapSize = 750; // Don't go above 750 MiB no matter how many content nodes we have
-        return Math.min(baseValue + calculateJvmHeapAdjustment(), maxHeapSize);
+        return Math.min(BASE_HEAP_SIZE_MIB + calculateJvmHeapAdjustment(), MAX_HEAP_SIZE_MIB);
     }
 
+    // Memory usage grows quadratically with the number of content nodes. Measurements show that
+    // ~300 nodes need at least 400 MiB and 370 nodes need at least 550 MiB, which fits 128 + n^2/325;
+    // HEAP_DIVISOR of 300 gives some headroom.
+    // Node count is rounded up to a multiple of NODE_COUNT_STEP to avoid heap changes on small
+    // changes in node count, and small clusters (<= NODE_COUNT_STEP nodes) get the base heap size.
     private int calculateJvmHeapAdjustment() {
-        // Heuristic to set extra JVM heap size for cluster controller
-        // 300 nodes => need heap size of about 400 MiB
-        // Increase in steps to avoid changes to heap size with small changes in node count.
-        // Allow a larger factor (set by feature flag) for many nodes, since memory usage grows faster than linearly with node count
-        double adjustmentFactor = totalNumberOfContentNodes > manyNodesThreshold ? adjustmentFactorManyNodes : 0.75; // MiB per node
-        var step = totalNumberOfContentNodes / 50;
-        return  (int) (step * adjustmentFactor * 50);
+        int nodes = totalNumberOfContentNodes;
+        if (nodes <= NODE_COUNT_STEP) return 0;
+
+        long roundedNodes = (long) Math.ceil((double) nodes / NODE_COUNT_STEP) * NODE_COUNT_STEP;
+        return (int) (roundedNodes * roundedNodes / HEAP_DIVISOR);
     }
 
     public ReindexingContext reindexingContext() { return reindexingContext; }
