@@ -26,7 +26,7 @@ GEM
       ffi (>= 1.15.0)
       logger
     eventmachine (1.2.7)
-    ffi (1.17.4-x86_64-linux-gnu)
+    ffi (1.17.4)
     fiber-annotation (0.2.0)
     fiber-local (1.1.0)
       fiber-storage
@@ -35,7 +35,7 @@ GEM
     google-protobuf (4.37.1-x86_64-linux-gnu)
       rake (~> 13.3)
     hashery (2.2.2)
-    html-proofer (5.2.3)
+    html-proofer (5.2.4)
       addressable (~> 2.3)
       async (~> 2.1)
       benchmark (~> 0.5)
