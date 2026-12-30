@@ -23,6 +23,16 @@ public interface Deployment {
     long activate();
 
     /**
+     * Activates this, preparing first if necessary, without waiting for application resources to become ready.
+     * Activation still checks resource readiness and throws {@link TransientException} if they are not ready.
+     * Preparation, lock acquisition and waiting for activation to complete may still block.
+     *
+     * @return the application config generation that became active by this invocation
+     * @throws TransientException if required resources are not ready
+     */
+    long activateWithoutWaitingForResources();
+
+    /**
      * Request a restart of services of this application on hosts matching the filter.
      * This is sometimes needed after activation, but can also be requested without
      * doing prepare and activate in the same session.
