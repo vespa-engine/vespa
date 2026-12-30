@@ -139,8 +139,8 @@ public interface ModelContext {
         @ModelFeatureFlag(owners = {"hmusum"}) default OptionalInt metricsProxyAdminNodeHeapSizeInMib() { return OptionalInt.empty(); }
         @ModelFeatureFlag(owners = {"toregge"}) default double searchNodeReservedMemoryFactor() { return 0.0; }
         @ModelFeatureFlag(owners = {"hmusum", "toregge"}) default int searchNodeReplayConcurrency() { return 1000; }
-        @ModelFeatureFlag(owners = {"hmusum"}) default int clusterControllerHeapManyNodesThreshold() { return 300; }
-        @ModelFeatureFlag(owners = {"hmusum"}) default double clusterControllerHeapAdjustmentFactorManyNodes() { return 0.75; }
+        @ModelFeatureFlag(owners = {"hmusum"}, unusedSince = "8.810") default int clusterControllerHeapManyNodesThreshold() { return 300; }
+        @ModelFeatureFlag(owners = {"hmusum"}, unusedSince = "8.810") default double clusterControllerHeapAdjustmentFactorManyNodes() { return 0.75; }
         @ModelFeatureFlag(owners = {"arnej"}) default boolean forceDisableOnnxModelOptimization() { return false; }
         @ModelFeatureFlag(owners = {"hmusum"}, unusedSince = "8.796") default boolean failWhenConfiguringIndexedMapOfArray() { return true; }
         @ModelFeatureFlag(owners = {"arnej"}) default String allowStructFieldIndex() { return "allow_alone"; }
