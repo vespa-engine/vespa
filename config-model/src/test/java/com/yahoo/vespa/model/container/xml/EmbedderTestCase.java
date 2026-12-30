@@ -356,7 +356,7 @@ public class EmbedderTestCase {
     }
 
     @Test
-    void ggufEmbedder_keeps_config_defaults_for_elements_not_given() throws Exception {
+    void ggufEmbedder_has_defaults_and_derived_sizes_for_elements_not_given() throws Exception {
         var cluster = loadModel(Path.fromString("src/test/cfg/application/embed_gguf/"), false).getContainerClusters().get("container");
 
         var config = ggufEmbedderConfig(cluster, "gguf-minimal");

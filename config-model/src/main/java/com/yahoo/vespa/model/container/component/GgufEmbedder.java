@@ -113,7 +113,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         cluster.registerMlModel(new GgufEmbedderSpec(model.mlModelFile(), projector.map(Model::mlModelFile), config(), metadata));
     }
 
-    // The config has the defaults of the options which services.xml leaves out.
+    // The config has the derived sizes and the defaults of the options which services.xml leaves out.
     private GgufEmbedderConfig config() {
         var builder = new GgufEmbedderConfig.Builder();
         getConfig(builder);
