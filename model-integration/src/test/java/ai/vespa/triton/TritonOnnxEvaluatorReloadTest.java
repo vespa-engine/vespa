@@ -58,7 +58,7 @@ class TritonOnnxEvaluatorReloadTest {
     private final TritonModelRepositoryClient repositoryClient = mock(TritonModelRepositoryClient.class);
 
     @Test
-    void request_that_runs_out_of_memory_is_not_retried() {
+    void request_that_runs_out_of_memory_is_retried_once_without_a_reload() {
         for (var message : OUT_OF_MEMORY_MESSAGES) {
             reset(onnxClient);
             var failure = failure(message);
@@ -68,7 +68,7 @@ class TritonOnnxEvaluatorReloadTest {
             var evaluator = evaluator();
             assertEquals(failure, assertThrows(TritonException.class, () -> evaluator.evaluate(INPUTS, NO_DEADLINE)));
 
-            verify(onnxClient).evaluate(any(), any(), any(), anyDeadline());
+            verify(onnxClient, times(2)).evaluate(any(), any(), any(), anyDeadline());
         }
 
         verify(repositoryClient, never()).loadUntilModelReady(any());
@@ -95,7 +95,8 @@ class TritonOnnxEvaluatorReloadTest {
     }
 
     private TritonOnnxEvaluator evaluator() {
-        return new TritonOnnxEvaluator(MODEL, () -> {}, onnxClient, repositoryClient, true, Optional.empty());
+        return new TritonOnnxEvaluator(MODEL, () -> {}, onnxClient, repositoryClient, true, Optional.empty(),
+                                       new TritonOnnxOutOfMemoryRecovery());
     }
 
 }

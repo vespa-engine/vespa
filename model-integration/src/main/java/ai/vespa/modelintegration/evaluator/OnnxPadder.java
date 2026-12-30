@@ -1,14 +1,17 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package ai.vespa.modelintegration.evaluator;
 
+import com.yahoo.language.process.OverloadException;
 import com.yahoo.tensor.DimensionSizes;
 import com.yahoo.tensor.IndexedTensor;
 import com.yahoo.tensor.Tensor;
 import com.yahoo.tensor.TensorType;
+import com.yahoo.yolean.concurrent.Sleeper;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -51,6 +54,11 @@ public final class OnnxPadder implements OnnxEvaluator {
 
     /** The length of the sample padding is verified with: short, so that it is shorter than even small buckets */
     private static final int SAMPLE_LENGTH = 4;
+
+    // An overload is temporary, but a failed verification disables padding for the lifetime of the evaluator.
+    // The attempts are few, since they delay the construction of the evaluator.
+    static final int MAX_SAMPLE_ATTEMPTS = 5;
+    private static final Duration TIME_BETWEEN_SAMPLE_ATTEMPTS = Duration.ofSeconds(1);
 
     /** The padding of one request: the length of its sequence inputs, and the length they are padded to. */
     private record PaddingInfo(int length, int paddedLength) {
@@ -194,21 +202,22 @@ public final class OnnxPadder implements OnnxEvaluator {
      * largest bucket, and returns whether the outputs are the same within a tolerance for float arithmetic.
      * False, with a warning, if they differ or the sample cannot be evaluated.
      */
-    boolean verify() {
+    boolean verify() { return verify(Sleeper.DEFAULT); }
+
+    boolean verify(Sleeper sleeper) {
         int length = Math.min(SAMPLE_LENGTH, largestBucket() - 1);
         var sample = sampleInputs(length);
         var paddingInfo = new PaddingInfo(length, largestBucket());
         Map<String, Tensor> unpaddedOutputs, paddedOutputs;
         try {
-            // The sample is not part of a request, so it has no deadline
-            unpaddedOutputs = evaluator.evaluate(sample, Optional.empty());
+            unpaddedOutputs = evaluateSample(sample, sleeper);
             // Do not unpad an output whose unbound second dimension is not the sequence length
             outputNamesToUnpad = unpaddedOutputs.entrySet().stream()
                                              .filter(output -> outputNamesToUnpad.contains(output.getKey()))
                                              .filter(output -> ((IndexedTensor) output.getValue()).shape()[1] == length)
                                              .map(Map.Entry::getKey)
                                              .collect(Collectors.toUnmodifiableSet());
-            paddedOutputs = unpad(evaluator.evaluate(pad(sample, paddingInfo), Optional.empty()), paddingInfo);
+            paddedOutputs = unpad(evaluateSample(pad(sample, paddingInfo), sleeper), paddingInfo);
         } catch (RuntimeException e) {
             log.log(Level.WARNING, "Not padding inputs of " + modelName + " to " + this + ": could not evaluate " +
                                    "a sample to verify that padding does not change its output", e);
@@ -224,6 +233,18 @@ public final class OnnxPadder implements OnnxEvaluator {
         log.info("Padding inputs of " + modelName + " to " + this + ", unpadding outputs " + outputNamesToUnpad +
                  " back, verified not to change its output");
         return true;
+    }
+
+    private Map<String, Tensor> evaluateSample(Map<String, Tensor> sample, Sleeper sleeper) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                // The sample is not part of a request, so it has no deadline
+                return evaluator.evaluate(sample, Optional.empty());
+            } catch (OverloadException e) {
+                if (attempt == MAX_SAMPLE_ATTEMPTS) throw e;
+                sleeper.sleep(TIME_BETWEEN_SAMPLE_ATTEMPTS);
+            }
+        }
     }
 
     /** The sample padding is verified with: ones for the mask, and zeros, a token of every vocabulary, for the rest */

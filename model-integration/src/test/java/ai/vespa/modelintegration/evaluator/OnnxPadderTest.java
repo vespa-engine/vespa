@@ -1,9 +1,11 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package ai.vespa.modelintegration.evaluator;
 
+import com.yahoo.language.process.OverloadException;
 import com.yahoo.tensor.IndexedTensor;
 import com.yahoo.tensor.Tensor;
 import com.yahoo.tensor.TensorType;
+import com.yahoo.yolean.concurrent.Sleeper;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -238,6 +240,23 @@ class OnnxPadderTest {
         assertFalse(padderOf(evaluator, 8).verify());
         assertSame(evaluator, OnnxPadder.of(OnnxPadderOptions.of(List.of(8)), evaluator, "model"),
                    "A failure to evaluate the sample disables padding");
+    }
+
+    @Test
+    void verificationEvaluatesTheSampleAgainAfterAnOverload() {
+        var evaluator = new FakeEvaluator(0);
+        evaluator.failure = new OverloadException("Triton is busy");
+
+        assertTrue(padderOf(evaluator, 8).verify(millis -> evaluator.failure = null));
+    }
+
+    @Test
+    void verificationFailsWhenAnOverloadDoesNotEnd() {
+        var evaluator = new FakeEvaluator(0);
+        evaluator.failure = new OverloadException("Triton is busy");
+
+        assertFalse(padderOf(evaluator, 8).verify(Sleeper.NOOP));
+        assertEquals(OnnxPadder.MAX_SAMPLE_ATTEMPTS, evaluator.deadlines.size());
     }
 
     @Test

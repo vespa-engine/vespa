@@ -703,14 +703,15 @@ class TritonOnnxRuntimeDefaultsTest {
         var tokenEmbeddings = TensorType.fromSpec("tensor<float>(d0[],d1[],d2[4])");
         when(client.getModelMetadata(any())).thenReturn(new TritonOnnxClient.ModelMetadata(Map.of(), Map.of("last_hidden_state", tokenEmbeddings)));
         var exception = assertThrows(IllegalArgumentException.class,
-                () -> new TritonOnnxEvaluator("model_1", mock(ResourceReference.class), client, mock(TritonModelRepositoryClient.class), true, Optional.of(MEAN_POOLING)));
+                () -> new TritonOnnxEvaluator("model_1", mock(ResourceReference.class), client, mock(TritonModelRepositoryClient.class), true, Optional.of(MEAN_POOLING), new TritonOnnxOutOfMemoryRecovery()));
         assertEquals("Triton did not pool output 'last_hidden_state' of model model_1: got type " + tokenEmbeddings +
                      " instead of [batch, embedding]. The Triton image does not support pooling. " +
                      "Disable triton-onnx-pooling, or use an image whose ONNX Runtime backend supports it.",
                      exception.getMessage());
         // A missing output is left to the caller, which reports it
         assertDoesNotThrow(() -> new TritonOnnxEvaluator("model_1", mock(ResourceReference.class), client, mock(TritonModelRepositoryClient.class), true,
-                                                         Optional.of(new OnnxPoolingOptions(OnnxPoolingOptions.Strategy.MEAN, "no_such_output", "attention_mask"))));
+                                                         Optional.of(new OnnxPoolingOptions(OnnxPoolingOptions.Strategy.MEAN, "no_such_output", "attention_mask")),
+                                                         new TritonOnnxOutOfMemoryRecovery()));
     }
 
     @Test
@@ -722,7 +723,7 @@ class TritonOnnxRuntimeDefaultsTest {
         when(client.evaluate(eq("model_1"), any(), any(), ArgumentMatchers.<Optional<Instant>>any()))
                 .thenThrow(new TritonException("Model is not ready"))
                 .thenReturn(Map.of());
-        var evaluator = new TritonOnnxEvaluator("model_1", mock(ResourceReference.class), client, repositoryClient, true, Optional.empty());
+        var evaluator = new TritonOnnxEvaluator("model_1", mock(ResourceReference.class), client, repositoryClient, true, Optional.empty(), new TritonOnnxOutOfMemoryRecovery());
         var deadline = Optional.of(Instant.now().plusSeconds(10));
 
         evaluator.evaluate(Map.of(), deadline);
@@ -735,7 +736,7 @@ class TritonOnnxRuntimeDefaultsTest {
     void evaluation_with_a_null_deadline_fails() {
         var client = mock(TritonOnnxClient.class);
         when(client.getModelMetadata(any())).thenReturn(new TritonOnnxClient.ModelMetadata(Map.of(), Map.of()));
-        var evaluator = new TritonOnnxEvaluator("model_1", mock(ResourceReference.class), client, mock(TritonModelRepositoryClient.class), false, Optional.empty());
+        var evaluator = new TritonOnnxEvaluator("model_1", mock(ResourceReference.class), client, mock(TritonModelRepositoryClient.class), false, Optional.empty(), new TritonOnnxOutOfMemoryRecovery());
         assertThrows(NullPointerException.class, () -> evaluator.evaluate(Map.of(), (Optional<Instant>) null));
         assertThrows(NullPointerException.class, () -> evaluator.evaluate(Map.of(), "output", (Optional<Instant>) null));
     }
@@ -756,10 +757,10 @@ class TritonOnnxRuntimeDefaultsTest {
         var logger = Logger.getLogger(TritonOnnxEvaluator.class.getName());
         logger.addHandler(handler);
         try {
-            new TritonOnnxEvaluator("model_1", mock(ResourceReference.class), client, mock(TritonModelRepositoryClient.class), false, Optional.empty()).evaluate(Map.of());
-            new TritonOnnxEvaluator("model_1", mock(ResourceReference.class), client, mock(TritonModelRepositoryClient.class), false, Optional.empty()).evaluate(Map.of());
-            new TritonOnnxEvaluator("model_2", mock(ResourceReference.class), client, mock(TritonModelRepositoryClient.class), false, Optional.empty()).evaluate(Map.of());
-            new TritonOnnxEvaluator("model_3", mock(ResourceReference.class), client, mock(TritonModelRepositoryClient.class), false, Optional.empty()).evaluate(Map.of(), Optional.empty());
+            new TritonOnnxEvaluator("model_1", mock(ResourceReference.class), client, mock(TritonModelRepositoryClient.class), false, Optional.empty(), new TritonOnnxOutOfMemoryRecovery()).evaluate(Map.of());
+            new TritonOnnxEvaluator("model_1", mock(ResourceReference.class), client, mock(TritonModelRepositoryClient.class), false, Optional.empty(), new TritonOnnxOutOfMemoryRecovery()).evaluate(Map.of());
+            new TritonOnnxEvaluator("model_2", mock(ResourceReference.class), client, mock(TritonModelRepositoryClient.class), false, Optional.empty(), new TritonOnnxOutOfMemoryRecovery()).evaluate(Map.of());
+            new TritonOnnxEvaluator("model_3", mock(ResourceReference.class), client, mock(TritonModelRepositoryClient.class), false, Optional.empty(), new TritonOnnxOutOfMemoryRecovery()).evaluate(Map.of(), Optional.empty());
         } finally {
             logger.removeHandler(handler);
         }

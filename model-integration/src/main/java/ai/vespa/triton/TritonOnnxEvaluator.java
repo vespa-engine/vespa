@@ -35,6 +35,7 @@ class TritonOnnxEvaluator implements OnnxEvaluator {
     private final TritonModelRepositoryClient repositoryClient;
     private final boolean isModelControlExplicit;
     private final Optional<OnnxPoolingOptions> runtimePooling;
+    private final TritonOnnxOutOfMemoryRecovery outOfMemoryRecovery;
 
     private TritonOnnxClient.ModelMetadata modelMetadata;
 
@@ -44,13 +45,15 @@ class TritonOnnxEvaluator implements OnnxEvaluator {
             TritonOnnxClient onnxClient,
             TritonModelRepositoryClient repositoryClient,
             boolean isModelControlExplicit,
-            Optional<OnnxPoolingOptions> runtimePooling) {
+            Optional<OnnxPoolingOptions> runtimePooling,
+            TritonOnnxOutOfMemoryRecovery outOfMemoryRecovery) {
         this.modelName = modelName;
         this.modelReference = modelReference;
         this.onnxClient = onnxClient;
         this.repositoryClient = repositoryClient;
         this.isModelControlExplicit = isModelControlExplicit;
         this.runtimePooling = runtimePooling;
+        this.outOfMemoryRecovery = outOfMemoryRecovery;
         modelMetadata = onnxClient.getModelMetadata(modelName);
         runtimePooling.ifPresent(this::requirePooled);
     }
@@ -86,7 +89,7 @@ class TritonOnnxEvaluator implements OnnxEvaluator {
     public Map<String, Tensor> evaluate(Map<String, Tensor> inputs, Optional<Instant> deadline) {
         Objects.requireNonNull(deadline, "deadline");
         try {
-            return onnxClient.evaluate(modelName, modelMetadata, inputs, deadline);
+            return evaluateWithRecovery(inputs, deadline);
         } catch (TritonException e) {
             // Vespa can load the model again only in EXPLICIT mode.
             // Loading the model again does not help a request that is too large for the memory.
@@ -100,8 +103,13 @@ class TritonOnnxEvaluator implements OnnxEvaluator {
                     e);
             repositoryClient.loadUntilModelReady(modelName);
             modelMetadata = onnxClient.getModelMetadata(modelName);
-            return onnxClient.evaluate(modelName, modelMetadata, inputs, deadline);
+            return evaluateWithRecovery(inputs, deadline);
         }
+    }
+
+    private Map<String, Tensor> evaluateWithRecovery(Map<String, Tensor> inputs, Optional<Instant> deadline) {
+        return outOfMemoryRecovery.evaluate(deadline, evaluationDeadline ->
+                onnxClient.evaluate(modelName, modelMetadata, inputs, evaluationDeadline));
     }
 
     private void warnOnceAboutMissingDeadline() {
