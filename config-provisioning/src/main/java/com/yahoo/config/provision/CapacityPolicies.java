@@ -207,7 +207,7 @@ public class CapacityPolicies {
         // between cluster controller and nodes (and thus memory)).
         // Increase in steps to avoid changes of memory allocation with small changes in node count.
         double adjustmentFactor = 0.2; // 0.2 GiB increase per step
-        var step = Math.min(4, count / 50); // max 4 steps (200+ nodes)
+        var step = count / 50;
         double adjustment = step * adjustmentFactor;
 
         return memory + adjustment;
