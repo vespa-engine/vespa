@@ -13,55 +13,50 @@
 #include <vbench/http/http_result_handler.h>
 #include <vbench/http/server_spec.h>
 
+#include <cmath>
 #include <iostream>
 
 using configdefinitions::tagsContain;
 
 struct ComponentTraverser : public vespalib::slime::ObjectTraverser {
     const std::string _configId;
-    std::string       _component;
-    enum { ROOT, COMPONENT } _state;
     std::map<std::string, int64_t>& _generations;
+    bool _valid;
 
     ComponentTraverser(std::string configId, std::map<std::string, int64_t>& generations)
-        : _configId(configId), _state(ROOT), _generations(generations) {}
+        : _configId(configId), _generations(generations), _valid(true) {}
 
     ~ComponentTraverser() override;
 
-    void object(const vespalib::slime::Inspector& inspector) { inspector.traverse(*this); }
-
-    static void collect(const std::string configId, const vespalib::Slime& slime,
+    static bool collect(const std::string configId, const vespalib::Slime& slime,
                         std::map<std::string, int64_t>& generations) {
         ComponentTraverser traverser(configId, generations);
         slime.get()["config"].traverse(traverser);
+        return traverser._valid;
     }
 
     void field(const vespalib::Memory& symbol_name, const vespalib::slime::Inspector& inspector) override {
-        switch (_state) {
-        case ROOT:
-            _component = symbol_name.make_string();
-            _state = COMPONENT;
-            inspector.traverse(*this);
-            _state = ROOT;
-            break;
-        case COMPONENT:
-            const std::string key = symbol_name.make_string();
-            int64_t           value;
-            if (key == "generation") {
-                if (inspector.type().getId() == vespalib::slime::DOUBLE::ID) {
-                    value = (int64_t)inspector.asDouble();
-                    _generations[_component] = value;
-                } else if (inspector.type().getId() == vespalib::slime::LONG::ID) {
-                    value = inspector.asLong();
-                    _generations[_component] = value;
-                } else {
-                    value = 0;
-                    std::cerr << _configId << ":" << _component << "Generation has wrong type" << std::endl;
-                }
-            }
-
-            break;
+        if (inspector.type().getId() != vespalib::slime::OBJECT::ID) {
+            return;
         }
+        const auto& generation = inspector["generation"];
+        int64_t value;
+        if (generation.type().getId() == vespalib::slime::LONG::ID) {
+            value = generation.asLong();
+        } else if (generation.type().getId() == vespalib::slime::DOUBLE::ID) {
+            const double number = generation.asDouble();
+            if (!std::isfinite(number) || std::trunc(number) != number || number < -0x1p63 || number >= 0x1p63) {
+                _valid = false;
+                std::cerr << _configId << ":" << symbol_name.make_string() << ": Invalid generation" << std::endl;
+                return;
+            }
+            value = static_cast<int64_t>(number);
+        } else {
+            _valid = false;
+            std::cerr << _configId << ":" << symbol_name.make_string() << ": Invalid generation" << std::endl;
+            return;
+        }
+        _generations[symbol_name.make_string()] = value;
     }
 };
 
@@ -189,10 +184,9 @@ bool ConfigStatus::checkServiceGeneration(std::string configId, std::string host
     vespalib::SimpleBuffer buf;
     vespalib::slime::JsonFormat::encode(slime, buf, false);
 
-    if (slime.get()["config"].valid()) {
+    if (slime.get()["config"].type().getId() == vespalib::slime::OBJECT::ID) {
         std::map<std::string, int64_t> generations;
-        ComponentTraverser::collect(configId, slime, generations);
-        bool upToDate = true;
+        bool upToDate = ComponentTraverser::collect(configId, slime, generations);
 
         std::map<std::string, int64_t>::iterator iter;
         for (iter = generations.begin(); iter != generations.end(); iter++) {
