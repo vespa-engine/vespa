@@ -11,9 +11,9 @@
 #include <vespa/slobrok/sbregister.h>
 #include <vespa/vespalib/util/exceptions.h>
 #include <vespa/vespalib/util/host_name.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <chrono>
+#include <format>
 #include <thread>
 
 #include <vespa/log/log.h>
@@ -21,7 +21,6 @@ LOG_SETUP(".storage.shared_rpc_resources");
 
 using namespace std::chrono_literals;
 using vespalib::IllegalStateException;
-using vespalib::make_string_short::fmt;
 
 namespace storage::rpc {
 
@@ -80,7 +79,7 @@ void SharedRpcResources::start_server_and_register_slobrok(std::string_view my_h
     LOG(debug, "Starting main RPC supervisor on port %d with handle '%s'", _rpc_server_port,
         std::string(my_handle).c_str());
     if (!_orb->Listen(_rpc_server_port)) {
-        throw IllegalStateException(fmt("Failed to listen to RPC port %d", _rpc_server_port), VESPA_STRLOC);
+        throw IllegalStateException(std::format("Failed to listen to RPC port {}", _rpc_server_port), VESPA_STRLOC_F);
     }
     _transport->Start();
     _slobrok_register->registerName(my_handle);

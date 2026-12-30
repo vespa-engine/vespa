@@ -4,13 +4,16 @@ package com.yahoo.vespa.model.application.validation;
 import com.yahoo.text.Text;
 import com.yahoo.vespa.model.application.validation.Validation.Context;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
+import com.yahoo.vespa.model.container.ml.MlModelFile;
 
 import java.util.logging.Level;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Validates that the container node flavour has enough resources to run the configured machine learning models.
  * Warns when the estimated inference memory, which reduces the heap size, uses a default size for model files of unknown size.
+ * Also warns when the estimate leaves out memory, because the metadata of model files is unknown.
  *
  * @author bjorncs
  * @author glebashnik
@@ -32,6 +35,7 @@ public class JvmHeapSizeValidator implements Validator {
                 return;
             }
             warnOfModelFilesOfUnknownSize(context, clusterId, appCluster);
+            warnOfModelFilesOfUnknownMetadata(context, clusterId, appCluster);
             long inferenceMemory = appCluster.estimatedInferenceMemoryInBytes();
             if (inferenceMemory > 0) {
                 double availableMemoryGb = mp.asAbsoluteGb().getAsDouble();
@@ -60,12 +64,7 @@ public class JvmHeapSizeValidator implements Validator {
         if (cluster.getInferenceMemory().isPresent()) return;
 
         var registry = cluster.mlModelRegistry();
-        var fileIds = registry.specsOfLoadedCopies().stream()
-                .flatMap(spec -> registry.filesOfUnknownSize(spec).stream())
-                .map(file -> "'" + file.redactedId() + "'")
-                .distinct()
-                .sorted()
-                .collect(Collectors.joining(", "));
+        var fileIds = fileIds(registry.specsOfLoadedCopies().stream().flatMap(spec -> registry.filesOfUnknownSize(spec).stream()));
         if (fileIds.isEmpty()) return;
 
         context.deployState().getDeployLogger().log(Level.WARNING, Text.format(
@@ -73,5 +72,22 @@ public class JvmHeapSizeValidator implements Validator {
                 "The estimated inference memory uses a default size for each of them, which may be too small. " +
                 "If the models need more memory, set <inference><memory> in the container cluster.",
                 fileIds, clusterId));
+    }
+
+    private static void warnOfModelFilesOfUnknownMetadata(Context context, String clusterId, ApplicationContainerCluster cluster) {
+        if (cluster.getInferenceMemory().isPresent()) return;
+
+        var fileIds = fileIds(cluster.mlModelRegistry().specsOfLoadedCopies().stream().flatMap(spec -> spec.filesOfUnknownMetadata().stream()));
+        if (fileIds.isEmpty()) return;
+
+        context.deployState().getDeployLogger().log(Level.WARNING, Text.format(
+                "Vespa could not read the metadata of the model files %s in cluster '%s'. " +
+                "The estimated inference memory leaves out the memory which depends on the metadata, such as a KV cache, so it may be too small. " +
+                "If the models need more memory, set <inference><memory> in the container cluster.",
+                fileIds, clusterId));
+    }
+
+    private static String fileIds(Stream<MlModelFile> files) {
+        return files.map(file -> "'" + file.redactedId() + "'").distinct().sorted().collect(Collectors.joining(", "));
     }
 }

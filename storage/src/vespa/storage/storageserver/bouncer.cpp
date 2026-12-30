@@ -10,10 +10,10 @@
 #include <vespa/storageframework/generic/clock/clock.h>
 #include <vespa/vdslib/state/cluster_state_bundle.h>
 #include <vespa/vdslib/state/clusterstate.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <vespa/config/helper/configfetcher.hpp>
 
+#include <format>
 #include <sstream>
 
 #include <vespa/log/bufferedlogger.h>
@@ -164,11 +164,10 @@ void Bouncer::rejectDueToInsufficientPriority(api::StorageMessage&          msg,
 
 void Bouncer::reject_due_to_too_few_bucket_bits(api::StorageMessage& msg) {
     std::shared_ptr<api::StorageReply> reply(dynamic_cast<api::StorageCommand&>(msg).makeReply());
-    reply->setResult(
-        api::ReturnCode(api::ReturnCode::REJECTED,
-                        vespalib::make_string("Operation bucket %s has too few bits used (%u < minimum of %u)",
-                                              msg.getBucketId().toString().c_str(), msg.getBucketId().getUsedBits(),
-                                              spi::BucketLimits::MinUsedBits)));
+    reply->setResult(api::ReturnCode(api::ReturnCode::REJECTED,
+                                     std::format("Operation bucket {} has too few bits used ({} < minimum of {})",
+                                                 msg.getBucketId().toString(), msg.getBucketId().getUsedBits(),
+                                                 spi::BucketLimits::MinUsedBits)));
     sendUp(reply);
 }
 

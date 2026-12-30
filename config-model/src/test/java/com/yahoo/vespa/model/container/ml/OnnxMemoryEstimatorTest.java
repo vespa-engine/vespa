@@ -14,32 +14,32 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * @author glebashnik
  */
-class OnnxModelSpecTest {
+class OnnxMemoryEstimatorTest {
 
     private static final long MIB = 1024L * 1024;
 
     @Test
     void estimate_grows_with_the_file_size() {
-        assertEquals(1000 * MIB, OnnxModelSpec.estimatedInferenceMemoryInBytes(OptionalLong.of(500 * MIB), Optional.empty()));
+        assertEquals(1000 * MIB, OnnxMemoryEstimator.estimate(OptionalLong.of(500 * MIB), Optional.empty()));
     }
 
     @Test
     void estimate_of_a_small_file_is_300_mib() {
-        assertEquals(300 * MIB, OnnxModelSpec.estimatedInferenceMemoryInBytes(OptionalLong.of(MIB), Optional.empty()));
+        assertEquals(300 * MIB, OnnxMemoryEstimator.estimate(OptionalLong.of(MIB), Optional.empty()));
     }
 
     @Test
     void file_of_unknown_size_gets_the_minimum_estimate_of_300_mib() {
-        assertEquals(300 * MIB, OnnxModelSpec.estimatedInferenceMemoryInBytes(OptionalLong.empty(), Optional.empty()));
-        assertTrue(OnnxModelSpec.usesDefaultEstimate(OptionalLong.empty(), Optional.empty()));
+        assertEquals(300 * MIB, OnnxMemoryEstimator.estimate(OptionalLong.empty(), Optional.empty()));
+        assertTrue(OnnxMemoryEstimator.usesDefaultEstimate(OptionalLong.empty(), Optional.empty()));
     }
 
     @Test
     void estimate_with_memory_stats_is_its_peak_memory_and_a_margin() {
         var stats = Optional.of(new OnnxMemoryStats(1000, 2000, 500, 100));
 
-        assertEquals(2200, OnnxModelSpec.estimatedInferenceMemoryInBytes(OptionalLong.empty(), stats));
-        assertFalse(OnnxModelSpec.usesDefaultEstimate(OptionalLong.empty(), stats));
+        assertEquals(2200, OnnxMemoryEstimator.estimate(OptionalLong.empty(), stats));
+        assertFalse(OnnxMemoryEstimator.usesDefaultEstimate(OptionalLong.empty(), stats));
     }
 
 }
