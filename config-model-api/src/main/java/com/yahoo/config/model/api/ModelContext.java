@@ -116,7 +116,6 @@ public interface ModelContext {
         @ModelFeatureFlag(owners = {"arnej", "andreer"}) default List<String> ignoredHttpUserAgents() { return List.of(); }
         @ModelFeatureFlag(owners = {"hmusum"}) default String unknownConfigDefinition() { return "warn"; }
         @ModelFeatureFlag(owners = {"havardpe"}) default boolean sortBlueprintsByCost() { return false; }
-        @ModelFeatureFlag(owners = {"olaa"}, unusedSince = "8.768") default boolean logserverOtelCol() { return false; }
         @ModelFeatureFlag(owners = {"bratseth"}) default SharedHosts sharedHosts() { return SharedHosts.empty(); }
         @ModelFeatureFlag(owners = {"bragehk"}) default boolean tokenAuthForDeploy() { return false; }
         @ModelFeatureFlag(owners = {"bratseth"}) default Architecture adminClusterArchitecture() { return Architecture.x86_64; }
@@ -142,10 +141,7 @@ public interface ModelContext {
         @ModelFeatureFlag(owners = {"hmusum"}) default int clusterControllerHeapManyNodesThreshold() { return 300; }
         @ModelFeatureFlag(owners = {"hmusum"}) default double clusterControllerHeapAdjustmentFactorManyNodes() { return 0.75; }
         @ModelFeatureFlag(owners = {"arnej"}) default boolean forceDisableOnnxModelOptimization() { return false; }
-        @ModelFeatureFlag(owners = {"hmusum"}, unusedSince = "8.796") default boolean failWhenConfiguringIndexedMapOfArray() { return true; }
         @ModelFeatureFlag(owners = {"arnej"}) default String allowStructFieldIndex() { return "allow_alone"; }
-        @ModelFeatureFlag(owners = {"johsol"}, unusedSince = "8.740") default boolean protonLogWarningOnDiskCapacityChange() { return true; }
-        @ModelFeatureFlag(owners = {"johsol"}, unusedSince = "8.740") default boolean protonResampleDiskCapacity() { return true; }
         @ModelFeatureFlag(owners = {"johsol", "boeker", "arnej"}, unusedSince = "8.778") default boolean fastMapSearch() { return true; }
         @ModelFeatureFlag(owners = {"hmusum"}) default boolean requireStrictlyIncreasingClusterStateVersions() { return true; }
         // TODO (@sebasabe): Remove when no loaded config model version reads it; productDiscovery() replaces it
