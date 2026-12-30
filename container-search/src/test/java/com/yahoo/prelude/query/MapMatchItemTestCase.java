@@ -41,6 +41,8 @@ public class MapMatchItemTestCase {
         var mapMatch = new MapMatchItem("mymap", new WordItem("foo", "key"), phrase);
         assertSame(phrase, mapMatch.valueItem());
         assertEquals("mymap.value", phrase.getFieldName());
+        assertEquals("mymap.value", ((WordItem) phrase.getItem(0)).getFieldName());
+        assertEquals("mymap.value", ((WordItem) phrase.getItem(1)).getFieldName());
         assertThrows(NullPointerException.class, () -> new MapMatchItem("mymap", null, new IntItem("42", "value")));
         assertThrows(NullPointerException.class, () -> new MapMatchItem("mymap", new WordItem("foo", "key"), null));
     }

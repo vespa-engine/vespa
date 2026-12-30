@@ -94,13 +94,13 @@ public abstract class LowercasingSearcher extends Searcher {
         }
     }
 
-    private boolean syntheticLowerCaseCheck(String indexName, IndexFacts.Session indexFacts, boolean isFromQuery) {
-        WordItem w = new WordItem("not-used", indexName, isFromQuery);
+    private boolean syntheticLowerCaseCheck(String fieldName, IndexFacts.Session indexFacts, boolean isFromQuery) {
+        WordItem w = new WordItem("not-used", fieldName, isFromQuery);
         return shouldLowercase(w, indexFacts);
     }
 
     private void lowerCase(WeightedSetItem set, IndexFacts.Session indexFacts) {
-        if ( ! syntheticLowerCaseCheck(set.getIndexName(), indexFacts, true)) {
+        if ( ! syntheticLowerCaseCheck(set.getFieldName(), indexFacts, true)) {
             return;
         }
 
@@ -126,7 +126,7 @@ public abstract class LowercasingSearcher extends Searcher {
 
     private void lowerCase(WordAlternativesItem alternatives, IndexFacts.Session indexFacts) {
         if (alternatives.isLowercased()) return;
-        if ( ! syntheticLowerCaseCheck(alternatives.getIndexName(), indexFacts, alternatives.isFromQuery())) return;
+        if ( ! syntheticLowerCaseCheck(alternatives.getFieldName(), indexFacts, alternatives.isFromQuery())) return;
         for (WordAlternativesItem.Alternative term : alternatives.getAlternatives()) {
             String lowerCased = toLowerCase(term.word);
             alternatives.addTerm(lowerCased, term.exactness * .7d);
@@ -135,7 +135,7 @@ public abstract class LowercasingSearcher extends Searcher {
     }
 
     private void lowerCase(StringInItem set, IndexFacts.Session indexFacts) {
-        if ( ! syntheticLowerCaseCheck(set.getIndexName(), indexFacts, true)) {
+        if ( ! syntheticLowerCaseCheck(set.getFieldName(), indexFacts, true)) {
             return;
         }
 
