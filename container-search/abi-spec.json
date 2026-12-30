@@ -9053,6 +9053,7 @@
       "public int getConcreteSizeShallow()",
       "public int getSubgroupCount()",
       "public java.util.OptionalInt getSearchGroup()",
+      "public void setSearchGroup(java.util.OptionalInt)",
       "public com.yahoo.search.result.Hit add(com.yahoo.search.result.Hit)",
       "public void addAll(java.util.List)",
       "public com.yahoo.search.result.Hit get(int)",
