@@ -135,11 +135,6 @@ public class MultimodalEmbeddingScriptTestCase {
     }
 
     @Test
-    public void removeMe() {
-        assertEmbedding(null, "input myText, input myImage | embed | attribute 'myTensor'", null, image);
-    }
-
-    @Test
     public void testBlankTextIsGivenToEmbedder() {
         // The embedder of this test returns the length of the text in the first cell
         assertEmbedding("[1, 103, 0, 0]", "input myText, input myImage | embed | attribute 'myTensor'", " ", image);

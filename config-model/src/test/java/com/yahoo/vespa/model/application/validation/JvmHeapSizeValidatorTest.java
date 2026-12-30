@@ -3,6 +3,7 @@ package com.yahoo.vespa.model.application.validation;
 
 import com.yahoo.config.application.api.ApplicationFile;
 import com.yahoo.config.application.api.ApplicationPackage;
+import com.yahoo.config.model.ApplicationPackageTester;
 import com.yahoo.config.model.NullConfigModelRegistry;
 import com.yahoo.config.model.api.ApplicationClusterEndpoint;
 import com.yahoo.config.model.api.ContainerEndpoint;
@@ -22,14 +23,20 @@ import com.yahoo.config.provision.Zone;
 import com.yahoo.schema.derived.TestableDeployLogger;
 import com.yahoo.text.Text;
 import com.yahoo.vespa.model.VespaModel;
+import com.yahoo.vespa.model.container.ml.GgufMetadata;
+import com.yahoo.vespa.model.container.ml.GgufWriter;
 import com.yahoo.vespa.model.container.ml.MockMlModelSizeProvider;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.xml.sax.SAXException;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
@@ -73,7 +80,7 @@ class JvmHeapSizeValidatorTest {
                 .build();
         var model = new VespaModel(new NullConfigModelRegistry(), deployState);
         ValidationTester.expect(new JvmHeapSizeValidator(), model, deployState,
-                                "Allocated percentage of memory of JVM in cluster 'container' is too low (12% < 15%). Estimated inference memory is 7.00GB");
+                                "Allocated percentage of memory of JVM in cluster 'container' is too low (11% < 15%). Estimated inference memory is 7.13GB");
     }
 
     @Test
@@ -105,6 +112,38 @@ class JvmHeapSizeValidatorTest {
         ValidationTester.validate(new JvmHeapSizeValidator(), model, deployState);
 
         assertEquals(List.of(), unknownSizeWarnings(logger));
+    }
+
+    @Test
+    void warns_of_gguf_model_of_unknown_metadata(@TempDir Path appDir) throws IOException, SAXException {
+        var logger = new TestableDeployLogger();
+        var deployState = ggufDeployStateBuilder(16, appDir)
+                .mlModelSizeProvider(new MockMlModelSizeProvider(uri -> OptionalLong.of(1024L * 1024 * 1024), uri -> Optional.empty()))
+                .deployLogger(logger)
+                .build();
+        var model = new VespaModel(new NullConfigModelRegistry(), deployState);
+
+        ValidationTester.validate(new JvmHeapSizeValidator(), model, deployState);
+
+        assertEquals(List.of("Vespa could not read the metadata of the model files 'https://my/url/model.gguf' in cluster 'container'. " +
+                             "The estimated inference memory leaves out the memory which depends on the metadata, such as a KV cache, so it may be too small. " +
+                             "If the models need more memory, set <inference><memory> in the container cluster."),
+                     unknownMetadataWarnings(logger));
+    }
+
+    @Test
+    void does_not_warn_of_gguf_model_of_known_metadata(@TempDir Path appDir) throws IOException, SAXException {
+        var logger = new TestableDeployLogger();
+        var gguf = GgufWriter.bytesOf(new GgufMetadata("qwen3", 1024, 1000, 100));
+        var deployState = ggufDeployStateBuilder(16, appDir)
+                .mlModelSizeProvider(new MockMlModelSizeProvider(uri -> OptionalLong.of(1024L * 1024 * 1024), uri -> Optional.of(gguf)))
+                .deployLogger(logger)
+                .build();
+        var model = new VespaModel(new NullConfigModelRegistry(), deployState);
+
+        ValidationTester.validate(new JvmHeapSizeValidator(), model, deployState);
+
+        assertEquals(List.of(), unknownMetadataWarnings(logger));
     }
 
     @Test
@@ -190,6 +229,12 @@ class JvmHeapSizeValidatorTest {
                 .properties(new TestProperties().setHostedVespa(true).setUseMlModelRegistry(true));
     }
 
+    // The metadata of a model is looked up only for an application package in a directory, which can store it.
+    private static DeployState.Builder ggufDeployStateBuilder(double nodeGb, Path appDir) throws IOException {
+        Files.writeString(appDir.resolve("services.xml"), ggufServicesXml(nodeGb, ""));
+        return ggufDeployStateBuilder(nodeGb, "").applicationPackage(ApplicationPackageTester.create(appDir.toString()).app());
+    }
+
     private static String ggufServicesXml(double nodeGb, String clusterElements) {
         return Text.format("""
                 <?xml version="1.0" encoding="utf-8" ?>
@@ -204,6 +249,10 @@ class JvmHeapSizeValidatorTest {
                         </component>
                     </container>
                 </services>""", nodeGb, clusterElements);
+    }
+
+    private static List<String> unknownMetadataWarnings(TestableDeployLogger logger) {
+        return logger.warnings.stream().filter(warning -> warning.startsWith("Vespa could not read the metadata")).toList();
     }
 
     private static List<String> unknownSizeWarnings(TestableDeployLogger logger) {
