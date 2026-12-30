@@ -1436,7 +1436,8 @@
     ],
     "methods" : [
       "public abstract java.util.OptionalLong sizeInBytes(com.yahoo.config.application.api.ApplicationPackage, com.yahoo.config.application.api.ApplicationFile)",
-      "public abstract java.util.OptionalLong sizeInBytes(com.yahoo.config.application.api.ApplicationPackage, java.net.URI)"
+      "public abstract java.util.OptionalLong sizeInBytes(com.yahoo.config.application.api.ApplicationPackage, java.net.URI)",
+      "public java.util.Optional readBytes(com.yahoo.config.application.api.ApplicationPackage, java.net.URI, long, int)"
     ],
     "fields" : [ ]
   },

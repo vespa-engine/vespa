@@ -18,10 +18,12 @@ import java.util.concurrent.CountDownLatch;
  */
 class BlockingContentReadRequestHandler extends AbstractRequestHandler {
 
+    final CountDownLatch handlerInvoked = new CountDownLatch(1);
     final CountDownLatch contentReadTerminated = new CountDownLatch(1);
 
     @Override
     public ContentChannel handleRequest(Request request, ResponseHandler handler) {
+        handlerInvoked.countDown();
         var content = new ReadableContentChannel();
         var reader = new Thread(() -> {
             try (var in = content.toStream()) {

@@ -115,8 +115,6 @@ class JettyRequestContentReader {
             var chunk = jettyRequest.read();
             if (chunk instanceof Trailers trailers) {
                 log.log(Level.FINE, () -> "Received trailers: " + trailers);
-                chunk.release();
-                return;
             }
             if (chunk == null) {
                 log.log(Level.FINE, () -> "Received no chunk");

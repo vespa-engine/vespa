@@ -8,7 +8,7 @@ import com.yahoo.vespa.model.Host;
 import com.yahoo.vespa.model.application.validation.Validation.ChangeContext;
 import com.yahoo.vespa.model.container.ApplicationContainer;
 import com.yahoo.vespa.model.container.ApplicationContainerCluster;
-import com.yahoo.vespa.model.container.ml.LocalLLMModelSpec;
+import com.yahoo.vespa.model.container.ml.LocalLLMSpec;
 import com.yahoo.vespa.model.container.ml.MlModelRegistry;
 import com.yahoo.vespa.model.container.ml.MlModelSpec;
 
@@ -107,7 +107,7 @@ public class RestartOnDeployForMlModelChangesValidator implements ChangeValidato
         // Changes of {@code LocalLLM} models are left to {@code RestartOnDeployForLocalLLMValidator}.
         var registry = cluster.mlModelRegistry();
         var copiesById = registry.specsOfLoadedCopies().stream()
-                                 .filter(spec -> ! (spec instanceof LocalLLMModelSpec))
+                                 .filter(spec -> ! (spec instanceof LocalLLMSpec))
                                  .collect(Collectors.groupingBy(MlModelSpec::redactedId));
         return copiesById.entrySet().stream()
                          .map(entry -> modelCopies(registry, entry.getKey(), entry.getValue()))
