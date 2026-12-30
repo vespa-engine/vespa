@@ -32,6 +32,8 @@ logicalMaxBatchSize int default=-1
 continuousBatching bool default=false
 
 # Set the size of the prompt context (default: 0 = loaded from model).
+# llama.cpp splits this context equally between the parallel sequences.
+# With a set contextSize, each input gets contextSize / parallel tokens, rounded up to a multiple of 256.
 contextSize int default=0
 
 # Set the number of tokens to keep from the initial prompt (default: 0 = all)
