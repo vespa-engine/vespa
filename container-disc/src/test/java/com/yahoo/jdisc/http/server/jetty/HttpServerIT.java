@@ -915,6 +915,35 @@ public class HttpServerIT {
     }
 
     @Test
+    void requestTrailersAreAccepted() throws Exception {
+        JettyTestDriver driver = JettyTestDriver.newConfiguredInstance(
+                new ReadBeforeWriteRequestHandler(), new ServerConfig.Builder(), new ConnectorConfig.Builder());
+
+        try (var socket = new Socket("localhost", driver.server().getListenPort())) {
+            socket.setSoTimeout(30_000);
+            var request = """
+                    POST / HTTP/1.1
+                    Host: localhost
+                    Transfer-Encoding: chunked
+                    Trailer: X-Checksum
+
+                    7
+                    content
+                    0
+                    X-Checksum: abc
+
+                    """.replace("\n", "\r\n");
+            socket.getOutputStream().write(request.getBytes(UTF_8));
+            socket.getOutputStream().flush();
+
+            var statusLine = new BufferedReader(new InputStreamReader(socket.getInputStream(), UTF_8)).readLine();
+            assertNotNull(statusLine, "Connection closed without a response");
+            assertTrue(statusLine.contains("200"), "Expected '200 OK', got: " + statusLine);
+        }
+        assertTrue(driver.close());
+    }
+
+    @Test
     void slowlyProgressingRequestContentDoesNotTimeOut() throws Exception {
         JettyTestDriver driver = JettyTestDriver.newConfiguredInstance(
                 new ReadBeforeWriteRequestHandler(),

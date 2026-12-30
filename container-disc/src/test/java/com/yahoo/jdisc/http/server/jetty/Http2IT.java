@@ -12,11 +12,16 @@ import org.apache.hc.client5.http.async.methods.SimpleRequestBuilder;
 import org.apache.hc.client5.http.async.methods.SimpleResponseConsumer;
 import org.apache.hc.client5.http.impl.async.CloseableHttpAsyncClient;
 import org.apache.hc.client5.http.impl.async.H2AsyncClientBuilder;
+import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.message.BasicHttpRequest;
 import org.apache.hc.core5.http.nio.AsyncEntityProducer;
 import org.apache.hc.core5.http.nio.DataStreamChannel;
+import org.apache.hc.core5.http.nio.entity.BasicAsyncEntityProducer;
+import org.apache.hc.core5.http.nio.entity.DigestingEntityProducer;
 import org.apache.hc.core5.http.nio.ssl.TlsStrategy;
 import org.apache.hc.core5.http.nio.support.BasicRequestProducer;
+import org.apache.hc.core5.http2.H2Error;
+import org.apache.hc.core5.http2.H2StreamResetException;
 import org.apache.hc.core5.net.URIAuthority;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,6 +31,7 @@ import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -36,7 +42,9 @@ import static com.yahoo.jdisc.http.server.jetty.Utils.createSslTestDriver;
 import static com.yahoo.jdisc.http.server.jetty.Utils.generatePrivateKeyAndCertificate;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -132,6 +140,85 @@ class Http2IT {
         assertTrue(handler.contentReadTerminated.await(30, TimeUnit.SECONDS),
                    "Handler thread was not released from blocking content read");
         assertTrue(driver.close());
+    }
+
+    @Test
+    void contentLengthMismatchOnHttp2StreamTerminatesContentRead() throws Exception {
+        var handler = new BlockingContentReadRequestHandler();
+        JettyTestDriver driver = JettyTestDriver.newConfiguredInstance(
+                handler, new ServerConfig.Builder(), new ConnectorConfig.Builder());
+
+        try (CloseableHttpAsyncClient client = createHttp2Client(driver)) {
+            var request = new BasicHttpRequest(
+                    "POST", URI.create("http://localhost:" + driver.server().getListenPort() + "/"));
+            // The Apache client does not send the content length of the entity producer over HTTP/2.
+            request.setHeader("Content-Length", 100);
+            var entityProducer = new EmptyEntityProducer();
+            var response = client.execute(
+                    new BasicRequestProducer(request, entityProducer), SimpleResponseConsumer.create(), null);
+
+            // Jetty skips the handler if the stream is reset before the handler is invoked.
+            assertTrue(handler.handlerInvoked.await(30, TimeUnit.SECONDS), "Handler was not invoked");
+            entityProducer.endStream();
+
+            // Closing the client could also terminate the read, so check the read while the connection is open.
+            assertTrue(handler.contentReadTerminated.await(30, TimeUnit.SECONDS),
+                       "Handler thread was not released from blocking content read");
+            var exception = assertThrows(ExecutionException.class, () -> response.get(30, TimeUnit.SECONDS));
+            var streamReset = assertInstanceOf(H2StreamResetException.class, exception.getCause());
+            assertEquals(H2Error.PROTOCOL_ERROR.getCode(), streamReset.getCode());
+        }
+        assertTrue(driver.close());
+    }
+
+    @Test
+    void requestTrailersOnHttp2StreamAreAccepted() throws Exception {
+        JettyTestDriver driver = JettyTestDriver.newConfiguredInstance(
+                new EchoRequestHandler(), new ServerConfig.Builder(), new ConnectorConfig.Builder());
+
+        try (CloseableHttpAsyncClient client = createHttp2Client(driver)) {
+            var request = new BasicHttpRequest(
+                    "POST", URI.create("http://localhost:" + driver.server().getListenPort() + "/"));
+            // DigestingEntityProducer sends the digest of the content as trailers.
+            var entityProducer = new DigestingEntityProducer(
+                    "SHA-256", new BasicAsyncEntityProducer("content", ContentType.TEXT_PLAIN));
+            var response = client.execute(
+                            new BasicRequestProducer(request, entityProducer), SimpleResponseConsumer.create(), null)
+                    .get(30, TimeUnit.SECONDS);
+
+            assertEquals(OK, response.getCode());
+            assertEquals("content", response.getBodyText());
+        }
+        assertTrue(driver.close());
+    }
+
+    /** Produces no content, and ends the stream with an empty DATA frame when {@link #endStream()} is called. */
+    private static class EmptyEntityProducer implements AsyncEntityProducer {
+
+        private final CompletableFuture<DataStreamChannel> channel = new CompletableFuture<>();
+        private volatile boolean endStream = false;
+
+        void endStream() throws Exception {
+            endStream = true;
+            channel.get(30, TimeUnit.SECONDS).requestOutput();
+        }
+
+        @Override public boolean isRepeatable() { return false; }
+        @Override public void failed(Exception cause) {}
+        @Override public long getContentLength() { return -1; }
+        @Override public String getContentType() { return "application/octet-stream"; }
+        @Override public String getContentEncoding() { return null; }
+        @Override public boolean isChunked() { return false; }
+        @Override public Set<String> getTrailerNames() { return Set.of(); }
+        // The client calls produce() only when this method returns a positive number.
+        @Override public int available() { return endStream || !channel.isDone() ? 1 : 0; }
+        @Override public void releaseResources() {}
+
+        @Override
+        public void produce(DataStreamChannel channel) throws IOException {
+            this.channel.complete(channel);
+            if (endStream) channel.endStream();
+        }
     }
 
     /** Produces part of the announced request content, then stalls without ever completing the stream. */
