@@ -175,10 +175,12 @@ public class DocumentSelectorTestCase {
 
     @Test
     public void testCjkParsing() throws ParseException {
-        assertParse("music.artist = \"\\u4f73\\u80fd\\u7d22\\u5c3c\\u60e0\\u666e\"",
+        // Non-ASCII characters are serialized verbatim, since the C++ parser does not support \\u escapes
+        assertParse("music.artist = \"\u4f73\u80fd\u7d22\u5c3c\u60e0\u666e\"",
                     "music.artist = \"\u4f73\u80fd\u7d22\u5c3c\u60e0\u666e\"");
-        assertParse("music.artist = \"\\u4f73\\u80fd\\u7d22\\u5c3c\\u60e0\\u666e\"",
+        assertParse("music.artist = \"\u4f73\u80fd\u7d22\u5c3c\u60e0\u666e\"",
                     "music.artist = \"\\u4f73\\u80fd\\u7d22\\u5c3c\\u60e0\\u666e\"");
+        assertParse("music.artist == \"caf\u00e9\"");
     }
 
     @Test
@@ -205,7 +207,8 @@ public class DocumentSelectorTestCase {
 
         // Test escaping.
         assertParse("music.hmm == \"tab\\ttest\"");
-        assertParse("music.hmm == \"tab\\u0666test\"", "music.hmm == \"tab\\u0666test\"");
+        assertParse("music.hmm == \"tab\u0666test\"", "music.hmm == \"tab\\u0666test\"");
+        assertParse("music.hmm == \"back\\\\slash \\\"quote\\\" \\r\\f\"");
         assertParse("music.hmm == \"tabcomplete\"", "music.hmm == \"tabcomplete\"");
         assertParse("music.hmm == \"tabysf\"", "music.hmm == \"tab\\ysf\""); // excessive escapes are removed
         assertParse("music.h == \"\\ttx48 \\n\"", "music.h == \"\\tt\\x48 \\n\"");
