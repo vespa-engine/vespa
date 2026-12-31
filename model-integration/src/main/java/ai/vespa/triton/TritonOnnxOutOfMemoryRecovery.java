@@ -21,8 +21,8 @@ import java.util.logging.Logger;
  * Runs a request to an ONNX model again alone after Triton runs out of memory.
  * Requests that run at the same time share the memory, so a request can fail although it fits alone.
  * A request that also fails alone is probably too large.
- * Triton can still run requests that timed out in the client, and they use memory too.
- * The models share the memory too, so the evaluators of all models use the same instance of this class.
+ * "Alone" is not guaranteed, since Triton can continue to run an earlier request after the client timed out.
+ * All models share the memory, so the evaluators of all models use the same instance of this class.
  *
  * @author glebashnik
  */
