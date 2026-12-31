@@ -72,9 +72,9 @@ public class MlModelSizeProviderDeployTest {
         var session = tester.applicationRepository().getActiveSession(tester.applicationId()).orElseThrow();
         var activatedModel = (VespaModel) session.applicationVersions().orElseThrow().applications().get(0).getModel();
         // The estimate of the GGUF model is the file size, 128 MiB of compute buffers and a KV cache.
-        // The KV cache holds the trained context of 4096 tokens in f16.
+        // The KV cache holds the derived context of 512 tokens in f16.
         // The model has 2 layers with 4 heads of 64 / 4 = 16 key and 16 value elements.
-        assertEquals(model.length + 128L * 1024 * 1024 + 4096 * 2 * 4 * (16 + 16) * 2,
+        assertEquals(model.length + 128L * 1024 * 1024 + 512 * 2 * 4 * (16 + 16) * 2,
                      activatedModel.getContainerClusters().get("container").estimatedInferenceMemoryInBytes());
     }
 

@@ -16,13 +16,7 @@
                 <document>passage: {text}</document>
             </prompt-template>
             <parallel>4</parallel>
-            <context-size>8192</context-size>
-            <logical-max-batch-size>2048</logical-max-batch-size>
-            <physical-max-batch-size>1024</physical-max-batch-size>
-            <gpu-layers>99</gpu-layers>
-            <seed>42</seed>
             <threads>-0.5</threads>
-            <batch-threads>6</batch-threads>
         </component>
 
         <component id="gguf-minimal" type="gguf-embedder">

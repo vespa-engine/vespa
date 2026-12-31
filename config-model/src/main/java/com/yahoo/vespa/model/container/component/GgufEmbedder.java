@@ -36,6 +36,37 @@ import static com.yahoo.vespa.model.container.xml.ModelIdResolver.GGUF_MODEL;
  */
 public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.Producer, EmbedderComponent {
 
+    /**
+     * The default max-tokens without a projector, so that an input and one spare token fill 512 tokens per sequence.
+     * llama.cpp rounds the context of each sequence up to a multiple of 256 tokens.
+     */
+    private static final int DEFAULT_MAX_PROMPT_TOKENS_WITHOUT_PROJECTOR = 511;
+
+    /**
+     * The default max-tokens with a projector, as in the Hugging Face embedder.
+     * An input then also holds an image, so it exceeds 512 tokens anyway.
+     */
+    private static final int DEFAULT_MAX_PROMPT_TOKENS_WITH_PROJECTOR = 512;
+
+    /** The default image-max-tokens, the same as the default max-tokens with a projector. */
+    private static final int DEFAULT_IMAGE_MAX_TOKENS = 512;
+
+    /** llama.cpp's default physical batch size (ubatch-size). */
+    private static final int LLAMACPP_DEFAULT_UBATCH_SIZE = 512;
+
+    /** llama.cpp's default logical batch size (batch-size). */
+    private static final int LLAMACPP_DEFAULT_BATCH_SIZE = 2048;
+
+    /**
+     * Room for the tokens which llama.cpp adds to an image beyond image-max-tokens.
+     * Most projectors put a few marker tokens around an image, such as the two of Qwen-VL.
+     * Pixtral puts a break token between rows of image patches.
+     * A Pixtral projector with a longest edge limits the rows, such as to 40 for Nemotron 3.5 Embed.
+     * Other Pixtral projectors can give a very tall image more break tokens than this room.
+     * Projectors which slice an image put markers around each slice, and can need more room.
+     */
+    private static final int IMAGE_EXTRA_TOKEN_ALLOWANCE = 64;
+
     private final ApplicationContainerCluster cluster;
     private final ModelReference embeddingModel;
     private final Optional<ModelReference> multimodalProjector;
@@ -49,13 +80,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
     private final String systemPromptQuery;
     private final String systemPromptDocument;
     private final Integer parallel;
-    private final Integer contextSize;
-    private final Integer logicalMaxBatchSize;
-    private final Integer physicalMaxBatchSize;
-    private final Integer gpuLayers;
-    private final Integer seed;
     private final Double threads;
-    private final Double batchThreads;
 
     public GgufEmbedder(ApplicationContainerCluster cluster, Element xml, DeployState state) {
         super(GGUF_EMBEDDER_CLASS, INTEGRATION_BUNDLE_NAME, xml);
@@ -80,13 +105,7 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         systemPromptQuery = systemPrompt == null ? null : systemPromptText(systemPrompt, "query");
         systemPromptDocument = systemPrompt == null ? null : systemPromptText(systemPrompt, "document");
         parallel = getChildValue(xml, "parallel").map(Integer::parseInt).orElse(null);
-        contextSize = getChildValue(xml, "context-size").map(Integer::parseInt).orElse(null);
-        logicalMaxBatchSize = getChildValue(xml, "logical-max-batch-size").map(Integer::parseInt).orElse(null);
-        physicalMaxBatchSize = getChildValue(xml, "physical-max-batch-size").map(Integer::parseInt).orElse(null);
-        gpuLayers = getChildValue(xml, "gpu-layers").map(Integer::parseInt).orElse(null);
-        seed = getChildValue(xml, "seed").map(Integer::parseInt).orElse(null);
         threads = getChildValue(xml, "threads").map(Double::parseDouble).orElse(null);
-        batchThreads = getChildValue(xml, "batch-threads").map(Double::parseDouble).orElse(null);
 
         // Looks up the metadata only for {@code MlModelRegistry}, the only user of the metadata.
         // A lookup for a model at a URL costs a request.
@@ -94,15 +113,62 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         cluster.registerMlModel(new GgufEmbedderSpec(model.mlModelFile(), projector.map(Model::mlModelFile), config(), metadata));
     }
 
-    // The config has the defaults of the options which services.xml leaves out.
+    // The config has the derived sizes and the defaults of the options which services.xml leaves out.
     private GgufEmbedderConfig config() {
         var builder = new GgufEmbedderConfig.Builder();
         getConfig(builder);
         return new GgufEmbedderConfig(builder);
     }
 
+    /**
+     * Fills in the default token limits.
+     * Derives llama.cpp's context and batch sizes from the token limits and parallel.
+     * Without a context size, llama.cpp sizes the KV cache for the trained context of the model.
+     * The KV cache can then take gigabytes.
+     */
     @Override
     public void getConfig(GgufEmbedderConfig.Builder b) {
+        setGivenOptions(b);
+        var withDefaults = new GgufEmbedderConfig(setGivenOptions(new GgufEmbedderConfig.Builder()));
+        int sequences = Math.max(1, withDefaults.parallel());
+        boolean hasProjector = multimodalProjector.isPresent();
+
+        int promptTokens = maxPromptTokens != null ? maxPromptTokens
+                           : hasProjector ? DEFAULT_MAX_PROMPT_TOKENS_WITH_PROJECTOR
+                           : DEFAULT_MAX_PROMPT_TOKENS_WITHOUT_PROJECTOR;
+        // The batch and context sizes below reserve image-max-tokens tokens for each image.
+        // A projector may allow thousands of tokens per image, so the default image-max-tokens is lower.
+        // Only projectors with dynamic resolution apply image-max-tokens.
+        // Other projectors can give an image more tokens than image-max-tokens.
+        // The image then does not fit the reserved tokens.
+        int imageTokens = ! hasProjector ? 0
+                          : imageMaxTokens != null ? imageMaxTokens
+                          : Math.max(DEFAULT_IMAGE_MAX_TOKENS, withDefaults.imageMinTokens());
+        if (maxPromptTokens == null) b.maxPromptTokens(promptTokens);
+        if (hasProjector && imageMaxTokens == null) b.imageMaxTokens(imageTokens);
+        int inputTokens = hasProjector ? promptTokens + imageTokens + IMAGE_EXTRA_TOKEN_ALLOWANCE : promptTokens;
+
+        // llama-server splits an input over batches only for some pooling types, so the physical batch must hold a whole input.
+        // For some models, llama-server lowers image-max-tokens to half the physical batch.
+        // So the physical batch holds twice the image tokens.
+        // llama-server can abort when parallel does not divide the physical batch.
+        int ubatchSize = roundUp(Math.max(LLAMACPP_DEFAULT_UBATCH_SIZE, Math.max(inputTokens, 2 * imageTokens)), sequences);
+        b.physicalMaxBatchSize(ubatchSize);
+
+        // llama.cpp caps the physical batch at the logical batch.
+        if (ubatchSize > LLAMACPP_DEFAULT_BATCH_SIZE) b.logicalMaxBatchSize(ubatchSize);
+
+        // Each sequence holds the longest input and one spare token.
+        // For some pooling types, such as last-token, llama-server rejects an input which fills its whole sequence.
+        // Triton's llama.cpp backend refuses a sequence which holds less than a physical batch.
+        b.contextSize(Math.max(ubatchSize, inputTokens + 1) * sequences);
+    }
+
+    private static int roundUp(int value, int multiple) {
+        return (value + multiple - 1) / multiple * multiple;
+    }
+
+    private GgufEmbedderConfig.Builder setGivenOptions(GgufEmbedderConfig.Builder b) {
         b.embeddingModel(embeddingModel);
         multimodalProjector.ifPresent(reference -> b.multimodalProjector(new GgufEmbedderConfig.MultimodalProjector.Builder().model(reference)));
         if (imageMinTokens != null) b.imageMinTokens(imageMinTokens);
@@ -118,13 +184,9 @@ public class GgufEmbedder extends TypedComponent implements GgufEmbedderConfig.P
         if (systemPromptQuery != null) b.systemPromptQuery(systemPromptQuery);
         if (systemPromptDocument != null) b.systemPromptDocument(systemPromptDocument);
         if (parallel != null) b.parallel(parallel);
-        if (contextSize != null) b.contextSize(contextSize);
-        if (logicalMaxBatchSize != null) b.logicalMaxBatchSize(logicalMaxBatchSize);
-        if (physicalMaxBatchSize != null) b.physicalMaxBatchSize(physicalMaxBatchSize);
-        if (gpuLayers != null) b.gpuLayers(gpuLayers);
-        if (seed != null) b.seed(seed);
-        if (threads != null) b.threads(threads);
-        if (batchThreads != null) b.batchThreads(batchThreads);
+        // Embeddings run on the batch threads, since llama.cpp uses them for any batch of more than one token
+        if (threads != null) b.threads(threads).batchThreads(threads);
+        return b;
     }
 
     /**

@@ -303,69 +303,79 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
-    void gguf_embedder_in_triton_has_the_trained_context_for_each_sequence(@TempDir Path appDir) {
+    void gguf_embedder_in_triton_has_a_kv_cache_of_its_derived_context(@TempDir Path appDir) {
         writeComponents(appDir, ggufEmbedder("embedder", "<parallel>2</parallel>"));
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
 
-        assertEquals(2000 + COMPUTE_BUFFERS + 1024 * 2 * 2000, cluster.estimatedInferenceMemoryInBytes());
+        // Each of the 2 sequences gets a context of 512 tokens.
+        assertEquals(2000 + COMPUTE_BUFFERS + 2 * 512 * 2000, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
     void gguf_embedder_in_triton_rounds_up_the_context_of_each_sequence(@TempDir Path appDir) {
-        writeComponents(appDir, ggufEmbedder("embedder", "<parallel>4</parallel><context-size>512</context-size>"));
+        writeComponents(appDir, ggufEmbedder("embedder", "<parallel>4</parallel><max-tokens>512</max-tokens>"));
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
 
-        // Each of the 4 sequences gets 512 / 4 = 128 tokens, which llama.cpp rounds up to 256.
-        assertEquals(2000 + COMPUTE_BUFFERS + 4 * 256 * 2000, cluster.estimatedInferenceMemoryInBytes());
+        // Each of the 4 sequences gets a context of 513 tokens: an input of 512 tokens and a spare token.
+        // llama.cpp rounds the context of each sequence up to 768 tokens.
+        assertEquals(2000 + COMPUTE_BUFFERS + 4 * 768 * 2000, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
-    void gguf_embedder_in_triton_has_a_kv_cache_of_its_context_size(@TempDir Path appDir) {
-        writeComponents(appDir, ggufEmbedder("embedder", "<parallel>2</parallel><context-size>512</context-size>"));
+    void gguf_embedder_in_triton_has_a_kv_cache_for_its_max_tokens(@TempDir Path appDir) {
+        writeComponents(appDir, ggufEmbedder("embedder", "<parallel>2</parallel><max-tokens>1535</max-tokens>"));
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
 
-        assertEquals(2000 + COMPUTE_BUFFERS + 512 * 2000, cluster.estimatedInferenceMemoryInBytes());
+        // Each of the 2 sequences gets a context of 1536 tokens: an input of 1535 tokens and a spare token.
+        assertEquals(2000 + COMPUTE_BUFFERS + 2 * 1536 * 2000, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
-    void gguf_embedder_in_jllama_shares_the_trained_context(@TempDir Path appDir) {
-        writeComponents(appDir, ggufEmbedder("embedder", "<parallel>2</parallel>"));
+    void gguf_embedder_in_jllama_shares_its_derived_context(@TempDir Path appDir) {
+        writeComponents(appDir, ggufEmbedder("embedder", "<parallel>4</parallel>"));
 
         var cluster = build(appDir, false, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
 
-        assertEquals(2000 + COMPUTE_BUFFERS + 1024 * 2000 + (1024 + 512) * 400, cluster.estimatedInferenceMemoryInBytes());
+        // The 4 sequences share a context of 4 * 512 tokens.
+        // The logical batch keeps llama.cpp's default of 2048 tokens.
+        // The physical batch has 512 tokens.
+        assertEquals(2000 + COMPUTE_BUFFERS + 2048 * 2000 + (2048 + 512) * 400, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
     void gguf_embedder_in_jllama_has_logits_of_a_logical_and_a_physical_batch(@TempDir Path appDir) {
-        writeComponents(appDir, ggufEmbedder("embedder", "<physical-max-batch-size>256</physical-max-batch-size>"));
+        writeComponents(appDir, ggufEmbedder("embedder", "<parallel>4</parallel><max-tokens>1023</max-tokens>"));
 
         var cluster = build(appDir, false, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
 
-        assertEquals(2000 + COMPUTE_BUFFERS + 1024 * 2000 + (1024 + 256) * 400, cluster.estimatedInferenceMemoryInBytes());
+        // The physical batch of 1024 tokens holds an input of 1023 tokens.
+        // The logical batch keeps llama.cpp's default of 2048 tokens.
+        assertEquals(2000 + COMPUTE_BUFFERS + 4096 * 2000 + (2048 + 1024) * 400, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
     void gguf_embedder_in_jllama_has_the_logits_of_its_logical_batch_size(@TempDir Path appDir) {
-        writeComponents(appDir, ggufEmbedder("embedder", "<logical-max-batch-size>256</logical-max-batch-size>"));
+        writeComponents(appDir, ggufEmbedder("embedder", "<max-tokens>3000</max-tokens>"));
 
         var cluster = build(appDir, false, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
 
-        assertEquals(2000 + COMPUTE_BUFFERS + 1024 * 2000 + (256 + 256) * 400, cluster.estimatedInferenceMemoryInBytes());
+        // The physical batch of 3000 tokens exceeds llama.cpp's default logical batch of 2048 tokens.
+        // So the logical batch has 3000 tokens too.
+        // llama.cpp rounds the context of 3001 tokens up to 3072 tokens.
+        assertEquals(2000 + COMPUTE_BUFFERS + 3072 * 2000 + (3000 + 3000) * 400, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
     void gguf_embedder_in_jllama_has_the_logits_of_at_most_its_context_size(@TempDir Path appDir) {
-        writeComponents(appDir, ggufEmbedder("embedder", "<context-size>128</context-size>"));
+        writeComponents(appDir, ggufEmbedder("embedder", ""));
 
         var cluster = build(appDir, false, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
 
-        // llama.cpp limits the batches to the context of 128 tokens.
-        // Then it rounds the context of the KV cache up to 256 tokens.
-        assertEquals(2000 + COMPUTE_BUFFERS + 256 * 2000 + (128 + 128) * 400, cluster.estimatedInferenceMemoryInBytes());
+        // llama.cpp limits the logical batch of 2048 tokens to the context of 512 tokens.
+        assertEquals(2000 + COMPUTE_BUFFERS + 512 * 2000 + (512 + 512) * 400, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
@@ -411,7 +421,8 @@ public class InferenceMemoryEstimateTest {
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.empty()));
 
-        assertEquals(Files.size(file) + COMPUTE_BUFFERS + 4096 * 2 * 4 * (16 + 16) * 2, cluster.estimatedInferenceMemoryInBytes());
+        // The embedder gets a context of 512 tokens.
+        assertEquals(Files.size(file) + COMPUTE_BUFFERS + 512 * 2 * 4 * (16 + 16) * 2, cluster.estimatedInferenceMemoryInBytes());
     }
 
     @Test
@@ -546,8 +557,8 @@ public class InferenceMemoryEstimateTest {
 
     @Test
     void gguf_model_of_two_embedders_in_triton_with_different_options_is_counted_twice(@TempDir Path appDir) {
-        writeComponents(appDir, ggufEmbedder("embedder0", "<context-size>512</context-size>") +
-                                ggufEmbedder("embedder1", "<context-size>1024</context-size>"));
+        writeComponents(appDir, ggufEmbedder("embedder0", "<max-tokens>511</max-tokens>") +
+                                ggufEmbedder("embedder1", "<max-tokens>1023</max-tokens>"));
 
         var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000)));
 
