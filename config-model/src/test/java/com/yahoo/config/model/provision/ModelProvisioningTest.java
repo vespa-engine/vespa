@@ -2513,19 +2513,15 @@ public class ModelProvisioningTest {
         assertMaxHeapSizeForClusterController(multipleContentClusters(300, 2), hosted, 128);
 
         hosted = true;
+        // Total content node count is first argument + 2
         assertMaxHeapSizeForClusterController(multipleContentClusters(1, 2), hosted, 128);
-        assertMaxHeapSizeForClusterController(multipleContentClusters(60, 2), hosted, 165);
-        assertMaxHeapSizeForClusterController(multipleContentClusters(300, 2), hosted, 353);
-        assertMaxHeapSizeForClusterController(multipleContentClusters(348, 2), hosted, 390);
-        assertMaxHeapSizeForClusterController(multipleContentClusters(900, 2), hosted, 750);
-
-        // Threshold and adjustment factor for many nodes set by feature flags
-        var properties = new TestProperties()
-                .setClusterControllerHeapManyNodesThreshold(350)
-                .setClusterControllerHeapAdjustmentFactorManyNodes(1.0);
-        assertMaxHeapSizeForClusterController(multipleContentClusters(300, 2), hosted, properties, 353);
-        assertMaxHeapSizeForClusterController(multipleContentClusters(348, 2), hosted, properties, 390);
-        assertMaxHeapSizeForClusterController(multipleContentClusters(349, 2), hosted, properties, 478);
+        assertMaxHeapSizeForClusterController(multipleContentClusters(48, 2), hosted, 128);   // 50 nodes
+        assertMaxHeapSizeForClusterController(multipleContentClusters(49, 2), hosted, 161);   // 51 -> 100 nodes
+        assertMaxHeapSizeForClusterController(multipleContentClusters(298, 2), hosted, 428);  // 300 nodes
+        assertMaxHeapSizeForClusterController(multipleContentClusters(300, 2), hosted, 536);  // 302 -> 350 nodes
+        assertMaxHeapSizeForClusterController(multipleContentClusters(368, 2), hosted, 661);  // 370 -> 400 nodes
+        assertMaxHeapSizeForClusterController(multipleContentClusters(498, 2), hosted, 961);  // 500 nodes
+        assertMaxHeapSizeForClusterController(multipleContentClusters(900, 2), hosted, 1000); // capped
     }
 
     private void assertMaxHeapSizeForClusterController(String services,
