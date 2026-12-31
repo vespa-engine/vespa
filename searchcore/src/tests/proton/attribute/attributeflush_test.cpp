@@ -23,11 +23,10 @@
 #include <vespa/vespalib/util/size_literals.h>
 #include <vespa/vespalib/util/threadstackexecutor.h>
 
-#include <cinttypes>
 #include <filesystem>
 #include <thread>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("attributeflush_test");
 
 using namespace document;
@@ -72,7 +71,7 @@ public:
         _task->run();
         _task.reset();
         _gate->countDown();
-        LOG(info, "doneFlushing");
+        LOGF(info, "doneFlushing");
     }
 };
 
@@ -88,7 +87,7 @@ public:
 
     void doFlushing(Executor::Task::UP task) {
         if (!task) {
-            LOG(error, "initFlush failed, no task");
+            LOGF(error, "initFlush failed, no task");
             return;
         }
         Executor::Task::UP wrapper(new TaskWrapper(std::move(task), gate));
@@ -114,12 +113,12 @@ FlushHandler::~FlushHandler() = default;
 void UpdaterTask::startFlushing(uint64_t syncToken, FlushHandler& handler) {
     handler.gate.reset(new Gate());
     IFlushTarget::SP flushable = _am.getFlushable("a1");
-    LOG(info, "startFlushing(%" PRIu64 ")", syncToken);
+    LOGF(info, "startFlushing({})", syncToken);
     handler.doFlushing(flushable->initFlush(syncToken, std::make_shared<search::FlushToken>()));
 }
 
 void UpdaterTask::run() {
-    LOG(info, "UpdaterTask::run(begin)");
+    LOGF(info, "UpdaterTask::run(begin)");
     uint32_t     totalDocs = 2000000;
     uint32_t     totalDocsMax = 125000000; // XXX: Timing dependent.
     uint32_t     slowdownUpdateLim = 4000000;
@@ -142,7 +141,7 @@ void UpdaterTask::run() {
             if (j >= ag->getNumDocs()) {
                 ag->addDocs(startDoc, lastDoc, incDocs);
                 if (i % (totalDocs / 20) == 0) {
-                    LOG(info, "addDocs(%u, %u, %u)", startDoc, lastDoc, ag->getNumDocs());
+                    LOGF(info, "addDocs({}, {}, {})", startDoc, lastDoc, ag->getNumDocs());
                 }
             }
             ia.update(j, i);
@@ -159,7 +158,7 @@ void UpdaterTask::run() {
         if (needFlushToken > flushedToken + slowdownUpdateLim) {
             std::this_thread::sleep_for(100ms);
             if (!slowedDown) {
-                LOG(warning, "Slowing down updates due to slow flushing (slow disk ?)");
+                LOGF(warning, "Slowing down updates due to slow flushing (slow disk ?)");
             }
             slowedDown = true;
         }
@@ -171,7 +170,7 @@ void UpdaterTask::run() {
         startFlushing(needFlushToken, flushHandler);
         flushHandler.gate->await();
     }
-    LOG(info, "UpdaterTask::run(end)");
+    LOGF(info, "UpdaterTask::run(end)");
 }
 
 AVConfig getInt32Config() {
@@ -253,7 +252,7 @@ TEST(AttributeFlushTest, require_that_updater_and_flusher_can_run_concurrently) 
     EXPECT_TRUE(info.snapshots().size() > 2);
     for (size_t i = 0; i < info.snapshots().size(); ++i) {
         const IndexMetaInfo::Snapshot& snap = info.snapshots()[i];
-        LOG(info, "Snapshot(%" PRIu64 ", %s)", snap.syncToken, snap.dirName.c_str());
+        LOGF(info, "Snapshot({}, {})", snap.syncToken, snap.dirName);
         if (snap.syncToken > 0) {
             EXPECT_TRUE(snap.valid);
             std::string         baseFileName = "flush/a1/" + snap.dirName + "/a1";
@@ -393,7 +392,7 @@ TEST(AttributeFlushTest, require_that_only_one_flusher_can_run_at_the_same_time)
 
     IndexMetaInfo info("flush/a8");
     ASSERT_TRUE(info.load());
-    LOG(info, "Found %zu snapshots", info.snapshots().size());
+    LOGF(info, "Found {} snapshots", info.snapshots().size());
     for (size_t i = 0; i < info.snapshots().size(); ++i) {
         EXPECT_EQ(true, info.snapshots()[i].valid);
     }

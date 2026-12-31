@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("vespa-gen-testdocs");
 
 using StringSet = vespalib::hash_set<std::string>;
@@ -74,7 +74,7 @@ void shafile(const string& baseDir, const string& file) {
     f.EnableDirectIO();
     bool openres = f.OpenReadOnly(fullFile.c_str());
     if (!openres) {
-        LOG(error, "Could not open %s for sha256 checksum", fullFile.c_str());
+        LOGF(error, "Could not open {} for sha256 checksum", fullFile);
         LOG_ABORT("should not be reached");
     }
     int64_t       flen = f.getSize();
@@ -95,7 +95,7 @@ void shafile(const string& baseDir, const string& file) {
         os.fill('0');
         os << std::hex << static_cast<unsigned int>(digest[i]);
     }
-    LOG(info, "SHA256(%s)= %s", file.c_str(), os.str().c_str());
+    LOGF(info, "SHA256({})= {}", file, os.str());
 }
 
 class StringGenerator {
@@ -262,7 +262,7 @@ RandTextFieldGenerator::~RandTextFieldGenerator() {
 }
 
 void RandTextFieldGenerator::setup() {
-    LOG(info, "generating dictionary for field %s (%u words)", _name.c_str(), _numWords);
+    LOGF(info, "generating dictionary for field {} ({} words)", _name, _numWords);
     StringGenerator(_rnd).rand_unique_array(_strings, 5, 10, _numWords);
 }
 
@@ -445,7 +445,7 @@ void DocumentGenerator::generate(uint32_t docMin, uint32_t docIdLimit, const str
     f.Flush();
     bool close_ok = f.Close();
     CHECK(close_ok);
-    LOG(info, "Calculating sha256 for %s", feedFileName.c_str());
+    LOGF(info, "Calculating sha256 for {}", feedFileName);
     shafile(baseDir, feedFileName);
 }
 
@@ -599,9 +599,9 @@ bool GenTestDocsApp::getOptions(int argc, char** argv) {
                 break;
             default:
                 if (optarg != nullptr) {
-                    LOG(error, "longopt %s with arg %s", longopts[longopt_index].name, optarg);
+                    LOGF(error, "longopt {} with arg {}", longopts[longopt_index].name, optarg);
                 } else {
-                    LOG(error, "longopt %s", longopts[longopt_index].name);
+                    LOGF(error, "longopt {}", longopts[longopt_index].name);
                 }
             }
             break;
@@ -626,9 +626,9 @@ int GenTestDocsApp::run() {
     idPrefix += _docType;
     idPrefix += "::";
     DocumentGenerator dg(_docType, idPrefix, _fields);
-    LOG(info, "generating %s", _outFile.c_str());
+    LOGF(info, "generating {}", _outFile);
     dg.generate(_minDocId, _docIdLimit, _baseDir, _outFile, _headers, _json);
-    LOG(info, "done");
+    LOGF(info, "done");
     return 0;
 }
 

@@ -29,7 +29,7 @@
 #include <filesystem>
 #include <iostream>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("vespa-feed-bm");
 
 using namespace proton;
@@ -138,12 +138,12 @@ void Benchmark::benchmark_feed(BmFeeder& feeder, int64_t& time_bias,
         return;
     }
     AvgSampler sampler;
-    LOG(info, "--------------------------------");
-    LOG(info, "%sAsync: %u small documents, passes=%u", op_name.c_str(), _params.get_documents(), passes);
+    LOGF(info, "--------------------------------");
+    LOGF(info, "{}Async: {} small documents, passes={}", op_name, _params.get_documents(), passes);
     for (uint32_t pass = 0; pass < passes; ++pass) {
         feeder.run_feed_tasks(pass, time_bias, serialized_feed, _params, sampler, op_name);
     }
-    LOG(info, "%sAsync: AVG %s/s: %8.2f", op_name.c_str(), op_name.c_str(), sampler.avg());
+    LOGF(info, "{}Async: AVG {}/s: {:8.2f}", op_name, op_name, sampler.avg());
 }
 
 void Benchmark::run() {
@@ -175,7 +175,7 @@ void Benchmark::run() {
     int64_t time_bias = std::chrono::duration_cast<std::chrono::microseconds>(
                             std::chrono::system_clock::now().time_since_epoch() - 24h)
                             .count();
-    LOG(info, "Feed handler is '%s'", feeder.get_feed_handler().get_name().c_str());
+    LOGF(info, "Feed handler is '{}'", feeder.get_feed_handler().get_name());
     benchmark_feed(feeder, time_bias, put_feed, _params.get_put_passes(), "put");
     reporter.report_now();
     benchmark_feed(feeder, time_bias, update_feed, _params.get_update_passes(), "update");
@@ -185,7 +185,7 @@ void Benchmark::run() {
     benchmark_feed(feeder, time_bias, remove_feed, _params.get_remove_passes(), "remove");
     reporter.report_now();
     reporter.stop();
-    LOG(info, "--------------------------------");
+    LOGF(info, "--------------------------------");
 
     _cluster->stop();
 }
