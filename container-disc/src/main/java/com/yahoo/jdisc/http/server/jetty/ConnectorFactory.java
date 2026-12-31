@@ -278,7 +278,7 @@ public class ConnectorFactory {
     }
 
     private record HttpComplianceViolationListener(Metric metric) implements ComplianceViolation.Listener {
-        // Jetty initializes one listener per channel (i.e. per HTTP/1 connection or HTTP/2 stream)
+        // Jetty calls this for each request, and uses the returned listener for that request only
         @Override public ComplianceViolation.Listener initialize() { return new PerRequestListener(metric); }
 
         @Override
