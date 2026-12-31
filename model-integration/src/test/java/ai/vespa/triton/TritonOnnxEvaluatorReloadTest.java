@@ -23,7 +23,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Tests after which errors {@link TritonOnnxEvaluator} loads a model in Triton again and retries the request.
+ * Tests after which errors {@link TritonOnnxEvaluator} loads a model in Triton again and retries the inference request.
  *
  * @author glebashnik
  */

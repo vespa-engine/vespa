@@ -29,11 +29,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests which requests {@link TritonOnnxOutOfMemoryRecovery} runs again alone, with a simulated Triton.
+ * Tests which inference requests {@link TritonOnnxOutOfMemoryRecovery} runs again alone, with a simulated Triton.
  *
  * @author glebashnik
  */
-@Timeout(20) // Shorter than LONG, so that a request that waits for too long fails its test
+@Timeout(20) // Shorter than LONG, so that an inference request that waits for too long fails its test
 class TritonOnnxOutOfMemoryRecoveryTest {
 
     private static final Map<String, Tensor> OUTPUTS = Map.of("y", Tensor.from("tensor<float>(d0[1]):[2]"));
@@ -41,7 +41,7 @@ class TritonOnnxOutOfMemoryRecoveryTest {
     private static final Duration SHORT = Duration.ofMillis(50);
     private static final Duration LONG = Duration.ofMinutes(1);
 
-    // The requests that run at the same time in the simulated Triton share this memory.
+    // The inference requests that run at the same time in the simulated Triton share this memory.
     private static final int MEMORY = 100;
 
     private final AtomicInteger usedMemory = new AtomicInteger();
@@ -99,7 +99,7 @@ class TritonOnnxOutOfMemoryRecoveryTest {
         var third = submit(recovery, 10);
         assertStillWaiting(second);
         assertStillWaiting(third);
-        assertEquals(2, evaluations.get(), "The third request does not start before the second has run alone");
+        assertEquals(2, evaluations.get(), "The third inference request does not start before the second has run alone");
 
         first.finish();
         assertEquals(OUTPUTS, second.get());
@@ -112,7 +112,7 @@ class TritonOnnxOutOfMemoryRecoveryTest {
         var recovery = new TritonOnnxOutOfMemoryRecovery(LONG, LONG);
         var first = new BlockedRequest(recovery, 60);
 
-        // Both requests have started before one of them waits to run alone.
+        // Both inference requests have started before one of them waits to run alone.
         var started = new CountDownLatch(2);
         var others = new ArrayList<Future<Map<String, Tensor>>>();
         for (int i = 0; i < 2; i++) {
@@ -143,7 +143,7 @@ class TritonOnnxOutOfMemoryRecoveryTest {
 
         assertThrows(OverloadException.class, () -> evaluate(recovery, 60));
 
-        assertEquals(OUTPUTS, evaluate(recovery, 40), "Other requests run again");
+        assertEquals(OUTPUTS, evaluate(recovery, 40), "Other inference requests run again");
         first.finish();
         assertEquals(OUTPUTS, evaluate(recovery, MEMORY));
     }
@@ -250,7 +250,7 @@ class TritonOnnxOutOfMemoryRecoveryTest {
         }));
     }
 
-    /** A request that is running in Triton until {@link #finish} is called. */
+    /** An inference request that is running in Triton until {@link #finish} is called. */
     private class BlockedRequest {
 
         private final CountDownLatch finish = new CountDownLatch(1);

@@ -18,11 +18,19 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.logging.Logger;
 
 /**
- * Runs a request to an ONNX model again alone after Triton runs out of memory.
- * Requests that run at the same time share the memory, so a request can fail although it fits alone.
- * A request that also fails alone is probably too large.
- * "Alone" is not guaranteed, since Triton can continue to run an earlier request after the client timed out.
- * All models share the memory, so the evaluators of all models use the same instance of this class.
+ * Handles out-of-memory errors from Triton during ONNX model inference.
+ *
+ * Triton runs several inference requests at the same time.
+ * These inference requests share the memory of the GPU or CPU they run on.
+ * An inference request can therefore run out of memory because of the others, although it fits when it runs alone.
+ *
+ * This class runs such an inference request a second time, alone.
+ * It holds back new inference requests, waits for the running ones to finish, and then runs the failed one.
+ * An inference request that does not get its turn in time fails with an {@link OverloadException}, since it can succeed later.
+ * An inference request that runs out of memory again fails with a {@link TritonException}, since it might be too large.
+ *
+ * An instance holds back only the inference requests that go through it.
+ * The evaluators of all ONNX models in Triton therefore use the same instance.
  *
  * @author glebashnik
  */
@@ -30,15 +38,18 @@ class TritonOnnxOutOfMemoryRecovery {
 
     private static final Logger log = Logger.getLogger(TritonOnnxOutOfMemoryRecovery.class.getName());
 
-    // Limit how long one request delays all others.
-    // The request first waits for the running requests, and then runs alone.
+    // Limit how long one inference request delays all others.
+    // The inference request first waits for the running ones, and then runs alone.
     private static final Duration MAX_WAIT_FOR_RUNNING_REQUESTS = Duration.ofSeconds(3);
     static final Duration MAX_TIME_TO_RUN_ALONE = Duration.ofSeconds(10);
 
-    // Limits how long a request waits for another one that runs alone, or that waits to do so.
+    // Limits how long an inference request waits for another one that runs alone, or that waits to do so.
     private static final Duration MAX_WAIT_FOR_OTHER_RUN_ALONE = Duration.ofSeconds(1);
 
-    /** Runs one request in Triton. */
+    // The messages reach users who may not know Triton, so they do not name Triton.
+    private static final String NOT_ENOUGH_MEMORY = "Not enough memory for concurrent ONNX model inference. ";
+
+    /** Runs one inference request in Triton. */
     interface Evaluation {
         Map<String, Tensor> evaluate(Optional<Instant> deadline);
     }
@@ -46,12 +57,12 @@ class TritonOnnxOutOfMemoryRecovery {
     private final Duration maxWaitForRunningRequests;
     private final Duration maxWaitForOtherRunAlone;
 
-    // Requests share the read lock. A request takes the write lock to run alone.
-    // The lock is fair, so that new requests do not delay the request that waits to run alone.
+    // Inference requests share the read lock. An inference request takes the write lock to run alone.
+    // The lock is fair, so that new inference requests do not delay the one that waits to run alone.
     private final ReadWriteLock requestLock = new ReentrantReadWriteLock(true);
 
-    // Lets one request at a time wait to run alone.
-    // Several in a row would delay the other requests for too long.
+    // Lets one inference request at a time wait to run alone.
+    // Several in a row would delay the others for too long.
     private final Semaphore runAlonePermit = new Semaphore(1);
 
     TritonOnnxOutOfMemoryRecovery() {
@@ -65,16 +76,16 @@ class TritonOnnxOutOfMemoryRecovery {
     }
 
     /**
-     * Runs a request, and runs the request again alone if Triton runs out of memory.
+     * Runs an inference request, and runs it again alone if Triton runs out of memory.
      *
-     * @throws OverloadException if Triton has too little memory for the requests that run at the same time,
-     *                           also when the deadline passes while the request waits for other requests
-     * @throws TritonException if the request fails, such as when it is too large
-     * @throws TimeoutException if the deadline passes while the request runs, or if the request runs alone for too long
+     * @throws OverloadException if Triton has too little memory for the inference requests that run at the same time,
+     *                           also when the deadline passes while the inference request waits for others
+     * @throws TritonException if the inference request fails, such as when it is too large
+     * @throws TimeoutException if the deadline passes while the inference request runs, or if it runs alone for too long
      */
     Map<String, Tensor> evaluate(Optional<Instant> deadline, Evaluation evaluation) {
         if (!tryLock(requestLock.readLock(), maxWaitForOtherRunAlone, deadline))
-            throw new OverloadException("Triton ran out of memory, and is busy with a request that runs alone");
+            throw new OverloadException(NOT_ENOUGH_MEMORY + "The inference request did not start, since an earlier one is retried first");
 
         TritonException outOfMemory;
         try {
@@ -87,7 +98,8 @@ class TritonOnnxOutOfMemoryRecovery {
         }
 
         if (!runAlonePermit.tryAcquire())
-            throw new OverloadException("Triton ran out of memory, and another request is next to run alone", outOfMemory);
+            throw new OverloadException(NOT_ENOUGH_MEMORY + "The inference request was not retried, since another one already waits for a retry",
+                                        outOfMemory);
 
         try {
             return evaluateAlone(deadline, evaluation, outOfMemory);
@@ -98,7 +110,8 @@ class TritonOnnxOutOfMemoryRecovery {
 
     private Map<String, Tensor> evaluateAlone(Optional<Instant> deadline, Evaluation evaluation, TritonException outOfMemory) {
         if (!tryLock(requestLock.writeLock(), maxWaitForRunningRequests, deadline))
-            throw new OverloadException("Triton ran out of memory, and is busy with other requests", outOfMemory);
+            throw new OverloadException(NOT_ENOUGH_MEMORY + "The inference request was not retried, since others did not finish in time",
+                                        outOfMemory);
 
         var maxDeadline = Instant.now().plus(MAX_TIME_TO_RUN_ALONE);
         boolean hasEarlierDeadline = deadline.filter(maxDeadline::isAfter).isPresent();
@@ -107,11 +120,14 @@ class TritonOnnxOutOfMemoryRecovery {
             return evaluation.evaluate(hasEarlierDeadline ? deadline : Optional.of(maxDeadline));
         } catch (TimeoutException e) {
             if (hasEarlierDeadline) throw e;
-            throw new TimeoutException("Triton ran out of memory, and the request then ran alone for longer than the limit of " +
+            throw new TimeoutException(NOT_ENOUGH_MEMORY +
+                                       "A retry with no other inference requests running took longer than the limit of " +
                                        MAX_TIME_TO_RUN_ALONE.toSeconds() + " seconds", e);
         } catch (TritonException e) {
             if (TritonOnnxClient.isOutOfMemory(e))
-                log.warning("A request is probably too large, since it also fails when it runs alone: " + Exceptions.toMessageString(e));
+                // "likely without other requests running" - Triton can still run earlier inference request that timed out in the client.
+                log.warning("This inference request ran out of memory, likely without other requests running, so it might be too large: " +
+                            Exceptions.toMessageString(e));
             throw e;
         } finally {
             requestLock.writeLock().unlock();
@@ -127,7 +143,7 @@ class TritonOnnxOutOfMemoryRecovery {
             return lock.tryLock(wait.toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new TritonException("Interrupted while waiting to evaluate a model in Triton", e);
+            throw new TritonException("Interrupted while waiting for ONNX model inference", e);
         }
     }
 

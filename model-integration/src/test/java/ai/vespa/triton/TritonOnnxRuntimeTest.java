@@ -622,7 +622,7 @@ class TritonOnnxRuntimeTest {
                     assertEquals(24, expected.size());
 
                     var exception = assertThrows(TritonException.class, () -> evaluator.evaluate(tooLarge, "filled"));
-                    assertTrue(exception.getMessage().startsWith("Triton ran out of memory while evaluating ONNX model"),
+                    assertTrue(exception.getMessage().startsWith("Not enough memory for inference with ONNX model"),
                                Exceptions.toMessageString(exception));
 
                     assertEquals(expected, evaluator.evaluate(small, "filled"));
@@ -660,7 +660,7 @@ class TritonOnnxRuntimeTest {
 
     /**
      * A model that returns a tensor of zeros with the sizes in its input.
-     * A small request can therefore need any amount of memory.
+     * A small inference request can therefore need any amount of memory.
      */
     private static Onnx.ModelProto filledTensorModel() {
         var sizes = Onnx.TensorShapeProto.newBuilder().addDim(Onnx.TensorShapeProto.Dimension.newBuilder().setDimValue(3));

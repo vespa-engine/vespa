@@ -185,7 +185,7 @@ public class TritonOnnxClient implements AutoCloseable {
         } catch (TritonException e) {
             if (!isOutOfMemory(e)) throw e;
 
-            var message = "Triton ran out of memory while evaluating ONNX model " + request.getModelName() +
+            var message = "Not enough memory for inference with ONNX model " + request.getModelName() +
                           ". Reduce the input length, batch size or concurrency, or use nodes with more memory" +
                           " (GPU memory if the model runs on a GPU)";
             throw new TritonException(message, e);
