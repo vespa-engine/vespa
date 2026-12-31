@@ -14,11 +14,11 @@ import org.eclipse.jetty.alpn.server.ALPNServerConnectionFactory;
 import org.eclipse.jetty.http.ComplianceViolation;
 import org.eclipse.jetty.http.HttpCompliance;
 import org.eclipse.jetty.http.UriCompliance;
-import org.eclipse.jetty.http2.RateControl;
-import org.eclipse.jetty.http2.WindowRateControl;
 import org.eclipse.jetty.http2.server.AbstractHTTP2ServerConnectionFactory;
 import org.eclipse.jetty.http2.server.HTTP2CServerConnectionFactory;
 import org.eclipse.jetty.http2.server.HTTP2ServerConnectionFactory;
+import org.eclipse.jetty.io.RateControl;
+import org.eclipse.jetty.io.WindowRateControl;
 import org.eclipse.jetty.server.ConnectionFactory;
 import org.eclipse.jetty.server.Connector;
 import org.eclipse.jetty.server.DetectorConnectionFactory;
@@ -28,6 +28,7 @@ import org.eclipse.jetty.server.ProxyConnectionFactory;
 import org.eclipse.jetty.server.SecureRequestCustomizer;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.SslConnectionFactory;
+import org.eclipse.jetty.util.Attributes;
 import org.eclipse.jetty.util.HostPort;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
 
@@ -35,6 +36,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 import static com.yahoo.security.tls.MixedMode.DISABLED;
@@ -144,12 +147,20 @@ public class ConnectorFactory {
         httpConfig.setRequestHeaderSize(connectorConfig.requestHeaderSize());
         httpConfig.setResponseHeaderSize(connectorConfig.responseHeaderSize());
         httpConfig.addComplianceViolationListener(new HttpComplianceViolationListener(metric));
+        // By default, Jetty only notifies listeners about violations it allows (i.e. violations permitted by
+        // the configured compliance mode, where the request is processed as normal). Also notify about violations
+        // it rejects (i.e. not permitted by the compliance mode, where Jetty responds with 400 Bad Request).
+        // HttpComplianceViolationListener.isCounted() decides which of these to count in the metric.
+        httpConfig.setNotifyForbiddenComplianceViolations(true);
 
         // Disable use of ByteBuffer.allocateDirect()
         httpConfig.setUseInputDirectByteBuffers(false);
         httpConfig.setUseOutputDirectByteBuffers(false);
 
         httpConfig.setHttpCompliance(newHttpCompliance(connectorConfig));
+
+        // Preserve the case of header values as received (e.g. 'charset=UTF-8') instead of using Jetty's cached values
+        httpConfig.setHeaderCacheCaseSensitive(true);
 
         // Sets the maximum amount of reads that can be done by the HttpStream.
         // if the content is not fully consumed by the application.
@@ -267,11 +278,49 @@ public class ConnectorFactory {
     }
 
     private record HttpComplianceViolationListener(Metric metric) implements ComplianceViolation.Listener {
+        // Jetty calls this for each request, and uses the returned listener for that request only
+        @Override public ComplianceViolation.Listener initialize() { return new PerRequestListener(metric); }
+
         @Override
-        public void onComplianceViolation(ComplianceViolation.Event e) {
+        public void onComplianceViolation(ComplianceViolation.Event e) { if (isCounted(e)) report(metric, e); }
+
+        /**
+         * Decides whether a violation is counted in the metric. {@link ComplianceViolation.Event#allowed()} is true when
+         * the configured compliance mode permits the violation and Jetty processes the request as normal, and false when
+         * Jetty rejects the request with 400 Bad Request.
+         * <ul>
+         *   <li>URI violations are counted only when rejected. Vespa uses {@link UriCompliance#LEGACY}, which allows many
+         *       harmless violations, e.g. an encoded slash (%2F) in a path, which the feed client and CLI use for document IDs
+         *       containing a slash. Counting those would be noise.</li>
+         *   <li>Other (HTTP) violations are counted only when allowed, i.e. when a client breaks the spec and the request
+         *       is still processed.</li>
+         * </ul>
+         * This keeps the meaning the metric had with Jetty 12.0, which only notified listeners about rejected URI violations
+         * and allowed HTTP violations.
+         */
+        private static boolean isCounted(ComplianceViolation.Event e) {
+            return e.violation() instanceof UriCompliance.Violation ? ! e.allowed() : e.allowed();
+        }
+
+        private static void report(Metric metric, ComplianceViolation.Event e) {
             log.fine(() -> Text.format("Compliance violation: mode=%s, violation=%s", e.mode().getName(), e.violation().getName()));
             var ctx = metric.createContext(Map.of("mode", e.mode().getName(), "violation", e.violation().getName()));
             metric.add(ContainerMetrics.JETTY_HTTP_COMPLIANCE_VIOLATION.baseName(), 1L, ctx);
+        }
+
+        /** Jetty may report the same violation multiple times for a request, so report each violation only once per request. */
+        private static class PerRequestListener implements ComplianceViolation.Listener {
+            private final Metric metric;
+            private final Set<ComplianceViolation> reported = ConcurrentHashMap.newKeySet();
+
+            PerRequestListener(Metric metric) { this.metric = metric; }
+
+            @Override
+            public void onComplianceViolation(ComplianceViolation.Event e) {
+                if (isCounted(e) && reported.add(e.violation())) report(metric, e);
+            }
+
+            @Override public void onRequestEnd(Attributes request) { reported.clear(); }
         }
     }
 }

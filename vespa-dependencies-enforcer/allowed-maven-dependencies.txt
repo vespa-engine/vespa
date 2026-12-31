@@ -186,6 +186,8 @@ org.codehaus.plexus:plexus-xml:${plexus-xml.vespa.version}
 org.codehaus.woodstox:stax2-api:${stax2-api.vespa.version}
 org.eclipse.collections:eclipse-collections-api:${eclipse-collections.vespa.version}
 org.eclipse.collections:eclipse-collections:${eclipse-collections.vespa.version}
+org.eclipse.jetty.compression:jetty-compression-common:${jetty.vespa.version}
+org.eclipse.jetty.compression:jetty-compression-gzip:${jetty.vespa.version}
 org.eclipse.jetty.http2:jetty-http2-client-transport:${jetty.vespa.version}
 org.eclipse.jetty.http2:jetty-http2-client:${jetty.vespa.version}
 org.eclipse.jetty.http2:jetty-http2-common:${jetty.vespa.version}
