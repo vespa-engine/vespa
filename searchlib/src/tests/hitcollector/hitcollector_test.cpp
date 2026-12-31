@@ -5,7 +5,7 @@
 #include <vespa/searchlib/queryeval/hitcollector.h>
 #include <vespa/vespalib/gtest/gtest.h>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("hitcollector_test");
 
 using namespace search;
@@ -80,7 +80,7 @@ void checkResult(ResultSet& rs, BitVector* exp) {
         ASSERT_TRUE(bv != nullptr);
         bv->invalidateCachedCount();
         exp->invalidateCachedCount();
-        LOG(info, "bv.hits: %u, exp.hits: %u", bv->countTrueBits(), exp->countTrueBits());
+        LOGF(info, "bv.hits: {}, exp.hits: {}", bv->countTrueBits(), exp->countTrueBits());
         ASSERT_TRUE(bv->countTrueBits() == exp->countTrueBits());
         EXPECT_TRUE(*bv == *exp);
     } else {
@@ -91,7 +91,7 @@ void checkResult(ResultSet& rs, BitVector* exp) {
 void testAddHit(uint32_t numDocs, uint32_t maxHitsSize, const std::string& label) {
 
     SCOPED_TRACE(label);
-    LOG(info, "testAddHit: no hits");
+    LOGF(info, "testAddHit: no hits");
     {
         SCOPED_TRACE("no hits");
         HitCollector           hc(numDocs, maxHitsSize);
@@ -102,7 +102,7 @@ void testAddHit(uint32_t numDocs, uint32_t maxHitsSize, const std::string& label
         checkResult(*rs, nullptr);
     }
 
-    LOG(info, "testAddHit: only ranked hits");
+    LOGF(info, "testAddHit: only ranked hits");
     {
         SCOPED_TRACE("only ranked hits");
         HitCollector           hc(numDocs, maxHitsSize);
@@ -122,7 +122,7 @@ void testAddHit(uint32_t numDocs, uint32_t maxHitsSize, const std::string& label
         checkResult(*rs, nullptr);
     }
 
-    LOG(info, "testAddHit: both ranked hits and bit vector hits");
+    LOGF(info, "testAddHit: both ranked hits and bit vector hits");
     {
         SCOPED_TRACE("both ranked hits and bitvector hits");
         HitCollector           hc(numDocs, maxHitsSize);
@@ -276,7 +276,7 @@ TEST(HitCollectorTest, no_hits_to_rerank) {
     uint32_t numDocs = 20;
     uint32_t maxHitsSize = 10;
 
-    LOG(info, "testNoMDHeap: test it");
+    LOGF(info, "testNoMDHeap: test it");
     {
         HitCollector           hc(numDocs, maxHitsSize);
         std::vector<RankedHit> expRh;
@@ -409,7 +409,7 @@ TEST(HitCollectorTest, scaling) {
 
 TEST(HitCollectorTest, only_bitvector) {
     uint32_t numDocs = 20;
-    LOG(info, "testOnlyBitVector: test it");
+    LOGF(info, "testOnlyBitVector: test it");
     {
         HitCollector  hc(numDocs, 0);
         BitVector::UP expBv(BitVector::create(numDocs));

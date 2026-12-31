@@ -19,7 +19,7 @@
 
 #include <filesystem>
 
-#include <vespa/log/log.h>
+#include <vespa/log/logf.h>
 LOG_SETUP("stringattribute_test");
 
 using search::attribute::CollectionType;
@@ -157,7 +157,7 @@ template <typename Attribute> void testMultiValue(Attribute& attr, uint32_t numD
     for (uint32_t doc = 0; doc < numDocs; ++doc) {
         uint32_t oldValueCount = doc;
         uint32_t valueCount = numDocs - 1 - doc;
-        // LOG(info, "clear and insert: doc = %u, valueCount = %u", doc, valueCount);
+        // LOGF(info, "clear and insert: doc = {}, valueCount = {}", doc, valueCount);
         EXPECT_TRUE(attr.clearDoc(doc) == oldValueCount);
         for (uint32_t j = 0; j < valueCount; ++j) {
             EXPECT_TRUE(attr.append(doc, newUniques[j], 1));
@@ -387,7 +387,7 @@ template <typename Attribute> void testSingleValue(Attribute& svsa, Config& cfg)
         snprintf(tmp, sizeof(tmp), "enum%u", i % 10);
         EXPECT_TRUE(strcmp(v.get(i), tmp) == 0);
         if ((i % 10) == 9) {
-            // LOG(info, "commit: i = %u", i);
+            // LOGF(info, "commit: i = {}", i);
             v.commit();
             for (uint32_t j = i - 9; j <= i; ++j) {
                 snprintf(tmp, sizeof(tmp), "unique%u", j);
