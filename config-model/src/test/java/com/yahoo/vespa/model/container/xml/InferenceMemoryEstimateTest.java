@@ -331,6 +331,24 @@ public class InferenceMemoryEstimateTest {
     }
 
     @Test
+    void gguf_embedder_in_triton_has_the_logits_of_a_batch_twice_only_for_token_embeddings(@TempDir Path appDir) {
+        long withoutLogits = 2000 + COMPUTE_BUFFERS + 1024 * 2000;
+        var logits = Map.of("", 0L,
+                            "<pooling-strategy>mean</pooling-strategy>", 0L,
+                            "<pooling-strategy>none</pooling-strategy>", 2 * 512 * 400L,
+                            "<pooling-strategy>none</pooling-strategy><physical-max-batch-size>768</physical-max-batch-size>", 2 * 768 * 400L,
+                            "<pooling-strategy>none</pooling-strategy><logical-max-batch-size>256</logical-max-batch-size>", 2 * 256 * 400L,
+                            // The context has 1024 tokens
+                            "<pooling-strategy>none</pooling-strategy><physical-max-batch-size>2048</physical-max-batch-size>", 2 * 1024 * 400L);
+
+        logits.forEach((options, expected) -> {
+            writeComponents(appDir, ggufEmbedder("embedder", options));
+            var cluster = build(appDir, true, new MockMlModelSizeProvider(uri -> OptionalLong.of(2000), uri -> Optional.of(QWEN3_GGUF)));
+            assertEquals(withoutLogits + expected, cluster.estimatedInferenceMemoryInBytes(), options);
+        });
+    }
+
+    @Test
     void gguf_embedder_in_jllama_shares_the_trained_context(@TempDir Path appDir) {
         writeComponents(appDir, ggufEmbedder("embedder", "<parallel>2</parallel>"));
 

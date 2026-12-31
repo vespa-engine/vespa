@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * - -DVESPA_GGUF_MULTIMODAL_MODEL=<model .gguf file>
  * - -DVESPA_GGUF_MULTIMODAL_MMPROJ=<projector .gguf file>
  * An image takes minutes on a CPU.
+ * The test of token embeddings needs a model without causal attention.
  *
  * @author glebashnik
  */
@@ -85,6 +86,25 @@ class TritonLlamacppMultimodalTest {
 
             var otherImageEmbedding = evaluator.embed("", new Embedder.Image(jpeg(Color.BLUE)), "", Optional.empty());
             assertTrue(cosine(imageEmbedding, otherImageEmbedding) < 0.9999, "Another image gives another embedding");
+        } finally {
+            runtime.deconstruct();
+        }
+    }
+
+    @Test
+    void embeds_each_token_of_an_image_without_pooling() throws IOException {
+        var options = new LlamacppOptions(1, 2048, 2048, 2048, 0, Optional.of(LlamacppOptions.Pooling.NONE), -1, 0, 0, false, 0, 0);
+        var mmprojPath = Optional.of(System.getProperty(MMPROJ_PROPERTY));
+        var runtime = new TritonLlamacppRuntime(config());
+        try (var evaluator = runtime.evaluatorOf(System.getProperty(MODEL_PROPERTY), mmprojPath, options)) {
+            var red = evaluator.embedTokens("", new Embedder.Image(jpeg(Color.RED)), "", Optional.empty());
+            var blue = evaluator.embedTokens("", new Embedder.Image(jpeg(Color.BLUE)), "", Optional.empty());
+            var text = evaluator.embedTokens("A red square", Optional.empty());
+
+            assertTrue(red.length > 16, "An image has many tokens, but got " + red.length);
+            assertEquals(red.length, blue.length);
+            assertEquals(text[0].length, red[0].length);
+            assertTrue(cosine(red[red.length / 2], blue[blue.length / 2]) < 0.99, "The color changes the tokens in the middle");
         } finally {
             runtime.deconstruct();
         }

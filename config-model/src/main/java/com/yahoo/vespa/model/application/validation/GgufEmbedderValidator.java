@@ -282,10 +282,6 @@ public class GgufEmbedderValidator implements Validator {
     static List<String> unsupportedOptions(GgufEmbedderConfig config) {
         var problems = new ArrayList<String>();
 
-        if (config.poolingType() == GgufEmbedderConfig.PoolingType.Enum.NONE)
-            problems.add("pooling-strategy none: Vespa Cloud returns only pooled embeddings. " +
-                         "Set a pooling strategy, or leave it out for a model that has one");
-
         int parallel = config.parallel();
         if (parallel < 1) {
             problems.add("parallel " + parallel + " is below 1");

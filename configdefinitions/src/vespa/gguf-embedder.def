@@ -19,6 +19,8 @@ imageMaxTokens int default=0
 gpuLayers int default=-1
 
 # Set pooling type for embeddings (default: UNSPECIFIED, UNSPECIFIED = model default).
+# In Triton, NONE gives an embedding of each token, for a tensor type with a mapped and an indexed dimension.
+# llama.cpp does not normalize these embeddings, so a model for MaxSim usually needs normalize.
 poolingType enum {UNSPECIFIED, NONE, MEAN, CLS, LAST, RANK} default=UNSPECIFIED
 
 # Set the physical maximum batch size (default: -1 = use runtime default).

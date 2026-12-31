@@ -263,7 +263,7 @@ public class ColBertEmbedder extends AbstractComponent implements Embedder {
         for (int token = 0; token < nTokens; token++) {
             for (int d = 0; d < wantedDimensionality; d++) {
                 var value = result.get(0,token,d); // batch, sequence token, dimension
-                builder.cell(TensorAddress.of(token,d),value);
+                builder.cell(addressOf(token, d, type), value);
             }
         }
         return builder.build();
@@ -301,13 +301,18 @@ public class ColBertEmbedder extends AbstractComponent implements Embedder {
                 if ((d + 1) % 8 == 0) {
                     byte[] bytes = bitSet.toByteArray();
                     byte packed = (bytes.length == 0) ? 0 : bytes[0];
-                    builder.cell(TensorAddress.of(token, key), packed);
+                    builder.cell(addressOf(token, key, type), packed);
                     key++;
                     bitSet = new BitSet(8);
                 }
             }
         }
         return builder.build();
+    }
+
+    /** Returns the address of a value of a token. A tensor type sorts its dimensions by name, so either can be first. */
+    private static TensorAddress addressOf(int token, int valueIndex, TensorType type) {
+        return type.dimensions().get(0).isMapped() ? TensorAddress.of(token, valueIndex) : TensorAddress.of(valueIndex, token);
     }
 
     public Set<Long> getSkipTokens() {

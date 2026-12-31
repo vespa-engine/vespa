@@ -19,6 +19,9 @@ public interface LlamacppRuntime {
     /** Returns whether this runtime loads a multimodal projector, which a model needs to embed images. */
     default boolean loadsMmproj() { return false; }
 
+    /** Returns whether the evaluators of this runtime return token embeddings of a model without pooling. */
+    default boolean returnsTokenEmbeddings() { return false; }
+
     /**
      * Returns an evaluator of the GGUF embedding model with its multimodal projector, if any.
      * A runtime which does not load a projector returns an evaluator of text only.

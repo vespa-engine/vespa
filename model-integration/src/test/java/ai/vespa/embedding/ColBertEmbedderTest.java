@@ -292,6 +292,17 @@ public class ColBertEmbedderTest {
         return result;
     }
 
+    @Test
+    public void testIndexedDimensionBeforeMappedDimension() {
+        var result = (IndexedTensor) Tensor.from("tensor<float>(d0[1],d1[2],d2[8]):[[[1, 2, 3, 4, 5, 6, 7, 8], [-1, -2, -3, -4, -5, -6, -7, 8]]]");
+
+        // The dimensions have the order embedding, token
+        var floatType = TensorType.fromSpec("tensor<float>(token{},embedding[3])");
+        assertEquals(Tensor.from(floatType, "{0:[1, 2, 3], 1:[-1, -2, -3]}"), ColBertEmbedder.toFloatTensor(result, floatType, 2));
+        var bitType = TensorType.fromSpec("tensor<int8>(token{},embedding[1])");
+        assertEquals(Tensor.from(bitType, "{0:[-1], 1:[1]}"), ColBertEmbedder.toBitTensor(result, bitType, 2));
+    }
+
     static void assertPackedRight(String numbers, TensorType destination, String expected, int size) {
         var in = (IndexedTensor) Tensor.from(numbers);
         int targetDim = destination.indexedSubtype().dimensions().get(0).size().get().intValue();

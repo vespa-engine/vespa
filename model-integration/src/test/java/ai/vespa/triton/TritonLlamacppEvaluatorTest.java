@@ -1,6 +1,7 @@
 // Copyright Vespa.ai. Licensed under the terms of the Apache 2.0 license. See LICENSE in the project root.
 package ai.vespa.triton;
 
+import com.yahoo.language.process.Embedder;
 import com.yahoo.language.process.InvalidInputException;
 import org.junit.jupiter.api.Test;
 
@@ -43,6 +44,23 @@ class TritonLlamacppEvaluatorTest {
 
         assertArrayEquals(EMBEDDING, evaluator(true).embed("text", Optional.empty()));
         verify(repositoryClient).loadUntilModelReady(MODEL);
+    }
+
+    @Test
+    void token_embeddings_are_retried_after_a_reload_too() {
+        var image = new Embedder.Image(new byte[] { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1 });
+        var tokenEmbeddings = new float[][] { EMBEDDING, EMBEDDING };
+        when(llamacppClient.embedTokens(eq(MODEL), eq("text"), any()))
+                .thenThrow(new TritonException("Request to /embeddings failed with status 422"))
+                .thenReturn(tokenEmbeddings);
+        when(llamacppClient.embedTokens(eq(MODEL), eq("before"), eq(image), eq("after"), any()))
+                .thenThrow(new TritonException("Request to /embeddings failed with status 422"))
+                .thenReturn(tokenEmbeddings);
+        when(repositoryClient.isModelReady(MODEL)).thenReturn(false);
+
+        assertArrayEquals(tokenEmbeddings, evaluator(true).embedTokens("text", Optional.empty()));
+        assertArrayEquals(tokenEmbeddings, evaluator(true).embedTokens("before", image, "after", Optional.empty()));
+        verify(repositoryClient, times(2)).loadUntilModelReady(MODEL);
     }
 
     @Test

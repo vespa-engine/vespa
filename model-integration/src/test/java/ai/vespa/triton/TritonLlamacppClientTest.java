@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
@@ -89,6 +90,42 @@ class TritonLlamacppClientTest {
         assertEquals(objectMapper.readTree("""
                 {"model":"m","input":["hello world"]}"""),
                      objectMapper.readTree(request.getBody().readUtf8()));
+    }
+
+    @Test
+    void embeds_each_token_of_a_text_and_of_an_image_between_texts() throws Exception {
+        var image = new Embedder.Image(new byte[] { (byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2 });
+        server.enqueue(json(200, """
+                [{"index":0,"embedding":[[-1.5,1.25],[0.5,2]]}]"""));
+        server.enqueue(json(200, """
+                [{"index":0,"embedding":[[1,2],[3,4],[5,6]]}]"""));
+
+        assertArrayEquals(new float[][] { { -1.5f, 1.25f }, { 0.5f, 2 } }, client.embedTokens("m", "[Q] sofa", Optional.empty()));
+        assertArrayEquals(new float[][] { { 1, 2 }, { 3, 4 }, { 5, 6 } },
+                          client.embedTokens("m", "[D] ", image, "", Optional.empty()));
+
+        var request = server.takeRequest();
+        assertEquals("/embeddings", request.getPath());
+        assertEquals(objectMapper.readTree("""
+                {"model":"m","input":["[Q] sofa"]}"""),
+                     objectMapper.readTree(request.getBody().readUtf8()));
+        request = server.takeRequest();
+        assertEquals("/embeddings", request.getPath());
+        assertEquals(objectMapper.readTree("""
+                {"model":"m","input":[{"content":[
+                  {"type":"text","text":"[D] "},
+                  {"type":"image_url","image_url":{"url":"data:image/png;base64,iVBORw0KGgoBAg=="}}]}]}"""),
+                     objectMapper.readTree(request.getBody().readUtf8()));
+    }
+
+    @Test
+    void response_without_token_embeddings_is_a_failure() {
+        for (var body : List.of("[]", "[{\"index\":0,\"embedding\":[]}]", "[{\"index\":0,\"embedding\":[1,2]}]", "{}")) {
+            server.enqueue(json(200, body));
+
+            var e = assertThrows(TritonException.class, () -> client.embedTokens("m", "text", Optional.empty()));
+            assertTrue(e.getMessage().startsWith("No token embeddings in the response of model m"), e.getMessage());
+        }
     }
 
     @Test

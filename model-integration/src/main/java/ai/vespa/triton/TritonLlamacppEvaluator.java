@@ -48,6 +48,16 @@ class TritonLlamacppEvaluator implements LlamacppEvaluator {
     }
 
     @Override
+    public float[][] embedTokens(String text, Optional<Instant> deadline) {
+        return withReload(() -> llamacppClient.embedTokens(modelName, text, deadline));
+    }
+
+    @Override
+    public float[][] embedTokens(String textBefore, Embedder.Image image, String textAfter, Optional<Instant> deadline) {
+        return withReload(() -> llamacppClient.embedTokens(modelName, textBefore, image, textAfter, deadline));
+    }
+
+    @Override
     public String applyChatTemplate(Optional<String> systemMessage, String userMessage, Optional<Instant> deadline) {
         return withReload(() -> llamacppClient.applyChatTemplate(modelName, systemMessage, userMessage, deadline));
     }

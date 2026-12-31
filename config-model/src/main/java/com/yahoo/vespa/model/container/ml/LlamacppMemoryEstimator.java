@@ -10,7 +10,7 @@ import java.util.Set;
  * The estimate covers the weights, the KV cache, the logits and the other compute buffers of the model.
  * The constants come from measurements of llama.cpp b12563 in Triton's llama.cpp backend, and of llama.cpp b8194 in jllama 4.9.3.
  * The jllama library runs llama.cpp in the JVM of the container.
- * With layers offloaded to a GPU, part of the weights and the KV cache is in GPU memory instead.
+ * With layers offloaded to a GPU, part of the weights, the KV cache and the compute buffers is in GPU memory instead.
  * So the estimate can be too high on GPU nodes.
  *
  * @author glebashnik
@@ -69,18 +69,30 @@ final class LlamacppMemoryEstimator {
      * llama.cpp sets this context in {@code common_fit_params}, unless the KV cache is unified.
      * On a host with too little memory, {@code common_fit_params} may shrink the context, but the estimate counts the whole context.
      * llama.cpp b12563 keeps no logits for pooled embeddings, unlike llama.cpp b8194 in jllama.
-     * With pooling type NONE, llama.cpp b12563 reserves a compute buffer for the logits, which the estimate leaves out.
-     * llama-server in Triton's llama.cpp backend rejects OpenAI embedding requests with pooling type NONE.
-     * So the pages of this compute buffer never become resident.
-     * Without metadata, the estimate leaves out the KV cache.
+     * For token embeddings, llama.cpp b12563 keeps the logits of every token of a batch twice.
+     * One copy is in the compute buffer, and the other one is in the output buffer.
+     * The architectures without a KV cache in {@link #ARCHITECTURES_WITHOUT_KV_CACHE} have no logits in the estimate.
+     * Without metadata, the estimate leaves out the KV cache and the logits.
+     *
+     * @param logicalBatchSize the logical batch size which llama-server gets, or 0 or less for llama.cpp's default
+     * @param physicalBatchSize the physical batch size which llama-server gets, or 0 or less for llama.cpp's default
+     * @param tokenEmbeddings whether the pooling type is NONE, which gives an embedding of each token
      */
-    static long estimateEmbedderInTriton(OptionalLong fileSize, Optional<GgufMetadata> metadata, int contextSize, int parallel) {
+    static long estimateEmbedderInTriton(OptionalLong fileSize, Optional<GgufMetadata> metadata, int contextSize, int parallel,
+                                         int logicalBatchSize, int physicalBatchSize, boolean tokenEmbeddings) {
         int sequences = Math.max(1, parallel);
         double memory = estimateWeights(fileSize) + COMPUTE_BUFFERS;
         if (metadata.isPresent() && ! ARCHITECTURES_WITHOUT_KV_CACHE.contains(metadata.get().architecture())) {
             double contextTokens = contextSize > 0 ? (double) Math.max(1, contextSize / sequences) * sequences
                                                    : (double) metadata.get().contextLength() * sequences;
             memory += keyValueCacheInBytes(metadata.get(), contextTokens, sequences);
+
+            if (tokenEmbeddings) {
+                // For embeddings, llama-server lowers the logical batch size to the physical one.
+                double batchTokens = Math.min(contextTokens, Math.min(batchSizeOrDefault(logicalBatchSize, DEFAULT_LOGICAL_BATCH_SIZE),
+                                                                      batchSizeOrDefault(physicalBatchSize, DEFAULT_PHYSICAL_BATCH_SIZE)));
+                memory += 2 * logitsInBytes(metadata.get(), batchTokens);
+            }
         }
         return (long) Math.min(memory, MAX_ESTIMATE);
     }
@@ -127,10 +139,9 @@ final class LlamacppMemoryEstimator {
             double contextTokens = contextSize > 0 ? contextSize : metadata.get().contextLength();
             memory += keyValueCacheInBytes(metadata.get(), contextTokens, Math.max(1, parallel));
 
-            double logicalBatchTokens = Math.min(contextTokens, logicalBatchSize > 0 ? logicalBatchSize : DEFAULT_LOGICAL_BATCH_SIZE);
-            double physicalBatchTokens = Math.min(logicalBatchTokens, physicalBatchSize > 0 ? physicalBatchSize : DEFAULT_PHYSICAL_BATCH_SIZE);
-            double logitTokens = embedding ? logicalBatchTokens + physicalBatchTokens : physicalBatchTokens;
-            memory += logitTokens * metadata.get().vocabularySize() * BYTES_PER_LOGIT;
+            double logicalBatchTokens = Math.min(contextTokens, batchSizeOrDefault(logicalBatchSize, DEFAULT_LOGICAL_BATCH_SIZE));
+            double physicalBatchTokens = Math.min(logicalBatchTokens, batchSizeOrDefault(physicalBatchSize, DEFAULT_PHYSICAL_BATCH_SIZE));
+            memory += logitsInBytes(metadata.get(), embedding ? logicalBatchTokens + physicalBatchTokens : physicalBatchTokens);
         }
         return (long) Math.min(memory, MAX_ESTIMATE);
     }
@@ -141,6 +152,14 @@ final class LlamacppMemoryEstimator {
     private static double keyValueCacheInBytes(GgufMetadata metadata, double contextTokens, int sequences) {
         double sequenceTokens = padded(Math.floor(padded(contextTokens) / sequences));
         return sequenceTokens * sequences * metadata.keyValueElementsPerToken() * BYTES_PER_KEY_VALUE_ELEMENT;
+    }
+
+    private static double logitsInBytes(GgufMetadata metadata, double tokens) {
+        return tokens * metadata.vocabularySize() * BYTES_PER_LOGIT;
+    }
+
+    private static int batchSizeOrDefault(int batchSize, int defaultBatchSize) {
+        return batchSize > 0 ? batchSize : defaultBatchSize;
     }
 
     private static double padded(double tokens) {
