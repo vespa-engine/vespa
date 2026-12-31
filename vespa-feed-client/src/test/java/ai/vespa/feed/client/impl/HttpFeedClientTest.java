@@ -9,6 +9,8 @@ import ai.vespa.feed.client.OperationParameters;
 import ai.vespa.feed.client.OperationStats;
 import ai.vespa.feed.client.Result;
 import ai.vespa.feed.client.ResultException;
+import org.eclipse.jetty.client.Response;
+import org.eclipse.jetty.http.HttpFields;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -24,9 +26,12 @@ import java.util.function.BiFunction;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * @author jonmv
@@ -213,6 +218,30 @@ class HttpFeedClientTest {
                                                  OperationParameters.empty())
                                             .get());
         assertEquals("(id:ns:type::0) Status 500 executing 'POST /document/v1/ns/type/docid/0': Alla ska i jorden.", expected.getCause().getMessage());
+    }
+
+    @Test
+    void testIgnoredOperationHeader() {
+        Result ignored = resultWithHeaders(HttpFields.build().add("x-vespa-ignored-operation", "true"));
+        assertEquals(Result.Type.success, ignored.type());
+        assertTrue(ignored.ignored());
+
+        Result notIgnored = resultWithHeaders(HttpFields.build().add("X-Vespa-Ignored-Operation", "false"));
+        assertEquals(Result.Type.success, notIgnored.type());
+        assertFalse(notIgnored.ignored());
+
+        Result withoutHeader = resultWithHeaders(HttpFields.build());
+        assertEquals(Result.Type.success, withoutHeader.type());
+        assertFalse(withoutHeader.ignored());
+    }
+
+    private static Result resultWithHeaders(HttpFields headers) {
+        Response response = mock(Response.class);
+        when(response.getStatus()).thenReturn(200);
+        when(response.getHeaders()).thenReturn(headers);
+        return HttpFeedClient.toResult(null,
+                                       new JettyCluster.JettyResponse(response, "{}".getBytes(UTF_8)),
+                                       DocumentId.of("ns", "type", "0"));
     }
 
     @Test
