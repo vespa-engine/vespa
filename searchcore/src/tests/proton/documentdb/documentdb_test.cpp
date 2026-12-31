@@ -11,6 +11,7 @@
 #include <vespa/searchcore/proton/documentmetastore/documentmetastoreflushtarget.h>
 #include <vespa/searchcore/proton/flushengine/shrink_lid_space_flush_target.h>
 #include <vespa/searchcore/proton/flushengine/threadedflushtarget.h>
+#include <vespa/searchcore/proton/matching/posting_list_prefetch_settings.h>
 #include <vespa/searchcore/proton/matching/querylimiter.h>
 #include <vespa/searchcore/proton/metrics/dummy_wire_service.h>
 #include <vespa/searchcore/proton/metrics/job_tracked_flush_target.h>
@@ -100,15 +101,16 @@ FixtureBase::~FixtureBase() {
 }
 
 struct Fixture : public FixtureBase {
-    DummyWireService              _dummy;
-    DummyDBOwner                  _myDBOwner;
-    vespalib::ThreadStackExecutor _summaryExecutor;
-    MockSharedThreadingService    _shared_service;
-    HwInfo                        _hwInfo;
-    DocumentDB::SP                _db;
-    DummyFileHeaderContext        _fileHeaderContext;
-    TransLogServer                _tls;
-    matching::QueryLimiter        _queryLimiter;
+    DummyWireService                      _dummy;
+    DummyDBOwner                          _myDBOwner;
+    vespalib::ThreadStackExecutor         _summaryExecutor;
+    MockSharedThreadingService            _shared_service;
+    HwInfo                                _hwInfo;
+    DocumentDB::SP                        _db;
+    DummyFileHeaderContext                _fileHeaderContext;
+    TransLogServer                        _tls;
+    matching::QueryLimiter                _queryLimiter;
+    matching::PostingListPrefetchSettings _prefetch_settings;
 
     std::unique_ptr<ConfigStore> make_config_store();
     Fixture();
@@ -129,7 +131,8 @@ Fixture::Fixture(bool file_config)
       _db(),
       _fileHeaderContext(),
       _tls(_shared_service.transport(), "tmp", tls_port, ".", _fileHeaderContext),
-      _queryLimiter() {
+      _queryLimiter(),
+      _prefetch_settings() {
     DocumentType docType("typea", 0);
     auto         repo = std::make_shared<DocumentTypeRepo>(docType);
 
@@ -139,10 +142,11 @@ Fixture::Fixture(bool file_config)
     auto                      b = bootstrap_config_builder.build(1, repo, _hwInfo);
     mgr.forwardConfig(b);
     mgr.nextGeneration(_shared_service.transport(), 0ms);
-    _db = DocumentDB::create(".", mgr.getConfig(), tls_port_spec(), _queryLimiter, DocTypeName("typea"),
-                             makeBucketSpace(), *b->getProtonConfigSP(), _myDBOwner, _shared_service, _tls, _dummy,
-                             _fileHeaderContext, std::make_shared<search::attribute::Interlock>(),
-                             make_config_store(), std::make_shared<vespalib::ThreadStackExecutor>(16), _hwInfo,
+    _db = DocumentDB::create(".", mgr.getConfig(), tls_port_spec(), _queryLimiter, _prefetch_settings,
+                             DocTypeName("typea"), makeBucketSpace(), *b->getProtonConfigSP(), _myDBOwner,
+                             _shared_service, _tls, _dummy, _fileHeaderContext,
+                             std::make_shared<search::attribute::Interlock>(), make_config_store(),
+                             std::make_shared<vespalib::ThreadStackExecutor>(16), _hwInfo,
                              std::shared_ptr<search::diskindex::IPostingListCache>());
     _db->start();
     _db->waitForOnlineState();

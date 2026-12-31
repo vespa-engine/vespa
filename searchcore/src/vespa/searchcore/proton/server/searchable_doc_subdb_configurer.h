@@ -17,8 +17,9 @@ class IndexSearchable;
 }
 
 namespace proton::matching {
+class PostingListPrefetchSettings;
 class QueryLimiter;
-}
+} // namespace proton::matching
 
 namespace vespalib::eval {
 struct ConstantValueFactory;
@@ -46,15 +47,16 @@ private:
     using SearchViewHolder = vespalib::VarHolder<std::shared_ptr<SearchView>>;
     using FeedViewHolder = vespalib::VarHolder<std::shared_ptr<SearchableFeedView>>;
     using steady_time = vespalib::steady_time;
-    const std::shared_ptr<ISummaryManager>&     _summaryMgr;
-    SearchViewHolder&                           _searchView;
-    FeedViewHolder&                             _feedView;
-    matching::QueryLimiter&                     _queryLimiter;
-    const vespalib::eval::ConstantValueFactory& _constant_value_factory;
-    const std::atomic<steady_time>&             _now_ref;
-    std::string                                 _subDbName;
-    uint32_t                                    _distributionKey;
-    std::shared_ptr<vespalib::Executor>         _delete_search_view_executor;
+    const std::shared_ptr<ISummaryManager>&      _summaryMgr;
+    SearchViewHolder&                            _searchView;
+    FeedViewHolder&                              _feedView;
+    matching::QueryLimiter&                      _queryLimiter;
+    const matching::PostingListPrefetchSettings& _prefetch_settings;
+    const vespalib::eval::ConstantValueFactory&  _constant_value_factory;
+    const std::atomic<steady_time>&              _now_ref;
+    std::string                                  _subDbName;
+    uint32_t                                     _distributionKey;
+    std::shared_ptr<vespalib::Executor>          _delete_search_view_executor;
 
     void reconfigureFeedView(std::shared_ptr<IAttributeWriter>                 attrWriter,
                              std::shared_ptr<const search::index::Schema>      schema,
@@ -76,7 +78,8 @@ public:
     SearchableDocSubDBConfigurer& operator=(const SearchableDocSubDBConfigurer&) = delete;
     SearchableDocSubDBConfigurer(const std::shared_ptr<ISummaryManager>& summaryMgr, SearchViewHolder& searchView,
                                  FeedViewHolder& feedView, matching::QueryLimiter& queryLimiter,
-                                 const vespalib::eval::ConstantValueFactory& constant_value_factory,
+                                 const matching::PostingListPrefetchSettings& prefetch_settings,
+                                 const vespalib::eval::ConstantValueFactory&  constant_value_factory,
                                  const std::atomic<steady_time>& now_ref, const std::string& subDbName,
                                  uint32_t                            distributionKey,
                                  std::shared_ptr<vespalib::Executor> delete_search_view_executor_);

@@ -18,9 +18,14 @@
 #include <vespa/searchlib/util/directory_traverse.h>
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/stllike/asciistream.h>
+#include <vespa/vespalib/util/size_literals.h>
+#include <vespa/searchlib/queryeval/posting_list_prefetch.h>
+#include <vespa/vespalib/util/will_need_advisor.h>
 
 #include <filesystem>
+#include <format>
 #include <set>
+#include <tuple>
 
 using search::BitVector;
 using search::BitVectorIterator;
@@ -50,6 +55,8 @@ using search::queryeval::ExecuteInfo;
 using search::queryeval::FakeRequestContext;
 using search::queryeval::FieldSpec;
 using search::queryeval::LeafBlueprint;
+using search::queryeval::PostingListPrefetch;
+using search::queryeval::PostingListPrefetchParams;
 using search::queryeval::SearchIterator;
 using search::queryeval::SimpleResult;
 using search::test::SearchIteratorVerifier;
@@ -146,6 +153,7 @@ protected:
     void requireThatBlueprintCanCreateSearchIterators();
     void requireThatSearchIteratorsConforms();
     void require_that_get_stats_works();
+    void require_that_prefetch_ranges_are_collected(const IOSettings& io_settings);
     void build_index(const IOSettings& io_settings, const EmptySettings& empty_settings);
     void test_empty_settings(const EmptySettings& empty_settings);
     void test_io_settings(const IOSettings& io_settings);
@@ -445,6 +453,58 @@ void DiskIndexTest::requireThatBlueprintCanCreateSearchIterators() {
     }
 }
 
+void DiskIndexTest::require_that_prefetch_ranges_are_collected(const IOSettings& io_settings) {
+    // Prefetch is chosen per query, not when the index is opened.
+    search::TuneFileSearch tune;
+    if (io_settings._use_directio) {
+        tune._read.setWantDirectIO();
+    }
+    if (io_settings._use_mmap) {
+        tune._read.setWantMemoryMap();
+    }
+    DiskIndex index(getIndex().getIndexDir(), getIndex().get_posting_list_cache());
+    ASSERT_TRUE(index.setup(tune));
+    using Range = vespalib::alloc::WillNeedAdvisor::Range;
+    // Posting list for 'w1' in 'f1'. The decoder reads a few bytes past its end.
+    auto&  f1_index = index.get_field_index(0);
+    auto   f1_lookup = f1_index.lookup("w1");
+    auto   posting_list = f1_index.read_posting_list(f1_lookup);
+    auto   posting_list_start = reinterpret_cast<uintptr_t>(posting_list._mem);
+    size_t posting_list_size = f1_index.get_posting_list_file_range(f1_lookup).size() +
+                               search::diskindex::ZcPosOccRandRead::decode_prefetch_size;
+    // Bitvector for 'w2' in 'f2'.
+    auto& f2_index = index.get_field_index(1);
+    auto  f2_lookup = f2_index.lookup_bit_vector(f2_index.lookup("w2"));
+    auto  bit_vector = f2_index.read_bit_vector(f2_lookup);
+    ASSERT_TRUE(bit_vector);
+    auto bit_vector_start = reinterpret_cast<uintptr_t>(bit_vector->getStart());
+    for (auto [field, word, expected_range] :
+         {std::make_tuple(FieldSpec("f1", 0, 0), "w1",
+                          Range{posting_list_start, posting_list_start + posting_list_size}),
+          std::make_tuple(
+              FieldSpec("f2", 0, 0, true), "w2",
+              Range{bit_vector_start, bit_vector_start + f2_index.get_bitvector_file_range(f2_lookup).size()})})
+    {
+        for (bool strict : {true, false}) {
+            for (double hit_rate : {1.0, 0.0}) {
+                SCOPED_TRACE(std::format("{} strict={} hit_rate={}", word, strict, hit_rate));
+                search::fef::MatchDataLayout     mdl;
+                PostingListPrefetch              prefetch{PostingListPrefetchParams()};
+                auto b = index.createBlueprint(_requestContext, field, makeTerm(word), mdl);
+                b->basic_plan(strict, 1000);
+                b->fetchPostings(ExecuteInfo::create(ExecuteInfo::create(hit_rate, ExecuteInfo::FULL), &prefetch));
+                // Only memory mapped data is prefetched. The data is smaller than what one page fault reads,
+                // so a non-strict term reads all of it when its iterator is set up, and all of it is prefetched.
+                if (io_settings._use_mmap) {
+                    EXPECT_EQ(std::vector<Range>({expected_range}), prefetch.advisor().ranges());
+                } else {
+                    EXPECT_TRUE(prefetch.advisor().empty());
+                }
+            }
+        }
+    }
+}
+
 void DiskIndexTest::build_index(const IOSettings& io_settings, const EmptySettings& empty_settings) {
     vespalib::asciistream name;
     int                   io_settings_num = 1;
@@ -516,6 +576,48 @@ void DiskIndexTest::test_io_settings(const IOSettings& io_settings) {
     } else {
         ASSERT_FALSE(posting_list_cache);
     }
+    require_that_prefetch_ranges_are_collected(io_settings);
+}
+
+TEST(DiskIndexPrefetchTest, prefetch_size_depends_on_strictness_and_expected_seeks) {
+    PostingListPrefetchParams params;
+    constexpr size_t                unit = 128_Ki;
+    constexpr uint32_t              docid_limit = 1u << 20; // exact hit rates below
+    size_t                          first_hint_size = unit;
+    auto                            size = [&](size_t bytes, bool strict, double hit_rate) {
+        return FieldIndex::prefetch_size(bytes, strict, hit_rate, docid_limit, params, unit, first_hint_size);
+    };
+    // strict terms prefetch everything
+    EXPECT_EQ(10 * unit, size(10 * unit, true, 0.0));
+    // non-strict terms always read the first unit
+    EXPECT_EQ(1000u, size(1000, false, 0.0));
+    EXPECT_EQ(unit, size(unit, false, 0.0));
+    EXPECT_EQ(unit, size(10 * unit, false, 0.0));
+    // and one more unit per expected seek: 1 + 9 seeks cover 10 units
+    EXPECT_EQ(unit, size(10 * unit, false, 8.0 / docid_limit));
+    EXPECT_EQ(10 * unit, size(10 * unit, false, 9.0 / docid_limit));
+    EXPECT_EQ(10 * unit + 1, size(10 * unit + 1, false, 10.0 / docid_limit));
+    EXPECT_EQ(unit, size(10 * unit + 1, false, 9.0 / docid_limit));
+    // the first unit is cut to fit in one hint when the data does not start on a page boundary
+    first_hint_size = unit - 1000;
+    EXPECT_EQ(unit - 1000, size(10 * unit, false, 0.0));
+    // but data that is prefetched in full is not cut
+    EXPECT_EQ(unit, size(unit, false, 0.0));
+    EXPECT_EQ(10 * unit, size(10 * unit, false, 9.0 / docid_limit));
+    EXPECT_EQ(10 * unit, size(10 * unit, true, 0.0));
+    // and a hint larger than the unit does not extend it
+    first_hint_size = 8 * unit;
+    EXPECT_EQ(unit, size(10 * unit, false, 0.0));
+    first_hint_size = unit;
+    // all_terms prefetches everything for non-strict terms too
+    params.all_terms = true;
+    EXPECT_EQ(10 * unit, size(10 * unit, false, 0.0));
+    // max_bytes limits all
+    params.max_bytes = 4096;
+    EXPECT_EQ(4096u, size(10 * unit, true, 0.0));
+    EXPECT_EQ(1000u, size(1000, true, 0.0));
+    params.all_terms = false;
+    EXPECT_EQ(4096u, size(10 * unit, false, 0.0));
 }
 
 TEST_F(DiskIndexTest, empty_settings_empty_field_empty_doc_empty_word) {

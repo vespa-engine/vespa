@@ -10,6 +10,7 @@
 #include <vespa/searchlib/query/tree/node.h>
 #include <vespa/searchlib/queryeval/blueprint.h>
 #include <vespa/searchlib/queryeval/irequestcontext.h>
+#include <vespa/searchlib/queryeval/posting_list_prefetch.h>
 
 namespace vespalib {
 struct ThreadBundle;
@@ -36,6 +37,7 @@ private:
     using IRequestContext = search::queryeval::IRequestContext;
     using GeoLocationSpec = search::common::GeoLocationSpec;
     using InFlow = search::queryeval::InFlow;
+    using PostingListPrefetchParams = search::queryeval::PostingListPrefetchParams;
     search::query::Node::UP      _query_tree;
     InFlow                       _in_flow = InFlow(true);
     Blueprint::UP                _blueprint;
@@ -115,7 +117,9 @@ public:
      * test to verify the original query without optimization.
      **/
     void optimize(InFlow in_flow, bool sort_by_cost, bool keep_order);
-    void fetchPostings(const ExecuteInfo& executeInfo);
+    // Fetches the posting lists of the query. If prefetch is enabled, disk reads of memory mapped posting
+    // lists are started for all terms, within the limits in the parameters.
+    void fetchPostings(const ExecuteInfo& executeInfo, const PostingListPrefetchParams& prefetch_params = {});
 
     void handle_global_filter(const IRequestContext&          requestContext,
                               const AnnDeadlineConfiguration& ann_deadline_config, uint32_t docid_limit,

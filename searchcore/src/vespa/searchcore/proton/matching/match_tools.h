@@ -175,12 +175,13 @@ public:
     using BasicType = search::attribute::BasicType;
     using StringStringMap = search::StringStringMap;
 
-    MatchToolsFactory(QueryLimiter& queryLimiter, const vespalib::Doom& softDoom,
-                      const AnnDeadlineConfiguration& ann_deadline_config, ISearchContext& searchContext,
-                      IAttributeContext& attributeContext, search::engine::Trace& root_trace,
-                      const search::SerializedQueryTree& queryTree, const std::string& location,
-                      const ViewResolver& viewResolver, const search::IDocumentMetaStore& metaStore,
-                      const IIndexEnvironment& indexEnv, const RankSetup& rankSetup, const Properties& rankProperties,
+    MatchToolsFactory(QueryLimiter& queryLimiter, const search::queryeval::PostingListPrefetchParams& prefetch_params,
+                      const vespalib::Doom& softDoom, const AnnDeadlineConfiguration& ann_deadline_config,
+                      ISearchContext& searchContext, IAttributeContext& attributeContext,
+                      search::engine::Trace& root_trace, const search::SerializedQueryTree& queryTree,
+                      const std::string& location, const ViewResolver& viewResolver,
+                      const search::IDocumentMetaStore& metaStore, const IIndexEnvironment& indexEnv,
+                      const RankSetup& rankSetup, const Properties& rankProperties,
                       const Properties& featureOverrides, vespalib::ThreadBundle& thread_bundle,
                       const search::IDocumentMetaStoreContext::IReadGuard::SP* metaStoreReadGuard,
                       search::queryeval::QuerySetupStats& setup_stats, uint32_t maxNumHits, bool is_search);

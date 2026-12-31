@@ -8,6 +8,7 @@
 #include <vespa/document/test/make_bucket_space.h>
 #include <vespa/persistence/conformancetest/conformancetest.h>
 #include <vespa/searchcore/proton/common/alloc_config.h>
+#include <vespa/searchcore/proton/matching/posting_list_prefetch_settings.h>
 #include <vespa/searchcore/proton/matching/querylimiter.h>
 #include <vespa/searchcore/proton/metrics/dummy_wire_service.h>
 #include <vespa/searchcore/proton/persistenceengine/ipersistenceengineowner.h>
@@ -129,15 +130,16 @@ ConfigFactory::~ConfigFactory() = default;
 
 class DocumentDBFactory : public DummyDBOwner {
 private:
-    std::string                   _baseDir;
-    DummyFileHeaderContext        _fileHeaderContext;
-    std::string                   _tlsSpec;
-    matching::QueryLimiter        _queryLimiter;
-    mutable DummyWireService      _metricsWireService;
-    mutable MemoryConfigStores    _config_stores;
-    vespalib::ThreadStackExecutor _summaryExecutor;
-    MockSharedThreadingService    _shared_service;
-    TransLogServer                _tls;
+    std::string                           _baseDir;
+    DummyFileHeaderContext                _fileHeaderContext;
+    std::string                           _tlsSpec;
+    matching::QueryLimiter                _queryLimiter;
+    matching::PostingListPrefetchSettings _prefetch_settings;
+    mutable DummyWireService              _metricsWireService;
+    mutable MemoryConfigStores            _config_stores;
+    vespalib::ThreadStackExecutor         _summaryExecutor;
+    MockSharedThreadingService            _shared_service;
+    TransLogServer                        _tls;
 
     static BootstrapConfigSetBuilder make_bootstrap_config_builder(const DocumenttypesConfig& documenttypes) {
         BootstrapConfigSetBuilder builder;
@@ -166,11 +168,11 @@ public:
         mgr.forwardConfig(b);
         mgr.nextGeneration(_shared_service.transport(), 0ms);
         return DocumentDB::create(
-            _baseDir, mgr.getConfig(), _tlsSpec, _queryLimiter, docType, bucketSpace, *b->getProtonConfigSP(),
-            const_cast<DocumentDBFactory&>(*this), _shared_service, _tls, _metricsWireService, _fileHeaderContext,
-            std::make_shared<search::attribute::Interlock>(), _config_stores.getConfigStore(docType.toString()),
-            std::make_shared<vespalib::ThreadStackExecutor>(16), HwInfo(),
-            std::shared_ptr<search::diskindex::IPostingListCache>());
+            _baseDir, mgr.getConfig(), _tlsSpec, _queryLimiter, _prefetch_settings, docType, bucketSpace,
+            *b->getProtonConfigSP(), const_cast<DocumentDBFactory&>(*this), _shared_service, _tls,
+            _metricsWireService, _fileHeaderContext, std::make_shared<search::attribute::Interlock>(),
+            _config_stores.getConfigStore(docType.toString()), std::make_shared<vespalib::ThreadStackExecutor>(16),
+            HwInfo(), std::shared_ptr<search::diskindex::IPostingListCache>());
     }
 };
 
@@ -179,6 +181,7 @@ DocumentDBFactory::DocumentDBFactory(const std::string& baseDir, int tlsListenPo
       _fileHeaderContext(),
       _tlsSpec(std::format("tcp/localhost:{}", tlsListenPort)),
       _queryLimiter(),
+      _prefetch_settings(),
       _metricsWireService(),
       _summaryExecutor(8),
       _shared_service(_summaryExecutor),

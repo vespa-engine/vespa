@@ -10,6 +10,7 @@ namespace proton {
 
 namespace matching {
 class Matcher;
+class PostingListPrefetchSettings;
 class QueryLimiter;
 } // namespace matching
 
@@ -24,7 +25,8 @@ private:
 public:
     using SP = std::shared_ptr<Matchers>;
     Matchers(const std::atomic<vespalib::steady_time>& now_ref, matching::QueryLimiter& queryLimiter,
-             const search::fef::RankingAssetsRepo& rankingAssetsRepo);
+             const matching::PostingListPrefetchSettings& prefetch_settings,
+             const search::fef::RankingAssetsRepo&        rankingAssetsRepo);
     Matchers(const Matchers&) = delete;
     Matchers& operator=(const Matchers&) = delete;
     ~Matchers();

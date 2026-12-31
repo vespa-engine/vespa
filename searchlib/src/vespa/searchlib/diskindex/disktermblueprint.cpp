@@ -72,7 +72,6 @@ void DiskTermBlueprint::log_posting_list_read() const {
 }
 
 void DiskTermBlueprint::fetchPostings(const queryeval::ExecuteInfo& execInfo) {
-    (void)execInfo;
     if (!_fetchPostingsDone) {
         if (use_bitvector() && _bitvector_lookup_result.valid()) {
             if (LOG_WOULD_LOG(debug)) [[unlikely]] {
@@ -85,6 +84,15 @@ void DiskTermBlueprint::fetchPostings(const queryeval::ExecuteInfo& execInfo) {
                 log_posting_list_read();
             }
             _postingHandle = _field_index.read_posting_list(_lookupRes);
+        }
+        if (auto* prefetch = execInfo.posting_list_prefetch(); prefetch != nullptr) {
+            if (_bitVector) {
+                _field_index.add_bit_vector_prefetch(_bitvector_lookup_result, *_bitVector, strict(),
+                                                     execInfo.hit_rate(), get_docid_limit(), *prefetch);
+            } else {
+                _field_index.add_posting_list_prefetch(_lookupRes, _postingHandle, strict(), execInfo.hit_rate(),
+                                                       get_docid_limit(), *prefetch);
+            }
         }
     }
     _fetchPostingsDone = true;

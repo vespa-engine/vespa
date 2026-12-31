@@ -24,9 +24,10 @@ protected:
     bitcompression::PosOccFieldsParams    _fieldsParams;
     common::CreateAndFreezeTimes          _create_and_freeze_times;
 
+public:
+    // The decoder may read this many bytes past the end of a posting list.
     static constexpr size_t decode_prefetch_size = 16;
 
-public:
     ZcPosOccRandRead();
     ~ZcPosOccRandRead();
 

@@ -34,6 +34,7 @@
 #include <vespa/searchcore/proton/docsummary/documentstoreadapter.h>
 #include <vespa/searchcore/proton/documentmetastore/documentmetastore.h>
 #include <vespa/searchcore/proton/feedoperation/putoperation.h>
+#include <vespa/searchcore/proton/matching/posting_list_prefetch_settings.h>
 #include <vespa/searchcore/proton/matching/querylimiter.h>
 #include <vespa/searchcore/proton/metrics/dummy_wire_service.h>
 #include <vespa/searchcore/proton/server/bootstrapconfig.h>
@@ -223,6 +224,7 @@ public:
     TransLogServer                                _tls;
     bool                                          _made_dir;
     matching::QueryLimiter                        _queryLimiter;
+    matching::PostingListPrefetchSettings         _prefetch_settings;
     DummyWireService                              _dummy;
     ::config::DirSpec                             _spec;
     DocumentDBConfigHelper                        _configMgr;
@@ -241,6 +243,7 @@ public:
           _tls(_shared_service.transport(), "tmp", tls_port, ".", _fileHeaderContext),
           _made_dir(std::filesystem::create_directory(std::filesystem::path("tmpdb"))),
           _queryLimiter(),
+          _prefetch_settings(),
           _dummy(),
           _spec(TEST_PATH("")),
           _configMgr(_spec, getDocTypeName()),
@@ -258,10 +261,10 @@ public:
         _configMgr.nextGeneration(_shared_service.transport(), 0ms);
         std::filesystem::create_directory(std::filesystem::path(std::string("tmpdb/") + docTypeName));
         _ddb = DocumentDB::create(
-            "tmpdb", _configMgr.getConfig(), tls_port_spec(), _queryLimiter, DocTypeName(docTypeName),
-            makeBucketSpace(), *b->getProtonConfigSP(), *this, _shared_service, _tls, _dummy, _fileHeaderContext,
-            std::make_shared<search::attribute::Interlock>(), std::make_unique<MemoryConfigStore>(),
-            std::make_shared<vespalib::ThreadStackExecutor>(16), _hwInfo,
+            "tmpdb", _configMgr.getConfig(), tls_port_spec(), _queryLimiter, _prefetch_settings,
+            DocTypeName(docTypeName), makeBucketSpace(), *b->getProtonConfigSP(), *this, _shared_service, _tls,
+            _dummy, _fileHeaderContext, std::make_shared<search::attribute::Interlock>(),
+            std::make_unique<MemoryConfigStore>(), std::make_shared<vespalib::ThreadStackExecutor>(16), _hwInfo,
             std::shared_ptr<search::diskindex::IPostingListCache>()),
         _ddb->start();
         _ddb->waitForOnlineState();

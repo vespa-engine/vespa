@@ -11,6 +11,7 @@
 #include <vespa/searchcore/proton/bucketdb/bucketdbhandler.h>
 #include <vespa/searchcore/proton/feedoperation/operations.h>
 #include <vespa/searchcore/proton/initializer/task_runner.h>
+#include <vespa/searchcore/proton/matching/posting_list_prefetch_settings.h>
 #include <vespa/searchcore/proton/matching/querylimiter.h>
 #include <vespa/searchcore/proton/matching/sessionmanager.h>
 #include <vespa/searchcore/proton/metrics/attribute_metrics.h>
@@ -221,10 +222,11 @@ struct MySearchableConfig {
 };
 
 struct MySearchableContext {
-    MyFastAccessContext _fastUpdCtx;
-    QueryLimiter        _queryLimiter;
-    vespalib::TestClock _clock;
-    SearchableContext   _ctx;
+    MyFastAccessContext         _fastUpdCtx;
+    QueryLimiter                _queryLimiter;
+    PostingListPrefetchSettings _prefetch_settings;
+    vespalib::TestClock         _clock;
+    SearchableContext           _ctx;
     MySearchableContext(IThreadingService& writeService, std::shared_ptr<bucketdb::BucketDBOwner> bucketDB,
                         IBucketDBHandlerInitializer& bucketDBHandlerInitializer);
     ~MySearchableContext();
@@ -237,8 +239,9 @@ MySearchableContext::MySearchableContext(IThreadingService&                     
                                          IBucketDBHandlerInitializer&             bucketDBHandlerInitializer)
     : _fastUpdCtx(writeService, std::move(bucketDB), bucketDBHandlerInitializer),
       _queryLimiter(),
+      _prefetch_settings(),
       _clock(),
-      _ctx(_fastUpdCtx._ctx, _queryLimiter, _clock.nowRef(), writeService.shared(), {}) {
+      _ctx(_fastUpdCtx._ctx, _queryLimiter, _prefetch_settings, _clock.nowRef(), writeService.shared(), {}) {
 }
 MySearchableContext::~MySearchableContext() = default;
 

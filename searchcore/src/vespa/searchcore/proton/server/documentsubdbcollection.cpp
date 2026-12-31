@@ -33,8 +33,9 @@ DocumentSubDBCollection::DocumentSubDBCollection(
     vespalib::Executor& warmupExecutor, const search::common::FileHeaderContext& fileHeaderContext,
     std::shared_ptr<search::attribute::Interlock> attribute_interlock, MetricsWireService& metricsWireService,
     DocumentDBTaggedMetrics& metrics, matching::QueryLimiter& queryLimiter,
-    const std::atomic<vespalib::steady_time>& now_ref, std::mutex& configMutex, const std::string& baseDir,
-    const vespalib::HwInfo& hwInfo, std::shared_ptr<search::diskindex::IPostingListCache> posting_list_cache)
+    const matching::PostingListPrefetchSettings& prefetch_settings, const std::atomic<vespalib::steady_time>& now_ref,
+    std::mutex& configMutex, const std::string& baseDir, const vespalib::HwInfo& hwInfo,
+    std::shared_ptr<search::diskindex::IPostingListCache> posting_list_cache)
     : _subDBs(),
       _owner(owner),
       _calc(),
@@ -56,7 +57,7 @@ DocumentSubDBCollection::DocumentSubDBCollection(
             StoreOnlyDocSubDB::Config(docTypeName, "0.ready", baseDir, _readySubDbId, SubDbType::READY), false),
         SearchableDocSubDB::Context(
             FastAccessDocSubDB::Context(context, metrics.ready.attributes, metricsWireService, attribute_interlock),
-            queryLimiter, now_ref, warmupExecutor, posting_list_cache)));
+            queryLimiter, prefetch_settings, now_ref, warmupExecutor, posting_list_cache)));
 
     _subDBs.push_back(new StoreOnlyDocSubDB(
         StoreOnlyDocSubDB::Config(docTypeName, "1.removed", baseDir, _remSubDbId, SubDbType::REMOVED), context));

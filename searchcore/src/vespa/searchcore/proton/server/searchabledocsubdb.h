@@ -43,16 +43,19 @@ public:
         using steady_time = vespalib::steady_time;
         const FastAccessDocSubDB::Context                     _fastUpdCtx;
         matching::QueryLimiter&                               _queryLimiter;
+        const matching::PostingListPrefetchSettings&          _prefetch_settings;
         const std::atomic<steady_time>&                       _now_ref;
         vespalib::Executor&                                   _warmupExecutor;
         std::shared_ptr<search::diskindex::IPostingListCache> _posting_list_cache;
         std::shared_ptr<vespalib::Executor>                   _delete_search_view_executor;
 
         Context(const FastAccessDocSubDB::Context& fastUpdCtx, matching::QueryLimiter& queryLimiter,
+                const matching::PostingListPrefetchSettings& prefetch_settings,
                 const std::atomic<steady_time>& now_ref, vespalib::Executor& warmupExecutor,
                 std::shared_ptr<search::diskindex::IPostingListCache> posting_list_cache)
             : _fastUpdCtx(fastUpdCtx),
               _queryLimiter(queryLimiter),
+              _prefetch_settings(prefetch_settings),
               _now_ref(now_ref),
               _warmupExecutor(warmupExecutor),
               _posting_list_cache(std::move(posting_list_cache)) {}

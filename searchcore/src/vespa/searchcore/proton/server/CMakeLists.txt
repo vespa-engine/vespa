@@ -85,6 +85,7 @@ vespa_add_library(searchcore_server STATIC
     move_operation_limiter.cpp
     operationdonecontext.cpp
     persistencehandlerproxy.cpp
+    posting_list_prefetch_config.cpp
     prepare_restart_handler.cpp
     prepare_restart_rpc_handler.cpp
     prepare_restart2_rpc_handler.cpp

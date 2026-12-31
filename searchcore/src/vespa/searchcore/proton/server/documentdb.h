@@ -237,10 +237,11 @@ private:
     friend class InitDoneTask;
 
     DocumentDB(const std::string& baseDir, DocumentDBConfigSP currentSnapshot, const std::string& tlsSpec,
-               matching::QueryLimiter& queryLimiter, const DocTypeName& docTypeName,
-               document::BucketSpace bucketSpace, const ProtonConfig& protonCfg, IDocumentDBOwner& owner,
-               ISharedThreadingService& shared_service, const search::transactionlog::WriterFactory& tlsWriterFactory,
-               MetricsWireService& metricsWireService, const search::common::FileHeaderContext& fileHeaderContext,
+               matching::QueryLimiter& queryLimiter, const matching::PostingListPrefetchSettings& prefetch_settings,
+               const DocTypeName& docTypeName, document::BucketSpace bucketSpace, const ProtonConfig& protonCfg,
+               IDocumentDBOwner& owner, ISharedThreadingService& shared_service,
+               const search::transactionlog::WriterFactory& tlsWriterFactory, MetricsWireService& metricsWireService,
+               const search::common::FileHeaderContext&      fileHeaderContext,
                std::shared_ptr<search::attribute::Interlock> attribute_interlock, ConfigStore::UP config_store,
                InitializeThreads initializeThreads, const vespalib::HwInfo& hwInfo,
                std::shared_ptr<search::diskindex::IPostingListCache> posting_list_cache);
@@ -260,8 +261,9 @@ public:
      */
     static DocumentDB::SP
     create(const std::string& baseDir, DocumentDBConfigSP currentSnapshot, const std::string& tlsSpec,
-           matching::QueryLimiter& queryLimiter, const DocTypeName& docTypeName, document::BucketSpace bucketSpace,
-           const ProtonConfig& protonCfg, IDocumentDBOwner& owner, ISharedThreadingService& shared_service,
+           matching::QueryLimiter& queryLimiter, const matching::PostingListPrefetchSettings& prefetch_settings,
+           const DocTypeName& docTypeName, document::BucketSpace bucketSpace, const ProtonConfig& protonCfg,
+           IDocumentDBOwner& owner, ISharedThreadingService& shared_service,
            const search::transactionlog::WriterFactory& tlsWriterFactory, MetricsWireService& metricsWireService,
            const search::common::FileHeaderContext&      fileHeaderContext,
            std::shared_ptr<search::attribute::Interlock> attribute_interlock, ConfigStore::UP config_store,

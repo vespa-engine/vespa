@@ -258,8 +258,16 @@ void Query::optimize(InFlow in_flow, bool sort_by_cost, bool keep_order) {
     LOGF(debug, "optimized blueprint:\n{}\n", _blueprint->asString());
 }
 
-void Query::fetchPostings(const ExecuteInfo& executeInfo) {
-    _blueprint->fetchPostings(executeInfo);
+void Query::fetchPostings(const ExecuteInfo& executeInfo, const PostingListPrefetchParams& prefetch_params) {
+    if (!prefetch_params.enabled) {
+        _blueprint->fetchPostings(executeInfo);
+        return;
+    }
+    // Collect the memory mapped posting lists and bitvectors to prefetch, then let the kernel read them
+    // concurrently.
+    search::queryeval::PostingListPrefetch prefetch(prefetch_params);
+    _blueprint->fetchPostings(ExecuteInfo::create(executeInfo, &prefetch));
+    prefetch.advise();
 }
 
 void Query::handle_global_filter(const IRequestContext&          requestContext,
@@ -282,6 +290,7 @@ void Query::handle_global_filter(const IRequestContext&          requestContext,
     _blueprint = Blueprint::optimize_and_sort(std::move(_blueprint), _in_flow, opts);
     LOGF(debug, "blueprint after handle_global_filter:\n{}\n", _blueprint->asString());
     // strictness may change if optimized order changed:
+    // (posting lists were fetched, and prefetched if enabled, before the global filter was handled)
     search::queryeval::FetchPostingsProfilerGuard guard(*_blueprint);
     fetchPostings(ExecuteInfo::create(_in_flow.rate(), requestContext.getDoom(), requestContext.thread_bundle()));
 }

@@ -38,6 +38,8 @@
 #include <vespa/searchlib/query/tree/string_term_vector.h>
 #include <vespa/searchlib/queryeval/fake_index.h>
 #include <vespa/searchlib/queryeval/isourceselector.h>
+#include <vespa/searchlib/queryeval/leaf_blueprints.h>
+#include <vespa/searchlib/queryeval/posting_list_prefetch.h>
 #include <vespa/searchlib/test/mock_attribute_context.h>
 #include <vespa/vespalib/data/slime/slime.h>
 #include <vespa/vespalib/gtest/gtest.h>
@@ -53,6 +55,7 @@
 #include <format>
 #include <initializer_list>
 #include <map>
+#include <optional>
 #include <string_view>
 #include <thread>
 
@@ -391,6 +394,7 @@ struct MyWorld {
     MatchingStats                     matchingStats;
     vespalib::TestClock               clock;
     QueryLimiter                      queryLimiter;
+    PostingListPrefetchSettings       prefetch_settings;
     EmptyRankingAssetsRepo            constantValueRepo;
 
     MyWorld(MatchingTestSharedState& shared_state);
@@ -754,7 +758,8 @@ struct MyWorld {
     }
 
     Matcher::SP createMatcher() {
-        return std::make_shared<Matcher>(schema, config, clock.nowRef(), queryLimiter, constantValueRepo, 0);
+        return std::make_shared<Matcher>(schema, config, clock.nowRef(), queryLimiter, prefetch_settings,
+                                         constantValueRepo, 0);
     }
 
     struct MySearchHandler : ISearchHandler {
@@ -872,7 +877,8 @@ MyWorld::MyWorld(MatchingTestSharedState& shared_state_in)
       metaStore(shared_state.meta_store()),
       matchingStats(),
       clock(),
-      queryLimiter() {
+      queryLimiter(),
+      prefetch_settings() {
 }
 MyWorld::~MyWorld() = default;
 //-----------------------------------------------------------------------------
@@ -1657,6 +1663,71 @@ TEST_F(MatchingTest, require_that_attribute_sort_does_not_take_query_token) {
     thread.join();
     EXPECT_TRUE(done);
     ASSERT_EQ(9u, reply->hits.size());
+}
+
+namespace {
+
+// An index recording the posting list prefetch parameters seen when posting lists are fetched.
+struct PrefetchProbeIndex : FakeIndexSearchable {
+    using Seen = std::vector<std::optional<PostingListPrefetchParams>>;
+    struct Probe : FakeBlueprint {
+        Seen& seen;
+        Probe(const FieldSpec& field, Seen& seen_in) : FakeBlueprint(field, FakeResult().doc(10)), seen(seen_in) {}
+        void fetchPostings(const ExecuteInfo& info) override {
+            auto* prefetch = info.posting_list_prefetch();
+            seen.push_back(prefetch ? std::make_optional(prefetch->params()) : std::nullopt);
+        }
+    };
+    Seen seen;
+    using FakeIndexSearchable::createBlueprint;
+    search::queryeval::Blueprint::UP createBlueprint(const IRequestContext&, const FieldSpec& field, const Node&,
+                                                     MatchDataLayout&) override {
+        return std::make_unique<Probe>(field, seen);
+    }
+};
+
+} // namespace
+
+TEST(PostingListPrefetchSettingsTest, snapshot_is_not_affected_by_later_changes) {
+    PostingListPrefetchSettings settings;
+    auto                        before = settings.get();
+    ASSERT_TRUE(before);
+    EXPECT_EQ(PostingListPrefetchParams(), *before);
+    PostingListPrefetchParams params;
+    params.enabled = true;
+    params.max_query_hints = 7;
+    settings.set(params);
+    EXPECT_EQ(params, *settings.get());
+    EXPECT_EQ(PostingListPrefetchParams(), *before);
+}
+
+TEST_F(MatchingTest, require_that_posting_list_prefetch_can_be_changed_between_queries) {
+    MyWorld world(shared_state());
+    world.basicSetup();
+    world.basicResults();
+    auto probe = std::make_shared<PrefetchProbeIndex>();
+    dynamic_cast<IndexCollection&>(world.searchContext.getIndexes()).append(2, probe);
+    auto matcher = world.createMatcher(); // the same matcher serves all queries
+    auto request = MyWorld::createSimpleRequest("f1", "spread");
+    auto run_query = [&]() {
+        probe->seen.clear();
+        search::fef::Properties            overrides;
+        search::queryeval::QuerySetupStats setup_stats;
+        auto mtf = matcher->create_match_tools_factory(*request, world.searchContext, world.attributeContext,
+                                                       world.metaStore, overrides, ttb(), nullptr, setup_stats,
+                                                       world.searchContext.getDocIdLimit(), true);
+        return probe->seen;
+    };
+    using Seen = PrefetchProbeIndex::Seen;
+    EXPECT_EQ(Seen({std::nullopt}), run_query());
+    PostingListPrefetchParams params;
+    params.enabled = true;
+    params.max_query_hints = 7;
+    world.prefetch_settings.set(params);
+    EXPECT_EQ(Seen({params}), run_query());
+    params.enabled = false;
+    world.prefetch_settings.set(params);
+    EXPECT_EQ(Seen({std::nullopt}), run_query());
 }
 
 TEST_F(MatchingTest, require_that_duplicate_feature_sort_clauses_share_an_ordinal) {

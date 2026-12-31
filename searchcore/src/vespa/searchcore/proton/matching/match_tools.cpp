@@ -195,11 +195,12 @@ void MatchTools::setup_dump() {
 //-----------------------------------------------------------------------------
 
 MatchToolsFactory::MatchToolsFactory(
-    QueryLimiter& queryLimiter, const vespalib::Doom& doom, const AnnDeadlineConfiguration& ann_deadline_config,
-    ISearchContext& searchContext, IAttributeContext& attributeContext, search::engine::Trace& root_trace,
-    const SerializedQueryTree& queryTree, const std::string& location, const ViewResolver& viewResolver,
-    const IDocumentMetaStore& metaStore, const IIndexEnvironment& indexEnv, const RankSetup& rankSetup,
-    const Properties& rankProperties, const Properties& featureOverrides, vespalib::ThreadBundle& thread_bundle,
+    QueryLimiter& queryLimiter, const search::queryeval::PostingListPrefetchParams& prefetch_params,
+    const vespalib::Doom& doom, const AnnDeadlineConfiguration& ann_deadline_config, ISearchContext& searchContext,
+    IAttributeContext& attributeContext, search::engine::Trace& root_trace, const SerializedQueryTree& queryTree,
+    const std::string& location, const ViewResolver& viewResolver, const IDocumentMetaStore& metaStore,
+    const IIndexEnvironment& indexEnv, const RankSetup& rankSetup, const Properties& rankProperties,
+    const Properties& featureOverrides, vespalib::ThreadBundle& thread_bundle,
     const search::IDocumentMetaStoreContext::IReadGuard::SP* metaStoreReadGuard,
     search::queryeval::QuerySetupStats& setup_stats, uint32_t maxNumHits, bool is_search)
     : _queryLimiter(queryLimiter),
@@ -258,7 +259,8 @@ MatchToolsFactory::MatchToolsFactory(
         trace.addEvent(4, "Perform dictionary lookups and posting lists initialization");
         {
             FetchPostingsProfilerGuard guard(*_query.peekRoot());
-            _query.fetchPostings(ExecuteInfo::create(in_flow.rate(), _requestContext.getDoom(), thread_bundle));
+            _query.fetchPostings(ExecuteInfo::create(in_flow.rate(), _requestContext.getDoom(), thread_bundle),
+                                 prefetch_params);
         }
         if (is_search) {
             bool use_lazy_filter = LazyFilter::check(_queryEnv.getProperties());
