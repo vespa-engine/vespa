@@ -54,6 +54,8 @@ public class FieldComparator extends ChainableComparator {
     public int compare(Hit first, Hit second) {
         for (Sorting.FieldOrder fieldOrder : sorting.fieldOrders() ) {
             if (fieldOrder.getSorter() instanceof Sorting.FeatureSorter) {
+                if (first instanceof HitGroup && second instanceof HitGroup)
+                    continue; // features are calculated per document, so groups have no value for them
                 throw new IllegalInputException(
                         "Cannot sort hits by feature(" + fieldOrder.getFieldName() + ") without backend sort data");
             }

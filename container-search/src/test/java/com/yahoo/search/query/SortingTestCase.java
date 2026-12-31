@@ -13,6 +13,7 @@ import com.yahoo.processing.IllegalInputException;
 import com.yahoo.search.Query;
 import com.yahoo.search.Result;
 import com.yahoo.search.result.Hit;
+import com.yahoo.search.result.HitGroup;
 import com.yahoo.search.searchchain.Execution;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -274,6 +275,19 @@ public class SortingTestCase {
         int orderBy = yql.indexOf("order by ");
         assertTrue(orderBy >= 0, yql);
         assertEquals("[{\"function\": \"feature\"}]foo", yql.substring(orderBy + "order by ".length()));
+    }
+
+    @Test
+    void hitGroupsAreNotComparedByFeature() {
+        Query query = new Query("?query=a&sorting=-feature(foo)");
+        Result result = new Result(query);
+        for (int i = 0; i < 2; i++) {
+            HitGroup group = new HitGroup("group:root:" + i, 1.0);
+            group.setMeta(false); // as groups from grouping
+            result.hits().add(group);
+        }
+        assertEquals("group:root:0", result.hits().get(0).getId().toString());
+        assertEquals("group:root:1", result.hits().get(1).getId().toString());
     }
 
     @Test
