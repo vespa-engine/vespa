@@ -49,11 +49,13 @@ import com.yahoo.search.config.IndexInfoConfig.Indexinfo;
 import com.yahoo.search.config.IndexInfoConfig.Indexinfo.Alias;
 import com.yahoo.search.config.IndexInfoConfig.Indexinfo.Command;
 import com.yahoo.search.query.QueryTree;
+import com.yahoo.search.query.Sorting;
 import com.yahoo.search.query.Sorting.AttributeSorter;
 import com.yahoo.search.query.Sorting.FeatureSorter;
 import com.yahoo.search.query.Sorting.FieldOrder;
 import com.yahoo.search.query.Sorting.LowerCaseSorter;
 import com.yahoo.search.query.Sorting.Order;
+import com.yahoo.search.query.Sorting.RawSorter;
 import com.yahoo.search.query.Sorting.UcaSorter;
 import com.yahoo.search.query.parser.Parsable;
 import com.yahoo.search.query.parser.Parser;
@@ -1817,6 +1819,55 @@ public class YqlParserTestCase {
         assertEquals("foo", roundTripped.getFieldName());
         assertEquals(Order.DESCENDING, roundTripped.getSortOrder());
         assertEquals(FeatureSorter.class, roundTripped.getSorter().getClass());
+    }
+
+    @Test
+    void testOrderingByMapKey() {
+        assertEquals("[ASCENDING:m{\"k\"}, DESCENDING:other{\"a.b c\"}]", orderBy("m{\"k\"}, other{'a.b c'} desc"));
+        assertEquals("[DESCENDING:lowercase(m{\"k\"})]", orderBy("{function: \"lowercase\"}m{\"k\"} desc"));
+        assertEquals("[ASCENDING:uca(m{\"k\"},en_US,IDENTICAL)]",
+                     orderBy("{function: \"uca\", locale: \"en_US\", strength: \"IDENTICAL\"}m{\"k\"}"));
+
+        var query = new Query.Builder().build();
+        query.properties().set("p", "my key");
+        parser.setUserQuery(query);
+        assertEquals("[ASCENDING:m{\"my key\"}]", orderBy("m{@p}"));
+        parser.setUserQuery(query);
+        assertEquals("Input 'missing' is not set",
+                     assertThrows(IllegalInputException.class, () -> orderBy("m{@missing}")).getMessage());
+    }
+
+    @Test
+    void testOrderingByInvalidMapKey() {
+        assertEquals("Expected a quoted map key in 'order by', got 5.", failedOrderBy("m{5}"));
+        assertEquals("Expected a quoted map key in 'order by', got true.", failedOrderBy("m{true}"));
+        assertEquals("Expected LITERAL or VARREF, got READ_FIELD.", failedOrderBy("m{k}"));
+        assertEquals("Illegal map key for sorting by field 'm': Not a valid text string", failedOrderBy("m{\"a\\u0000b\"}"));
+        assertEquals("Cannot use a map key with feature(...) sorting", failedOrderBy("{function: \"feature\"}m{\"k\"}"));
+    }
+
+    @Test
+    void testYqlRepresentationOfOrderingByMapKey() {
+        for (String key : List.of("k", "", "\"", "\\", "'", "}", "a\nb", "å", "\uD83D\uDE00")) {
+            for (AttributeSorter sorter : List.of(new AttributeSorter("m"), new RawSorter("m"), new LowerCaseSorter("m"),
+                                                  new UcaSorter("m", "en_US", UcaSorter.Strength.PRIMARY))) {
+                sorter.setMapKey(key);
+                var query = new Query();
+                query.getModel().getQueryTree().setRoot(new WordItem("a", "title"));
+                query.getRanking().setSorting(new Sorting(List.of(new FieldOrder(sorter, Order.DESCENDING))));
+                parse(query.yqlRepresentation(true));
+                assertEquals(query.getRanking().getSorting(), parser.getSorting());
+            }
+        }
+    }
+
+    private String orderBy(String spec) {
+        parse("select * where true order by " + spec);
+        return parser.getSorting().fieldOrders().toString();
+    }
+
+    private String failedOrderBy(String spec) {
+        return assertThrows(IllegalArgumentException.class, () -> orderBy(spec)).getMessage();
     }
 
     @Test

@@ -13,6 +13,7 @@ import com.yahoo.search.query.Sorting;
 import com.yahoo.search.query.parser.Parsable;
 import com.yahoo.search.query.parser.ParserEnvironment;
 import com.yahoo.search.schema.Cluster;
+import com.yahoo.search.schema.Field;
 import com.yahoo.search.schema.RankProfile;
 import com.yahoo.search.schema.Schema;
 import com.yahoo.search.schema.SchemaInfo;
@@ -20,6 +21,9 @@ import com.yahoo.search.searchchain.Execution;
 import com.yahoo.search.test.QueryTestCase;
 import com.yahoo.search.yql.YqlParser;
 import com.yahoo.vespa.config.search.AttributesConfig;
+import com.yahoo.vespa.config.search.AttributesConfig.Attribute.Collectiontype;
+import com.yahoo.vespa.config.search.AttributesConfig.Attribute.Datatype;
+import com.yahoo.vespa.config.search.AttributesConfig.Attribute.Sortfunction;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -186,6 +190,141 @@ public class ValidateSortingSearcherTestCase {
         assertInstanceOf(Sorting.FeatureSorter.class, r.getQuery().getRanking().getSorting().fieldOrders().get(0).getSorter());
     }
 
+    @Test
+    void mapSortUsesTheSortSettingsOfTheMapValue() {
+        Schema strings = mapSchema("strings", "map<string,string>");
+        var attributes = mapAttributes(Datatype.STRING);
+        assertEquals("[ASCENDING:lowercase(m{\"k\"})]", mapSort("m{\"k\"}", attributes, strings));
+        assertEquals("[ASCENDING:uca(m{\"k\"},en_NO,PRIMARY)]", mapSort("m{\"k\"}", "&language=en-NO", attributes, strings));
+        assertEquals("[ASCENDING:uca(m{\"k\"},en_US,PRIMARY)]", mapSort("uca(m{\"k\"})", attributes, strings));
+        assertEquals("[DESCENDING:missing(lowercase(m{\"k\"}),first)]", mapSort("-missing(m{\"k\"},first)", attributes, strings));
+
+        attributes.attribute.get(1).sortascending(false).sortfunction(Sortfunction.UCA).sortlocale("no_NO");
+        assertEquals("[DESCENDING:uca(m{\"k\"},no_NO,PRIMARY)]", mapSort("m{\"k\"}", attributes, strings));
+        attributes.attribute.get(1).sortfunction(Sortfunction.RAW);
+        assertEquals("[DESCENDING:m{\"k\"}]", mapSort("m{\"k\"}", attributes, strings));
+
+        assertEquals("[ASCENDING:m{\"k\"}]",
+                     mapSort("m{\"k\"}", mapAttributes(Datatype.INT32), mapSchema("ints", "map<string,int>")));
+    }
+
+    @Test
+    void mapSortRequiresASupportedMapInEverySchema() {
+        var attributes = mapAttributes(Datatype.INT32);
+        Schema ints = mapSchema("ints", "map<string,int>");
+        assertEquals("[ASCENDING:m{\"k\"}]", mapSort("m{\"k\"}", attributes, ints, mapSchema("moreInts", "map<string,int>")));
+
+        String notAMap = "Cluster 'giraffes' cannot sort by a map key in 'm': 'm' is not a map with string keys in schema 'other'";
+        assertEquals(notAMap, mapSort("m{\"k\"}", attributes, ints, new Schema.Builder("other").build()));
+        assertEquals(notAMap, mapSort("m{\"k\"}", attributes, ints, mapSchema("other", "array<myStruct>")));
+        assertEquals(notAMap, mapSort("m{\"k\"}", attributes, ints, mapSchema("other", "map<int,int>")));
+
+        assertEquals("Cluster 'giraffes' cannot sort by a map key in 'm': sorting by map values of type BOOL is not supported in schema 'other'",
+                     mapSort("m{\"k\"}", attributes, ints, mapSchema("other", "map<string,bool>")));
+        assertEquals("Cluster 'giraffes' cannot sort by a map key in 'm': the map value type in schema 'other' is different from other schemas." +
+                     " Use 'restrict' to search schemas with the same type",
+                     mapSort("m{\"k\"}", attributes, ints, mapSchema("other", "map<string,long>")));
+
+        String notAttributes = "both the key and the value must be attributes in schema 'other'";
+        assertContains(notAttributes, mapSort("m{\"k\"}", attributes, ints, mapSchema("other", "map<string,int>", true, false)));
+        assertContains(notAttributes, mapSort("m{\"k\"}", attributes, ints, mapSchema("other", "map<string,int>", false, true)));
+
+        assertContains("schema 'streaming' is not indexed", mapSort("m{\"k\"}", attributes, ints, mapSchema("streaming", "map<string,int>")));
+    }
+
+    @Test
+    void mapSortHonorsRestrict() {
+        Schema ints = mapSchema("ints", "map<string,int>");
+        Schema other = new Schema.Builder("other").build();
+        Schema bools = mapSchema("bools", "map<string,bool>");
+        assertEquals("[ASCENDING:m{\"k\"}]", mapSort("m{\"k\"}", "&restrict=ints", mapAttributes(Datatype.INT32), ints, other));
+
+        // Which of the same-named attributes is listed last does not matter
+        for (var types : List.of(List.of(Datatype.INT32, Datatype.BOOL), List.of(Datatype.BOOL, Datatype.INT32))) {
+            var attributes = mapAttributes(types.get(0));
+            mapAttributes(types.get(1)).attribute.forEach(attributes::attribute);
+            assertEquals("[ASCENDING:m{\"k\"}]", mapSort("m{\"k\"}", "&restrict=ints", attributes, ints, bools));
+            assertContains("type BOOL", mapSort("m{\"k\"}", "&restrict=bools", attributes, ints, bools));
+        }
+    }
+
+    @Test
+    void mapSortChecksTheSchemasOfTheClusterWhenTheSourceIsASearchChain() {
+        String source = "&sources=myChain";
+        Schema ints = mapSchema("ints", "map<string,int>");
+        assertEquals("[ASCENDING:m{\"k\"}]", mapSort("m{\"k\"}", source, mapAttributes(Datatype.INT32), ints));
+        assertContains("type BOOL", mapSort("m{\"k\"}", source, mapAttributes(Datatype.BOOL), mapSchema("bools", "map<string,bool>")));
+        assertContains("not a map with string keys", mapSort("m{\"k\"}", source, mapAttributes(Datatype.INT32), mapSchema("ints", "map<int,int>")));
+        assertContains("not indexed", mapSort("m{\"k\"}", source, mapAttributes(Datatype.INT32), mapSchema("streaming", "map<string,int>")));
+
+        Schema other = new Schema.Builder("other").build();
+        assertContains("in schema 'other'", mapSort("m{\"k\"}", source, mapAttributes(Datatype.INT32), ints, other));
+        assertEquals("[ASCENDING:m{\"k\"}]", mapSort("m{\"k\"}", source + "&restrict=ints", mapAttributes(Datatype.INT32), ints, other));
+    }
+
+    @Test
+    void mapSortRejectsImportedMaps() {
+        Schema ints = mapSchema("ints", "map<string,int>");
+        for (boolean importedFirst : List.of(true, false)) {
+            var attributes = new AttributesConfig.Builder();
+            var imported = mapAttributes(Datatype.INT32);
+            imported.attribute.forEach(attribute -> attribute.imported(true).collectiontype(Collectiontype.SINGLE));
+            var regular = mapAttributes(Datatype.INT32);
+            (importedFirst ? imported : regular).attribute.forEach(attributes::attribute);
+            (importedFirst ? regular : imported).attribute.forEach(attributes::attribute);
+            assertEquals("Cluster 'giraffes' cannot sort by a map key in 'm': 'm' is imported by a schema in this cluster",
+                         mapSort("m{\"k\"}", attributes, ints));
+        }
+    }
+
+    @Test
+    void mapSortRejectsBuiltInNamesAndUnknownFields() {
+        Schema ints = mapSchema("ints", "map<string,int>");
+        for (String name : List.of("[rank]", "[relevance]", "[docid]", "unknown", "m.value", "m.lookup"))
+            assertContains("'" + name + "' is not a map with string keys", mapSort(name + "{\"k\"}", mapAttributes(Datatype.INT32), ints));
+        // Without any schema info, the attributes are still checked
+        assertContains("are not both attributes in this cluster", mapSort("[rank]{\"k\"}", mapAttributes(Datatype.INT32)));
+        assertContains("are not both attributes in this cluster", mapSort("m{\"k\"}", new AttributesConfig.Builder()));
+    }
+
+    private static void assertContains(String expected, String actual) {
+        assertTrue(actual.contains(expected), actual);
+    }
+
+    private static String mapSort(String sorting, AttributesConfig.Builder attributes, Schema... schemas) {
+        return mapSort(sorting, "", attributes, schemas);
+    }
+
+    /** Returns the field orders after validation, or the error message if it failed. */
+    private static String mapSort(String sorting, String parameters, AttributesConfig.Builder attributes, Schema... schemas) {
+        boolean streaming = schemas.length == 1 && schemas[0].name().equals("streaming");
+        Result r = featureSearch(featureSearcher(List.of(schemas), streaming, modes(List.of(schemas)), attributes.build()),
+                                 schemaInfo(schemas),
+                                 "?query=a&sorting=" + QueryTestCase.httpEncode(sorting) + parameters);
+        return r.hits().getError() != null ? r.hits().getError().getDetailedMessage()
+                                           : r.getQuery().getRanking().getSorting().fieldOrders().toString();
+    }
+
+    private static Schema mapSchema(String name, String type) {
+        return mapSchema(name, type, true, true);
+    }
+
+    private static Schema mapSchema(String name, String type, boolean keyAttribute, boolean valueAttribute) {
+        return new Schema.Builder(name)
+                .add(new Field.Builder("m", type).build())
+                .add(new Field.Builder("m.key", "string").setAttribute(keyAttribute).build())
+                .add(new Field.Builder("m.value", "string").setAttribute(valueAttribute).build())
+                .build();
+    }
+
+    private static AttributesConfig.Builder mapAttributes(Datatype.Enum valueType) {
+        return new AttributesConfig.Builder()
+                .attribute(new AttributesConfig.Attribute.Builder()
+                                   .name("m.key").datatype(Datatype.STRING).collectiontype(Collectiontype.ARRAY))
+                .attribute(new AttributesConfig.Attribute.Builder()
+                                   .name("m.value").datatype(valueType).collectiontype(Collectiontype.ARRAY));
+    }
+
     private static Schema indexed(String name) {
         return new Schema.Builder(name)
                 .add(new RankProfile.Builder("products").addSortFeature("title_bm25").addSortFeature("foo").build())
@@ -206,18 +345,29 @@ public class ValidateSortingSearcherTestCase {
 
     @SuppressWarnings("deprecation")
     private static ValidateSortingSearcher featureSearcher(List<Schema> schemas, boolean streaming) {
+        return featureSearcher(schemas, streaming, modes(schemas));
+    }
+
+    private static List<DocumentdbInfoConfig.Documentdb.Mode.Enum> modes(List<Schema> schemas) {
         List<DocumentdbInfoConfig.Documentdb.Mode.Enum> modes = new ArrayList<>();
         for (Schema schema : schemas) {
             modes.add("streaming".equals(schema.name())
                     ? DocumentdbInfoConfig.Documentdb.Mode.Enum.STREAMING
                     : DocumentdbInfoConfig.Documentdb.Mode.Enum.INDEX);
         }
-        return featureSearcher(schemas, streaming, modes);
+        return modes;
     }
 
     @SuppressWarnings("deprecation")
     private static ValidateSortingSearcher featureSearcher(List<Schema> schemas, boolean streaming,
                                                            List<DocumentdbInfoConfig.Documentdb.Mode.Enum> modes) {
+        String attributesCfg = "file:src/test/java/com/yahoo/prelude/searcher/test/validate_sorting.cfg";
+        return featureSearcher(schemas, streaming, modes, ConfigGetter.getConfig(AttributesConfig.class, attributesCfg));
+    }
+
+    private static ValidateSortingSearcher featureSearcher(List<Schema> schemas, boolean streaming,
+                                                           List<DocumentdbInfoConfig.Documentdb.Mode.Enum> modes,
+                                                           AttributesConfig attributesConfig) {
         ClusterConfig.Builder clusterCfg = new ClusterConfig.Builder().clusterName("giraffes");
         if (streaming)
             clusterCfg.indexMode(ClusterConfig.IndexMode.Enum.STREAMING);
@@ -227,10 +377,7 @@ public class ValidateSortingSearcherTestCase {
             db.mode(modes.get(i));
             dbs.documentdb(db);
         }
-        String attributesCfg = "file:src/test/java/com/yahoo/prelude/searcher/test/validate_sorting.cfg";
-        return new ValidateSortingSearcher(new ClusterConfig(clusterCfg),
-                                           ConfigGetter.getConfig(AttributesConfig.class, attributesCfg),
-                                           dbs.build());
+        return new ValidateSortingSearcher(new ClusterConfig(clusterCfg), attributesConfig, dbs.build());
     }
 
     private static Result featureSearch(Searcher searcher, SchemaInfo schemaInfo, String query) {

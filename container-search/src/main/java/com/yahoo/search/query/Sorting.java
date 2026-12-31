@@ -7,6 +7,7 @@ import com.ibm.icu.util.ULocale;
 import com.yahoo.prelude.IndexFacts;
 import com.yahoo.processing.IllegalInputException;
 import com.yahoo.search.Query;
+import com.yahoo.text.Text;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -73,15 +74,19 @@ public class Sorting implements Cloneable {
             if (orderMarker == '+' || orderMarker == '-') {
                 tokenizer.step();
             }
-            var functionName = tokenizer.token();
+            var field = tokenizer.fieldReference();
             var inMissing = false;
-            if (tokenizer.peek() == '(' && MISSING.equalsIgnoreCase(functionName)) {
+            if (tokenizer.peek() == '(' && field.mapKey() == null && MISSING.equalsIgnoreCase(field.name())) {
                 inMissing = true;
                 tokenizer.step();
-                functionName = tokenizer.token();
+                field = tokenizer.fieldReference();
             }
             AttributeSorter sorter;
             if (tokenizer.peek() == '(') {
+                var functionName = field.name();
+                if (field.mapKey() != null) {
+                    throw new IllegalInputException("Map key is not allowed on sort function '" + functionName + "' in '" + rawSortSpec + "'");
+                }
                 tokenizer.step();
                 if (FEATURE.equalsIgnoreCase(functionName)) {
                     if (inMissing) {
@@ -90,13 +95,15 @@ public class Sorting implements Cloneable {
                     sorter = new FeatureSorter(tokenizer.token());
                     tokenizer.expectChar(')');
                 } else if (LOWERCASE.equalsIgnoreCase(functionName)) {
-                    sorter = new LowerCaseSorter(canonic(tokenizer.token(), indexFacts));
+                    field = tokenizer.fieldReference();
+                    sorter = new LowerCaseSorter(canonic(field.name(), indexFacts));
                     tokenizer.expectChar(')');
                 } else if (RAW.equalsIgnoreCase(functionName)) {
-                    sorter = new RawSorter(canonic(tokenizer.token(), indexFacts));
+                    field = tokenizer.fieldReference();
+                    sorter = new RawSorter(canonic(field.name(), indexFacts));
                     tokenizer.expectChar(')');
                 } else if (UCA.equalsIgnoreCase(functionName)) {
-                    var attrName = tokenizer.token();
+                    field = tokenizer.fieldReference();
                     if (tokenizer.expectChars(',', ')') == ',') {
                         UcaSorter.Strength strength = UcaSorter.Strength.UNDEFINED;
                         var locale = tokenizer.token();
@@ -117,9 +124,9 @@ public class Sorting implements Cloneable {
                                 throw new IllegalInputException("Unknown collation strength: '" + s + "' in '" + rawSortSpec + "'");
                             }
                         }
-                        sorter = new UcaSorter(canonic(attrName, indexFacts), locale, strength);
+                        sorter = new UcaSorter(canonic(field.name(), indexFacts), locale, strength);
                     } else {
-                        sorter = new UcaSorter(canonic(attrName, indexFacts));
+                        sorter = new UcaSorter(canonic(field.name(), indexFacts));
                     }
                 } else {
                     if (functionName.isEmpty()) {
@@ -129,8 +136,9 @@ public class Sorting implements Cloneable {
                     }
                 }
             } else {
-                sorter = new AttributeSorter(canonic(functionName, indexFacts));
+                sorter = new AttributeSorter(canonic(field.name(), indexFacts));
             }
+            sorter.setMapKey(field.mapKey());
             Order order = Order.UNDEFINED;
             if (orderMarker == '+' || orderMarker == '-') {
                 // Override in sortspec
@@ -188,7 +196,7 @@ public class Sorting implements Cloneable {
             } else {
                 sb.append("+");
             }
-            sb.append(spec.getFieldName());
+            sb.append(spec.getSorter().fieldReference());
             space = " ";
         }
         return sb.toString();
@@ -255,6 +263,7 @@ public class Sorting implements Cloneable {
         private static final Pattern legalAttributeName = Pattern.compile("[\\[]*[a-zA-Z_][\\.a-zA-Z0-9_-]*[\\]]*");
 
         private String fieldName;
+        private String mapKey = null;
 
         public AttributeSorter(String fieldName) {
             if ( ! legalAttributeName.matcher(fieldName).matches())
@@ -265,21 +274,39 @@ public class Sorting implements Cloneable {
         public String getName() { return fieldName; }
         public void setName(String fieldName) { this.fieldName = fieldName; }
 
+        /** Returns the key of the map entry to sort by the value of, or null if this does not sort by a map entry */
+        public String getMapKey() { return mapKey; }
+
+        /** Sets the key of the map entry to sort by the value of, or null to sort by the field itself */
+        public void setMapKey(String mapKey) {
+            if (mapKey != null && ! Text.isValidTextString(mapKey)) // content nodes would look up a different key
+                throw new IllegalInputException("Illegal map key for sorting by field '" + fieldName + "': Not a valid text string");
+            this.mapKey = mapKey;
+        }
+
+        /** Returns the field name, followed by the map key if there is one: m{"k"} */
+        String fieldReference() {
+            if (mapKey == null) return fieldName;
+            var b = new StringBuilder(fieldName).append('{');
+            MissingValueSettings.appendQuoted(b, mapKey);
+            return b.append('}').toString();
+        }
+
         /** Returns the serial form of this which contains all information needed to reconstruct this sorter */
-        public String toSerialForm() { return fieldName; }
+        public String toSerialForm() { return fieldReference(); }
 
         @Override
         public String toString() { return toSerialForm(); }
 
         @Override
-        public int hashCode() { return fieldName.hashCode(); }
+        public int hashCode() { return 31 * fieldName.hashCode() + Objects.hashCode(mapKey); }
 
         @Override
         public boolean equals(Object other) {
             if (!(other instanceof AttributeSorter sorter) || getClass() != sorter.getClass()) {
                 return false;
             }
-            return sorter.fieldName.equals(fieldName);
+            return sorter.fieldName.equals(fieldName) && Objects.equals(sorter.mapKey, mapKey);
         }
 
         @Override
@@ -318,7 +345,7 @@ public class Sorting implements Cloneable {
         public LowerCaseSorter(String fieldName) { super(fieldName); }
 
         @Override
-        public String toSerialForm() { return "lowercase(" + getName() + ')'; }
+        public String toSerialForm() { return "lowercase(" + fieldReference() + ')'; }
 
         @Override
         public int hashCode() { return 1 + 3*super.hashCode(); }
@@ -352,6 +379,12 @@ public class Sorting implements Cloneable {
             if ( ! SCHEMA_IDENTIFIER.matcher(fieldName).matches())
                 throw new IllegalInputException("Illegal feature name '" + fieldName + "' for sorting. Requires '" + SCHEMA_IDENTIFIER.pattern() + "'");
             return fieldName;
+        }
+
+        @Override
+        public void setMapKey(String mapKey) {
+            if (mapKey != null)
+                throw new IllegalInputException("Cannot use a map key with feature(...) sorting");
         }
 
         @Override
@@ -417,7 +450,7 @@ public class Sorting implements Cloneable {
 
         @Override
         public String toSerialForm() {
-            return "uca(" + getName() + ',' + locale + ',' +
+            return "uca(" + fieldReference() + ',' + locale + ',' +
                    ((strength != Strength.UNDEFINED) ? strength.toString() : "PRIMARY") + ')';
         }
 
@@ -658,6 +691,9 @@ public class Sorting implements Cloneable {
 
     }
 
+    /** The name of a field, and the map key following it, or null if there is none. */
+    private record FieldReference(String name, String mapKey) { }
+
     private static class Tokenizer {
         private String spec;
         private int pos;
@@ -679,6 +715,22 @@ public class Sorting implements Cloneable {
                 ++pos;
             }
             return spec.substring(oldPos, pos);
+        }
+
+        /** Returns the field name at this position, and the map key if it is followed by one: m{"k"} */
+        FieldReference fieldReference() {
+            var start = pos;
+            var name = token();
+            var brace = name.indexOf('{');
+            if (brace < 0) return new FieldReference(name, null);
+            pos = start + brace;
+            if (brace == 0) {
+                throw new IllegalInputException("Expected a field name before '{' at " + spec());
+            }
+            step();
+            var mapKey = dequoteString();
+            expectChar('}');
+            return new FieldReference(name.substring(0, brace), mapKey);
         }
 
         boolean valid() {

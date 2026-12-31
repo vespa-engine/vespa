@@ -53,11 +53,11 @@ public class FieldComparator extends ChainableComparator {
     @Override
     public int compare(Hit first, Hit second) {
         for (Sorting.FieldOrder fieldOrder : sorting.fieldOrders() ) {
-            if (fieldOrder.getSorter() instanceof Sorting.FeatureSorter) {
+            if (fieldOrder.getSorter() instanceof Sorting.FeatureSorter || fieldOrder.getSorter().getMapKey() != null) {
                 if (first instanceof HitGroup && second instanceof HitGroup)
-                    continue; // features are calculated per document, so groups have no value for them
+                    continue; // features and map values belong to documents, so groups have no value for them
                 throw new IllegalInputException(
-                        "Cannot sort hits by feature(" + fieldOrder.getFieldName() + ") without backend sort data");
+                        "Cannot sort hits by " + fieldOrder.getSorter().toSerialForm() + " without backend sort data");
             }
             String fieldName = fieldOrder.getFieldName();
             Object a = getField(first,fieldName);

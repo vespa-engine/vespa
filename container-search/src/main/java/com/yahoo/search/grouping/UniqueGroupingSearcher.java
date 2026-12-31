@@ -144,6 +144,10 @@ public class UniqueGroupingSearcher extends Searcher {
                 throw new IllegalInputException(
                         "Cannot use unique grouping with feature(...) sorting");
             }
+            if (fieldOrder.getSorter().getMapKey() != null) {
+                throw new IllegalInputException(
+                        "Cannot use unique grouping with sorting by a map key");
+            }
         }
     }
 

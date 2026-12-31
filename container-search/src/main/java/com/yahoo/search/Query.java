@@ -927,6 +927,10 @@ public class Query extends com.yahoo.processing.Request implements Cloneable {
                    .append("\"}]");
             }
             yql.append(maybeQuote(f.getFieldName()));
+            String mapKey = f.getSorter().getMapKey();
+            if (mapKey != null) {
+                VespaSerializer.escape(mapKey, yql.append("{\"")).append("\"}");
+            }
             if (f.getSortOrder() == Order.DESCENDING) {
                 yql.append(" desc");
             }

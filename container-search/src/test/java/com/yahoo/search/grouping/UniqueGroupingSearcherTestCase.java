@@ -54,16 +54,28 @@ public class UniqueGroupingSearcherTestCase {
     }
 
     @Test
-    void testRejectFeatureSortingFromYql() {
+    void testRejectMapKeySorting() {
+        var e = assertThrows(IllegalArgumentException.class,
+                             () -> search("?query=foo&unique=fingerprint&sorting=-m%7B%22k%22%7D", new MockResultProvider(0, false)));
+        assertEquals("Cannot use unique grouping with sorting by a map key", Exceptions.toMessageString(e));
+    }
+
+    @Test
+    void testRejectSortingFromYql() {
+        assertYqlSortingIsRejected("{function: \"feature\"}foo", "Cannot use unique grouping with feature(...) sorting");
+        assertYqlSortingIsRejected("m{\"k\"}", "Cannot use unique grouping with sorting by a map key");
+    }
+
+    private static void assertYqlSortingIsRejected(String orderBy, String expectedError) {
         // The YQL is parsed after UniqueGroupingSearcher has looked at the sorting
         var chain = new Chain<Searcher>(new UniqueGroupingSearcher(), new MinimalQueryInserter(),
                                         new MockResultProvider(0, true).addGroupList(new GroupList("fingerprint")));
         var query = new Query.Builder().build();
         query.properties().set("unique", "fingerprint");
-        query.properties().set("yql", "select * from sources * where true order by {function: \"feature\"}foo");
+        query.properties().set("yql", "select * from sources * where true order by " + orderBy);
         var e = assertThrows(IllegalArgumentException.class,
                              () -> new Execution(chain, Execution.Context.createContextStub()).search(query));
-        assertEquals("Cannot use unique grouping with feature(...) sorting", Exceptions.toMessageString(e));
+        assertEquals(expectedError, Exceptions.toMessageString(e));
         assertEquals(10, query.getHits()); // restored, as the query is used to log the request
     }
 
