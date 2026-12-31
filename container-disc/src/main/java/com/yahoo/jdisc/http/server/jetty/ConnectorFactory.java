@@ -147,6 +147,11 @@ public class ConnectorFactory {
         httpConfig.setRequestHeaderSize(connectorConfig.requestHeaderSize());
         httpConfig.setResponseHeaderSize(connectorConfig.responseHeaderSize());
         httpConfig.addComplianceViolationListener(new HttpComplianceViolationListener(metric));
+        // By default, Jetty only notifies listeners about violations it allows (i.e. violations permitted by
+        // the configured compliance mode, where the request is processed as normal). Also notify about violations
+        // it rejects (i.e. not permitted by the compliance mode, where Jetty responds with 400 Bad Request).
+        // HttpComplianceViolationListener.isCounted() decides which of these to count in the metric.
+        httpConfig.setNotifyForbiddenComplianceViolations(true);
 
         // Disable use of ByteBuffer.allocateDirect()
         httpConfig.setUseInputDirectByteBuffers(false);
@@ -277,7 +282,25 @@ public class ConnectorFactory {
         @Override public ComplianceViolation.Listener initialize() { return new PerRequestListener(metric); }
 
         @Override
-        public void onComplianceViolation(ComplianceViolation.Event e) { report(metric, e); }
+        public void onComplianceViolation(ComplianceViolation.Event e) { if (isCounted(e)) report(metric, e); }
+
+        /**
+         * Decides whether a violation is counted in the metric. {@link ComplianceViolation.Event#allowed()} is true when
+         * the configured compliance mode permits the violation and Jetty processes the request as normal, and false when
+         * Jetty rejects the request with 400 Bad Request.
+         * <ul>
+         *   <li>URI violations are counted only when rejected. Vespa uses {@link UriCompliance#LEGACY}, which allows many
+         *       harmless violations, e.g. an encoded slash (%2F) in a path, which the feed client and CLI use for document IDs
+         *       containing a slash. Counting those would be noise.</li>
+         *   <li>Other (HTTP) violations are counted only when allowed, i.e. when a client breaks the spec and the request
+         *       is still processed.</li>
+         * </ul>
+         * This keeps the meaning the metric had with Jetty 12.0, which only notified listeners about rejected URI violations
+         * and allowed HTTP violations.
+         */
+        private static boolean isCounted(ComplianceViolation.Event e) {
+            return e.violation() instanceof UriCompliance.Violation ? ! e.allowed() : e.allowed();
+        }
 
         private static void report(Metric metric, ComplianceViolation.Event e) {
             log.fine(() -> Text.format("Compliance violation: mode=%s, violation=%s", e.mode().getName(), e.violation().getName()));
@@ -294,7 +317,7 @@ public class ConnectorFactory {
 
             @Override
             public void onComplianceViolation(ComplianceViolation.Event e) {
-                if (reported.add(e.violation())) report(metric, e);
+                if (isCounted(e) && reported.add(e.violation())) report(metric, e);
             }
 
             @Override public void onRequestEnd(Attributes request) { reported.clear(); }
