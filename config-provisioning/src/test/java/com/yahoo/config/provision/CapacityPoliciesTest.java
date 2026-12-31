@@ -52,8 +52,18 @@ public class CapacityPoliciesTest {
         }
 
         {
-            int contentNodes = 1000;
+            int contentNodes = 200;
             assertClusterControllerMemory(2.3, contentNodes, clusterSpec);
+        }
+
+        {
+            int contentNodes = 370;
+            assertClusterControllerMemory(2.9, contentNodes, clusterSpec);
+        }
+
+        {
+            int contentNodes = 1000;
+            assertClusterControllerMemory(5.5, contentNodes, clusterSpec);
         }
     }
 
