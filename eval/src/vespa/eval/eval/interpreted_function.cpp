@@ -14,8 +14,8 @@
 #include <vespa/eval/eval/llvm/compile_cache.h>
 #include <vespa/vespalib/util/benchmark_timer.h>
 #include <vespa/vespalib/util/classname.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <set>
 
 namespace vespalib::eval {
@@ -145,7 +145,7 @@ Function::Issues InterpretedFunction::detect_issues(const Function& function) {
             if (auto lambda = get_simple_lambda(node)) {
                 auto inner_issues = CompiledFunction::detect_issues(*lambda);
                 if (inner_issues) {
-                    auto ctx = make_string("within %s simple lambda", getClassName(node).c_str());
+                    auto ctx = std::format("within {} simple lambda", getClassName(node));
                     issues.add_nested_issues(ctx, inner_issues);
                 }
             }
@@ -153,7 +153,7 @@ Function::Issues InterpretedFunction::detect_issues(const Function& function) {
             if (auto lambda = get_complex_lambda(node)) {
                 auto inner_issues = InterpretedFunction::detect_issues(*lambda);
                 if (inner_issues) {
-                    auto ctx = make_string("within %s complex lambda", getClassName(node).c_str());
+                    auto ctx = std::format("within {} complex lambda", getClassName(node));
                     issues.add_nested_issues(ctx, inner_issues);
                 }
             }

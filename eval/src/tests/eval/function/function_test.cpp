@@ -8,8 +8,8 @@
 #include <vespa/eval/eval/test/gen_spec.h>
 #include <vespa/eval/eval/value_codec.h>
 #include <vespa/vespalib/gtest/gtest.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
+#include <format>
 #include <set>
 
 using namespace vespalib::eval;
@@ -146,9 +146,9 @@ TEST(FunctionTest, require_that_strings_are_parsed_and_dumped_correctly) {
     EXPECT_TRUE(verify_string(">\r<", "\">\\r<\""));
     EXPECT_TRUE(verify_string(">\f<", "\">\\f<\""));
     for (int c = 0; c < 256; ++c) {
-        std::string raw_expr = vespalib::make_string("\"%c\"", c);
-        std::string hex_expr = vespalib::make_string("\"\\x%02x\"", c);
-        std::string raw_str = vespalib::make_string("%c", c);
+        auto raw_expr = std::format("\"{}\"", static_cast<char>(c));
+        auto hex_expr = std::format("\"\\x{:02x}\"", c);
+        auto raw_str = std::format("{}", static_cast<char>(c));
         EXPECT_EQ(raw_str, as_string(*Function::parse(params, hex_expr)));
         if (c != 0 && c != '\"' && c != '\\') {
             EXPECT_EQ(raw_str, as_string(*Function::parse(params, raw_expr)));
@@ -169,7 +169,7 @@ TEST(FunctionTest, require_that_strings_are_parsed_and_dumped_correctly) {
             EXPECT_EQ("\"\\f\"", Function::parse(params, hex_expr)->dump());
         } else if ((c >= 32) && (c <= 126)) {
             if (c >= 'a' && c <= 'z' && c != 't' && c != 'n' && c != 'r' && c != 'f') {
-                EXPECT_TRUE(Function::parse(params, vespalib::make_string("\"\\%c\"", c))->has_error());
+                EXPECT_TRUE(Function::parse(params, std::format("\"\\{}\"", static_cast<char>(c)))->has_error());
             }
             EXPECT_EQ(raw_expr, Function::parse(params, hex_expr)->dump());
         } else {

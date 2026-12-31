@@ -26,6 +26,8 @@
 
 #include <vespa/vespalib/objects/visit.hpp>
 
+#include <format>
+
 #include <vespa/log/log.h>
 LOG_SETUP(".eval.eval.tensor_function");
 
@@ -47,7 +49,7 @@ void TensorFunction::visit_children(vespalib::ObjectVisitor& visitor) const {
     std::vector<vespalib::eval::TensorFunction::Child::CREF> children;
     push_children(children);
     for (size_t i = 0; i < children.size(); ++i) {
-        std::string name = vespalib::make_string("children[%zu]", i);
+        auto name = std::format("children[{}]", i);
         ::visit(visitor, name, children[i].get().get());
     }
 }

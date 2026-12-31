@@ -7,7 +7,6 @@
 #include <vespa/eval/eval/hamming_distance.h>
 #include <vespa/eval/eval/node_traverser.h>
 #include <vespa/eval/eval/node_visitor.h>
-#include <vespa/vespalib/util/stringfmt.h>
 
 #include <llvm/ExecutionEngine/ExecutionEngine.h>
 #include <llvm/IR/DataLayout.h>
@@ -29,6 +28,7 @@
 
 #include <llvm/Support/ManagedStatic.h>
 
+#include <format>
 #include <limits>
 
 #if LLVM_VERSION_MAJOR < 18
@@ -610,7 +610,7 @@ LLVMWrapper::LLVMWrapper() : _context(), _module(), _engine(), _functions(), _fo
 size_t LLVMWrapper::make_function(size_t num_params, PassParams pass_params, const Node& root,
                                   const gbdt::Optimize::Chain& forest_optimizers) {
     size_t          function_id = _functions.size();
-    FunctionBuilder builder(*_context, *_module, vespalib::make_string("f%zu", function_id), num_params, pass_params,
+    FunctionBuilder builder(*_context, *_module, std::format("f{}", function_id), num_params, pass_params,
                             forest_optimizers, _forests, _plugin_state);
     builder.build_root(root);
     _functions.push_back(builder.build());
@@ -619,8 +619,8 @@ size_t LLVMWrapper::make_function(size_t num_params, PassParams pass_params, con
 
 size_t LLVMWrapper::make_forest_fragment(size_t num_params, const std::vector<const Node*>& fragment) {
     size_t          function_id = _functions.size();
-    FunctionBuilder builder(*_context, *_module, vespalib::make_string("f%zu", function_id), num_params,
-                            PassParams::ARRAY, gbdt::Optimize::none, _forests, _plugin_state);
+    FunctionBuilder builder(*_context, *_module, std::format("f{}", function_id), num_params, PassParams::ARRAY,
+                            gbdt::Optimize::none, _forests, _plugin_state);
     builder.build_forest_fragment(fragment);
     _functions.push_back(builder.build());
     return function_id;
