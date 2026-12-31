@@ -11,6 +11,7 @@ import com.yahoo.io.IOUtils;
 import com.yahoo.tensor.Tensor;
 import com.yahoo.text.Text;
 import com.yahoo.yolean.Exceptions;
+import onnx.Onnx;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -27,6 +28,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executors;
@@ -43,6 +45,8 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import org.junit.jupiter.api.function.ThrowingSupplier;
 
@@ -592,6 +596,93 @@ class TritonOnnxRuntimeTest {
         } finally {
             runtime.deconstruct();
         }
+    }
+
+    // ONNX Runtime reports running out of memory with different errors with and without a memory arena.
+    @Test
+    void request_that_runs_out_of_memory_fails_with_a_clear_message(@TempDir Path directory) throws Exception {
+        var model = Files.write(directory.resolve("filled_tensor.onnx"), filledTensorModel().toByteArray()).toString();
+        var configWithArena = Files.writeString(directory.resolve("config.pbtxt"), """
+                platform: "onnxruntime_onnx"
+                instance_group { count: 1 kind: KIND_CPU }
+                parameters { key: "enable_mem_arena" value { string_value: "1" } }
+                """);
+        var withoutArena = optsBuilder.build();
+        var withArena = withoutArena.toBuilder().setModelConfigOverride(Optional.of(configWithArena)).build();
+
+        var small = Map.of("sizes", Tensor.from("tensor<double>(d0[3]):[2, 3, 4]"));
+        // 4 PB, which is more than the address space of a process
+        var tooLarge = Map.of("sizes", Tensor.from("tensor<double>(d0[3]):[100000, 100000, 100000]"));
+
+        var runtime = createRuntime();
+        try {
+            for (var opts : List.of(withoutArena, withArena)) {
+                try (var evaluator = runtime.evaluatorOf(model, opts)) {
+                    var expected = evaluator.evaluate(small, "filled");
+                    assertEquals(24, expected.size());
+
+                    var exception = assertThrows(TritonException.class, () -> evaluator.evaluate(tooLarge, "filled"));
+                    assertTrue(exception.getMessage().startsWith("Not enough memory for inference with ONNX model"),
+                               Exceptions.toMessageString(exception));
+
+                    assertEquals(expected, evaluator.evaluate(small, "filled"));
+                }
+            }
+        } finally {
+            runtime.deconstruct();
+        }
+    }
+
+    @Test
+    void running_out_of_memory_leaves_all_models_loaded(@TempDir Path directory) throws Exception {
+        var model = Files.write(directory.resolve("filled_tensor.onnx"), filledTensorModel().toByteArray()).toString();
+        var otherModel = Files.copy(Path.of(model), directory.resolve("other.onnx")).toString();
+        var small = Map.of("sizes", Tensor.from("tensor<double>(d0[3]):[2, 3, 4]"));
+        var tooLarge = Map.of("sizes", Tensor.from("tensor<double>(d0[3]):[100000, 100000, 100000]"));
+
+        var config = testConfig(TritonConfig.ModelControlMode.EXPLICIT, false);
+        var repositoryClient = spy(new TritonModelRepositoryClient(config));
+        var runtime = new TritonOnnxRuntime(config, new TritonOnnxClient(config), repositoryClient);
+        try (var evaluator = runtime.evaluatorOf(model, optsBuilder.build());
+             var otherEvaluator = runtime.evaluatorOf(otherModel, optsBuilder.build())) {
+            var expected = evaluator.evaluate(small, "filled");
+            clearInvocations(repositoryClient);
+
+            assertThrows(TritonException.class, () -> evaluator.evaluate(tooLarge, "filled"));
+
+            assertEquals(expected, evaluator.evaluate(small, "filled"));
+            assertEquals(expected, otherEvaluator.evaluate(small, "filled"));
+            verifyNoInteractions(repositoryClient);
+        } finally {
+            runtime.deconstruct();
+        }
+    }
+
+    /**
+     * A model that returns a tensor of zeros with the sizes in its input.
+     * A small inference request can therefore need any amount of memory.
+     */
+    private static Onnx.ModelProto filledTensorModel() {
+        var sizes = Onnx.TensorShapeProto.newBuilder().addDim(Onnx.TensorShapeProto.Dimension.newBuilder().setDimValue(3));
+        var filled = Onnx.TensorShapeProto.newBuilder();
+        for (var name : List.of("a", "b", "c"))
+            filled.addDim(Onnx.TensorShapeProto.Dimension.newBuilder().setDimParam(name));
+
+        var graph = Onnx.GraphProto.newBuilder().setName("filled_tensor")
+                .addNode(Onnx.NodeProto.newBuilder().setOpType("ConstantOfShape").addInput("sizes").addOutput("filled"))
+                .addInput(valueInfo("sizes", Onnx.TensorProto.DataType.INT64, sizes))
+                .addOutput(valueInfo("filled", Onnx.TensorProto.DataType.FLOAT, filled));
+        return Onnx.ModelProto.newBuilder()
+                .setIrVersion(8)
+                .addOpsetImport(Onnx.OperatorSetIdProto.newBuilder().setVersion(13))
+                .setGraph(graph)
+                .build();
+    }
+
+    private static Onnx.ValueInfoProto valueInfo(String name, Onnx.TensorProto.DataType elementType,
+                                                 Onnx.TensorShapeProto.Builder shape) {
+        var type = Onnx.TypeProto.Tensor.newBuilder().setElemType(elementType.getNumber()).setShape(shape);
+        return Onnx.ValueInfoProto.newBuilder().setName(name).setType(Onnx.TypeProto.newBuilder().setTensorType(type)).build();
     }
 
     private static Tensor documents(int rows) {

@@ -11,6 +11,7 @@ import static com.yahoo.container.protect.Error.INTERNAL_SERVER_ERROR;
 import static com.yahoo.container.protect.Error.INVALID_QUERY_PARAMETER;
 import static com.yahoo.container.protect.Error.NOT_FOUND;
 import static com.yahoo.container.protect.Error.NO_BACKENDS_IN_SERVICE;
+import static com.yahoo.container.protect.Error.OVERLOADED;
 import static com.yahoo.container.protect.Error.TIMEOUT;
 import static com.yahoo.container.protect.Error.UNAUTHORIZED;
 
@@ -231,6 +232,8 @@ public final class VespaHeaders {
             return new Tuple2<>(true, Response.Status.SERVICE_UNAVAILABLE);
         if (error.getCode() == TIMEOUT.code)
             return new Tuple2<>(true, Response.Status.GATEWAY_TIMEOUT);
+        if (error.getCode() == OVERLOADED.code)
+            return new Tuple2<>(true, Response.Status.TOO_MANY_REQUESTS);
         if (error.getCode() == BACKEND_COMMUNICATION_ERROR.code)
             return new Tuple2<>(true, Response.Status.SERVICE_UNAVAILABLE);
         if (error.getCode() == ILLEGAL_QUERY.code)

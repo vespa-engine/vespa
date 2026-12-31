@@ -9,6 +9,7 @@ import com.yahoo.component.provider.ComponentRegistry;
 import com.yahoo.container.jdisc.HttpRequest;
 import com.yahoo.container.jdisc.HttpResponse;
 import com.yahoo.container.jdisc.ThreadedHttpRequestHandler;
+import com.yahoo.language.process.OverloadException;
 import com.yahoo.language.process.TimeoutException;
 import com.yahoo.searchlib.rankingexpression.ExpressionFunction;
 import com.yahoo.slime.Cursor;
@@ -86,6 +87,8 @@ public class ModelsEvaluationHandler extends ThreadedHttpRequestHandler {
 
         } catch (TimeoutException e) {
             return new ErrorResponse(504, Exceptions.toMessageString(e));
+        } catch (OverloadException e) {
+            return new ErrorResponse(429, Exceptions.toMessageString(e));
         } catch (IllegalArgumentException e) {
             return new ErrorResponse(404, Exceptions.toMessageString(e));
         } catch (IllegalStateException e) { // On missing bindings

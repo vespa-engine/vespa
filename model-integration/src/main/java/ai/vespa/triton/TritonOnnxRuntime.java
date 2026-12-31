@@ -98,6 +98,8 @@ public class TritonOnnxRuntime extends AbstractComponent implements OnnxRuntime 
     // it guards the reference counts and serializes load and cleanup of the same model.
     private final ConcurrentMap<String, TritonModelResource> modelResources = new ConcurrentHashMap<>();
 
+    private final TritonOnnxOutOfMemoryRecovery outOfMemoryRecovery = new TritonOnnxOutOfMemoryRecovery();
+
     // A model loaded in Triton, reference counted by the evaluators using it.
     // When the count reaches zero, the model is unloaded and its files are deleted.
     // Not using AbstractResource because it has its own synchronization mechanism that can create a deadlock
@@ -152,7 +154,8 @@ public class TritonOnnxRuntime extends AbstractComponent implements OnnxRuntime 
         var modelReference = referenceModel(modelName, modelPath, resolvedOptions, pooling);
 
         try {
-            OnnxEvaluator evaluator = new TritonOnnxEvaluator(modelName, modelReference, onnxClient, repositoryClient, isModelControlExplicit, pooling);
+            OnnxEvaluator evaluator = new TritonOnnxEvaluator(modelName, modelReference, onnxClient, repositoryClient,
+                                                              isModelControlExplicit, pooling, outOfMemoryRecovery);
 
             if (options.padding().isPresent() && shouldPadForBatching(modelPath, resolvedOptions,
                     () -> hasNonZeroMaxBatchSize(modelName).orElseGet(() -> hasDynamicFirstDimension(modelPath))))

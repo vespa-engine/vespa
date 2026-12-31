@@ -8792,6 +8792,7 @@
       "public static com.yahoo.search.result.ErrorMessage createBackendCommunicationError(java.lang.String)",
       "public static com.yahoo.search.result.ErrorMessage createNoAnswerWhenPingingNode(java.lang.String)",
       "public static com.yahoo.search.result.ErrorMessage createTimeout(java.lang.String)",
+      "public static com.yahoo.search.result.ErrorMessage createOverloaded(java.lang.String)",
       "public static com.yahoo.search.result.ErrorMessage createEmptyDocsums(java.lang.String)",
       "public static com.yahoo.search.result.ErrorMessage createUnauthorized(java.lang.String)",
       "public static com.yahoo.search.result.ErrorMessage createForbidden(java.lang.String)",

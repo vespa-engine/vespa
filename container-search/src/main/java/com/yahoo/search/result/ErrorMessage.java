@@ -14,6 +14,7 @@ import static com.yahoo.container.protect.Error.INVALID_QUERY_TRANSFORMATION;
 import static com.yahoo.container.protect.Error.NOT_FOUND;
 import static com.yahoo.container.protect.Error.NO_ANSWER_WHEN_PINGING_NODE;
 import static com.yahoo.container.protect.Error.NO_BACKENDS_IN_SERVICE;
+import static com.yahoo.container.protect.Error.OVERLOADED;
 import static com.yahoo.container.protect.Error.REQUEST_TOO_LARGE;
 import static com.yahoo.container.protect.Error.RESULT_HAS_ERRORS;
 import static com.yahoo.container.protect.Error.SERVER_IS_MISCONFIGURED;
@@ -133,6 +134,11 @@ public class ErrorMessage extends com.yahoo.processing.request.ErrorMessage {
     /** Creates an error indicating that a request to a backend timed out. */
     public static ErrorMessage createTimeout(String detailedMessage) {
         return new ErrorMessage(timeoutCode, "Timed out", detailedMessage);
+    }
+
+    /** Creates an error indicating that a request was rejected because of overload, and may succeed later. */
+    public static ErrorMessage createOverloaded(String detailedMessage) {
+        return new ErrorMessage(OVERLOADED.code, "Overloaded", detailedMessage);
     }
 
     public static final int emptyDocsumsCode = Error.EMPTY_DOCUMENTS.code;

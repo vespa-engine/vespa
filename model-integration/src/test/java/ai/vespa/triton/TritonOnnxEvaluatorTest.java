@@ -52,7 +52,7 @@ class TritonOnnxEvaluatorTest {
         try (var tritonClient = createTritonClient(); var repositoryClient = createRepositoryClient()) {
             repositoryClient.loadModel(MASKED_MODEL_NAME);
             var modelReference = mock(ResourceReference.class);
-            var unpadded = new TritonOnnxEvaluator(MASKED_MODEL_NAME, modelReference, tritonClient, repositoryClient, false, Optional.empty());
+            var unpadded = new TritonOnnxEvaluator(MASKED_MODEL_NAME, modelReference, tritonClient, repositoryClient, false, Optional.empty(), new TritonOnnxOutOfMemoryRecovery());
             var padded = OnnxPadder.of(OnnxPadderOptions.of(List.of(8, 16)), unpadded, MASKED_MODEL_NAME);
             assertTrue(padded instanceof OnnxPadder, "Verified with a sample at construction");
 
@@ -73,7 +73,7 @@ class TritonOnnxEvaluatorTest {
         try (var tritonClient = createTritonClient(); var repositoryClient = createRepositoryClient()) {
             repositoryClient.loadModel(MODEL_NAME);
             var modelReference = mock(ResourceReference.class);
-            var evaluator = new TritonOnnxEvaluator(MODEL_NAME, modelReference, tritonClient, repositoryClient, false, Optional.empty());
+            var evaluator = new TritonOnnxEvaluator(MODEL_NAME, modelReference, tritonClient, repositoryClient, false, Optional.empty(), new TritonOnnxOutOfMemoryRecovery());
 
             var inputIds = Tensor.from(
                     "tensor<float>(d0[1],d1[5]):{{d0:0,d1:0}:1.0, {d0:0,d1:1}:2.0, {d0:0,d1:2}:3.0, {d0:0,d1:3}:4.0,"
@@ -113,7 +113,7 @@ class TritonOnnxEvaluatorTest {
         try (var tritonClient = createTritonClient(); var repositoryClient = createRepositoryClient()) {
             repositoryClient.loadModel(MODEL_NAME);
             var modelReference = mock(ResourceReference.class);
-            var evaluator = new TritonOnnxEvaluator(MODEL_NAME, modelReference, tritonClient, repositoryClient, false, Optional.empty());
+            var evaluator = new TritonOnnxEvaluator(MODEL_NAME, modelReference, tritonClient, repositoryClient, false, Optional.empty(), new TritonOnnxOutOfMemoryRecovery());
 
             var inputs = Map.of(
                     "input_ids",      Tensor.from("tensor<float>(d0[1],d1[5]):[1.0, 2.0, 3.0, 4.0, 5.0]"),

@@ -23,6 +23,7 @@ import com.yahoo.container.jdisc.VespaHeaders;
 import com.yahoo.jdisc.Metric;
 import com.yahoo.jdisc.Request;
 import com.yahoo.language.process.Embedder;
+import com.yahoo.language.process.OverloadException;
 import com.yahoo.language.process.TimeoutException;
 import com.yahoo.language.provider.DefaultEmbedderProvider;
 import com.yahoo.net.AcceptHeaderMatcher;
@@ -204,6 +205,8 @@ public class SearchHandler extends LoggingRequestHandler {
                 return illegalQueryResponse(request, e);
             } catch (TimeoutException e) {
                 return timeoutResponse(request, e);
+            } catch (OverloadException e) {
+                return errorResponse(request, ErrorMessage.createOverloaded(Exceptions.toMessageString(e)));
             } catch (RuntimeException e) { // Make sure we generate a valid response even on unexpected errors
                 log.log(Level.WARNING, "Failed handling " + request, e);
                 return internalServerErrorResponse(request, e);
@@ -460,6 +463,8 @@ public class SearchHandler extends LoggingRequestHandler {
             return new Result(query, error);
         } catch (TimeoutException e) {
             return new Result(query, ErrorMessage.createTimeout(Exceptions.toMessageString(e)));
+        } catch (OverloadException e) {
+            return new Result(query, ErrorMessage.createOverloaded(Exceptions.toMessageString(e)));
         } catch (Exception e) {
             log(request, query, e);
             return new Result(query, ErrorMessage.createUnspecifiedError("Failed: " +

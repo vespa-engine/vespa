@@ -43,6 +43,15 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
 @Beta
 public class TritonOnnxClient implements AutoCloseable {
 
+    // ONNX Runtime has no error code for running out of memory, so these texts from its messages identify the error.
+    // CUDA libraries report the error with a code of their own.
+    private static final List<String> OUT_OF_MEMORY_TEXTS = List.of(
+            "Failed to allocate memory for requested buffer", // The arena that ONNX Runtime allocates tensors from
+            "is smaller than requested bytes of", // The same arena, when it reaches a configured memory limit
+            "std::bad_alloc", // Allocation on the CPU without an arena
+            "CUDA failure 2:", // cudaErrorMemoryAllocation
+            "CUBLAS failure 3:"); // CUBLAS_STATUS_ALLOC_FAILED
+
     private final GRPCInferenceServiceGrpc.GRPCInferenceServiceBlockingV2Stub grpcInferenceStub;
     private final Duration defaultTimeout;
 
@@ -92,6 +101,12 @@ public class TritonOnnxClient implements AutoCloseable {
      */
     public static boolean isBatchingRejection(TritonException e) {
         return Exceptions.toMessageString(e).contains("does not support batching while non-zero max_batch_size");
+    }
+
+    /** Returns whether the error is Triton's ONNX Runtime backend running out of memory, on a GPU or a CPU. */
+    static boolean isOutOfMemory(TritonException e) {
+        var message = Exceptions.toMessageString(e);
+        return OUT_OF_MEMORY_TEXTS.stream().anyMatch(message::contains);
     }
 
     public Map<String, Tensor> evaluate(String modelName, ModelMetadata modelMetadata, Map<String, Tensor> inputs) {
@@ -147,7 +162,7 @@ public class TritonOnnxClient implements AutoCloseable {
                         .build()));
 
         var stub = grpcInferenceStub.withDeadlineAfter(timeout.toMillis(), MILLISECONDS);
-        var response = TritonGrpcStubs.invoke(stub, s -> s.modelInfer(requestBuilder.build()), "Failed to evaluate model");
+        var response = infer(stub, requestBuilder.build());
 
         Map<String, Tensor> outputs = new HashMap<>();
         for (int i = 0; i < response.getOutputsCount(); i++) {
@@ -161,6 +176,20 @@ public class TritonOnnxClient implements AutoCloseable {
         }
 
         return outputs;
+    }
+
+    private static GrpcService.ModelInferResponse infer(
+            GRPCInferenceServiceGrpc.GRPCInferenceServiceBlockingV2Stub stub, GrpcService.ModelInferRequest request) {
+        try {
+            return TritonGrpcStubs.invoke(stub, s -> s.modelInfer(request), "Failed to evaluate model");
+        } catch (TritonException e) {
+            if (!isOutOfMemory(e)) throw e;
+
+            var message = "Not enough memory for inference with ONNX model " + request.getModelName() +
+                          ". Reduce the input length, batch size or concurrency, or use nodes with more memory" +
+                          " (GPU memory if the model runs on a GPU)";
+            throw new TritonException(message, e);
+        }
     }
 
     @Override
