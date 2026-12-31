@@ -37,7 +37,8 @@
  * posix_fadvise(POSIX_FADV_DONTNEED) before each query. The disk index is reopened before each query.
  * Each iteration runs the same random terms with every prefetch setting, rotating the order, and
  * checks that all settings give the same hits. read_kb is the data read from disk per query
- * (read_bytes in /proc/self/io), showing how much more prefetch reads than the query needs.
+ * (read_bytes in /proc/self/io), showing how much more prefetch reads than the query needs. hints is the
+ * number of ranges prefetched per query, after merging and chunking.
  */
 
 #include <vespa/check_require.h>
@@ -320,6 +321,7 @@ struct QueryResult {
     double   search_ms = 0.0;
     uint32_t hits = 0;
     uint64_t read_bytes = 0;
+    size_t   hints = 0; // ranges passed to the kernel
     double total_ms() const noexcept { return fetch_ms + search_ms; }
 };
 
@@ -351,7 +353,7 @@ QueryResult run_query(const std::string& index_dir, const QueryConfig& cfg, cons
     { // Same as proton::matching::Query::fetchPostings().
         vespalib::alloc::WillNeedAdvisor advisor;
         bp->fetchPostings(ExecuteInfo::create(ExecuteInfo::FULL, &advisor));
-        advisor.advise();
+        result.hints = advisor.advise().ranges;
     }
     result.fetch_ms = ms_since(start);
 
@@ -382,6 +384,7 @@ struct Samples {
     std::vector<double> total;
     double              hits = 0;
     double              read_bytes = 0;
+    double              hints = 0;
 
     void add(const QueryResult& res) {
         fetch.push_back(res.fetch_ms);
@@ -389,6 +392,7 @@ struct Samples {
         total.push_back(res.total_ms());
         hits += res.hits;
         read_bytes += res.read_bytes;
+        hints += res.hints;
     }
 };
 
@@ -413,8 +417,8 @@ int run(const std::string& index_dir, const Options& opts) {
                  "read_ahead_kb={} max_io_kb={}",
                  cfg.docid_limit, num_words, op, cfg.filter, cfg.unpack, cold, advise, iterations,
                  limits.read_ahead / 1_Ki, limits.max_io / 1_Ki);
-    std::println("{:>6} {:>18} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10}", "terms", "prefetch", "fetch_p50",
-                 "search_p50", "total_p50", "total_p90", "hits_avg", "read_kb");
+    std::println("{:>6} {:>18} {:>10} {:>10} {:>10} {:>10} {:>10} {:>10} {:>8}", "terms", "prefetch", "fetch_p50",
+                 "search_p50", "total_p50", "total_p90", "hits_avg", "read_kb", "hints");
     std::mt19937_64       rnd(4711);
     std::vector<uint32_t> all_words(num_words);
     std::iota(all_words.begin(), all_words.end(), 0);
@@ -439,10 +443,10 @@ int run(const std::string& index_dir, const Options& opts) {
         }
         for (size_t s = 0; s < settings.size(); ++s) {
             const auto& smp = samples[s];
-            std::println("{:>6} {:>18} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.0f} {:>10.0f}", num_terms,
+            std::println("{:>6} {:>18} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.0f} {:>10.0f} {:>8.1f}", num_terms,
                          settings[s].name, percentile(smp.fetch, 0.5), percentile(smp.search, 0.5),
                          percentile(smp.total, 0.5), percentile(smp.total, 0.9), smp.hits / iterations,
-                         smp.read_bytes / iterations / 1_Ki);
+                         smp.read_bytes / iterations / 1_Ki, smp.hints / iterations);
         }
     }
     return 0;

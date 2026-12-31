@@ -129,10 +129,14 @@ public:
      * one page fault reads (fault_read_size: one page, or the readahead window unless
      * search.mmap.advise is RANDOM), a non-strict term is expected to touch 1 + hit_rate * docid_limit
      * units. If that covers all of its data, all of it is prefetched, otherwise only the first unit.
+     * The first unit is cut to first_hint_size, the number of bytes from the start of the data that fit in
+     * one MADV_WILLNEED range. Data rarely starts on a page boundary, so a whole unit could otherwise
+     * need an extra range (and disk read) for its last page.
      * The result is limited by tune.max_bytes.
      */
     static size_t prefetch_size(size_t size, bool strict, double hit_rate, uint32_t docid_limit,
-                                const TunePostingListPrefetch& tune, size_t fault_read_size) noexcept;
+                                const TunePostingListPrefetch& tune, size_t fault_read_size,
+                                size_t first_hint_size) noexcept;
     void add_bit_vector_prefetch(index::BitVectorDictionaryLookupResult lookup_result, const BitVector& bit_vector,
                                  bool strict, double hit_rate, uint32_t docid_limit,
                                  vespalib::alloc::WillNeedAdvisor& advisor) const;

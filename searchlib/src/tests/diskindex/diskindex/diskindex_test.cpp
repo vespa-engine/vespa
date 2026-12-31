@@ -581,8 +581,9 @@ TEST(DiskIndexPrefetchTest, prefetch_size_depends_on_strictness_and_expected_see
     search::TunePostingListPrefetch tune;
     constexpr size_t                unit = 128_Ki;
     constexpr uint32_t              docid_limit = 1u << 20; // exact hit rates below
-    auto                            size = [&tune](size_t bytes, bool strict, double hit_rate) {
-        return FieldIndex::prefetch_size(bytes, strict, hit_rate, docid_limit, tune, unit);
+    size_t                          first_hint_size = unit;
+    auto                            size = [&](size_t bytes, bool strict, double hit_rate) {
+        return FieldIndex::prefetch_size(bytes, strict, hit_rate, docid_limit, tune, unit, first_hint_size);
     };
     // strict terms prefetch everything
     EXPECT_EQ(10 * unit, size(10 * unit, true, 0.0));
@@ -595,6 +596,17 @@ TEST(DiskIndexPrefetchTest, prefetch_size_depends_on_strictness_and_expected_see
     EXPECT_EQ(10 * unit, size(10 * unit, false, 9.0 / docid_limit));
     EXPECT_EQ(10 * unit + 1, size(10 * unit + 1, false, 10.0 / docid_limit));
     EXPECT_EQ(unit, size(10 * unit + 1, false, 9.0 / docid_limit));
+    // the first unit is cut to fit in one hint when the data does not start on a page boundary
+    first_hint_size = unit - 1000;
+    EXPECT_EQ(unit - 1000, size(10 * unit, false, 0.0));
+    // but data that is prefetched in full is not cut
+    EXPECT_EQ(unit, size(unit, false, 0.0));
+    EXPECT_EQ(10 * unit, size(10 * unit, false, 9.0 / docid_limit));
+    EXPECT_EQ(10 * unit, size(10 * unit, true, 0.0));
+    // and a hint larger than the unit does not extend it
+    first_hint_size = 8 * unit;
+    EXPECT_EQ(unit, size(10 * unit, false, 0.0));
+    first_hint_size = unit;
     // all_terms prefetches everything for non-strict terms too
     tune.all_terms = true;
     EXPECT_EQ(10 * unit, size(10 * unit, false, 0.0));

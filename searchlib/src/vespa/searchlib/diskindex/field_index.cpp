@@ -264,6 +264,11 @@ vespalib::alloc::WillNeedAdvisor::Budget query_budget(const TunePostingListPrefe
     return {tune.max_query_hints, tune.max_query_bytes};
 }
 
+// The number of bytes from buf that fit in one page aligned range of at most max_range_size bytes.
+size_t first_hint_size(const void* buf, size_t max_range_size) noexcept {
+    return max_range_size - (reinterpret_cast<uintptr_t>(buf) & (page_size - 1));
+}
+
 } // namespace
 
 void FieldIndex::add_posting_list_prefetch(const DictionaryLookupResult& lookup_result,
@@ -279,7 +284,8 @@ void FieldIndex::add_posting_list_prefetch(const DictionaryLookupResult& lookup_
     if (range.start_offset < _prefetch.posting_file_size) {
         size = std::min(size, size_t(_prefetch.posting_file_size - range.start_offset));
     }
-    size = prefetch_size(size, strict, hit_rate, docid_limit, _prefetch.tune, _prefetch.fault_read_size);
+    size = prefetch_size(size, strict, hit_rate, docid_limit, _prefetch.tune, _prefetch.fault_read_size,
+                         first_hint_size(handle._mem, _prefetch.max_range_size));
     advisor.add(handle._mem, size, _prefetch.max_range_size, query_budget(_prefetch.tune));
 }
 
@@ -291,12 +297,14 @@ void FieldIndex::add_bit_vector_prefetch(BitVectorDictionaryLookupResult lookup_
         return;
     }
     size_t size = prefetch_size(get_bitvector_file_range(lookup_result).size(), strict, hit_rate, docid_limit,
-                                _prefetch.tune, _prefetch.fault_read_size);
+                                _prefetch.tune, _prefetch.fault_read_size,
+                                first_hint_size(bit_vector.getStart(), _prefetch.max_range_size));
     advisor.add(bit_vector.getStart(), size, _prefetch.max_range_size, query_budget(_prefetch.tune));
 }
 
 size_t FieldIndex::prefetch_size(size_t size, bool strict, double hit_rate, uint32_t docid_limit,
-                                 const TunePostingListPrefetch& tune, size_t fault_read_size) noexcept {
+                                 const TunePostingListPrefetch& tune, size_t fault_read_size,
+                                 size_t first_hint_size) noexcept {
     if (!strict && !tune.all_terms) {
         // The start of the data is always read when the iterator is set up. Each seek reads at
         // most one more fault unit.
@@ -304,7 +312,7 @@ size_t FieldIndex::prefetch_size(size_t size, bool strict, double hit_rate, uint
         double expected_touched_units = 1.0 + hit_rate * docid_limit;
         double units = double((size + fault_read_size - 1) / fault_read_size);
         if (expected_touched_units < units) {
-            size = std::min(size, fault_read_size);
+            size = std::min({size, fault_read_size, first_hint_size});
         }
     }
     if (tune.max_bytes != 0) {
