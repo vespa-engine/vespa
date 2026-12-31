@@ -8,6 +8,7 @@
 #include <vespa/searchcore/proton/server/bootstrapconfig.h>
 #include <vespa/searchcore/proton/server/bootstrapconfigmanager.h>
 #include <vespa/searchcore/proton/server/documentdbconfigmanager.h>
+#include <vespa/searchcore/proton/server/posting_list_prefetch_config.h>
 #include <vespa/searchcore/proton/server/i_proton_configurer.h>
 #include <vespa/searchcore/proton/server/proton_config_fetcher.h>
 #include <vespa/searchcore/proton/server/proton_config_snapshot.h>
@@ -229,24 +230,30 @@ TEST(ProtonConfigFetcherTest, require_that_bootstrap_config_manager_updates_conf
     ASSERT_TRUE(f1.configEqual(*f2.getConfig()));
 }
 
-TEST(ProtonConfigFetcherTest, require_that_posting_list_prefetch_config_is_propagated) {
+TEST(ProtonConfigFetcherTest, require_that_posting_list_prefetch_config_can_be_changed_live) {
     ConfigTestFixture      f1("search");
     BootstrapConfigManager f2(f1.configId);
     ConfigRetriever        f3(f2.createConfigKeySet(), f1.context);
     f2.update(f3.getBootstrapConfigs());
-    EXPECT_EQ(search::TunePostingListPrefetch(), f2.getConfig()->getTuneFileDocumentDBSP()->_index._search._prefetch);
-    f1.bootstrap_config_builder.proton.search.mmap.prefetch.enabled = true;
-    f1.bootstrap_config_builder.proton.search.mmap.prefetch.maxbytes = 65536;
-    f1.bootstrap_config_builder.proton.search.mmap.prefetch.maxhintsperquery = 16;
-    f1.bootstrap_config_builder.proton.search.mmap.prefetch.maxbytesperquery = 1048576;
+    auto old_config = f2.getConfig();
+    // the defaults in the config definition and in the code are the same
+    EXPECT_EQ(search::queryeval::PostingListPrefetchParams(),
+              make_posting_list_prefetch_params(old_config->getProtonConfig()));
+    auto& prefetch = f1.bootstrap_config_builder.proton.search.mmap.prefetch;
+    prefetch.enabled = true;
+    prefetch.maxbytes = 65536;
+    prefetch.maxhintsperquery = 16;
+    prefetch.maxbytesperquery = -1;
     f1.reload();
     f2.update(f3.getBootstrapConfigs());
-    const auto& prefetch = f2.getConfig()->getTuneFileDocumentDBSP()->_index._search._prefetch;
-    EXPECT_TRUE(prefetch.enabled);
-    EXPECT_EQ(65536u, prefetch.max_bytes);
-    EXPECT_EQ(16u, prefetch.max_query_hints);
-    EXPECT_EQ(1048576u, prefetch.max_query_bytes);
-    EXPECT_FALSE(prefetch.all_terms);
+    auto params = make_posting_list_prefetch_params(f2.getConfig()->getProtonConfig());
+    EXPECT_TRUE(params.enabled);
+    EXPECT_EQ(65536u, params.max_bytes);
+    EXPECT_EQ(16u, params.max_query_hints);
+    EXPECT_EQ(0u, params.max_query_bytes); // negative means no limit
+    EXPECT_FALSE(params.all_terms);
+    // the settings used when opening files, which are fixed until restart, are not affected
+    EXPECT_EQ(*old_config->getTuneFileDocumentDBSP(), *f2.getConfig()->getTuneFileDocumentDBSP());
 }
 
 namespace {

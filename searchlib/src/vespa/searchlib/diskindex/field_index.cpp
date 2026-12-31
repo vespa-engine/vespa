@@ -8,6 +8,7 @@
 #include <vespa/check_require.h>
 #include <vespa/searchlib/common/bitvector.h>
 #include <vespa/searchlib/common/read_stats.h>
+#include <vespa/searchlib/queryeval/posting_list_prefetch.h>
 #include <vespa/searchlib/queryeval/searchiterator.h>
 #include <vespa/searchlib/util/disk_space_calculator.h>
 #include <vespa/vespalib/util/will_need_advisor.h>
@@ -137,17 +138,15 @@ bool FieldIndex::open(const std::string& field_dir, const TuneFileSearch& tune_f
     _posting_file = std::move(pFile);
     _bit_vector_dict = std::move(bDict);
     _prefetch = Prefetch();
-    _prefetch.tune = tune_file_search._prefetch;
-    if (_prefetch.tune.enabled) {
-        auto limits = vespalib::alloc::WillNeedAdvisor::device_read_limits_for_path(postingName);
-        _prefetch.max_range_size = limits.max_will_need();
-        _prefetch.fault_read_size =
-            (tune_file_search_posting_list.getAdvise() == POSIX_FADV_RANDOM) ? page_size : limits.read_ahead;
-        std::error_code ec;
-        _prefetch.posting_file_size = std::filesystem::file_size(postingName, ec);
-        if (ec) {
-            _prefetch.posting_file_size = 0;
-        }
+    // Always needed, since prefetch can be enabled after the index is opened.
+    auto limits = vespalib::alloc::WillNeedAdvisor::device_read_limits_for_path(postingName);
+    _prefetch.max_range_size = limits.max_will_need();
+    _prefetch.fault_read_size =
+        (tune_file_search_posting_list.getAdvise() == POSIX_FADV_RANDOM) ? page_size : limits.read_ahead;
+    std::error_code ec;
+    _prefetch.posting_file_size = std::filesystem::file_size(postingName, ec);
+    if (ec) {
+        _prefetch.posting_file_size = 0;
     }
     _file_id = get_next_file_id();
     _size_on_disk = calculate_field_index_size_on_disk(field_dir);
@@ -259,11 +258,6 @@ std::shared_ptr<const BitVector> FieldIndex::read_bit_vector(BitVectorDictionary
 
 namespace {
 
-// The advisor collects ranges for the whole query, so this limits the prefetch per query.
-vespalib::alloc::WillNeedAdvisor::Budget query_budget(const TunePostingListPrefetch& tune) noexcept {
-    return {tune.max_query_hints, tune.max_query_bytes};
-}
-
 // The number of bytes from buf that fit in one page aligned range of at most max_range_size bytes.
 size_t first_hint_size(const void* buf, size_t max_range_size) noexcept {
     return max_range_size - (reinterpret_cast<uintptr_t>(buf) & (page_size - 1));
@@ -273,9 +267,9 @@ size_t first_hint_size(const void* buf, size_t max_range_size) noexcept {
 
 void FieldIndex::add_posting_list_prefetch(const DictionaryLookupResult& lookup_result,
                                            const PostingListHandle& handle, bool strict, double hit_rate,
-                                           uint32_t docid_limit, vespalib::alloc::WillNeedAdvisor& advisor) const {
+                                           uint32_t docid_limit, queryeval::PostingListPrefetch& prefetch) const {
     // Data read with pread or from the posting list cache is already in memory.
-    if (!_prefetch.tune.enabled || handle._mem == nullptr || handle._allocMem) {
+    if (handle._mem == nullptr || handle._allocMem) {
         return;
     }
     auto range = get_posting_list_file_range(lookup_result);
@@ -284,28 +278,28 @@ void FieldIndex::add_posting_list_prefetch(const DictionaryLookupResult& lookup_
     if (range.start_offset < _prefetch.posting_file_size) {
         size = std::min(size, size_t(_prefetch.posting_file_size - range.start_offset));
     }
-    size = prefetch_size(size, strict, hit_rate, docid_limit, _prefetch.tune, _prefetch.fault_read_size,
+    size = prefetch_size(size, strict, hit_rate, docid_limit, prefetch.params(), _prefetch.fault_read_size,
                          first_hint_size(handle._mem, _prefetch.max_range_size));
-    advisor.add(handle._mem, size, _prefetch.max_range_size, query_budget(_prefetch.tune));
+    prefetch.add(handle._mem, size, _prefetch.max_range_size);
 }
 
 void FieldIndex::add_bit_vector_prefetch(BitVectorDictionaryLookupResult lookup_result, const BitVector& bit_vector,
                                          bool strict, double hit_rate, uint32_t docid_limit,
-                                         vespalib::alloc::WillNeedAdvisor& advisor) const {
+                                         queryeval::PostingListPrefetch& prefetch) const {
     // Bitvectors read with pread or from the bitvector cache are already in memory.
-    if (!_prefetch.tune.enabled || !_bit_vector_dict || !_bit_vector_dict->get_memory_mapped()) {
+    if (!_bit_vector_dict || !_bit_vector_dict->get_memory_mapped()) {
         return;
     }
     size_t size = prefetch_size(get_bitvector_file_range(lookup_result).size(), strict, hit_rate, docid_limit,
-                                _prefetch.tune, _prefetch.fault_read_size,
+                                prefetch.params(), _prefetch.fault_read_size,
                                 first_hint_size(bit_vector.getStart(), _prefetch.max_range_size));
-    advisor.add(bit_vector.getStart(), size, _prefetch.max_range_size, query_budget(_prefetch.tune));
+    prefetch.add(bit_vector.getStart(), size, _prefetch.max_range_size);
 }
 
 size_t FieldIndex::prefetch_size(size_t size, bool strict, double hit_rate, uint32_t docid_limit,
-                                 const TunePostingListPrefetch& tune, size_t fault_read_size,
+                                 const queryeval::PostingListPrefetchParams& params, size_t fault_read_size,
                                  size_t first_hint_size) noexcept {
-    if (!strict && !tune.all_terms) {
+    if (!strict && !params.all_terms) {
         // The start of the data is always read when the iterator is set up. Each seek reads at
         // most one more fault unit.
         fault_read_size = std::max(fault_read_size, size_t(1));
@@ -315,8 +309,8 @@ size_t FieldIndex::prefetch_size(size_t size, bool strict, double hit_rate, uint
             size = std::min({size, fault_read_size, first_hint_size});
         }
     }
-    if (tune.max_bytes != 0) {
-        size = std::min(size, tune.max_bytes);
+    if (params.max_bytes != 0) {
+        size = std::min(size, params.max_bytes);
     }
     return size;
 }

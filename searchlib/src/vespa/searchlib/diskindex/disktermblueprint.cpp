@@ -91,13 +91,13 @@ void DiskTermBlueprint::fetchPostings(const queryeval::ExecuteInfo& execInfo) {
             }
             _postingHandle = _field_index.read_posting_list(_lookupRes);
         }
-        if (auto* advisor = execInfo.will_need_advisor(); advisor != nullptr) {
+        if (auto* prefetch = execInfo.posting_list_prefetch(); prefetch != nullptr) {
             if (_bitVector) {
                 _field_index.add_bit_vector_prefetch(_bitvector_lookup_result, *_bitVector, strict(),
-                                                     execInfo.hit_rate(), get_docid_limit(), *advisor);
+                                                     execInfo.hit_rate(), get_docid_limit(), *prefetch);
             } else {
                 _field_index.add_posting_list_prefetch(_lookupRes, _postingHandle, strict(), execInfo.hit_rate(),
-                                                       get_docid_limit(), *advisor);
+                                                       get_docid_limit(), *prefetch);
             }
         }
     }

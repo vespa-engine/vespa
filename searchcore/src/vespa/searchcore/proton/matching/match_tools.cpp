@@ -258,7 +258,8 @@ MatchToolsFactory::MatchToolsFactory(
         trace.addEvent(4, "Perform dictionary lookups and posting lists initialization");
         {
             FetchPostingsProfilerGuard guard(*_query.peekRoot());
-            _query.fetchPostings(ExecuteInfo::create(in_flow.rate(), _requestContext.getDoom(), thread_bundle));
+            _query.fetchPostings(ExecuteInfo::create(in_flow.rate(), _requestContext.getDoom(), thread_bundle),
+                                 _queryLimiter.posting_list_prefetch());
         }
         if (is_search) {
             bool use_lazy_filter = LazyFilter::check(_queryEnv.getProperties());

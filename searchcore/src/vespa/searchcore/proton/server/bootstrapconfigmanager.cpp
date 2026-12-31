@@ -14,7 +14,6 @@
 #include <vespa/config/retriever/configsnapshot.hpp>
 #include <vespa/searchlib/common/tunefileinfo.hpp>
 
-#include <algorithm>
 #include <filesystem>
 
 #include <vespa/log/logf.h>
@@ -90,11 +89,6 @@ void BootstrapConfigManager::update(const ConfigSnapshot& snapshot) {
         tune._index._search._read.setFromConfig<ProtonConfig::Search, ProtonConfig::Search::Mmap>(conf.search.io,
                                                                                                   conf.search.mmap);
         tune._index._search.set_force_memory_map_posting_list(conf.index.cache.postinglist.maxbytes == -1);
-        tune._index._search._prefetch.enabled = conf.search.mmap.prefetch.enabled;
-        tune._index._search._prefetch.max_bytes = std::max(conf.search.mmap.prefetch.maxbytes, int64_t(0));
-        tune._index._search._prefetch.max_query_hints = std::max(conf.search.mmap.prefetch.maxhintsperquery, 0);
-        tune._index._search._prefetch.max_query_bytes =
-            std::max(conf.search.mmap.prefetch.maxbytesperquery, int64_t(0));
         tune._summary._write.setFromConfig<ProtonConfig::Summary::Write>(conf.summary.write.io);
         tune._summary._seqRead.setFromConfig<ProtonConfig::Summary::Read>(conf.summary.read.io);
         tune._summary._randRead.setFromConfig<ProtonConfig::Summary::Read, ProtonConfig::Summary::Read::Mmap>(

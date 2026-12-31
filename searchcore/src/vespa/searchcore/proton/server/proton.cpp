@@ -14,6 +14,7 @@
 #include "malloc_info_explorer.h"
 #include "memoryflush.h"
 #include "persistencehandlerproxy.h"
+#include "posting_list_prefetch_config.h"
 #include "prepare_restart_handler.h"
 #include "proton_config_snapshot.h"
 #include "proton_disk_layout.h"
@@ -509,6 +510,7 @@ void Proton::applyConfig(const BootstrapConfig::SP& configSnapshot) {
     _queryLimiter.configure(protonConfig.search.memory.limiter.maxthreads,
                             protonConfig.search.memory.limiter.mincoverage,
                             protonConfig.search.memory.limiter.minhits);
+    _queryLimiter.configure_posting_list_prefetch(make_posting_list_prefetch_params(protonConfig));
     const std::shared_ptr<const DocumentTypeRepo> repo = configSnapshot->getDocumentTypeRepoSP();
 
     _diskMemUsageSampler->setConfig(diskMemUsageSamplerConfig(protonConfig, configSnapshot->getHwInfo()),

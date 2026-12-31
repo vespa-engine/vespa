@@ -157,4 +157,14 @@ size_t QueryLimiter::num_waiting() {
     return _waiting.size();
 }
 
+void QueryLimiter::configure_posting_list_prefetch(const PostingListPrefetchParams& params) {
+    std::lock_guard guard(_prefetch_lock);
+    _prefetch_params = params;
+}
+
+QueryLimiter::PostingListPrefetchParams QueryLimiter::posting_list_prefetch() const {
+    std::lock_guard guard(_prefetch_lock);
+    return _prefetch_params;
+}
+
 } // namespace proton::matching

@@ -54,6 +54,7 @@
 #include <vespa/searchlib/queryeval/blueprint.h>
 #include <vespa/searchlib/queryeval/fake_requestcontext.h>
 #include <vespa/searchlib/queryeval/intermediate_blueprints.h>
+#include <vespa/searchlib/queryeval/posting_list_prefetch.h>
 #include <vespa/searchlib/queryeval/searchiterator.h>
 #include <vespa/searchlib/test/index/mock_field_length_inspector.h>
 #include <vespa/vespalib/util/will_need_advisor.h>
@@ -77,7 +78,6 @@
 
 using search::TuneFileIndexing;
 using search::TuneFileSearch;
-using search::TunePostingListPrefetch;
 using search::diskindex::DiskIndex;
 using search::diskindex::IndexBuilder;
 using search::fef::MatchData;
@@ -96,6 +96,8 @@ using search::queryeval::FieldSpec;
 using search::queryeval::InFlow;
 using search::queryeval::IntermediateBlueprint;
 using search::queryeval::OrBlueprint;
+using search::queryeval::PostingListPrefetch;
+using search::queryeval::PostingListPrefetchParams;
 using Clock = std::chrono::steady_clock;
 
 namespace {
@@ -146,9 +148,9 @@ std::vector<std::string> split(const std::string& spec, char separator = ',') {
 
 struct PrefetchSetting {
     std::string             name;
-    TunePostingListPrefetch tune;
+    PostingListPrefetchParams params;
 
-    PrefetchSetting(std::string name_in, const TunePostingListPrefetch& tune_in);
+    PrefetchSetting(std::string name_in, const PostingListPrefetchParams& params_in);
     PrefetchSetting(const PrefetchSetting&);
     ~PrefetchSetting();
 
@@ -176,19 +178,19 @@ struct PrefetchSetting {
         if (mode != "auto" && mode != "all") {
             throw std::invalid_argument(std::format("bad prefetch setting '{}'", spec));
         }
-        res.tune.enabled = true;
-        res.tune.all_terms = (mode == "all");
+        res.params.enabled = true;
+        res.params.all_terms = (mode == "all");
         CHECK(parts.size() <= 4);
-        res.tune.max_bytes = (parts.size() > 1) ? parse_bytes(parts[1]) : 0;
-        res.tune.max_query_hints = (parts.size() > 2) ? parse_bytes(parts[2]) : 0;
-        res.tune.max_query_bytes = (parts.size() > 3) ? parse_bytes(parts[3]) : 0;
+        res.params.max_bytes = (parts.size() > 1) ? parse_bytes(parts[1]) : 0;
+        res.params.max_query_hints = (parts.size() > 2) ? parse_bytes(parts[2]) : 0;
+        res.params.max_query_bytes = (parts.size() > 3) ? parse_bytes(parts[3]) : 0;
         return res;
     }
 };
 
-PrefetchSetting::PrefetchSetting(std::string name_in, const TunePostingListPrefetch& tune_in)
+PrefetchSetting::PrefetchSetting(std::string name_in, const PostingListPrefetchParams& params_in)
     : name(std::move(name_in)),
-      tune(tune_in) {
+      params(params_in) {
 }
 PrefetchSetting::PrefetchSetting(const PrefetchSetting&) = default;
 PrefetchSetting::~PrefetchSetting() = default;
@@ -228,11 +230,10 @@ int parse_advise(const std::string& advise) {
     return POSIX_FADV_NORMAL;
 }
 
-TuneFileSearch make_tune_file_search(int advise, const TunePostingListPrefetch& prefetch) {
+TuneFileSearch make_tune_file_search(int advise) {
     TuneFileSearch tune_file_search;
     tune_file_search._read.setWantMemoryMap();
     tune_file_search._read.setAdvise(advise);
-    tune_file_search._prefetch = prefetch;
     return tune_file_search;
 }
 
@@ -325,10 +326,10 @@ struct QueryResult {
     double total_ms() const noexcept { return fetch_ms + search_ms; }
 };
 
-QueryResult run_query(const std::string& index_dir, const QueryConfig& cfg, const TunePostingListPrefetch& prefetch,
+QueryResult run_query(const std::string& index_dir, const QueryConfig& cfg, const PostingListPrefetchParams& params,
                       const std::vector<uint32_t>& words) {
     DiskIndex index(index_dir, {});
-    CHECK(index.setup(make_tune_file_search(cfg.advise, prefetch)));
+    CHECK(index.setup(make_tune_file_search(cfg.advise)));
     FakeRequestContext                     req_ctx;
     MatchDataLayout                        mdl;
     std::unique_ptr<IntermediateBlueprint> root;
@@ -351,9 +352,9 @@ QueryResult run_query(const std::string& index_dir, const QueryConfig& cfg, cons
     uint64_t    read_bytes_before = process_read_bytes();
     auto        start = Clock::now();
     { // Same as proton::matching::Query::fetchPostings().
-        vespalib::alloc::WillNeedAdvisor advisor;
-        bp->fetchPostings(ExecuteInfo::create(ExecuteInfo::FULL, &advisor));
-        result.hints = advisor.advise().ranges;
+        PostingListPrefetch prefetch(params);
+        bp->fetchPostings(ExecuteInfo::create(ExecuteInfo::FULL, params.enabled ? &prefetch : nullptr));
+        result.hints = prefetch.advise().ranges;
     }
     result.fetch_ms = ms_since(start);
 
@@ -435,7 +436,7 @@ int run(const std::string& index_dir, const Options& opts) {
                 if (cold) {
                     evict_page_cache(index_dir);
                 }
-                auto res = run_query(index_dir, cfg, settings[s].tune, words);
+                auto res = run_query(index_dir, cfg, settings[s].params, words);
                 CHECK(!hits || *hits == res.hits); // prefetch must not change the result
                 hits = res.hits;
                 samples[s].add(res);

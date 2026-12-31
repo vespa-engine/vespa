@@ -19,6 +19,7 @@
 #include <vespa/vespalib/gtest/gtest.h>
 #include <vespa/vespalib/stllike/asciistream.h>
 #include <vespa/vespalib/util/size_literals.h>
+#include <vespa/searchlib/queryeval/posting_list_prefetch.h>
 #include <vespa/vespalib/util/will_need_advisor.h>
 
 #include <filesystem>
@@ -54,6 +55,8 @@ using search::queryeval::ExecuteInfo;
 using search::queryeval::FakeRequestContext;
 using search::queryeval::FieldSpec;
 using search::queryeval::LeafBlueprint;
+using search::queryeval::PostingListPrefetch;
+using search::queryeval::PostingListPrefetchParams;
 using search::queryeval::SearchIterator;
 using search::queryeval::SimpleResult;
 using search::test::SearchIteratorVerifier;
@@ -451,7 +454,7 @@ void DiskIndexTest::requireThatBlueprintCanCreateSearchIterators() {
 }
 
 void DiskIndexTest::require_that_prefetch_ranges_are_collected(const IOSettings& io_settings) {
-    // Reopen the index with prefetch enabled.
+    // Prefetch is chosen per query, not when the index is opened.
     search::TuneFileSearch tune;
     if (io_settings._use_directio) {
         tune._read.setWantDirectIO();
@@ -459,7 +462,6 @@ void DiskIndexTest::require_that_prefetch_ranges_are_collected(const IOSettings&
     if (io_settings._use_mmap) {
         tune._read.setWantMemoryMap();
     }
-    tune._prefetch.enabled = true;
     DiskIndex index(getIndex().getIndexDir(), getIndex().get_posting_list_cache());
     ASSERT_TRUE(index.setup(tune));
     using Range = vespalib::alloc::WillNeedAdvisor::Range;
@@ -487,16 +489,16 @@ void DiskIndexTest::require_that_prefetch_ranges_are_collected(const IOSettings&
             for (double hit_rate : {1.0, 0.0}) {
                 SCOPED_TRACE(std::format("{} strict={} hit_rate={}", word, strict, hit_rate));
                 search::fef::MatchDataLayout     mdl;
-                vespalib::alloc::WillNeedAdvisor advisor;
+                PostingListPrefetch              prefetch{PostingListPrefetchParams()};
                 auto b = index.createBlueprint(_requestContext, field, makeTerm(word), mdl);
                 b->basic_plan(strict, 1000);
-                b->fetchPostings(ExecuteInfo::create(ExecuteInfo::create(hit_rate, ExecuteInfo::FULL), &advisor));
+                b->fetchPostings(ExecuteInfo::create(ExecuteInfo::create(hit_rate, ExecuteInfo::FULL), &prefetch));
                 // Only memory mapped data is prefetched. The data is smaller than what one page fault reads,
                 // so a non-strict term reads all of it when its iterator is set up, and all of it is prefetched.
                 if (io_settings._use_mmap) {
-                    EXPECT_EQ(std::vector<Range>({expected_range}), advisor.ranges());
+                    EXPECT_EQ(std::vector<Range>({expected_range}), prefetch.advisor().ranges());
                 } else {
-                    EXPECT_TRUE(advisor.empty());
+                    EXPECT_TRUE(prefetch.advisor().empty());
                 }
             }
         }
@@ -578,12 +580,12 @@ void DiskIndexTest::test_io_settings(const IOSettings& io_settings) {
 }
 
 TEST(DiskIndexPrefetchTest, prefetch_size_depends_on_strictness_and_expected_seeks) {
-    search::TunePostingListPrefetch tune;
+    PostingListPrefetchParams params;
     constexpr size_t                unit = 128_Ki;
     constexpr uint32_t              docid_limit = 1u << 20; // exact hit rates below
     size_t                          first_hint_size = unit;
     auto                            size = [&](size_t bytes, bool strict, double hit_rate) {
-        return FieldIndex::prefetch_size(bytes, strict, hit_rate, docid_limit, tune, unit, first_hint_size);
+        return FieldIndex::prefetch_size(bytes, strict, hit_rate, docid_limit, params, unit, first_hint_size);
     };
     // strict terms prefetch everything
     EXPECT_EQ(10 * unit, size(10 * unit, true, 0.0));
@@ -608,13 +610,13 @@ TEST(DiskIndexPrefetchTest, prefetch_size_depends_on_strictness_and_expected_see
     EXPECT_EQ(unit, size(10 * unit, false, 0.0));
     first_hint_size = unit;
     // all_terms prefetches everything for non-strict terms too
-    tune.all_terms = true;
+    params.all_terms = true;
     EXPECT_EQ(10 * unit, size(10 * unit, false, 0.0));
     // max_bytes limits all
-    tune.max_bytes = 4096;
+    params.max_bytes = 4096;
     EXPECT_EQ(4096u, size(10 * unit, true, 0.0));
     EXPECT_EQ(1000u, size(1000, true, 0.0));
-    tune.all_terms = false;
+    params.all_terms = false;
     EXPECT_EQ(4096u, size(10 * unit, false, 0.0));
 }
 

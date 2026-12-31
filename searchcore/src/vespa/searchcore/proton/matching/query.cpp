@@ -25,7 +25,6 @@
 #include <vespa/searchlib/queryeval/queryeval_stats.h>
 #include <vespa/vespalib/util/issue.h>
 #include <vespa/vespalib/util/thread_bundle.h>
-#include <vespa/vespalib/util/will_need_advisor.h>
 
 #include <queue>
 
@@ -259,12 +258,16 @@ void Query::optimize(InFlow in_flow, bool sort_by_cost, bool keep_order) {
     LOG(debug, "optimized blueprint:\n%s\n", _blueprint->asString().c_str());
 }
 
-void Query::fetchPostings(const ExecuteInfo& executeInfo) {
-    // Collect the memory mapped posting lists and bitvectors to prefetch (only disk indexes with
-    // search.mmap.prefetch enabled add any), then let the kernel read them concurrently.
-    vespalib::alloc::WillNeedAdvisor advisor;
-    _blueprint->fetchPostings(ExecuteInfo::create(executeInfo, &advisor));
-    advisor.advise();
+void Query::fetchPostings(const ExecuteInfo& executeInfo, const PostingListPrefetchParams& prefetch_params) {
+    if (!prefetch_params.enabled) {
+        _blueprint->fetchPostings(executeInfo);
+        return;
+    }
+    // Collect the memory mapped posting lists and bitvectors to prefetch, then let the kernel read them
+    // concurrently.
+    search::queryeval::PostingListPrefetch prefetch(prefetch_params);
+    _blueprint->fetchPostings(ExecuteInfo::create(executeInfo, &prefetch));
+    prefetch.advise();
 }
 
 void Query::handle_global_filter(const IRequestContext&          requestContext,
@@ -287,6 +290,7 @@ void Query::handle_global_filter(const IRequestContext&          requestContext,
     _blueprint = Blueprint::optimize_and_sort(std::move(_blueprint), _in_flow, opts);
     LOG(debug, "blueprint after handle_global_filter:\n%s\n", _blueprint->asString().c_str());
     // strictness may change if optimized order changed:
+    // (posting lists were fetched, and prefetched if enabled, before the global filter was handled)
     search::queryeval::FetchPostingsProfilerGuard guard(*_blueprint);
     fetchPostings(ExecuteInfo::create(_in_flow.rate(), requestContext.getDoom(), requestContext.thread_bundle()));
 }

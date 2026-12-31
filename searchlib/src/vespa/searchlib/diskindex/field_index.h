@@ -16,8 +16,9 @@
 #include <mutex>
 #include <string>
 
-namespace vespalib::alloc {
-class WillNeedAdvisor;
+namespace search::queryeval {
+class PostingListPrefetch;
+struct PostingListPrefetchParams;
 }
 
 namespace search::diskindex {
@@ -56,12 +57,12 @@ class FieldIndex : public IPostingListCache::IPostingListFileBacking {
         }
     };
 
-    // Settings for prefetching memory mapped posting lists and bitvectors, see add_posting_list_prefetch().
+    // File and device properties used when prefetching, see add_posting_list_prefetch(). Whether to prefetch, and
+    // how much, is decided per query.
     struct Prefetch {
-        TunePostingListPrefetch tune;
-        size_t                  max_range_size = 0;    // max size of one MADV_WILLNEED range on the device
-        size_t                  fault_read_size = 0;   // bytes read by one page fault
-        uint64_t                posting_file_size = 0; // limits the decode prefetch padding at the end of file
+        size_t   max_range_size = 0;    // max size of one MADV_WILLNEED range on the device
+        size_t   fault_read_size = 0;   // bytes read by one page fault
+        uint64_t posting_file_size = 0; // limits the decode prefetch padding at the end of file
     };
 
     std::shared_ptr<DiskPostingFile>               _posting_file;
@@ -112,14 +113,14 @@ public:
     }
     /*
      * Add the memory mapped data of a posting list or bitvector read by read_posting_list() or
-     * read_bit_vector() to the advisor, if prefetch is enabled. Data that is not memory mapped is
+     * read_bit_vector() to the ranges to prefetch. Data that is not memory mapped is
      * already in memory and is not added.
      *
      * See prefetch_size() for how much is prefetched.
      */
     void add_posting_list_prefetch(const search::index::DictionaryLookupResult& lookup_result,
                                    const index::PostingListHandle& handle, bool strict, double hit_rate,
-                                   uint32_t docid_limit, vespalib::alloc::WillNeedAdvisor& advisor) const;
+                                   uint32_t docid_limit, queryeval::PostingListPrefetch& prefetch) const;
     /*
      * The number of bytes to prefetch of posting list or bitvector data of the given size.
      *
@@ -132,14 +133,14 @@ public:
      * The first unit is cut to first_hint_size, the number of bytes from the start of the data that fit in
      * one MADV_WILLNEED range. Data rarely starts on a page boundary, so a whole unit could otherwise
      * need an extra range (and disk read) for its last page.
-     * The result is limited by tune.max_bytes.
+     * The result is limited by params.max_bytes.
      */
     static size_t prefetch_size(size_t size, bool strict, double hit_rate, uint32_t docid_limit,
-                                const TunePostingListPrefetch& tune, size_t fault_read_size,
+                                const queryeval::PostingListPrefetchParams& params, size_t fault_read_size,
                                 size_t first_hint_size) noexcept;
     void add_bit_vector_prefetch(index::BitVectorDictionaryLookupResult lookup_result, const BitVector& bit_vector,
                                  bool strict, double hit_rate, uint32_t docid_limit,
-                                 vespalib::alloc::WillNeedAdvisor& advisor) const;
+                                 queryeval::PostingListPrefetch& prefetch) const;
     std::unique_ptr<search::queryeval::SearchIterator>
     create_iterator(const search::index::DictionaryLookupResult& lookup_result,
                     const index::PostingListHandle& handle, const search::fef::TermFieldMatchDataArray& tfmda) const;
