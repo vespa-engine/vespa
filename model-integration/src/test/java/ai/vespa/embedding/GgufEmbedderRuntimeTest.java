@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
@@ -110,6 +111,146 @@ class GgufEmbedderRuntimeTest {
         // The model gives [3, 0, 4], so the first two values normalize to [1, 0], not to the [0.6, 0] of all three
         assertEquals(Tensor.from(type, "[1.0, 0.0]"), textEmbedding);
         assertEquals(Tensor.from(type, "[1.0, 0.0]"), imageEmbedding);
+    }
+
+    @Test
+    void embeds_each_token_into_a_mixed_tensor_type_without_pooling() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(withProjector().poolingType(GgufEmbedderConfig.PoolingType.Enum.NONE)
+                                                       .promptTemplateQuery("[Q] {text}").promptTemplateDocument("[D] {image}").build(),
+                                        ModelReference::value, runtime);
+        var type = TensorType.fromSpec("tensor<float>(token{},x[3])");
+
+        var query = embedder.embed("sofa", query(), type);
+        var page = embedder.embed(Embedder.Input.of(IMAGE), document(), type);
+
+        assertEquals(List.of("[Q] sofa"), runtime.evaluator.tokenEmbeddingPrompts);
+        assertEquals(List.of(new ImageInput("[D] ", IMAGE, "")), runtime.evaluator.tokenEmbeddingImageInputs);
+        assertEquals(Tensor.from(type, "{0:[3.0, 0.0, 4.0], 1:[0.0, -2.0, 0.0]}"), query);
+        assertEquals(Tensor.from(type, "{0:[0.0, 5.0, 0.0], 1:[3.0, 0.0, -4.0], 2:[1.0, 0.0, 0.0], 3:[0.0, 0.0, 2.0], 4:[0.0, 1.0, 0.0]}"), page);
+        assertEquals(List.of(), runtime.evaluator.embedded);
+        assertEquals(List.of(), runtime.evaluator.imageInputs);
+    }
+
+    @Test
+    void token_embeddings_keep_their_first_values_and_normalize_them() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(config().poolingType(GgufEmbedderConfig.PoolingType.Enum.NONE).normalize(true).build(),
+                                        ModelReference::value, runtime);
+
+        var all = TensorType.fromSpec("tensor<float>(token{},x[3])");
+        assertEquals(Tensor.from(all, "{0:[0.6, 0.0, 0.8], 1:[0.0, -1.0, 0.0]}"), embedder.embed("sofa", document(), all));
+        // The first 2 values of an embedding may all be 0
+        runtime.evaluator.tokenEmbeddings = new float[][] { { 3, 0, 4 }, { 0, -2, 0 }, { 0, 0, 7 } };
+        var first = TensorType.fromSpec("tensor<bfloat16>(token{},x[2])");
+        assertEquals(Tensor.from(first, "{0:[1.0, 0.0], 1:[0.0, -1.0], 2:[0.0, 0.0]}"), embedder.embed("sofa", document(), first));
+    }
+
+    @Test
+    void token_embeddings_of_documents_are_packed_into_the_bits_of_an_int8_type() {
+        var runtime = new FakeRuntime();
+        runtime.evaluator.tokenEmbeddings = new float[][] { { 1, -1, 1, -1, -1, -1, -1, 1 }, { -1, 0, 0, 0, 0, 0, 2, 0 } };
+        var embedder = new GgufEmbedder(config().poolingType(GgufEmbedderConfig.PoolingType.Enum.NONE).normalize(true).build(),
+                                        ModelReference::value, runtime);
+        var type = TensorType.fromSpec("tensor<int8>(token{},x[1])");
+
+        // The bits are 10100001 and 00000010, with the first value in the highest bit
+        assertEquals(Tensor.from(type, "{0:[-95], 1:[2]}"), embedder.embed("sofa", document(), type));
+
+        var e = assertThrows(IllegalArgumentException.class, () -> embedder.embed("sofa", query(), type));
+        assertEquals("Error in embedding to type 'tensor<int8>(token{},x[1])': a query should have float token embeddings, " +
+                     "also when the documents have packed bits.", e.getMessage());
+    }
+
+    @Test
+    void token_embeddings_fill_a_type_whose_indexed_dimension_sorts_first() {
+        var embedder = new GgufEmbedder(withProjector().poolingType(GgufEmbedderConfig.PoolingType.Enum.NONE).build(),
+                                        ModelReference::value, new FakeRuntime());
+        var type = TensorType.fromSpec("tensor<float>(patch{},embedding[3])");
+
+        assertEquals(Tensor.from(type, "{0:[3.0, 0.0, 4.0], 1:[0.0, -2.0, 0.0]}"), embedder.embed("sofa", document(), type));
+        assertEquals(Tensor.from(type, "{0:[0.0, 5.0, 0.0], 1:[3.0, 0.0, -4.0], 2:[1.0, 0.0, 0.0], 3:[0.0, 0.0, 2.0], 4:[0.0, 1.0, 0.0]}"),
+                     embedder.embed(Embedder.Input.of(IMAGE), document(), type));
+    }
+
+    @Test
+    void token_embeddings_which_do_not_fit_the_config_or_the_type_fail_as_invalid_input() {
+        var none = GgufEmbedderConfig.PoolingType.Enum.NONE;
+        var embedder = new GgufEmbedder(config().poolingType(none).build(), ModelReference::value, new FakeRuntime());
+        var wrongDimensions = "the pooling strategy 'none' gives an embedding of each token, " +
+                              "so the type should have a mapped and an indexed dimension.";
+        var problems = Map.of("tensor<float>(token{},x[4])", "the type needs 4 values for each token, but the model's token embedding size is 3.",
+                              "tensor<int8>(token{},x[1])", "the type needs 8 values for each token, but the model's token embedding size is 3.",
+                              "tensor<float>(token{},x[])", "the indexed dimension should have a size.",
+                              "tensor<float>(a{},b{})", wrongDimensions,
+                              "tensor<float>(a{},b{},x[3])", wrongDimensions);
+        problems.forEach((type, problem) -> {
+            var e = assertThrows(IllegalArgumentException.class, () -> embedder.embed("text", document(), TensorType.fromSpec(type)));
+            assertEquals("Error in embedding to type '" + type + "': " + problem, e.getMessage());
+        });
+
+        // The model's own pooling is unknown, so the config must turn pooling off
+        for (var pooling : List.of(GgufEmbedderConfig.PoolingType.Enum.UNSPECIFIED, GgufEmbedderConfig.PoolingType.Enum.MEAN)) {
+            var runtime = new FakeRuntime();
+            var pooled = new GgufEmbedder(withProjector().poolingType(pooling).build(), ModelReference::value, runtime);
+            var type = TensorType.fromSpec("tensor<float>(token{},x[3])");
+            for (var input : List.of(Embedder.Input.of("text"), Embedder.Input.of(IMAGE))) {
+                var e = assertThrows(IllegalArgumentException.class, () -> pooled.embed(input, document(), type));
+                assertEquals("Error in embedding to type 'tensor<float>(token{},x[3])': " +
+                             "an embedding of each token needs the pooling strategy 'none'.", e.getMessage());
+            }
+            assertEquals(List.of(), runtime.evaluator.tokenEmbeddingPrompts);
+        }
+    }
+
+    @Test
+    void token_embeddings_are_cached_across_tensor_types() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(config().poolingType(GgufEmbedderConfig.PoolingType.Enum.NONE).build(), ModelReference::value, runtime);
+        var context = document();
+
+        embedder.embed("sofa", context, TensorType.fromSpec("tensor<float>(token{},x[3])"));
+        embedder.embed("sofa", context, TensorType.fromSpec("tensor<bfloat16>(token{},x[2])"));
+
+        assertEquals(List.of("sofa"), runtime.evaluator.tokenEmbeddingPrompts);
+    }
+
+    @Test
+    void embedder_without_pooling_embeds_into_the_types_which_its_runtime_supports() {
+        var tokensType = TensorType.fromSpec("tensor<float>(token{},x[3])");
+        var config = withProjector().poolingType(GgufEmbedderConfig.PoolingType.Enum.NONE).build();
+        var inTriton = new GgufEmbedder(config, ModelReference::value, new FakeRuntime());
+        for (var input : List.of(Embedder.Input.of("sofa"), Embedder.Input.of(IMAGE))) {
+            var e = assertThrows(IllegalArgumentException.class, () -> inTriton.embed(input, document(), TYPE));
+            assertEquals("Error in embedding to type 'tensor<float>(x[3])': the pooling strategy 'none' gives an embedding of each token, " +
+                         "so the type should have a mapped and an indexed dimension.", e.getMessage());
+        }
+
+        var runtime = new FakeRuntime();
+        runtime.returnsTokenEmbeddings = false;
+        var embedded = new GgufEmbedder(config, ModelReference::value, runtime);
+        assertEquals(Tensor.from(TYPE, "[3.0, 0.0, 4.0]"), embedded.embed("sofa", document(), TYPE));
+        var e = assertThrows(IllegalArgumentException.class, () -> embedded.embed("sofa", document(), tokensType));
+        assertEquals("Error in embedding to type 'tensor<float>(token{},x[3])': an embedding of each token needs llama.cpp in Triton, " +
+                     "which this container does not use.", e.getMessage());
+    }
+
+    @Test
+    void response_with_the_text_tokens_alone_fails_for_an_image() {
+        var runtime = new FakeRuntime();
+        var embedder = new GgufEmbedder(withProjector().poolingType(GgufEmbedderConfig.PoolingType.Enum.NONE)
+                                                       .promptTemplateDocument("{image} Describe the page").build(),
+                                        ModelReference::value, runtime);
+        var type = TensorType.fromSpec("tensor<float>(token{},x[3])");
+
+        // The template has 3 tokens, and llama.cpp may add 3 tokens after the image
+        runtime.evaluator.imageTokenEmbeddings = new float[6][3];
+        var e = assertThrows(GgufEmbedder.Exception.class, () -> embedder.embed(Embedder.Input.of(IMAGE), document(), type));
+        assertEquals("The response has 6 token embeddings for an image and 3 text tokens, so it lacks the image. " +
+                     "Token embeddings of images need a model without causal attention", e.getMessage());
+
+        runtime.evaluator.imageTokenEmbeddings = new float[7][3];
+        assertEquals(7 * 3, embedder.embed(Embedder.Input.of(IMAGE), document(), type).size());
     }
 
     @Test
@@ -497,6 +638,7 @@ class GgufEmbedderRuntimeTest {
         Optional<String> mmprojPath;
         LlamacppOptions options;
         boolean loadsMmproj = true;
+        boolean returnsTokenEmbeddings = true;
 
         FakeRuntime() { this(new FakeEvaluator()); }
 
@@ -504,6 +646,9 @@ class GgufEmbedderRuntimeTest {
 
         @Override
         public boolean loadsMmproj() { return loadsMmproj; }
+
+        @Override
+        public boolean returnsTokenEmbeddings() { return returnsTokenEmbeddings; }
 
         @Override
         public LlamacppEvaluator evaluatorOf(String modelPath, LlamacppOptions options) {
@@ -528,6 +673,10 @@ class GgufEmbedderRuntimeTest {
         final List<String> embedded = new ArrayList<>();
         final List<ImageInput> imageInputs = new ArrayList<>();
         final List<Optional<Instant>> deadlines = new ArrayList<>();
+        final List<String> tokenEmbeddingPrompts = new ArrayList<>();
+        final List<ImageInput> tokenEmbeddingImageInputs = new ArrayList<>();
+        float[][] tokenEmbeddings = { { 3, 0, 4 }, { 0, -2, 0 } };
+        float[][] imageTokenEmbeddings = { { 0, 5, 0 }, { 3, 0, -4 }, { 1, 0, 0 }, { 0, 0, 2 }, { 0, 1, 0 } };
         RuntimeException failure;
         boolean closed;
         int chatTemplateCalls;
@@ -550,6 +699,18 @@ class GgufEmbedderRuntimeTest {
         public float[] embed(String textBefore, Embedder.Image image, String textAfter, Optional<Instant> deadline) {
             imageInputs.add(new ImageInput(textBefore, image, textAfter));
             return new float[] { 3, 0, 4 };
+        }
+
+        @Override
+        public float[][] embedTokens(String text, Optional<Instant> deadline) {
+            tokenEmbeddingPrompts.add(text);
+            return tokenEmbeddings;
+        }
+
+        @Override
+        public float[][] embedTokens(String textBefore, Embedder.Image image, String textAfter, Optional<Instant> deadline) {
+            tokenEmbeddingImageInputs.add(new ImageInput(textBefore, image, textAfter));
+            return imageTokenEmbeddings;
         }
 
         @Override

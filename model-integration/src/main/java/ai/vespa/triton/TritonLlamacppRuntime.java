@@ -103,6 +103,9 @@ public class TritonLlamacppRuntime extends AbstractComponent implements Llamacpp
     public boolean loadsMmproj() { return true; }
 
     @Override
+    public boolean returnsTokenEmbeddings() { return true; }
+
+    @Override
     public LlamacppEvaluator evaluatorOf(String modelPath, Optional<String> mmprojPath, LlamacppOptions options) {
         var modelName = generateModelName(modelPath, mmprojPath, options);
         var modelReference = referenceModel(modelName, modelPath, mmprojPath, options);

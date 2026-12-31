@@ -13,6 +13,7 @@ import com.yahoo.component.annotation.Inject;
 import com.yahoo.language.process.Embedder;
 import com.yahoo.language.process.OverloadException;
 import com.yahoo.language.process.TimeoutException;
+import com.yahoo.tensor.IndexedTensor;
 import com.yahoo.tensor.Tensor;
 import com.yahoo.tensor.TensorType;
 import com.yahoo.text.Text;
@@ -44,6 +45,8 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
     private final LlamacppEvaluator evaluator;
     private final int maxPromptTokens;
     private final boolean normalize;
+    private final boolean poolingIsNone;
+    private final boolean runtimeReturnsTokenEmbeddings;
     private final Set<Set<Modality>> supportedModalities;
 
     // The template of each destination and supported modalities: its prompt template or the default template,
@@ -92,6 +95,8 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
 
         maxPromptTokens = config.maxPromptTokens();
         normalize = config.normalize();
+        poolingIsNone = config.poolingType() == GgufEmbedderConfig.PoolingType.Enum.NONE;
+        runtimeReturnsTokenEmbeddings = runtime.returnsTokenEmbeddings();
 
         if (config.applyChatTemplate()) warnIfNoChatTemplate(modelPath);
 
@@ -167,10 +172,28 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
                                 config.imageMaxTokens());
     }
 
+    /**
+     * Embeds a text in the template of its destination.
+     * A dense tensor type with one dimension gets one embedding of the text.
+     * A type with a mapped and an indexed dimension gets the embedding of each token, labeled by the token's position.
+     * Token embeddings need the pooling strategy 'none' and a runtime which returns them.
+     * With such a runtime, this pooling strategy does not support a dense type.
+     */
     @Override
     public Tensor embed(String text, Context context, TensorType tensorType) {
+        boolean embedsTokens = isTokenEmbeddingsType(tensorType);
+        validateTensorType(embedsTokens, context, tensorType);
+
         var template = templates.get(new TemplateKey(context.getDestinationType(), Set.of(Modality.TEXT)));
         var prompt = truncatedPrompt(text, template, context);
+
+        if (embedsTokens) {
+            record TokensCacheKey(String embedderId, String prompt) { }
+            var tokenEmbeddings = context.computeCachedValueIfAbsent(
+                    new TokensCacheKey(context.getEmbedderId(), prompt),
+                    () -> wrapRuntimeException(() -> evaluator.embedTokens(prompt, deadline(context))));
+            return toTokenTensor(tokenEmbeddings, tensorType);
+        }
 
         record CacheKey(String embedderId, String prompt){}
         var cacheKey = new CacheKey(context.getEmbedderId(), prompt);
@@ -204,11 +227,103 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         return normalize ? EmbeddingNormalizer.normalize(embedding, tensorType) : embedding;
     }
 
+    /** Returns whether the type has a mapped dimension for the tokens and an indexed dimension for their embeddings. */
+    private static boolean isTokenEmbeddingsType(TensorType type) {
+        return type.dimensions().size() == 2 && type.mappedSubtype().rank() == 1;
+    }
+
+    private void validateTensorType(boolean embedsTokens, Context context, TensorType type) {
+        if ( ! embedsTokens) {
+            // A runtime without token embeddings returns one embedding of an input also without pooling
+            if (poolingIsNone && runtimeReturnsTokenEmbeddings)
+                throw new IllegalArgumentException(
+                        Text.format("Error in embedding to type '%s': the pooling strategy 'none' gives an embedding of each token, " +
+                                    "so the type should have a mapped and an indexed dimension.", type));
+            return;
+        }
+
+        if ( ! poolingIsNone)
+            throw new IllegalArgumentException(
+                    Text.format("Error in embedding to type '%s': an embedding of each token needs the pooling strategy 'none'.", type));
+        if ( ! runtimeReturnsTokenEmbeddings)
+            throw new IllegalArgumentException(
+                    Text.format("Error in embedding to type '%s': an embedding of each token needs llama.cpp in Triton, " +
+                                "which this container does not use.", type));
+        if (type.indexedSubtype().dimensions().get(0).size().isEmpty())
+            throw new IllegalArgumentException(
+                    Text.format("Error in embedding to type '%s': the indexed dimension should have a size.", type));
+        if (type.valueType() == TensorType.Value.INT8 && context.getDestinationType() == Context.DestinationType.QUERY)
+            throw new IllegalArgumentException(
+                    Text.format("Error in embedding to type '%s': a query should have float token embeddings, " +
+                                "also when the documents have packed bits.", type));
+    }
+
+    /**
+     * Returns the embeddings of the tokens of an image with the text around it.
+     * llama-server decodes an image apart from the text for a model with causal attention.
+     * Its response then holds only the tokens after the image, without an error.
+     * This method therefore fails when the response has no more tokens than the text.
+     */
+    private float[][] embedImageTokens(PromptTemplate.Split text, Image image, Context context) {
+        int textTokenCount = countTokens(text.textBefore(), context) + countTokens(text.textAfter(), context);
+
+        var tokenEmbeddings = evaluator.embedTokens(text.textBefore(), image, text.textAfter(), deadline(context));
+        // After an image, llama.cpp may add one or two end markers of the image and an end token of the text
+        if (tokenEmbeddings.length <= textTokenCount + 3)
+            throw new IllegalStateException("The response has " + tokenEmbeddings.length + " token embeddings for an image and " +
+                                            textTokenCount + " text tokens, so it lacks the image. " +
+                                            "Token embeddings of images need a model without causal attention");
+        return tokenEmbeddings;
+    }
+
+    private int countTokens(String text, Context context) {
+        return text.isEmpty() ? 0 : evaluator.tokenize(text, deadline(context)).length;
+    }
+
+    /**
+     * Returns the token embeddings as a tensor with the layout of {@link ColBertEmbedder}.
+     * The tensor has the first values of each embedding, or for an int8 type their signs, packed into bits.
+     */
+    private Tensor toTokenTensor(float[][] tokenEmbeddings, TensorType type) {
+        boolean packsBits = type.valueType() == TensorType.Value.INT8;
+        int dimensionSize = type.indexedSubtype().dimensions().get(0).size().orElseThrow().intValue();
+        int keptValues = packsBits ? 8 * dimensionSize : dimensionSize;
+
+        var values = new float[tokenEmbeddings.length * keptValues];
+        for (int token = 0; token < tokenEmbeddings.length; token++) {
+            var embedding = tokenEmbeddings[token];
+            if (embedding.length < keptValues)
+                throw new IllegalArgumentException(
+                        Text.format("Error in embedding to type '%s': the type needs %d values for each token, " +
+                                    "but the model's token embedding size is %d.", type, keptValues, embedding.length));
+
+            // The norm of the kept values, since these should have unit length. A zero embedding stays zero.
+            double norm = normalize ? norm(embedding, keptValues) : 1;
+            double scale = norm > 0 ? 1 / norm : 1;
+            for (int i = 0; i < keptValues; i++)
+                values[token * keptValues + i] = (float) (embedding[i] * scale);
+        }
+
+        var valuesType = new TensorType.Builder(TensorType.Value.FLOAT)
+                .indexed("d0", 1).indexed("d1", tokenEmbeddings.length).indexed("d2", keptValues).build();
+        var tokens = IndexedTensor.Builder.of(valuesType, values).build();
+        return packsBits ? ColBertEmbedder.toBitTensor(tokens, type, tokenEmbeddings.length)
+                         : ColBertEmbedder.toFloatTensor(tokens, type, tokenEmbeddings.length);
+    }
+
+    private static double norm(float[] embedding, int length) {
+        double sumOfSquares = 0;
+        for (int i = 0; i < length; i++)
+            sumOfSquares += (double) embedding[i] * embedding[i];
+        return Math.sqrt(sumOfSquares);
+    }
+
     @Override
     public Set<Set<Modality>> supportedModalities() { return supportedModalities; }
 
     /**
      * Embeds a text, an image, or a text with an image, as one input, in the template of its destination and modalities.
+     * The tensor type chooses between one embedding and token embeddings, as in {@link #embed(String, Context, TensorType)}.
      * The embedder leaves out a blank text, so that the model reads the image alone.
      * llama.cpp cannot count the tokens of an image before the embedding, so maxPromptTokens limits the text and the
      * fixed text of the template, not the image.
@@ -218,6 +333,9 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
         if (input.image().isEmpty() || ! supportedModalities.contains(input.modalities()))
             return Embedder.super.embed(input, context, tensorType);
 
+        boolean embedsTokens = isTokenEmbeddingsType(tensorType);
+        validateTensorType(embedsTokens, context, tensorType);
+
         var image = input.image().get();
         var modalities = input.text().filter(t -> ! t.isBlank()).isPresent() ? Set.of(Modality.TEXT, Modality.IMAGE)
                                                                              : Set.of(Modality.IMAGE);
@@ -226,6 +344,14 @@ public class GgufEmbedder extends AbstractComponent implements Embedder {
                    ? truncatedInputText(input.text().get(), multimodalFixedTokenCounts.get(key), context)
                    : "";
         var split = templates.get(key).renderAroundImage(text);
+
+        if (embedsTokens) {
+            record TokensCacheKey(String embedderId, String textBefore, Image image, String textAfter) { }
+            var tokenEmbeddings = context.computeCachedValueIfAbsent(
+                    new TokensCacheKey(context.getEmbedderId(), split.textBefore(), image, split.textAfter()),
+                    () -> wrapRuntimeException(() -> embedImageTokens(split, image, context)));
+            return toTokenTensor(tokenEmbeddings, tensorType);
+        }
 
         record CacheKey(String embedderId, String textBefore, Image image, String textAfter) { }
         var rawEmbedding = context.computeCachedValueIfAbsent(

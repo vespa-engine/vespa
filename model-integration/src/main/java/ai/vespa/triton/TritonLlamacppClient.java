@@ -66,23 +66,56 @@ class TritonLlamacppClient implements AutoCloseable {
      * This method leaves out an empty text.
      */
     float[] embed(String modelName, String textBefore, Embedder.Image image, String textAfter, Optional<Instant> deadline) {
+        var input = multimodalInput(textBefore, image, textAfter);
+        var response = post("/v1/embeddings", Map.of("model", modelName, "input", input), deadline);
+        return embeddingOf(response, modelName);
+    }
+
+    /** Returns the embedding of each token of the text, which llama-server does not normalize. */
+    float[][] embedTokens(String modelName, String text, Optional<Instant> deadline) {
+        // llama-server rejects a model without pooling on the OpenAI route /v1/embeddings
+        var response = post("/embeddings", Map.of("model", modelName, "input", new String[] { text }), deadline);
+        return tokenEmbeddingsOf(response, modelName);
+    }
+
+    /** Returns the embedding of each token of a text, an image and a text, as one input in this order. */
+    float[][] embedTokens(String modelName, String textBefore, Embedder.Image image, String textAfter, Optional<Instant> deadline) {
+        var input = multimodalInput(textBefore, image, textAfter);
+        var response = post("/embeddings", Map.of("model", modelName, "input", input), deadline);
+        return tokenEmbeddingsOf(response, modelName);
+    }
+
+    private static List<Map<String, Object>> multimodalInput(String textBefore, Embedder.Image image, String textAfter) {
         var content = new ArrayList<Map<String, Object>>();
         if ( ! textBefore.isEmpty()) content.add(Map.of("type", "text", "text", textBefore));
         content.add(Map.of("type", "image_url", "image_url", Map.of("url", image.dataUrl())));
         if ( ! textAfter.isEmpty()) content.add(Map.of("type", "text", "text", textAfter));
-
-        var response = post("/v1/embeddings", Map.of("model", modelName, "input", List.of(Map.of("content", content))), deadline);
-        return embeddingOf(response, modelName);
+        return List.of(Map.of("content", content));
     }
 
     private static float[] embeddingOf(JsonNode response, String modelName) {
         var embedding = response.path("data").path(0).path("embedding");
         if ( ! embedding.isArray())
             throw new TritonException("No embedding in the response of model " + modelName + ": " + response);
+        return toFloats(embedding);
+    }
 
-        var result = new float[embedding.size()];
+    private static float[][] tokenEmbeddingsOf(JsonNode response, String modelName) {
+        // The response of /embeddings is the array of embeddings itself, while /v1/embeddings has the array in "data"
+        var embeddings = response.path(0).path("embedding");
+        if ( ! embeddings.path(0).isArray())
+            throw new TritonException("No token embeddings in the response of model " + modelName + ": " + response);
+
+        var result = new float[embeddings.size()][];
         for (int i = 0; i < result.length; i++)
-            result[i] = (float) embedding.get(i).asDouble();
+            result[i] = toFloats(embeddings.get(i));
+        return result;
+    }
+
+    private static float[] toFloats(JsonNode array) {
+        var result = new float[array.size()];
+        for (int i = 0; i < result.length; i++)
+            result[i] = (float) array.get(i).asDouble();
         return result;
     }
 

@@ -102,6 +102,29 @@ class TritonLlamacppRuntimeTest {
     }
 
     @Test
+    void mean_of_the_token_embeddings_is_the_mean_pooled_embedding() {
+        var text = "This is a test";
+        var noPooling = new LlamacppOptions(1, 0, -1, -1, -1, Optional.of(LlamacppOptions.Pooling.NONE), 7, 0, 0, false);
+        var runtime = new TritonLlamacppRuntime(config());
+        try (var pooled = runtime.evaluatorOf(GGUF_MODEL_PATH, options(7));
+             var unpooled = runtime.evaluatorOf(GGUF_MODEL_PATH, noPooling)) {
+            var tokenEmbeddings = unpooled.embedTokens(text, Optional.empty());
+            assertTrue(tokenEmbeddings.length >= unpooled.tokenize(text, Optional.empty()).length);
+
+            var mean = new float[64];
+            for (var embedding : tokenEmbeddings)
+                for (int i = 0; i < mean.length; i++)
+                    mean[i] += embedding[i] / tokenEmbeddings.length;
+            assertEquals(1.0, cosine(mean, pooled.embed(text, Optional.empty())), 1e-4);
+
+            // Without pooling, llama-server has no single embedding of the text
+            assertThrows(InvalidInputException.class, () -> unpooled.embed(text, Optional.empty()));
+        } finally {
+            runtime.deconstruct();
+        }
+    }
+
+    @Test
     void input_longer_than_the_context_is_invalid_input() {
         var runtime = new TritonLlamacppRuntime(config());
         try (var evaluator = runtime.evaluatorOf(GGUF_MODEL_PATH, options(2))) {

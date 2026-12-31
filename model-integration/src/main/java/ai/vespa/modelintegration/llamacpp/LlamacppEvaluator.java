@@ -36,6 +36,29 @@ public interface LlamacppEvaluator extends AutoCloseable {
     float[] embed(String text, Optional<Instant> deadline);
 
     /**
+     * Returns the embedding of each token of the text, in the order of the tokens.
+     * The tokens include the special tokens which llama.cpp adds to the text.
+     * llama.cpp does not normalize token embeddings.
+     * A runtime must create the evaluator with {@link LlamacppOptions.Pooling#NONE}.
+     *
+     * @throws IllegalArgumentException if the text is too long for the model's batch or context size
+     * @throws UnsupportedOperationException if this evaluator's runtime does not return token embeddings
+     */
+    default float[][] embedTokens(String text, Optional<Instant> deadline) {
+        throw new UnsupportedOperationException("This llama.cpp evaluator does not return token embeddings");
+    }
+
+    /**
+     * Returns the embedding of each token of a text, an image and a text.
+     * The model reads them in that order, and an image becomes several tokens.
+     * The requirements of {@link #embedTokens(String, Optional)} and
+     * {@link #embed(String, Embedder.Image, String, Optional)} apply.
+     */
+    default float[][] embedTokens(String textBefore, Embedder.Image image, String textAfter, Optional<Instant> deadline) {
+        throw new UnsupportedOperationException("This llama.cpp evaluator does not return token embeddings");
+    }
+
+    /**
      * Returns the model's chat template applied to an optional system message and a user message,
      * followed by the generation prompt of the chat template, such as {@code <|im_start|>assistant\n} in ChatML.
      * The model's GGUF file holds the chat template; llama.cpp uses a generic template for a file without one.

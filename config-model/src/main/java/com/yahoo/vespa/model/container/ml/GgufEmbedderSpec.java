@@ -65,7 +65,10 @@ public record GgufEmbedderSpec(MlModelFile file, Optional<MlModelFile> projector
 
         long projectorMemory = projectorFile.map(projector -> LlamacppMemoryEstimator.estimateWeights(properties.apply(projector).sizeInBytes()))
                                             .orElse(0L);
-        return LlamacppMemoryEstimator.estimateEmbedderInTriton(fileSize, metadata, config.contextSize(), config.parallel()) + projectorMemory;
+        boolean tokenEmbeddings = config.poolingType() == GgufEmbedderConfig.PoolingType.Enum.NONE;
+        return LlamacppMemoryEstimator.estimateEmbedderInTriton(fileSize, metadata, config.contextSize(), config.parallel(),
+                                                                config.logicalMaxBatchSize(), config.physicalMaxBatchSize(),
+                                                                tokenEmbeddings) + projectorMemory;
     }
 
     @Override

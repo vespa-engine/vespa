@@ -56,10 +56,9 @@ class GgufEmbedderValidatorTest {
     }
 
     @Test
-    void pooling_type_none_is_unsupported() {
-        assertEquals(List.of("pooling-strategy none: Vespa Cloud returns only pooled embeddings. " +
-                             "Set a pooling strategy, or leave it out for a model that has one"),
-                     unsupportedOptions(config().poolingType(GgufEmbedderConfig.PoolingType.Enum.NONE)));
+    void every_pooling_type_is_accepted() {
+        for (var poolingType : GgufEmbedderConfig.PoolingType.Enum.values())
+            assertEquals(List.of(), unsupportedOptions(config().poolingType(poolingType)));
     }
 
     @Test
@@ -143,12 +142,12 @@ class GgufEmbedderValidatorTest {
                 <component id="gguf" type="gguf-embedder">
                   <transformer-model url="https://example.invalid/model.gguf"/>
                   <pooling-strategy>none</pooling-strategy>
+                  <parallel>3</parallel>
                 </component>
                 """);
         var exception = assertThrows(IllegalArgumentException.class, () -> validate(services, true));
         assertEquals("GGUF embedder 'gguf' in cluster 'container' has options that Vespa Cloud does not support: " +
-                     "pooling-strategy none: Vespa Cloud returns only pooled embeddings. " +
-                     "Set a pooling strategy, or leave it out for a model that has one",
+                     "parallel 3 must divide llama.cpp's default physical-max-batch-size 512",
                      exception.getMessage());
     }
 
