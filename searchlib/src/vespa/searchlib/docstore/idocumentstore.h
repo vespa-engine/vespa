@@ -70,7 +70,7 @@ public:
     /**
      * Make a Document from a stored serialized data blob.
      * @param lid The local ID associated with the document.
-     * @param allowCache If false, bypass the cache so the document is not pulled into it.
+     * @param allowCache If false, the document is not pulled into the cache (a cached copy may still be used).
      * @return NULL if there is no document associated with the lid.
      **/
     virtual DocumentUP read(DocumentIdT lid, const document::DocumentTypeRepo& repo,

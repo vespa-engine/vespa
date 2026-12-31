@@ -500,7 +500,7 @@ void StoreOnlyFeedView::internalUpdate(FeedToken token, const UpdateOperation& u
 
 void StoreOnlyFeedView::makeUpdatedDocument(bool useDocStore, Lid lid, const DocumentUpdate& update, bool is_replay,
                                             PromisedDoc promisedDoc, PromisedStream promisedStream) {
-    // Bypass the summary cache: the document is rewritten right after, so reading it through
+    // Do not populate the summary cache: the document is rewritten right after, so reading it through
     // the cache would force every updated document into it, evicting genuinely hot entries.
     Document::UP        prevDoc = _summaryAdapter->get(lid, *_repo, false);
     Document::UP        newDoc;
@@ -746,7 +746,7 @@ void StoreOnlyFeedView::handleMove(const MoveOperation& moveOp, const DoneCallba
         auto onWriteDone =
             createPutDoneContext({}, doneCtx, _pendingLidsForCommit->produce(moveOp.getLid()), doc, moveOp.getLid());
         if (docAlreadyExists && moveOp.changedDbdId()) {
-            // Moving lid within this sub db (e.g. lid space compaction). Keep the cached summary.
+            // Moving lid within this sub db (e.g. lid space compaction). Keeps the summary cached if it is hot.
             moveSummary(serialNum, moveOp.getPrevLid(), moveOp.getLid(), doc, onWriteDone);
         } else {
             putSummary(serialNum, moveOp.getLid(), doc, onWriteDone);
