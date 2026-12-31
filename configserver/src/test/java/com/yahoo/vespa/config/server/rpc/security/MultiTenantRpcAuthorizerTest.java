@@ -31,6 +31,7 @@ import com.yahoo.vespa.config.server.rpc.RequestHandlerProvider;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExpectedException;
+import org.mockito.ArgumentCaptor;
 
 import javax.security.auth.x500.X500Principal;
 import java.io.ByteArrayOutputStream;
@@ -48,6 +49,7 @@ import java.util.concurrent.Executor;
 
 import static java.time.temporal.ChronoUnit.DAYS;
 import static org.hamcrest.core.IsInstanceOf.instanceOf;
+import static org.junit.Assert.assertFalse;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -198,8 +200,12 @@ public class MultiTenantRpcAuthorizerTest {
         try {
             authorizer.authorizeConfigRequest(configRequest).get();
         } finally {
-            verify(configRequest).setError(eq(MultiTenantRpcAuthorizer.JrtErrorCode.UNAUTHORIZED.code), anyString());
+            ArgumentCaptor<String> errorMessage = ArgumentCaptor.forClass(String.class);
+            verify(configRequest).setError(eq(MultiTenantRpcAuthorizer.JrtErrorCode.UNAUTHORIZED.code), errorMessage.capture());
             verify(configRequest).returnRequest();
+            // Error message returned to client should not include tenant or application name
+            assertFalse(errorMessage.getValue(), errorMessage.getValue().contains(APPLICATION_ID.tenant().value()));
+            assertFalse(errorMessage.getValue(), errorMessage.getValue().contains(APPLICATION_ID.application().value()));
         }
     }
 

@@ -332,9 +332,9 @@ public class RpcServer implements Runnable, ConfigActivationListener, TenantList
         ApplicationId applicationId = hostRegistry.getApplicationId(hostname);
         if (applicationId == null) {
             if (GetConfigProcessor.logDebug(trace)) {
-                String message = "Did not find tenant for host '" + hostname + "', using " + TenantName.defaultName() +
-                                 ". Hosts in host registry: " + hostRegistry.getAllHosts();
-                log.log(FINE, () -> message);
+                String message = "Did not find tenant for host '" + hostname + "', using " + TenantName.defaultName();
+                log.log(FINE, () -> message + ". Hosts in host registry: " + hostRegistry.getAllHosts());
+                // Trace is returned to client, do not include hosts in host registry
                 trace.trace(6, message);
             }
             return Optional.empty();

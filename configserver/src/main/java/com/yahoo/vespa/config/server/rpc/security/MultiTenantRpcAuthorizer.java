@@ -154,13 +154,15 @@ public class MultiTenantRpcAuthorizer implements RpcAuthorizer {
 
     private void handleAuthorizationFailure(Request request, Throwable throwable) {
         boolean isAuthorizationException = throwable instanceof AuthorizationException;
-        String errorMessage = Text.format("For request '%s' from '%s': %s", request.methodName(), request.target().toString(), throwable.getMessage());
+        String requestDescription = Text.format("request '%s' from '%s'", request.methodName(), request.target().toString());
         if (!isAuthorizationException || ((AuthorizationException) throwable).type() != Type.SILENT) {
-            log.log(Level.INFO, errorMessage);
+            log.log(Level.INFO, "For " + requestDescription + ": " + throwable.getMessage());
         }
         log.log(Level.FINE, throwable, throwable::getMessage);
         JrtErrorCode error = isAuthorizationException ? JrtErrorCode.UNAUTHORIZED : JrtErrorCode.AUTHORIZATION_FAILED;
-        request.setError(error.code, errorMessage);
+        // Do not include details from the exception in the response: it may contain names of other tenants/applications
+        String clientMessage = isAuthorizationException ? "Unauthorized " + requestDescription : "Authorization failed for " + requestDescription;
+        request.setError(error.code, clientMessage);
         request.returnRequest();
         throw throwUnchecked(throwable); // rethrow exception to ensure that subsequent completion stages are not executed (don't execute implementation of rpc method).
     }
