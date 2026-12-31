@@ -58,25 +58,25 @@ private:
     using SortSelection = search::fef::RankSetup::SortSelection;
     using LazyValue = search::fef::LazyValue;
     using ExecutionProfiler = vespalib::ExecutionProfiler;
-    QueryLimiter&                             _queryLimiter;
-    const vespalib::Doom                      _doom;
-    const Query&                              _query;
-    MaybeMatchPhaseLimiter&                   _match_limiter;
-    const QueryEnvironment&                   _queryEnv;
-    const RankSetup&                          _rankSetup;
-    const Properties&                         _featureOverrides;
-    MatchData::UP                             _match_data;
-    std::unique_ptr<RankProgram>              _rank_program;
-    std::unique_ptr<SearchIterator>           _search;
-    HandleRecorder::HandleMap                 _used_handles;
-    const HandleRecorder::HandleMap&          _needed_handles;
-    std::vector<std::string>                  _sort_public_names;
-    SortSelection                             _sort_selection;
-    std::unique_ptr<RankProgram>              _sort_program;
-    std::vector<LazyValue>                    _sort_seeds;
-    std::unique_ptr<SortFeatureStore>         _sort_store;
-    bool                                      _search_has_changed;
-    bool                                      _sort_needs_unpack;
+    QueryLimiter&                     _queryLimiter;
+    const vespalib::Doom              _doom;
+    const Query&                      _query;
+    MaybeMatchPhaseLimiter&           _match_limiter;
+    const QueryEnvironment&           _queryEnv;
+    const RankSetup&                  _rankSetup;
+    const Properties&                 _featureOverrides;
+    MatchData::UP                     _match_data;
+    std::unique_ptr<RankProgram>      _rank_program;
+    std::unique_ptr<SearchIterator>   _search;
+    HandleRecorder::HandleMap         _used_handles;
+    const HandleRecorder::HandleMap&  _needed_handles;
+    std::vector<std::string>          _sort_public_names;
+    SortSelection                     _sort_selection;
+    std::unique_ptr<RankProgram>      _sort_program;
+    std::vector<LazyValue>            _sort_seeds;
+    std::unique_ptr<SortFeatureStore> _sort_store;
+    bool                              _search_has_changed;
+    bool                              _sort_needs_unpack;
     void setup(std::unique_ptr<RankProgram>, ExecutionProfiler* profiler, double termwise_limit = 1.0);
 
 public:
@@ -175,12 +175,13 @@ public:
     using BasicType = search::attribute::BasicType;
     using StringStringMap = search::StringStringMap;
 
-    MatchToolsFactory(QueryLimiter& queryLimiter, const vespalib::Doom& softDoom,
-                      const AnnDeadlineConfiguration& ann_deadline_config, ISearchContext& searchContext,
-                      IAttributeContext& attributeContext, search::engine::Trace& root_trace,
-                      const search::SerializedQueryTree& queryTree, const std::string& location,
-                      const ViewResolver& viewResolver, const search::IDocumentMetaStore& metaStore,
-                      const IIndexEnvironment& indexEnv, const RankSetup& rankSetup, const Properties& rankProperties,
+    MatchToolsFactory(QueryLimiter& queryLimiter, const search::queryeval::PostingListPrefetchParams& prefetch_params,
+                      const vespalib::Doom& softDoom, const AnnDeadlineConfiguration& ann_deadline_config,
+                      ISearchContext& searchContext, IAttributeContext& attributeContext,
+                      search::engine::Trace& root_trace, const search::SerializedQueryTree& queryTree,
+                      const std::string& location, const ViewResolver& viewResolver,
+                      const search::IDocumentMetaStore& metaStore, const IIndexEnvironment& indexEnv,
+                      const RankSetup& rankSetup, const Properties& rankProperties,
                       const Properties& featureOverrides, vespalib::ThreadBundle& thread_bundle,
                       const search::IDocumentMetaStoreContext::IReadGuard::SP* metaStoreReadGuard,
                       search::queryeval::QuerySetupStats& setup_stats, uint32_t maxNumHits, bool is_search);

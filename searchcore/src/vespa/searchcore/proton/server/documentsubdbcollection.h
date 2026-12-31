@@ -64,8 +64,9 @@ struct IDocumentDBReferenceResolver;
 struct MetricsWireService;
 
 namespace matching {
+class PostingListPrefetchSettings;
 class QueryLimiter;
-}
+} // namespace matching
 
 namespace initializer {
 class InitializerTask;
@@ -106,8 +107,10 @@ public:
                             const search::common::FileHeaderContext&      fileHeaderContext,
                             std::shared_ptr<search::attribute::Interlock> attribute_interlock,
                             MetricsWireService& metricsWireService, DocumentDBTaggedMetrics& metrics,
-                            matching::QueryLimiter& queryLimiter, const std::atomic<vespalib::steady_time>& now_ref,
-                            std::mutex& configMutex, const std::string& baseDir, const vespalib::HwInfo& hwInfo,
+                            matching::QueryLimiter&                      queryLimiter,
+                            const matching::PostingListPrefetchSettings& prefetch_settings,
+                            const std::atomic<vespalib::steady_time>& now_ref, std::mutex& configMutex,
+                            const std::string& baseDir, const vespalib::HwInfo& hwInfo,
                             std::shared_ptr<search::diskindex::IPostingListCache> posting_list_cache);
     ~DocumentSubDBCollection();
 

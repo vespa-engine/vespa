@@ -332,6 +332,7 @@ Proton::Proton(FNET_Transport& transport, const config::ConfigUri& configUri, co
       _scheduler(),
       _compile_cache_executor_binding(),
       _queryLimiter(),
+      _prefetch_settings(),
       _distributionKey(-1),
       _numThreadsPerSearch(1),
       _isInitializing(true),
@@ -510,7 +511,7 @@ void Proton::applyConfig(const BootstrapConfig::SP& configSnapshot) {
     _queryLimiter.configure(protonConfig.search.memory.limiter.maxthreads,
                             protonConfig.search.memory.limiter.mincoverage,
                             protonConfig.search.memory.limiter.minhits);
-    _queryLimiter.configure_posting_list_prefetch(make_posting_list_prefetch_params(protonConfig));
+    _prefetch_settings.set(make_posting_list_prefetch_params(protonConfig));
     const std::shared_ptr<const DocumentTypeRepo> repo = configSnapshot->getDocumentTypeRepoSP();
 
     _diskMemUsageSampler->setConfig(diskMemUsageSamplerConfig(protonConfig, configSnapshot->getHwInfo()),
@@ -738,11 +739,11 @@ DocumentDB::SP Proton::addDocumentDB(const document::DocumentType& docType, docu
         // 1 thread per document type.
         initializeThreads = std::make_shared<vespalib::ThreadStackExecutor>(1);
     }
-    auto ret =
-        DocumentDB::create(config.basedir + "/documents", documentDBConfig, config.tlsspec, _queryLimiter,
-                           docTypeName, bucketSpace, config, *this, *_shared_service, *_tls->getTransLogServer(),
-                           *_metricsEngine, _fileHeaderContext, _attribute_interlock, std::move(config_store),
-                           initializeThreads, bootstrapConfig->getHwInfo(), _posting_list_cache);
+    auto ret = DocumentDB::create(config.basedir + "/documents", documentDBConfig, config.tlsspec, _queryLimiter,
+                                  _prefetch_settings, docTypeName, bucketSpace, config, *this, *_shared_service,
+                                  *_tls->getTransLogServer(), *_metricsEngine, _fileHeaderContext,
+                                  _attribute_interlock, std::move(config_store), initializeThreads,
+                                  bootstrapConfig->getHwInfo(), _posting_list_cache);
     _initialization_status.addDocumentDBInitializationStatus(ret->get_initialization_status());
 
     try {

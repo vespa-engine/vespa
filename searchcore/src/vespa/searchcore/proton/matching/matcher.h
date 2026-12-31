@@ -5,6 +5,7 @@
 #include "docsum_matcher.h"
 #include "indexenvironment.h"
 #include "matching_stats.h"
+#include "posting_list_prefetch_settings.h"
 #include "querylimiter.h"
 #include "search_session.h"
 #include "viewresolver.h"
@@ -69,16 +70,17 @@ private:
     using MatchingElements = search::MatchingElements;
     using MatchingElementsFields = search::MatchingElementsFields;
     using steady_time = vespalib::steady_time;
-    IndexEnvironment                _indexEnv;
-    search::fef::BlueprintFactory   _blueprintFactory;
-    std::shared_ptr<RankSetup>      _rankSetup;
-    ViewResolver                    _viewResolver;
-    std::mutex                      _statsLock;
-    MatchingStats                   _stats;
-    my_clock::time_point            _startTime;
-    const std::atomic<steady_time>& _now_ref;
-    QueryLimiter&                   _queryLimiter;
-    uint32_t                        _distributionKey;
+    IndexEnvironment                   _indexEnv;
+    search::fef::BlueprintFactory      _blueprintFactory;
+    std::shared_ptr<RankSetup>         _rankSetup;
+    ViewResolver                       _viewResolver;
+    std::mutex                         _statsLock;
+    MatchingStats                      _stats;
+    my_clock::time_point               _startTime;
+    const std::atomic<steady_time>&    _now_ref;
+    QueryLimiter&                      _queryLimiter;
+    const PostingListPrefetchSettings& _prefetch_settings;
+    uint32_t                           _distributionKey;
 
     size_t computeNumThreadsPerSearch(search::queryeval::Blueprint::HitEstimate hits,
                                       const Properties&                         rankProperties) const;
@@ -101,8 +103,8 @@ public:
      * @param clock used for timeout handling
      **/
     Matcher(const search::index::Schema& schema, Properties props, const std::atomic<steady_time>& now_ref,
-            QueryLimiter& queryLimiter, const search::fef::IRankingAssetsRepo& rankingAssetsRepo,
-            uint32_t distributionKey);
+            QueryLimiter& queryLimiter, const PostingListPrefetchSettings& prefetch_settings,
+            const search::fef::IRankingAssetsRepo& rankingAssetsRepo, uint32_t distributionKey);
 
     const search::fef::IIndexEnvironment& get_index_env() const { return _indexEnv; }
 

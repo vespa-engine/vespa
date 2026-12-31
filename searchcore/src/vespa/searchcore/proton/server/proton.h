@@ -19,6 +19,7 @@
 #include <vespa/eval/eval/llvm/compile_cache.h>
 #include <vespa/searchcore/proton/common/i_scheduled_executor.h>
 #include <vespa/searchcore/proton/flushengine/set_strategy_result.h>
+#include <vespa/searchcore/proton/matching/posting_list_prefetch_settings.h>
 #include <vespa/searchcore/proton/matching/querylimiter.h>
 #include <vespa/searchcore/proton/persistenceengine/i_resource_write_filter.h>
 #include <vespa/searchcore/proton/persistenceengine/ipersistenceengineowner.h>
@@ -140,6 +141,7 @@ private:
     std::unique_ptr<ScheduledForwardExecutor>             _scheduler;
     vespalib::eval::CompileCache::ExecutorBinding::UP     _compile_cache_executor_binding;
     matching::QueryLimiter                                _queryLimiter;
+    matching::PostingListPrefetchSettings                 _prefetch_settings;
     uint32_t                                              _distributionKey;
     uint32_t                                              _numThreadsPerSearch;
     bool                                                  _isInitializing;

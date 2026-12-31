@@ -19,11 +19,12 @@ using search::fef::OnnxModels;
 using search::fef::RankingExpressions;
 
 Matchers::Matchers(const std::atomic<vespalib::steady_time>& now_ref, matching::QueryLimiter& queryLimiter,
-                   const search::fef::RankingAssetsRepo& rankingAssetsRepo)
+                   const matching::PostingListPrefetchSettings& prefetch_settings,
+                   const search::fef::RankingAssetsRepo&        rankingAssetsRepo)
     : _rpmap(),
       _ranking_assets_repo(rankingAssetsRepo),
       _fallback(std::make_shared<Matcher>(search::index::Schema(), search::fef::Properties(), now_ref, queryLimiter,
-                                          _ranking_assets_repo, -1)),
+                                          prefetch_settings, _ranking_assets_repo, -1)),
       _default() {
 }
 

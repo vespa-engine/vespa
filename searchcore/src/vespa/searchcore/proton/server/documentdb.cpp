@@ -129,7 +129,8 @@ template <typename FunctionType> void DocumentDB::run_in_main_service_thread(Fun
 
 DocumentDB::SP
 DocumentDB::create(const std::string& baseDir, DocumentDBConfig::SP currentSnapshot, const std::string& tlsSpec,
-                   matching::QueryLimiter& queryLimiter, const DocTypeName& docTypeName,
+                   matching::QueryLimiter&                      queryLimiter,
+                   const matching::PostingListPrefetchSettings& prefetch_settings, const DocTypeName& docTypeName,
                    document::BucketSpace bucketSpace, const ProtonConfig& protonCfg, IDocumentDBOwner& owner,
                    ISharedThreadingService&                     shared_service,
                    const search::transactionlog::WriterFactory& tlsWriterFactory,
@@ -137,14 +138,16 @@ DocumentDB::create(const std::string& baseDir, DocumentDBConfig::SP currentSnaps
                    std::shared_ptr<search::attribute::Interlock> attribute_interlock, ConfigStore::UP config_store,
                    InitializeThreads initializeThreads, const vespalib::HwInfo& hwInfo,
                    std::shared_ptr<search::diskindex::IPostingListCache> posting_list_cache) {
-    return DocumentDB::SP(new DocumentDB(
-        baseDir, std::move(currentSnapshot), tlsSpec, queryLimiter, docTypeName, bucketSpace, protonCfg, owner,
-        shared_service, tlsWriterFactory, metricsWireService, fileHeaderContext, std::move(attribute_interlock),
-        std::move(config_store), std::move(initializeThreads), hwInfo, std::move(posting_list_cache)));
+    return DocumentDB::SP(new DocumentDB(baseDir, std::move(currentSnapshot), tlsSpec, queryLimiter,
+                                         prefetch_settings, docTypeName, bucketSpace, protonCfg, owner,
+                                         shared_service, tlsWriterFactory, metricsWireService, fileHeaderContext,
+                                         std::move(attribute_interlock), std::move(config_store),
+                                         std::move(initializeThreads), hwInfo, std::move(posting_list_cache)));
 }
 
 DocumentDB::DocumentDB(const std::string& baseDir, DocumentDBConfig::SP configSnapshot, const std::string& tlsSpec,
-                       matching::QueryLimiter& queryLimiter, const DocTypeName& docTypeName,
+                       matching::QueryLimiter&                      queryLimiter,
+                       const matching::PostingListPrefetchSettings& prefetch_settings, const DocTypeName& docTypeName,
                        document::BucketSpace bucketSpace, const ProtonConfig& protonCfg, IDocumentDBOwner& owner,
                        ISharedThreadingService&                     shared_service,
                        const search::transactionlog::WriterFactory& tlsWriterFactory,
@@ -195,8 +198,8 @@ DocumentDB::DocumentDB(const std::string& baseDir, DocumentDBConfig::SP configSn
       _feedHandler(
           std::make_unique<FeedHandler>(_writeService, tlsSpec, docTypeName, *this, *this, tlsWriterFactory)),
       _subDBs(*this, *this, *_feedHandler, _docTypeName, _writeService, shared_service.shared(), fileHeaderContext,
-              std::move(attribute_interlock), metricsWireService, getMetrics(), queryLimiter, shared_service.nowRef(),
-              _configMutex, _baseDir, hwInfo, posting_list_cache),
+              std::move(attribute_interlock), metricsWireService, getMetrics(), queryLimiter, prefetch_settings,
+              shared_service.nowRef(), _configMutex, _baseDir, hwInfo, posting_list_cache),
       _maintenanceController(shared_service.transport(), _writeService.main(), _refCount, _docTypeName),
       _jobTrackers(),
       _calc(),

@@ -15,6 +15,7 @@
 #include <vespa/searchcore/proton/documentmetastore/documentmetastorecontext.h>
 #include <vespa/searchcore/proton/index/index_writer.h>
 #include <vespa/searchcore/proton/index/indexmanager.h>
+#include <vespa/searchcore/proton/matching/posting_list_prefetch_settings.h>
 #include <vespa/searchcore/proton/matching/querylimiter.h>
 #include <vespa/searchcore/proton/matching/sessionmanager.h>
 #include <vespa/searchcore/proton/reference/dummy_gid_to_lid_change_handler.h>
@@ -171,6 +172,7 @@ public:
 struct Fixture {
     vespalib::TestClock                       _clock;
     matching::QueryLimiter                    _queryLimiter;
+    matching::PostingListPrefetchSettings     _prefetch_settings;
     EmptyConstantValueFactory                 _constantValueFactory;
     vespalib::ThreadStackExecutor             _summaryExecutor;
     std::shared_ptr<PendingLidTrackerBase>    _pendingLidsForCommit;
@@ -198,6 +200,7 @@ struct Fixture {
 Fixture::Fixture()
     : _clock(),
       _queryLimiter(),
+      _prefetch_settings(),
       _constantValueFactory(),
       _summaryExecutor(8),
       _pendingLidsForCommit(std::make_shared<PendingLidTracker>()),
@@ -210,9 +213,9 @@ Fixture::Fixture()
     std::filesystem::create_directory(std::filesystem::path(BASE_DIR));
     _delete_search_view_executor = std::make_shared<DeleteSearchViewExecutor>();
     initViewSet(_views);
-    _configurer =
-        std::make_unique<Configurer>(_views._summaryMgr, _views.searchView, _views.feedView, _queryLimiter,
-                                     _constantValueFactory, _clock.nowRef(), "test", 0, _delete_search_view_executor);
+    _configurer = std::make_unique<Configurer>(_views._summaryMgr, _views.searchView, _views.feedView, _queryLimiter,
+                                               _prefetch_settings, _constantValueFactory, _clock.nowRef(), "test", 0,
+                                               _delete_search_view_executor);
 }
 Fixture::~Fixture() {
     std::filesystem::remove_all(std::filesystem::path(BASE_DIR));
@@ -222,7 +225,8 @@ void Fixture::initViewSet(ViewSet& views) {
     using IndexManager = proton::index::IndexManager;
     using IndexConfig = proton::index::IndexConfig;
     RankingAssetsRepo ranking_assets_repo_source(_constantValueFactory, {}, {}, {});
-    auto matchers = std::make_shared<Matchers>(_clock.nowRef(), _queryLimiter, ranking_assets_repo_source);
+    auto              matchers =
+        std::make_shared<Matchers>(_clock.nowRef(), _queryLimiter, _prefetch_settings, ranking_assets_repo_source);
     auto indexMgr = make_shared<IndexManager>(BASE_DIR, DocTypeName("test"),
                                               std::shared_ptr<search::diskindex::IPostingListCache>(),
                                               IndexConfig(searchcorespi::index::WarmupConfig(), 2), Schema(), 1,

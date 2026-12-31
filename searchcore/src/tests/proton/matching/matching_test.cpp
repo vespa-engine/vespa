@@ -394,6 +394,7 @@ struct MyWorld {
     MatchingStats                     matchingStats;
     vespalib::TestClock               clock;
     QueryLimiter                      queryLimiter;
+    PostingListPrefetchSettings       prefetch_settings;
     EmptyRankingAssetsRepo            constantValueRepo;
 
     MyWorld(MatchingTestSharedState& shared_state);
@@ -757,7 +758,8 @@ struct MyWorld {
     }
 
     Matcher::SP createMatcher() {
-        return std::make_shared<Matcher>(schema, config, clock.nowRef(), queryLimiter, constantValueRepo, 0);
+        return std::make_shared<Matcher>(schema, config, clock.nowRef(), queryLimiter, prefetch_settings,
+                                         constantValueRepo, 0);
     }
 
     struct MySearchHandler : ISearchHandler {
@@ -875,7 +877,8 @@ MyWorld::MyWorld(MatchingTestSharedState& shared_state_in)
       metaStore(shared_state.meta_store()),
       matchingStats(),
       clock(),
-      queryLimiter() {
+      queryLimiter(),
+      prefetch_settings() {
 }
 MyWorld::~MyWorld() = default;
 //-----------------------------------------------------------------------------
@@ -1685,6 +1688,19 @@ struct PrefetchProbeIndex : FakeIndexSearchable {
 
 } // namespace
 
+TEST(PostingListPrefetchSettingsTest, snapshot_is_not_affected_by_later_changes) {
+    PostingListPrefetchSettings settings;
+    auto                        before = settings.get();
+    ASSERT_TRUE(before);
+    EXPECT_EQ(PostingListPrefetchParams(), *before);
+    PostingListPrefetchParams params;
+    params.enabled = true;
+    params.max_query_hints = 7;
+    settings.set(params);
+    EXPECT_EQ(params, *settings.get());
+    EXPECT_EQ(PostingListPrefetchParams(), *before);
+}
+
 TEST_F(MatchingTest, require_that_posting_list_prefetch_can_be_changed_between_queries) {
     MyWorld world(shared_state());
     world.basicSetup();
@@ -1707,10 +1723,10 @@ TEST_F(MatchingTest, require_that_posting_list_prefetch_can_be_changed_between_q
     PostingListPrefetchParams params;
     params.enabled = true;
     params.max_query_hints = 7;
-    world.queryLimiter.configure_posting_list_prefetch(params);
+    world.prefetch_settings.set(params);
     EXPECT_EQ(Seen({params}), run_query());
     params.enabled = false;
-    world.queryLimiter.configure_posting_list_prefetch(params);
+    world.prefetch_settings.set(params);
     EXPECT_EQ(Seen({std::nullopt}), run_query());
 }
 

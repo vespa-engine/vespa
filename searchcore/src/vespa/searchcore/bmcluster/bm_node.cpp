@@ -31,6 +31,7 @@
 #include <vespa/messagebus/testlib/slobrok.h>
 #include <vespa/metrics/config-metricsmanager.h>
 #include <vespa/searchcore/proton/common/alloc_config.h>
+#include <vespa/searchcore/proton/matching/posting_list_prefetch_settings.h>
 #include <vespa/searchcore/proton/matching/querylimiter.h>
 #include <vespa/searchcore/proton/metrics/dummy_wire_service.h>
 #include <vespa/searchcore/proton/persistenceengine/i_resource_write_filter.h>
@@ -374,48 +375,49 @@ BmNode::BmNode() = default;
 BmNode::~BmNode() = default;
 
 class MyBmNode : public BmNode {
-    BmCluster&                                   _cluster;
-    std::shared_ptr<DocumenttypesConfig>         _document_types;
-    std::shared_ptr<const DocumentTypeRepo>      _repo;
-    proton::DocTypeName                          _doc_type_name;
-    std::shared_ptr<DocumentDBConfig>            _document_db_config;
-    std::string                                  _base_dir;
-    search::index::DummyFileHeaderContext        _file_header_context;
-    uint32_t                                     _node_idx;
-    int                                          _tls_listen_port;
-    int                                          _slobrok_port;
-    int                                          _service_layer_mbus_port;
-    int                                          _service_layer_rpc_port;
-    int                                          _service_layer_status_port;
-    int                                          _distributor_mbus_port;
-    int                                          _distributor_rpc_port;
-    int                                          _distributor_status_port;
-    std::string                                  _tls_spec;
-    proton::matching::QueryLimiter               _query_limiter;
-    proton::DummyWireService                     _metrics_wire_service;
-    proton::MemoryConfigStores                   _config_stores;
-    vespalib::ThreadStackExecutor                _summary_executor;
-    proton::MockSharedThreadingService           _shared_service;
-    TransLogServer                               _tls;
-    proton::DummyDBOwner                         _document_db_owner;
-    BucketSpace                                  _bucket_space;
-    std::shared_ptr<DocumentDB>                  _document_db;
-    MyPersistenceEngineOwner                     _persistence_owner;
-    MyResourceWriteFilter                        _write_filter;
-    proton::test::ResourceUsageNotifier          _resource_usage_notifier;
-    std::shared_ptr<proton::PersistenceEngine>   _persistence_engine;
-    ServiceLayerConfigSet                        _service_layer_config;
-    DistributorConfigSet                         _distributor_config;
-    ConfigSet                                    _config_set;
-    std::shared_ptr<config::IConfigContext>      _config_context;
-    std::unique_ptr<mbus::Slobrok>               _slobrok;
-    std::shared_ptr<BmStorageLinkContext>        _service_layer_chain_context;
-    std::unique_ptr<MyServiceLayerProcess>       _service_layer;
-    MergeThrottler*                              _merge_throttler;
-    std::shared_ptr<BmStorageLinkContext>        _distributor_chain_context;
-    std::unique_ptr<storage::DistributorProcess> _distributor;
-    BucketSpacesStatsProvider*                   _bucket_spaces_stats_provider;
-    std::mutex                                   _lock;
+    BmCluster&                                    _cluster;
+    std::shared_ptr<DocumenttypesConfig>          _document_types;
+    std::shared_ptr<const DocumentTypeRepo>       _repo;
+    proton::DocTypeName                           _doc_type_name;
+    std::shared_ptr<DocumentDBConfig>             _document_db_config;
+    std::string                                   _base_dir;
+    search::index::DummyFileHeaderContext         _file_header_context;
+    uint32_t                                      _node_idx;
+    int                                           _tls_listen_port;
+    int                                           _slobrok_port;
+    int                                           _service_layer_mbus_port;
+    int                                           _service_layer_rpc_port;
+    int                                           _service_layer_status_port;
+    int                                           _distributor_mbus_port;
+    int                                           _distributor_rpc_port;
+    int                                           _distributor_status_port;
+    std::string                                   _tls_spec;
+    proton::matching::QueryLimiter                _query_limiter;
+    proton::matching::PostingListPrefetchSettings _prefetch_settings;
+    proton::DummyWireService                      _metrics_wire_service;
+    proton::MemoryConfigStores                    _config_stores;
+    vespalib::ThreadStackExecutor                 _summary_executor;
+    proton::MockSharedThreadingService            _shared_service;
+    TransLogServer                                _tls;
+    proton::DummyDBOwner                          _document_db_owner;
+    BucketSpace                                   _bucket_space;
+    std::shared_ptr<DocumentDB>                   _document_db;
+    MyPersistenceEngineOwner                      _persistence_owner;
+    MyResourceWriteFilter                         _write_filter;
+    proton::test::ResourceUsageNotifier           _resource_usage_notifier;
+    std::shared_ptr<proton::PersistenceEngine>    _persistence_engine;
+    ServiceLayerConfigSet                         _service_layer_config;
+    DistributorConfigSet                          _distributor_config;
+    ConfigSet                                     _config_set;
+    std::shared_ptr<config::IConfigContext>       _config_context;
+    std::unique_ptr<mbus::Slobrok>                _slobrok;
+    std::shared_ptr<BmStorageLinkContext>         _service_layer_chain_context;
+    std::unique_ptr<MyServiceLayerProcess>        _service_layer;
+    MergeThrottler*                               _merge_throttler;
+    std::shared_ptr<BmStorageLinkContext>         _distributor_chain_context;
+    std::unique_ptr<storage::DistributorProcess>  _distributor;
+    BucketSpacesStatsProvider*                    _bucket_spaces_stats_provider;
+    std::mutex                                    _lock;
 
     void create_document_db(const BmClusterParams& params);
 
@@ -460,6 +462,7 @@ MyBmNode::MyBmNode(const std::string& base_dir, int base_port, uint32_t node_idx
       _distributor_status_port(port_number(base_port, PortBias::DISTRIBUTOR_STATUS_PORT)),
       _tls_spec(std::format("tcp/localhost:{}", _tls_listen_port)),
       _query_limiter(),
+      _prefetch_settings(),
       _metrics_wire_service(),
       _config_stores(),
       _summary_executor(8),
@@ -533,7 +536,7 @@ void MyBmNode::create_document_db(const BmClusterParams& params) {
     mgr.forwardConfig(bootstrap_config);
     mgr.nextGeneration(_shared_service.transport(), 0ms);
     _document_db = DocumentDB::create(
-        _base_dir, mgr.getConfig(), _tls_spec, _query_limiter, _doc_type_name, _bucket_space,
+        _base_dir, mgr.getConfig(), _tls_spec, _query_limiter, _prefetch_settings, _doc_type_name, _bucket_space,
         *bootstrap_config->getProtonConfigSP(), _document_db_owner, _shared_service, _tls, _metrics_wire_service,
         _file_header_context, std::make_shared<search::attribute::Interlock>(),
         _config_stores.getConfigStore(_doc_type_name.toString()), std::make_shared<vespalib::ThreadStackExecutor>(16),

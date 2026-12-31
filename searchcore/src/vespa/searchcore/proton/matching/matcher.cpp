@@ -183,8 +183,8 @@ SelectedSortFeatures select_sort_features(const std::string& sort_spec_str, cons
 } // namespace
 
 Matcher::Matcher(const search::index::Schema& schema, Properties props, const std::atomic<steady_time>& now_ref,
-                 QueryLimiter& queryLimiter, const search::fef::IRankingAssetsRepo& rankingAssetsRepo,
-                 uint32_t distributionKey)
+                 QueryLimiter& queryLimiter, const PostingListPrefetchSettings& prefetch_settings,
+                 const search::fef::IRankingAssetsRepo& rankingAssetsRepo, uint32_t distributionKey)
     : _indexEnv(distributionKey, schema, std::move(props), rankingAssetsRepo),
       _blueprintFactory(),
       _rankSetup(),
@@ -194,6 +194,7 @@ Matcher::Matcher(const search::index::Schema& schema, Properties props, const st
       _startTime(my_clock::now()),
       _now_ref(now_ref),
       _queryLimiter(queryLimiter),
+      _prefetch_settings(prefetch_settings),
       _distributionKey(distributionKey) {
     search::features::setup_search_features(_blueprintFactory);
     search::fef::test::setup_fef_test_plugin(_blueprintFactory);
@@ -252,10 +253,10 @@ std::unique_ptr<MatchToolsFactory> Matcher::create_match_tools_factory(
     vespalib::Doom           doom(_now_ref, safeDoom, request.getTimeOfDoom(), hasFactorOverride);
     AnnDeadlineConfiguration ann_deadline_config(ann_timebudget, ann_timeout_enabled, ann_timeout);
     const auto&              queryTree = request.getSerializedQueryTree();
-    return std::make_unique<MatchToolsFactory>(_queryLimiter, doom, ann_deadline_config, searchContext, attrContext,
-                                               request.trace(), queryTree, request.location, _viewResolver, metaStore,
-                                               _indexEnv, *_rankSetup, rankProperties, feature_overrides,
-                                               thread_bundle, metaStoreReadGuard, setup_stats, maxHits, is_search);
+    return std::make_unique<MatchToolsFactory>(
+        _queryLimiter, *_prefetch_settings.get(), doom, ann_deadline_config, searchContext, attrContext,
+        request.trace(), queryTree, request.location, _viewResolver, metaStore, _indexEnv, *_rankSetup,
+        rankProperties, feature_overrides, thread_bundle, metaStoreReadGuard, setup_stats, maxHits, is_search);
 }
 
 size_t Matcher::computeNumThreadsPerSearch(Blueprint::HitEstimate hits, const Properties& rankProperties) const {

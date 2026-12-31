@@ -383,20 +383,6 @@ TEST_F(QueryLimiterTest, hard_doomed_waiter_at_front_leaves_no_stale_entry) {
     EXPECT_EQ(0u, limiter.num_waiting());
 }
 
-TEST_F(QueryLimiterTest, posting_list_prefetch_can_be_reconfigured) {
-    search::queryeval::PostingListPrefetchParams params;
-    EXPECT_FALSE(limiter.posting_list_prefetch().enabled);
-    params.enabled = true;
-    params.max_query_hints = 7;
-    limiter.configure_posting_list_prefetch(params);
-    EXPECT_EQ(params, limiter.posting_list_prefetch());
-    // independent of the limit on match threads
-    limiter.configure(2, 1.0, 100);
-    EXPECT_EQ(params, limiter.posting_list_prefetch());
-    limiter.configure_posting_list_prefetch({});
-    EXPECT_FALSE(limiter.posting_list_prefetch().enabled);
-}
-
 } // namespace
 
 GTEST_MAIN_RUN_ALL_TESTS()

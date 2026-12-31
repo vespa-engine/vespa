@@ -2,7 +2,6 @@
 
 #pragma once
 
-#include <vespa/searchlib/queryeval/posting_list_prefetch.h>
 #include <vespa/vespalib/util/doom.h>
 
 #include <atomic>
@@ -27,14 +26,10 @@ namespace proton::matching {
  *
  * A holder of a token must never wait for another thread that may itself be
  * waiting for a token; doing so can deadlock until hard doom.
- *
- * Also holds the limits for posting list prefetch, since they too apply to
- * all queries on the node and can be reconfigured while serving.
  **/
 class QueryLimiter {
 private:
     using Doom = vespalib::Doom;
-    using PostingListPrefetchParams = search::queryeval::PostingListPrefetchParams;
 
 public:
     class Token {
@@ -58,10 +53,6 @@ public:
      * deliberate trade-off: small queries pay for admission too.
      **/
     Token::UP getQueryToken(const Doom& doom, uint32_t numThreads);
-
-    // Prefetch parameters for new queries. A query should read them once, to use a consistent set.
-    void configure_posting_list_prefetch(const PostingListPrefetchParams& params);
-    [[nodiscard]] PostingListPrefetchParams posting_list_prefetch() const;
 
     // for testing
     [[nodiscard]] int active_threads();
@@ -111,9 +102,6 @@ private:
     std::atomic<int>      _maxThreads;
     std::atomic<double>   _coverage;
     std::atomic<uint32_t> _minHits;
-
-    mutable std::mutex        _prefetch_lock; // protects _prefetch_params
-    PostingListPrefetchParams _prefetch_params;
 
     [[nodiscard]] int get_max_threads() const noexcept { return _maxThreads.load(std::memory_order_relaxed); }
     [[nodiscard]] double get_coverage() const noexcept { return _coverage.load(std::memory_order_relaxed); }

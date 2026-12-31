@@ -75,13 +75,15 @@ void SearchableDocSubDBConfigurer::reconfigureSearchView(std::shared_ptr<ISummar
 
 SearchableDocSubDBConfigurer::SearchableDocSubDBConfigurer(
     const std::shared_ptr<ISummaryManager>& summaryMgr, SearchViewHolder& searchView, FeedViewHolder& feedView,
-    matching::QueryLimiter& queryLimiter, const vespalib::eval::ConstantValueFactory& constant_value_factory,
-    const std::atomic<steady_time>& now_ref, const std::string& subDbName, uint32_t distributionKey,
+    matching::QueryLimiter& queryLimiter, const matching::PostingListPrefetchSettings& prefetch_settings,
+    const vespalib::eval::ConstantValueFactory& constant_value_factory, const std::atomic<steady_time>& now_ref,
+    const std::string& subDbName, uint32_t distributionKey,
     std::shared_ptr<vespalib::Executor> delete_search_view_executor_)
     : _summaryMgr(summaryMgr),
       _searchView(searchView),
       _feedView(feedView),
       _queryLimiter(queryLimiter),
+      _prefetch_settings(prefetch_settings),
       _constant_value_factory(constant_value_factory),
       _now_ref(now_ref),
       _subDbName(subDbName),
@@ -97,7 +99,8 @@ std::shared_ptr<Matchers> SearchableDocSubDBConfigurer::createMatchers(const Doc
     search::fef::RankingAssetsRepo ranking_assets_repo_source(
         _constant_value_factory, new_config_snapshot.getRankingConstantsSP(),
         new_config_snapshot.getRankingExpressionsSP(), new_config_snapshot.getOnnxModelsSP());
-    auto  newMatchers = std::make_shared<Matchers>(_now_ref, _queryLimiter, ranking_assets_repo_source);
+    auto newMatchers =
+        std::make_shared<Matchers>(_now_ref, _queryLimiter, _prefetch_settings, ranking_assets_repo_source);
     auto& ranking_assets_repo = newMatchers->get_ranking_assets_repo();
     for (const auto& profile : cfg.rankprofile) {
         std::string             name = profile.name;
@@ -107,7 +110,7 @@ std::shared_ptr<Matchers> SearchableDocSubDBConfigurer::createMatchers(const Doc
         }
         // schema instance only used during call.
         auto profptr = std::make_shared<Matcher>(*schema, std::move(properties), _now_ref, _queryLimiter,
-                                                 ranking_assets_repo, _distributionKey);
+                                                 _prefetch_settings, ranking_assets_repo, _distributionKey);
         newMatchers->add(name, std::move(profptr));
     }
     return newMatchers;
