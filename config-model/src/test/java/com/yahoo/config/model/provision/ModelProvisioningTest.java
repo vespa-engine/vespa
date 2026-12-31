@@ -157,7 +157,7 @@ public class ModelProvisioningTest {
         assertEquals(getDefaults().underVespaHome("lib64/vespa/malloc/libvespamalloc.so"), mydisc.getContainers().get(0).getPreLoad());
         assertEquals(getDefaults().underVespaHome("lib64/vespa/malloc/libvespamalloc.so"), mydisc.getContainers().get(1).getPreLoad());
         assertEquals(getDefaults().underVespaHome("lib64/vespa/malloc/libvespamalloc.so"), mydisc.getContainers().get(2).getPreLoad());
-        assertEquals(Optional.empty(), mydisc.getMemoryPercentage());
+        assertEquals(85, mydisc.getMemoryPercentage().get().ofContainerAvailable());
 
         assertEquals("-Xlog:gc", mydisc2.getContainers().get(0).getJvmOptions());
         assertEquals("-Xlog:gc", mydisc2.getContainers().get(1).getJvmOptions());
@@ -2379,6 +2379,53 @@ public class ModelProvisioningTest {
                                                                                    ZookeeperServerConfig.Server::retired)),
                          "Retired nodes are retired");
         }
+    }
+
+    @Test
+    public void testSelfHostedHeapSizePercentageDependsOnSharingHostWithSearchNode() {
+        String hosts = """
+                <hosts>
+                  <host name='myhost0'><alias>node0</alias></host>
+                  <host name='myhost1'><alias>node1</alias></host>
+                </hosts>""";
+        String services = """
+                <services>
+                  <admin version='2.0'><adminserver hostalias='node1'/></admin>
+                  <container id='shared' version='1.0'>
+                    <search/>
+                    <nodes><node hostalias='node0'/></nodes>
+                  </container>
+                  <container id='dedicated' version='1.0'>
+                    <search/>
+                    <nodes><node hostalias='node1'/></nodes>
+                  </container>
+                  <content id='content' version='1.0'>
+                    <redundancy>1</redundancy>
+                    <documents><document type='type1' mode='index'/></documents>
+                    <nodes><node hostalias='node0' distribution-key='0'/></nodes>
+                  </content>
+                </services>""";
+        VespaModel model = createNonProvisionedModel(false, hosts, services);
+        assertEquals(ApplicationContainerCluster.defaultHeapSizePercentageWhenSharedWithSearchNode,
+                     physicalMemoryPercentage(model.getContainerClusters().get("shared")));
+        assertEquals(ApplicationContainerCluster.defaultHeapSizePercentage,
+                     physicalMemoryPercentage(model.getContainerClusters().get("dedicated")));
+    }
+
+    @Test
+    public void testSelfHostedImplicitIndexingClusterUsesDefaultHeapSize() {
+        String services = """
+                <services>
+                  <content id='content' version='1.0'>
+                    <redundancy>1</redundancy>
+                    <documents><document type='type1' mode='index'/></documents>
+                    <nodes><node hostalias='node1' distribution-key='0'/></nodes>
+                  </content>
+                </services>""";
+        VespaModel model = createNonProvisionedModel(false, null, services);
+        assertEquals(1, model.getContainerClusters().size());
+        ApplicationContainerCluster indexingCluster = model.getContainerClusters().values().iterator().next();
+        assertEquals(0, physicalMemoryPercentage(indexingCluster));
     }
 
     private VespaModel createNonProvisionedMultitenantModel(String services) {
