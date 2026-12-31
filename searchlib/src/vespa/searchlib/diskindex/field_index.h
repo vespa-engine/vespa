@@ -6,7 +6,6 @@
 #include "i_posting_list_cache.h"
 #include "zcposoccrandread.h"
 
-#include <vespa/searchlib/common/tunefileinfo.h>
 #include <vespa/searchlib/index/dictionary_lookup_result.h>
 #include <vespa/searchlib/index/dictionaryfile.h>
 #include <vespa/searchlib/index/field_length_info.h>

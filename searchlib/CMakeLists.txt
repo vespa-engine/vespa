@@ -123,9 +123,9 @@ vespa_define_module(
     src/tests/diskindex/bitvector
     src/tests/diskindex/diskindex
     src/tests/diskindex/field_length_scanner
-    src/tests/diskindex/mmap_prefetch_benchmark
     src/tests/diskindex/fieldwriter
     src/tests/diskindex/fusion
+    src/tests/diskindex/mmap_prefetch_benchmark
     src/tests/diskindex/pagedict4
     src/tests/diskindex/posting_list_cache
     src/tests/diskindex/posting_list_counts
