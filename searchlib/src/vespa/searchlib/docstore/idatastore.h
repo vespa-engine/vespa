@@ -59,6 +59,7 @@ public:
      **/
     virtual ssize_t read(uint32_t lid, vespalib::DataBuffer& buffer) const = 0;
     virtual void read(const LidVector& lids, IBufferVisitor& visitor) const = 0;
+    virtual void prefetch(const LidVector&) const {}
 
     /**
      * Write data to the data store.

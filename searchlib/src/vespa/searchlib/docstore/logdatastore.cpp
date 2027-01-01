@@ -201,6 +201,18 @@ void LogDataStore::read(const LidVector& lids, IBufferVisitor& visitor) const {
     fc.read(orderedLids.begin() + start, orderedLids.size() - start, visitor);
 }
 
+void LogDataStore::prefetch(const LidVector& lids) const {
+    auto guard(_genHandler.takeGuard());
+    for (uint32_t lid : lids) {
+        if (lid < getDocIdLimit()) {
+            LidInfo li = vespalib::atomic::load_ref_acquire(_lidInfo.acquire_elem_ref(lid));
+            if (!li.empty() && li.valid()) {
+                _fileChunks[li.getFileId()]->prefetch(li.getChunkId());
+            }
+        }
+    }
+}
+
 ssize_t LogDataStore::read(uint32_t lid, vespalib::DataBuffer& buffer) const {
     ssize_t sz(0);
     if (lid < getDocIdLimit()) {

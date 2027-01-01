@@ -32,6 +32,7 @@ public:
     ~MMapRandRead() override;
     FSP read(size_t offset, vespalib::DataBuffer& buffer, size_t sz) override;
     int64_t getSize() const override;
+    void prefetch(size_t offset, size_t sz) override;
     const void* getMapping();
 
 private:
@@ -44,6 +45,7 @@ public:
     ~MMapRandReadDynamic() override;
     FSP read(size_t offset, vespalib::DataBuffer& buffer, size_t sz) override;
     int64_t getSize() const override;
+    void prefetch(size_t offset, size_t sz) override;
 
 private:
     static bool contains(const FastOS_FileInterface& file, size_t sz);

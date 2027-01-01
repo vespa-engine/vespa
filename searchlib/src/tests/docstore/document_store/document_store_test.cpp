@@ -80,6 +80,7 @@ namespace {
 struct MemoryDataStore : NullDataStore {
     std::map<uint32_t, std::vector<char>> _docs;
     mutable uint32_t                      _reads = 0;
+    mutable std::vector<LidVector>        _prefetched;
     ~MemoryDataStore() override;
     ssize_t read(uint32_t lid, vespalib::DataBuffer& buffer) const override {
         ++_reads;
@@ -95,6 +96,7 @@ struct MemoryDataStore : NullDataStore {
         _docs[lid].assign(data, data + sz);
     }
     void remove(uint64_t, uint32_t lid) override { _docs.erase(lid); }
+    void prefetch(const LidVector& lids) const override { _prefetched.push_back(lids); }
 };
 
 MemoryDataStore::~MemoryDataStore() = default;
@@ -165,6 +167,27 @@ TEST(DocumentStoreTest, require_that_move_works_when_cache_is_disabled) {
     store.remove(3, 2);
     EXPECT_TRUE(store.read(1, *test_repo));
     EXPECT_EQ(2u, backing_store._reads);
+}
+
+TEST(DocumentStoreTest, require_that_prefetch_skips_cached_lids) {
+    auto                  test_repo = make_test_repo();
+    DocumentStore::Config config(CompressionConfig::NONE, 100000);
+    MemoryDataStore       backing_store;
+    DocumentStore         store(config, backing_store);
+    store.write(1, 2, *make_test_doc(*test_repo));
+    store.write(2, 3, *make_test_doc(*test_repo));
+    EXPECT_TRUE(store.read(2, *test_repo));
+    store.prefetch({1, 2, 3, 4});
+    store.prefetch({2});
+    EXPECT_EQ((std::vector<IDataStore::LidVector>{{1, 3, 4}}), backing_store._prefetched);
+}
+
+TEST(DocumentStoreTest, require_that_prefetch_forwards_all_lids_when_cache_is_disabled) {
+    DocumentStore::Config config(CompressionConfig::NONE, 0);
+    MemoryDataStore       backing_store;
+    DocumentStore         store(config, backing_store);
+    store.prefetch({1, 2, 3});
+    EXPECT_EQ((std::vector<IDataStore::LidVector>{{1, 2, 3}}), backing_store._prefetched);
 }
 
 TEST(DocumentStoreTest, require_that_DocumentStore_Config_equality_operator_detects_inequality) {

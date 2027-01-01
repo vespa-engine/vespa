@@ -77,6 +77,7 @@ public:
                             bool allowCache = true) const = 0;
     virtual void visit(const LidVector& lidVector, const document::DocumentTypeRepo& repo,
                        IDocumentVisitor& visitor) const;
+    virtual void prefetch(const LidVector&) const {}
 
     /**
      * Serialize and store a document.
