@@ -10,7 +10,9 @@ import com.yahoo.config.model.api.ApplicationClusterEndpoint;
 import com.yahoo.config.model.api.ContainerEndpoint;
 import com.yahoo.config.model.api.EndpointCertificateSecrets;
 import com.yahoo.config.model.api.ModelContext;
+import com.yahoo.config.model.api.ModelCreateResult;
 import com.yahoo.config.model.api.OnnxModelCost;
+import com.yahoo.config.model.api.ValidationParameters;
 import com.yahoo.config.model.application.provider.BaseDeployLogger;
 import com.yahoo.config.model.application.provider.FilesApplicationPackage;
 import com.yahoo.config.provision.ApplicationId;
@@ -298,6 +300,32 @@ public class SessionPreparerTest {
         params = new PrepareParams.Builder().applicationId(applicationId).containerEndpoints("[]").build();
         prepare(new File("src/test/resources/deploy/hosted-app"), params);
         assertEquals(List.of(), readContainerEndpoints(applicationId));
+    }
+
+    @Test
+    public void require_that_container_endpoints_deleted_while_preparing_are_not_recreated() throws Exception {
+        var applicationId = applicationId("test");
+        var tenantPath = TenantRepository.getTenantPath(applicationId.tenant());
+        var endpoints = "[{\"clusterId\": \"foo\", \"names\": [\"foo.app1.tenant1.global.vespa.example.com\"], " +
+                        "\"scope\": \"global\", \"routingMethod\": \"sharedLayer4\"}]";
+        preparer = createPreparer(new ModelFactoryRegistry(List.of(new TestModelFactory(version123))), HostProvisionerProvider.empty());
+        prepare(new File("src/test/resources/deploy/hosted-app"),
+                new PrepareParams.Builder().applicationId(applicationId).containerEndpoints(endpoints).build());
+        assertEquals(1, readContainerEndpoints(applicationId).size());
+
+        // Endpoints are deleted (as when the application is deleted) while the model is built in an internal redeployment
+        var modelFactory = new TestModelFactory(version123) {
+            @Override
+            public ModelCreateResult createAndValidateModel(ModelContext modelContext, ValidationParameters validationParameters) {
+                new ContainerEndpointsCache(tenantPath, curator).delete(applicationId).commit();
+                return super.createAndValidateModel(modelContext, validationParameters);
+            }
+        };
+        preparer = createPreparer(new ModelFactoryRegistry(List.of(modelFactory)), HostProvisionerProvider.empty());
+        prepare(new File("src/test/resources/deploy/hosted-app"), new PrepareParams.Builder().applicationId(applicationId).build());
+
+        assertEquals(1, modelFactory.getModelContext().properties().endpoints().size());
+        assertFalse(curator.exists(tenantPath.append("containerEndpointsCache").append(applicationId.serializedForm())));
     }
 
     @Test

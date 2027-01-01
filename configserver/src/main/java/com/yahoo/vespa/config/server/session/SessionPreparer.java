@@ -185,6 +185,8 @@ public class SessionPreparer {
 
         final ContainerEndpointsCache containerEndpointsCache;
         final List<ContainerEndpoint> containerEndpoints;
+        /** Whether container endpoints were given in params (true when prepared via HTTP), or read from ZooKeeper */
+        final boolean containerEndpointsInParams;
         private final EndpointCertificateMetadataStore endpointCertificateMetadataStore;
         private final Optional<EndpointCertificateMetadata> endpointCertificateMetadata;
         private final Optional<AthenzDomain> athenzDomain;
@@ -218,6 +220,7 @@ public class SessionPreparer {
             Optional<EndpointCertificateSecrets> endpointCertificateSecrets = endpointCertificateMetadata
                     .or(() -> endpointCertificateMetadataStore.readEndpointCertificateMetadata(applicationId))
                     .flatMap(endpointCertificateRetriever::readEndpointCertificateSecrets);
+            this.containerEndpointsInParams = params.containerEndpoints() != null;
             this.containerEndpoints = readEndpointsIfNull(params.containerEndpoints());
             this.athenzDomain = params.athenzDomain();
             this.fileRegistry = fileDistributionFactory.createFileRegistry(serverDbSessionDir, applicationId);
@@ -393,7 +396,10 @@ public class SessionPreparer {
         }
 
         void writeContainerEndpointsZK() {
-            containerEndpointsCache.write(applicationId, containerEndpoints);
+            // Endpoints read from ZooKeeper are not written back, as that would re-create endpoints
+            // deleted (e.g. by a delete of the application) while preparing
+            if (containerEndpointsInParams)
+                containerEndpointsCache.write(applicationId, containerEndpoints);
             checkTimeout("write container endpoints to zookeeper");
         }
 
