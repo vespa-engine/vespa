@@ -71,14 +71,17 @@ private:
     Symbol                      _key_sym;
     Symbol                      _val_sym;
     bool                        _render_key;
+    IStringFieldConverter*      _string_converter;
     SlimeFillerFilter::Iterator _filter;
 
 public:
-    MapFieldValueInserter(Inserter& parent_inserter, bool render_key, SlimeFillerFilter::Iterator filter)
+    MapFieldValueInserter(Inserter& parent_inserter, bool render_key, IStringFieldConverter* string_converter,
+                          SlimeFillerFilter::Iterator filter)
         : _array(parent_inserter.insertArray()),
           _key_sym(_array.resolve("key")),
           _val_sym(_array.resolve("value")),
           _render_key(render_key),
+          _string_converter(string_converter),
           _filter(filter) {}
     void insert_entry(const FieldValue& key, const FieldValue& value) {
         Cursor& c = _array.addObject();
@@ -90,7 +93,7 @@ public:
         }
         if (_filter.should_render()) {
             ObjectSymbolInserter vi(c, _val_sym);
-            SlimeFiller          val_conv(vi, ElementIds::select_all(), nullptr, _filter);
+            SlimeFiller          val_conv(vi, ElementIds::select_all(), _string_converter, _filter);
             value.accept(val_conv);
         }
     }
@@ -150,7 +153,8 @@ void SlimeFiller::visit(const MapFieldValue& v) {
     const auto*           map_type = v.getDataType()->cast_map();
     bool                  value_is_struct = (map_type != nullptr) && map_type->getValueType().isStructured();
     bool                  render_key = value_is_struct || _filter.check_field("key").should_render();
-    MapFieldValueInserter map_inserter(_inserter, render_key, _filter.check_field("value"));
+    // The converter is applied to the values, while the keys are always rendered as they are.
+    MapFieldValueInserter map_inserter(_inserter, render_key, _string_converter, _filter.check_field("value"));
     if (filter_matching_elements()) {
         CHECK(v.has_no_erased_keys());
         for (uint32_t id_to_keep : _selected_elements) {
@@ -251,7 +255,7 @@ void SlimeFiller::visit(const StructFieldValue& value) {
         if (sub_filter.should_render()) {
             Memory         keymem(name);
             ObjectInserter vi(c, keymem);
-            SlimeFiller    conv(vi, ElementIds::select_all(), nullptr, sub_filter);
+            SlimeFiller    conv(vi, ElementIds::select_all(), _string_converter, sub_filter);
             FieldValue::UP nextValue(value.getValue(itr.field()));
             (*nextValue).accept(conv);
         }

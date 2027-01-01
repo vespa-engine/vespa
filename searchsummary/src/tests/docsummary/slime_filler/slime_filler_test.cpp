@@ -130,6 +130,12 @@ DocumenttypesConfig get_document_types_config() {
     builder.registerStructField(nested_ref, "e", nested_ref);
     builder.registerStructField(nested_ref, "f", nested_ref);
 
+    auto chunk_ref = main_doc.createStruct("chunk")
+                         .addField("id", builder.intTypeRef())
+                         .addField("text", builder.stringTypeRef())
+                         .addField("title", builder.stringTypeRef())
+                         .ref();
+
     // Create reference type
     auto ref_type = main_doc.referenceType(target_doc.idx());
 
@@ -141,6 +147,7 @@ DocumenttypesConfig get_document_types_config() {
         .addField("nested", nested_ref)
         .addField("nested_array", main_doc.createArray(nested_ref).ref())
         .addField("nested_map", main_doc.createMap(builder.stringTypeRef(), nested_ref).ref())
+        .addField("chunk_array", main_doc.createArray(chunk_ref).ref())
         .addField("ref", ref_type);
 
     return builder.config();
@@ -634,6 +641,34 @@ TEST_F(SlimeFillerTest, string_field_is_not_converted_for_weighted_set_rendering
     expect_insert_summary_field_with_converter(
         {}, R"([{"item":"foo","weight":2},{"item":"bar","weight":4},{"item":"baz","weight":6}])", make_weighted_set(),
         cvt_as_wset);
+}
+
+TEST_F(SlimeFillerTest, string_converter_is_applied_to_map_values_but_not_to_keys) {
+    MockStringFieldConverter converter(false, true);
+    expect_insert_summary_field_with_converter(
+        {"value1", "value2", "value3"},
+        R"([{"key":"key1","value":"value1"},{"key":"key2","value":"value2"},{"key":"key3","value":"value3"}])",
+        make_map(), converter);
+}
+
+TEST_F(SlimeFillerTest, string_converter_is_applied_to_selected_struct_fields) {
+    ArrayFieldValue array(get_data_type("Array<chunk>"));
+    for (int i = 0; i < 2; ++i) {
+        StructFieldValue chunk(get_data_type("chunk"));
+        chunk.setValue("id", IntFieldValue(i));
+        chunk.setValue("text", StringFieldValue("text" + std::to_string(i)));
+        chunk.setValue("title", StringFieldValue("title" + std::to_string(i)));
+        array.add(chunk);
+    }
+    SlimeFillerFilter filter;
+    filter.add("text");
+    Slime                    slime;
+    SlimeInserter            inserter(slime);
+    MockStringFieldConverter converter(false, true);
+    SlimeFiller::insert_summary_field_with_field_filter(array, ElementIds::select_all(), inserter, &converter,
+                                                        &filter);
+    EXPECT_EQ(R"([{"text":"text0"},{"text":"text1"}])", slime_to_string(slime));
+    EXPECT_EQ((std::vector<std::string>{"text0", "text1"}), converter.get_result());
 }
 
 TEST_F(SlimeFillerTest, weighted_set_can_be_rendered_as_array) {

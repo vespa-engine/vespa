@@ -267,8 +267,66 @@ public class SummaryStructFieldSelectValidatorTestCase {
     @Test
     void struct_field_select_is_not_allowed_together_with_a_summary_transform() {
         assertTransformIsRejected("dynamic", "dynamicteaser");
-        assertTransformIsRejected("tokens", "tokens");
         assertTransformIsRejected("bolding: on", "bolded");
+    }
+
+    @Test
+    void struct_field_select_can_be_combined_with_tokens_for_struct_field_indexes() throws ParseException {
+        var schema = buildSchema(joinLines("field my_field type array<elem> {",
+                                           "  indexing: summary",
+                                           "  struct-field name { indexing: index }",
+                                           "  struct-field weight { indexing: attribute }",
+                                           "}"),
+                                 joinLines("document-summary my_summary {",
+                                           "  summary my_tokens {",
+                                           "    source: my_field",
+                                           "    tokens",
+                                           "    struct-field: name",
+                                           "  }",
+                                           "}"));
+        var summaryField = schema.getSummary("my_summary").getSummaryField("my_tokens");
+        assertEquals(SummaryTransform.TOKENS, summaryField.getTransform());
+        assertEquals(List.of("name"), summaryField.getStructFields());
+    }
+
+    @Test
+    void struct_field_select_from_map_can_be_combined_with_tokens_without_indexing_the_key() throws ParseException {
+        var schema = buildSchema(joinLines("field my_field type map<string, elem> {",
+                                           "  indexing: summary",
+                                           "  struct-field value.name { indexing: index }",
+                                           "}"),
+                                 joinLines("document-summary my_summary {",
+                                           "  summary my_tokens {",
+                                           "    source: my_field",
+                                           "    tokens",
+                                           "    struct-field: key, value.name",
+                                           "  }",
+                                           "}"));
+        var summaryField = schema.getSummary("my_summary").getSummaryField("my_tokens");
+        assertEquals(SummaryTransform.TOKENS, summaryField.getTransform());
+        assertEquals(List.of("key", "value.name"), summaryField.getStructFields());
+    }
+
+    @Test
+    void struct_field_select_combined_with_tokens_must_select_struct_field_indexes() {
+        var exception = assertThrows(IllegalArgumentException.class, () ->
+                buildSchema(joinLines("field my_field type array<elem> {",
+                                      "  indexing: summary",
+                                      "  struct-field name { indexing: index }",
+                                      "  struct-field weight { indexing: attribute }",
+                                      "}"),
+                            joinLines("document-summary my_summary {",
+                                      "  summary my_tokens {",
+                                      "    source: my_field",
+                                      "    tokens",
+                                      "    struct-field: name, weight",
+                                      "  }",
+                                      "}")));
+        assertTrue(exception.getMessage().contains("For schema 'test', document-summary 'my_summary', " +
+                                                   "summary field 'my_tokens': struct-field 'weight' must be a " +
+                                                   "string struct field with 'indexing: index' to be used with " +
+                                                   "the 'tokens' summary transform, expected one of [name]"),
+                   exception.getMessage());
     }
 
     private void assertTransformIsRejected(String transformItem, String expectedTransformName) {

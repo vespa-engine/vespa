@@ -82,6 +82,9 @@ public class AdjustSummaryTransforms extends Processor {
 
     private void makeAttributeTokensTransformIfAppropriate(SummaryField summaryField, String docsumName, Schema schema) {
         if (summaryField.getTransform() == SummaryTransform.TOKENS) {
+            // A struct field selection gives the tokens of the selected struct field indexes, validated in
+            // SummaryStructFieldSelectValidator, while the complex field itself is not indexed.
+            if (!summaryField.getStructFields().isEmpty()) return;
             String sourceFieldName = summaryField.getSingleSource();
             Attribute attribute = schema.getAttribute(sourceFieldName);
             ImmutableSDField source = schema.getField(sourceFieldName);
