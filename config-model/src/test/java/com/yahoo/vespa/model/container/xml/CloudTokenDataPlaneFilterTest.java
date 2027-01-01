@@ -122,6 +122,18 @@ public class CloudTokenDataPlaneFilterTest extends ContainerModelBuilderTestBase
     }
 
     @Test
+    void fails_with_clear_message_when_token_endpoints_but_no_endpoint_certificate() throws IOException {
+        var certFile = securityFolder.resolve("foo.pem");
+        var clusterElem = DomBuilderTest.parse(Text.format(servicesXmlTemplate, applicationFolder.toPath().relativize(certFile).toString()));
+        createCertificate(certFile);
+
+        var exception = assertThrows(IllegalStateException.class,
+                                     () -> buildModel(Set.of(tokenEndpoint, mtlsEndpoint), defaultTokens, Optional.empty(), clusterElem));
+        assertEquals("Cluster 'container' in default.default.default has token endpoints [token], but no endpoint certificate is available",
+                     exception.getMessage());
+    }
+
+    @Test
     void does_notconfigure_dataplane_proxy_when_token_endpoints_not_defined() throws IOException {
         var certFile = securityFolder.resolve("foo.pem");
         var clusterElem = DomBuilderTest.parse(Text.format(servicesXmlTemplate, applicationFolder.toPath().relativize(certFile).toString()));
@@ -201,6 +213,11 @@ public class CloudTokenDataPlaneFilterTest extends ContainerModelBuilderTestBase
     }
 
     public List<ContainerModel> buildModel(Set<ContainerEndpoint> endpoints, List<DataplaneToken> definedTokens, Element... clusterElem) {
+        return buildModel(endpoints, definedTokens, Optional.of(new EndpointCertificateSecrets("CERT", "KEY")), clusterElem);
+    }
+
+    public List<ContainerModel> buildModel(Set<ContainerEndpoint> endpoints, List<DataplaneToken> definedTokens,
+                                           Optional<EndpointCertificateSecrets> endpointCertificateSecrets, Element... clusterElem) {
         var applicationPackage = new MockApplicationPackage.Builder()
                 .withRoot(applicationFolder)
                 .build();
@@ -209,7 +226,7 @@ public class CloudTokenDataPlaneFilterTest extends ContainerModelBuilderTestBase
                 .applicationPackage(applicationPackage)
                 .properties(
                         new TestProperties()
-                        .setEndpointCertificateSecrets(Optional.of(new EndpointCertificateSecrets("CERT", "KEY")))
+                        .setEndpointCertificateSecrets(endpointCertificateSecrets)
                         .setDataplaneTokens(definedTokens)
                         .setHostedVespa(true))
                 .zone(new Zone(SystemName.PublicCd, Environment.dev, RegionName.defaultName()))
