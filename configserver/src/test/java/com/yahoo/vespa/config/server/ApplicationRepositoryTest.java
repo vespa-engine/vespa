@@ -396,6 +396,17 @@ public class ApplicationRepositoryTest {
     }
 
     @Test
+    public void internalRedeployDoesNotRecreateApplicationDeletedAfterItStarted() {
+        prepareAndActivateApp(testApp);
+        var deployment = applicationRepository.deployFromLocalActive(applicationId()).orElseThrow();
+        assertTrue(applicationRepository.delete(applicationId()));
+
+        var e = assertThrows(ActivationConflictException.class, deployment::prepare);
+        assertTrue(e.getMessage(), e.getMessage().contains("application has no active session, it may have been deleted"));
+        assertFalse(tenant().getApplicationRepo().exists(applicationId()));
+    }
+
+    @Test
     public void testMetrics() {
         MockMetric actual = new MockMetric();
         applicationRepository = new ApplicationRepository.Builder()

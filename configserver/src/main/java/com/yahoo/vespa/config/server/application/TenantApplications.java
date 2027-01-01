@@ -8,6 +8,7 @@ import com.yahoo.concurrent.StripedExecutor;
 import com.yahoo.config.FileReference;
 import com.yahoo.config.provision.ApplicationId;
 import com.yahoo.config.provision.TenantName;
+import com.yahoo.config.provision.exception.ActivationConflictException;
 import com.yahoo.path.Path;
 import com.yahoo.text.Text;
 import com.yahoo.transaction.Transaction;
@@ -149,11 +150,22 @@ public class TenantApplications implements RequestHandler, HostValidator {
         return database().appendDeployOperations(applicationLock, applicationId, sessionId, OptionalLong.of(sessionId), transaction);
     }
 
-    /** Application session is being prepared: Update the "last deployed" session of the application. */
-    public void prepare(ApplicationId applicationId, long sessionId) {
+    /**
+     * Application session is being prepared: Update the "last deployed" session of the application.
+     *
+     * @param requireActiveSession whether the application must exist and have an active session, which is the case
+     *                             for internal redeployments
+     * @throws ActivationConflictException if requireActiveSession is true and the application has no active session,
+     *                                     e.g. because it was deleted after the internal redeployment started
+     */
+    public void prepare(ApplicationId applicationId, long sessionId, boolean requireActiveSession) {
         try (var applicationLock = lock(applicationId);
              var transaction = new CuratorTransaction(curator)) {
-            OptionalLong activeSessionId = database().activeSessionOf(applicationId).map(OptionalLong::of).orElseGet(OptionalLong::empty);
+            Optional<Long> activeSession = database().activeSessionOf(applicationId);
+            if (requireActiveSession && activeSession.isEmpty())
+                throw new ActivationConflictException("Cannot prepare session " + sessionId + " for " + applicationId +
+                                                      ": application has no active session, it may have been deleted");
+            OptionalLong activeSessionId = activeSession.map(OptionalLong::of).orElseGet(OptionalLong::empty);
             database().appendDeployOperations(applicationLock,
                                               applicationId,
                                               sessionId,

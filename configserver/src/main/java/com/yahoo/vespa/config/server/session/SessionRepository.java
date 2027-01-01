@@ -270,15 +270,18 @@ public class SessionRepository {
         });
 
         ApplicationId applicationId = params.getApplicationId();
-        tenantApplications.createApplication(applicationId); // TODO: Preparation can change the application ID of a session (?)
-        logger.log(Level.FINE, "Created application " + applicationId);
+        // An internal redeployment must not re-create an application that was deleted after the redeployment started
+        if ( ! params.isInternalRedeployment()) {
+            tenantApplications.createApplication(applicationId); // TODO: Preparation can change the application ID of a session (?)
+            logger.log(Level.FINE, "Created application " + applicationId);
+        }
         long sessionId = session.getSessionId();
         SessionZooKeeperClient sessionZooKeeperClient = createSessionZooKeeperClient(sessionId);
         Optional<CompletionWaiter> waiter = params.isDryRun()
                 ? Optional.empty()
                 : Optional.of(sessionZooKeeperClient.createPrepareWaiter());
         Optional<ApplicationVersions> activeApplicationVersions = activeApplicationVersions(applicationId);
-        tenantApplications.prepare(applicationId, sessionId);
+        tenantApplications.prepare(applicationId, sessionId, params.isInternalRedeployment());
         ConfigChangeActions actions = sessionPreparer.prepare(tenantApplications, logger, params,
                                                               activeApplicationVersions, now, getSessionAppDir(sessionId),
                                                               session.getApplicationPackage(), sessionZooKeeperClient)
@@ -320,7 +323,9 @@ public class SessionRepository {
                                                             timeoutBudget,
                                                             deployLogger,
                                                             created);
-        tenantApplications.createApplication(applicationId);
+        // An internal redeployment must not re-create an application that was deleted after the redeployment started
+        if ( ! internalRedeploy)
+            tenantApplications.createApplication(applicationId);
         write(existingSession, session, applicationId, created);
         return session;
     }

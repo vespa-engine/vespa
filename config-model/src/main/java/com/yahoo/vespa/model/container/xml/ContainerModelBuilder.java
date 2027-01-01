@@ -787,7 +787,9 @@ public class ContainerModelBuilder extends ConfigModelBuilder<ContainerModel> {
                 .map(ContainerEndpoint::names)
                 .flatMap(Collection::stream)
                 .collect(Collectors.toSet());
-        var endpointCert = state.endpointCertificateSecrets().orElseThrow();
+        var endpointCert = state.endpointCertificateSecrets().orElseThrow(
+                () -> new IllegalStateException("Cluster '" + cluster.getName() + "' in " + state.getProperties().applicationId() +
+                                                " has token endpoints " + tokenEndpoints + ", but no endpoint certificate is available"));
         int tokenPort = getTokenDataplanePort(state, cluster).orElseThrow();
 
         // Set up component to generate proxy cert if token support is enabled
